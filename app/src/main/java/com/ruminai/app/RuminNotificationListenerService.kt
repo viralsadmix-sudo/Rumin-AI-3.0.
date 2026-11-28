@@ -45,7 +45,7 @@ class RuminNotificationListenerService : NotificationListenerService() {
         private const val PREFS = "rumin_notification_history"
         private const val KEY_ITEMS = "items"
         private val LOCK = Any()
-        private val OTP_PATTERN = Regex("(?i)(\\\botp\\b|verification code|one[- ]time password|যাচাইকরণ কোড|ভেরিফিকেশন কোড)")
+        private val OTP_PATTERN = Regex("(?i)(\\botp\\b|verification code|one[- ]time password|যাচাইকরণ কোড|ভেরিফিকেশন কোড)")
 
         fun recentJson(context: android.content.Context): String = synchronized(LOCK) {
             val prefs = context.applicationContext.getSharedPreferences(PREFS, MODE_PRIVATE)
