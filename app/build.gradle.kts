@@ -12,23 +12,24 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
 
     defaultConfig {
         applicationId = "com.ruminai.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 28
-        versionName = "3.0.28"
+        versionCode = 33
+        versionName = "3.0.33"
     }
 
+    // Pull-request builds do not receive release secrets. Use debug signing only
+    // for CI validation; main-branch releases require the existing private key.
+    val releaseKeystorePath = System.getenv("RUMIN_KEYSTORE_FILE")
+    val releaseKeystore = releaseKeystorePath?.takeIf { it.isNotBlank() }?.let { file(it) }
     signingConfigs {
         create("release") {
-            val keystorePath = System.getenv("RUMIN_KEYSTORE_FILE")
-            if (!keystorePath.isNullOrBlank()) {
-                storeFile = file(keystorePath)
+            if (releaseKeystore != null && releaseKeystore.exists()) {
+                storeFile = releaseKeystore
                 storePassword = System.getenv("RUMIN_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("RUMIN_KEY_ALIAS")
                 keyPassword = System.getenv("RUMIN_KEY_PASSWORD")
@@ -38,12 +39,10 @@ android {
 
     buildTypes {
         getByName("release") {
-            // CI supplies the existing private release keystore. Local builds retain
-            // the previous debug-signing fallback when no release keystore is supplied.
-            signingConfig = if (System.getenv("RUMIN_KEYSTORE_FILE").isNullOrBlank()) {
-                signingConfigs.getByName("debug")
-            } else {
+            signingConfig = if (releaseKeystore?.exists() == true) {
                 signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
             }
             isMinifyEnabled = false
         }
