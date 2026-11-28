@@ -194,7 +194,7 @@ function refreshAgentRegistry(caps=agentCapabilities()){
   TOOLS=BASE_TOOLS.filter(tool=>!ACC.includes(tool)||accessibility);
   return TOOLS;
 }
-let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
+let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,outgoingMessageContext=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
 /* ---------- UI helpers ---------- */
 function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9;if(cls==='b'){const bb=$('bubble');if(bb)bb.textContent=text.length>90?text.slice(0,88)+'…':text}return d}
@@ -616,13 +616,19 @@ async function agent(goal,firstAction=null){
     if(x.tool==='call'||x.tool==='sms'){
       pendingConfirm={tool:x.tool,a:x.a||'',b:x.b||''};
       finished=true;busy=false;agentRun=false;
-      const message=x.tool==='sms'?'বস, মেসেজ অ্যাপ খোলার আগে আপনার অনুমতি চাই। চালিয়ে যাব?':'বস, ডায়ালার খোলার আগে আপনার অনুমতি চাই। চালিয়ে যাব?';
+      const target=String(x.a||'প্রাপক নির্ধারিত নয়');
+      const message=x.tool==='sms'
+        ? 'বস, এই নম্বরে SMS খসড়া খুলব: '+target+'\nবার্তা:\n'+String(x.b||'(বার্তার লেখা নেই)')+'\n\nখসড়াটি তৈরি করতে অনুমতি দেবেন? খসড়া খুলবে, Send চাপব না।'
+        : 'বস, এই নম্বরের জন্য ডায়ালার খুলব: '+target+'। এগোতে অনুমতি দেবেন? ডায়ালার খুলবে, কল নিজে নিশ্চিত করবেন।';
       reply(message,'calm');return {ok:false,requires_confirmation:true,message};
     }
     if(x.tool==='click_text'&&/(send|পাঠান|পোস্ট|publish|share|শেয়ার|delete|ডিলিট|মুছুন|buy|কিনুন|pay|পেমেন্ট|confirm|নিশ্চিত করুন)/i.test(String(x.a||''))){
       pendingConfirm={tool:'agent_action',actionTool:x.tool,a:x.a||'',b:x.b||''};
       finished=true;busy=false;agentRun=false;
-      const message='বস, এই বোতামটি কোনো বার্তা পাঠানো, পোস্ট, শেয়ার, মুছে ফেলা, কেনাকাটা বা পেমেন্ট নিশ্চিত করতে পারে। চাপ দেওয়ার আগে আপনার স্পষ্ট অনুমতি চাই।';
+      const draft=outgoingMessageContext;
+      const message=draft&&/(send|পাঠান)/i.test(String(x.a||''))
+        ? 'বস, এখন এই মেসেজটি পাঠানোর অনুমতি চাই।\nপ্রাপক: '+draft.recipient+'\nসম্পূর্ণ মেসেজ:\n'+draft.body+'\n\nএখন Send চাপব?'
+        : 'বস, এই বোতামটি কোনো বার্তা পাঠানো, পোস্ট, শেয়ার, মুছে ফেলা, কেনাকাটা বা পেমেন্ট নিশ্চিত করতে পারে। চাপ দেওয়ার আগে আপনার স্পষ্ট অনুমতি চাই।';
       reply(message,'calm');return {ok:false,requires_confirmation:true,message};
     }
     if(o.reply)add(o.reply,'s');
@@ -659,16 +665,18 @@ async function agent(goal,firstAction=null){
 async function execConfirmed(p){
   if(p.tool==='agent_action'){
     const r=await callTool(p.actionTool,p.a||'',p.b||'',20000);
+    outgoingMessageContext=null;
     if(r.ok){
       await sleep(250);
       const screen=await callTool('inspect_screen','','',12000);
       reply(screen.ok?'বস, আপনার অনুমোদনের পর কাজটি চালিয়েছি। স্ক্রিনের বর্তমান অবস্থা: '+Array.from(screen.items||[]).slice(0,18).join(' | '):'কাজটি চালানো হয়েছে, তবে স্ক্রিন যাচাই করা যায়নি।','happy');
     }else reply('বস, অনুমোদিত কাজটি সম্পন্ন হয়নি: '+(r.message||'অজানা সমস্যা'),'sad');
   }else if(p.tool==='sms'){
+    outgoingMessageContext={recipient:String(p.a||'প্রাপক নির্ধারিত নয়'),body:String(p.b||'')};
     const r=await callTool('sms',p.a||'',p.b||'');
-    if(r.ok)agent('এসএমএস অ্যাপে বার্তা তৈরি আছে। পাঠানোর (Send/পাঠান) বোতাম চেপে বার্তা পাঠাও; স্ক্রিনে নিশ্চিত হলে done দাও। লক্ষ্য নম্বর: '+(p.a||'')+'; বার্তা: '+(p.b||''));
-    else reply('বস, এসএমএস শুরু করা যায়নি: '+(r.message||'অজানা সমস্যা'),'sad');
-  }else{runTool('call',p.a||'');reply('কল করছি বস।','happy')}
+    if(r.ok)agent('এসএমএস অ্যাপে খসড়া তৈরি আছে। ব্যবহারকারীকে প্রাপক ও সম্পূর্ণ বার্তা আবার দেখিয়ে Send করার আগে স্পষ্ট অনুমতি নাও; ব্যবহারকারী নিজে Send না করা পর্যন্ত পাঠানো হয়েছে বলবে না। লক্ষ্য নম্বর: '+(p.a||'')+'; বার্তা: '+(p.b||''));
+    else {outgoingMessageContext=null;reply('বস, এসএমএস খসড়া খোলা যায়নি: '+(r.message||'অজানা সমস্যা'),'sad');}
+  }else{runTool('call',p.a||'');reply('বস, ডায়ালার খুলেছি। নম্বর যাচাই করে নিজে কল নিশ্চিত করুন।','happy')}
 }
 function handle(text){
   text=text.trim();if(!text)return;
@@ -678,7 +686,7 @@ function handle(text){
   if(pendingConfirm){
     const p=pendingConfirm;pendingConfirm=null;const n=bn2en(text).toLowerCase();
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
-    if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, বাতিল করলাম।','calm');return}
+    if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){outgoingMessageContext=null;reply('ঠিক আছে বস, বাতিল করলাম।','calm');return}
   }
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
   think(text);
