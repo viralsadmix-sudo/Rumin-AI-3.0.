@@ -44,6 +44,7 @@ jobs:
           echo "RUMIN_VERSION_NAME=3.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
 
       - name: Configure permanent signing key when valid
+        id: signing
         shell: bash
         env:
           RUMIN_KEYSTORE_BASE64: ${{ secrets.RUMIN_KEYSTORE_BASE64 }}
@@ -57,6 +58,7 @@ jobs:
 
           fallback_to_debug() {
             reason="$1"
+            echo "permanent_key=false" >> "$GITHUB_OUTPUT"
             if [[ "$official_release" == true ]]; then
               echo "::error::$reason Official main releases require the permanent release key."
               exit 1
@@ -100,6 +102,7 @@ jobs:
             echo "RUMIN_KEY_ALIAS=$RUMIN_KEY_ALIAS"
             echo "RUMIN_KEY_PASSWORD=$RUMIN_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
+          echo "permanent_key=true" >> "$GITHUB_OUTPUT"
           echo "Permanent release keystore validated successfully."
 
       - name: Build release APK
@@ -109,7 +112,7 @@ jobs:
           arguments: assembleRelease
 
       - name: Verify permanent APK signature
-        if: env.RUMIN_KEYSTORE_PATH != ''
+        if: steps.signing.outputs.permanent_key == 'true'
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
