@@ -176,6 +176,15 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class NativeBridge {
+        private val localStore by lazy { RuminLocalStore(this@MainActivity) }
+
+        @JavascriptInterface fun rememberFact(key: String, value: String): Boolean = localStore.remember(key, value)
+        @JavascriptInterface fun recallFact(key: String): String = localStore.recall(key).orEmpty()
+        @JavascriptInterface fun forgetFact(key: String): Boolean = localStore.forget(key)
+        @JavascriptInterface fun listRememberedFacts(): String = localStore.listJson()
+        @JavascriptInterface fun getRecentNotifications(): String = RuminNotificationListenerService.recentJson(this@MainActivity)
+        @JavascriptInterface fun clearRecentNotifications() { RuminNotificationListenerService.clearHistory(this@MainActivity) }
+
         @JavascriptInterface fun startLiveVoice(key: String) {
             runOnUiThread {
                 if (key.isBlank()) {
@@ -483,6 +492,55 @@ class MainActivity : ComponentActivity() {
                         val message = when (action) { "volumeup" -> "মিডিয়া ভলিউম বাড়ানো হয়েছে।"; "volumedown" -> "মিডিয়া ভলিউম কমানো হয়েছে।"; "volumemute" -> "মিডিয়া ভলিউম মিউট করা হয়েছে।"; else -> "মিডিয়া ভলিউম চালু করা হয়েছে।" }
                         deliverCommandResult(true, message, taskId)
                         return@runOnUiThread
+                    }
+                    when (action) {
+                        "remember" -> {
+                            val ok = localStore.remember(first, second)
+                            deliverCommandResult(ok, if (ok) "তথ্যটি ফোনে স্থানীয়ভাবে মনে রাখা হয়েছে।" else "মনে রাখার জন্য বিষয় ও তথ্য—দুটিই দিতে হবে।", taskId)
+                            return@runOnUiThread
+                        }
+                        "recall" -> {
+                            val value = localStore.recall(first)
+                            deliverCommandResult(value != null, value?.let { "মনে রাখা তথ্য: $it" } ?: "এই বিষয়ে কোনো তথ্য মনে রাখা নেই।", taskId)
+                            return@runOnUiThread
+                        }
+                        "forget" -> {
+                            val ok = localStore.forget(first)
+                            deliverCommandResult(ok, if (ok) "তথ্যটি স্থানীয় মেমোরি থেকে মুছে ফেলা হয়েছে।" else "এই নামে কোনো তথ্য পাওয়া যায়নি।", taskId)
+                            return@runOnUiThread
+                        }
+                        "listmemory" -> {
+                            val items = JSONArray(localStore.listJson())
+                            val summary = if (items.length() == 0) "স্থানীয় মেমোরিতে কোনো তথ্য নেই।" else buildString {
+                                append("মনে রাখা তথ্যের তালিকা: ")
+                                for (i in 0 until items.length()) {
+                                    val item = items.optJSONObject(i) ?: continue
+                                    if (i > 0) append("; ")
+                                    append(item.optString("key")).append(": ").append(item.optString("value"))
+                                }
+                            }
+                            deliverCommandResult(true, summary, taskId)
+                            return@runOnUiThread
+                        }
+                        "notificationsummary" -> {
+                            val items = JSONArray(RuminNotificationListenerService.recentJson(this@MainActivity))
+                            val start = maxOf(0, items.length() - 10)
+                            val summary = if (items.length() == 0) "কোনো সংরক্ষিত নোটিফিকেশন নেই। Notification Access চালু আছে কি না পরীক্ষা করুন।" else buildString {
+                                append("সাম্প্রতিক নোটিফিকেশন (").append(items.length()).append("টি): ")
+                                for (i in start until items.length()) {
+                                    val item = items.optJSONObject(i) ?: continue
+                                    if (i > start) append(" | ")
+                                    append(item.optString("title")).append(": ").append(item.optString("text"))
+                                }
+                            }
+                            deliverCommandResult(true, summary, taskId)
+                            return@runOnUiThread
+                        }
+                        "clearnotifications" -> {
+                            RuminNotificationListenerService.clearHistory(this@MainActivity)
+                            deliverCommandResult(true, "সংরক্ষিত নোটিফিকেশন ইতিহাস মুছে ফেলা হয়েছে।", taskId)
+                            return@runOnUiThread
+                        }
                     }
                     val intent = when (action) {
                         "alarm" -> Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
