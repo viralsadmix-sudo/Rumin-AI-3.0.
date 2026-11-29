@@ -399,14 +399,26 @@ function nativeAiRequest(provider,key,msgs,extra){
     catch(e){clearTimeout(timeout);delete aiWaiters[id];reject(e)}
   });
 }
+const providerCooldownUntil={gemini:0};
 async function requestProviderWithRetry(provider,key,msgs,extra){
-  try{return await nativeAiRequest(provider,key,msgs,extra)}
-  catch(e){
+  try{
+    const answer=await nativeAiRequest(provider,key,msgs,extra);
+    if(provider==='gemini')providerCooldownUntil.gemini=0;
+    return answer;
+  }catch(e){
     const detail=String(e&&e.message||e);
-    // Retry only transient service/transport failures once; auth, quota and malformed-request errors go straight to fallback.
-    if(!/HTTP (?:500|502|503|504)|SocketTimeoutException|Read timed out|Connection reset|network/i.test(detail))throw e;
-    await sleep(/HTTP 503|HTTP 504/.test(detail)?900:450);
-    return await nativeAiRequest(provider,key,msgs,extra);
+    // Retry transient transport/service errors once. Quota/auth errors immediately move to another provider.
+    if(!/HTTP (?:429|500|502|503|504)|SocketTimeoutException|Read timed out|Connection reset|network|high demand/i.test(detail))throw e;
+    await sleep(/HTTP 503|HTTP 504|high demand/i.test(detail)?900:450);
+    try{
+      const answer=await nativeAiRequest(provider,key,msgs,extra);
+      if(provider==='gemini')providerCooldownUntil.gemini=0;
+      return answer;
+    }catch(retryError){
+      const retryDetail=String(retryError&&retryError.message||retryError);
+      if(provider==='gemini'&&/HTTP (?:429|503|504)|high demand|overloaded/i.test(retryDetail))providerCooldownUntil.gemini=Date.now()+180000;
+      throw retryError;
+    }
   }
 }
 async function askAI(msgs=hist,extra='',role='answer'){
@@ -417,8 +429,8 @@ async function askAI(msgs=hist,extra='',role='answer'){
     ['grok',apiKey('grok')],
     ['openai',apiKey('openai')],
     ['muse',apiKey('muse')]
-  ].filter(x=>x[1]);
-  if(!providers.length)throw new Error('কোনো AI API Key সেট করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');
+  ].filter(x=>x[1]&&!(x[0]==='gemini'&&Date.now()<providerCooldownUntil.gemini));
+  if(!providers.length){if(apiKey('gemini')&&Date.now()<providerCooldownUntil.gemini)throw new Error('Gemini সাময়িক কুলডাউনে আছে; অন্য Provider Key দিন অথবা ৩ মিনিট পর আবার চেষ্টা করুন।');throw new Error('কোনো AI API Key সেট করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');}
   const failures=[];
   for(const [provider,key] of providers){
     try{
@@ -441,8 +453,8 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     ['grok',apiKey('grok')],
     ['openai',apiKey('openai')],
     ['muse',apiKey('muse')]
-  ].filter(x=>x[1]);
-  if(!providers.length)throw new Error('Task Agent চালাতে Settings-এ Gemini API Key দিন।');
+  ].filter(x=>x[1]&&!(x[0]==='gemini'&&Date.now()<providerCooldownUntil.gemini));
+  if(!providers.length){if(apiKey('gemini')&&Date.now()<providerCooldownUntil.gemini)throw new Error('Gemini সাময়িক কুলডাউনে আছে; Groq বা অন্য Provider Key দিন, অথবা ৩ মিনিট পর চেষ্টা করুন।');throw new Error('Task Agent চালাতে Settings-এ অন্তত একটি AI Provider Key দিন।');}
   let last='';
   for(const [provider,key] of providers){
     try{
@@ -519,6 +531,7 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   agentGeneration++;
   agentRun=false;
   busy=false;
+  try{if(N&&typeof N.cancelAgentExecution==='function')N.cancelAgentExecution()}catch(e){}
   for(const id of Object.keys(aiWaiters)){try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}}
   for(const id of Object.keys(aiWaiters)){const pending=aiWaiters[id];delete aiWaiters[id];if(pending)pending.reject(new Error(reason));}
   for(const id of Object.keys(waiters)){
