@@ -249,6 +249,119 @@ class MainActivity : ComponentActivity() {
             activeAiConnections[requestId]?.disconnect()
         }
 
+
+        private fun geminiAgentToolDeclarations(): JSONArray {
+            fun tool(name: String, description: String, properties: JSONObject = JSONObject(), required: JSONArray = JSONArray()): JSONObject {
+                return JSONObject()
+                    .put("name", name)
+                    .put("description", description)
+                    .put("parameters", JSONObject()
+                        .put("type", "OBJECT")
+                        .put("properties", properties)
+                        .put("required", required))
+            }
+            fun stringProperty(description: String): JSONObject =
+                JSONObject().put("type", "STRING").put("description", description)
+            val declarations = JSONArray()
+            declarations.put(tool("open_app", "Opens an installed Android app by its visible app name.", JSONObject().put("app_name", stringProperty("Installed app label, e.g. YouTube or Camera")), JSONArray().put("app_name")))
+            declarations.put(tool("list_apps", "Lists installed apps and their verified package names."))
+            declarations.put(tool("launch_app", "Launches an app only with a package name returned by list_apps.", JSONObject().put("package_name", stringProperty("Exact packageName from list_apps")), JSONArray().put("package_name")))
+            declarations.put(tool("inspect_screen", "Reads visible screen text and accessible UI controls."))
+            declarations.put(tool("click_text", "Taps a visible UI control by its displayed label.", JSONObject().put("text", stringProperty("Exact or distinctive visible label")), JSONArray().put("text")))
+            declarations.put(tool("type_text", "Types text into the currently focused visible text field.", JSONObject().put("text", stringProperty("Text to enter")), JSONArray().put("text")))
+            declarations.put(tool("scroll_down", "Scrolls the current screen down."))
+            declarations.put(tool("scroll_up", "Scrolls the current screen up."))
+            declarations.put(tool("set_alarm", "Opens Android Clock to create an alarm. User reviews and confirms in Clock.", JSONObject().put("time", stringProperty("24-hour local time HH:mm, e.g. 06:30")), JSONArray().put("time")))
+            declarations.put(tool("set_timer", "Opens Android Clock to create a timer.", JSONObject().put("seconds", stringProperty("Timer duration in seconds")).put("label", stringProperty("Optional timer label")), JSONArray().put("seconds")))
+            val settingEnum = JSONArray().put("settings").put("wifi").put("bluetooth").put("display").put("sound").put("location").put("airplane").put("battery").put("storage").put("date_time").put("wireless").put("accessibility")
+            declarations.put(tool("open_system_settings", "Opens the requested Android Settings panel; protected switches remain under user control.", JSONObject().put("setting", JSONObject().put("type", "STRING").put("enum", settingEnum)), JSONArray().put("setting")))
+            declarations.put(tool("send_sms", "Prepares an SMS draft in the Android messaging app. NEVER sends it; user must review the recipient and full text and tap Send manually.", JSONObject().put("recipient", stringProperty("Recipient phone number or contact name")).put("message", stringProperty("Complete SMS body")), JSONArray().put("recipient").put("message")))
+            declarations.put(tool("start_call", "Opens the dialer with a number; NEVER places the call automatically.", JSONObject().put("recipient", stringProperty("Phone number")), JSONArray().put("recipient")))
+            declarations.put(tool("go_home", "Returns to the Android home screen."))
+            declarations.put(tool("go_back", "Performs Android Back navigation."))
+            declarations.put(tool("open_notifications", "Opens the Android notification shade."))
+            declarations.put(tool("open_quick_settings", "Opens Android Quick Settings."))
+            return declarations
+        }
+
+        @JavascriptInterface fun requestGeminiAgent(key: String, historyJson: String, currentText: String, systemPrompt: String, requestId: String) {
+            cancelledAiRequests.remove(requestId)
+            if (key.isBlank()) {
+                deliverAiResult(requestId, false, "Gemini API Key ফাঁকা")
+                return
+            }
+            aiExecutor.execute {
+                var connection: HttpURLConnection? = null
+                try {
+                    val contents = JSONArray(historyJson)
+                    contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", currentText))))
+                    val body = JSONObject()
+                        .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
+                        .put("contents", contents)
+                        .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", geminiAgentToolDeclarations())))
+                        .put("toolConfig", JSONObject().put("functionCallingConfig", JSONObject().put("mode", "AUTO")))
+                        .put("generationConfig", JSONObject().put("temperature", 0.2).put("maxOutputTokens", 1024))
+                    if (cancelledAiRequests.contains(requestId)) return@execute
+                    connection = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 10000
+                        readTimeout = 25000
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                        setRequestProperty("x-goog-api-key", key)
+                    }
+                    activeAiConnections[requestId] = connection
+                    if (cancelledAiRequests.contains(requestId)) {
+                        connection.disconnect()
+                        return@execute
+                    }
+                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    val status = connection.responseCode
+                    val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                    val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    val response = try { JSONObject(responseText) } catch (_: Exception) { JSONObject() }
+                    if (status !in 200..299) {
+                        val detail = response.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() } ?: "HTTP $status"
+                        throw IllegalStateException("Gemini Function Calling HTTP $status — $detail")
+                    }
+                    val candidate = response.optJSONArray("candidates")?.optJSONObject(0)
+                    val modelContent = candidate?.optJSONObject("content")
+                    val parts = modelContent?.optJSONArray("parts")
+                    var functionCall: JSONObject? = null
+                    val textParts = mutableListOf<String>()
+                    if (parts != null) {
+                        for (i in 0 until parts.length()) {
+                            val part = parts.optJSONObject(i) ?: continue
+                            val call = part.optJSONObject("functionCall")
+                            if (call != null) { functionCall = call; break }
+                            part.optString("text").takeIf { it.isNotBlank() }?.let { textParts.add(it) }
+                        }
+                    }
+                    val result = if (functionCall != null) {
+                        JSONObject().put("kind", "function_call")
+                            .put("name", functionCall!!.optString("name"))
+                            .put("args", functionCall!!.optJSONObject("args") ?: JSONObject())
+                            .put("modelContent", modelContent ?: JSONObject())
+                    } else {
+                        JSONObject().put("kind", "text")
+                            .put("text", textParts.joinToString("\\n").ifBlank { "Gemini কোনো Tool Call বা উত্তর ফেরত দেয়নি।" })
+                    }
+                    if (!cancelledAiRequests.contains(requestId)) deliverAiResult(requestId, true, result.toString())
+                } catch (e: Exception) {
+                    val detail = when (e) {
+                        is java.net.UnknownHostException -> "ইন্টারনেট/DNS সংযোগ নেই: ${e.message ?: "হোস্ট খুঁজে পাওয়া যায়নি"}"
+                        is java.net.SocketTimeoutException -> "Gemini Function Calling সময় শেষ: ${e.message ?: "timeout"}"
+                        else -> "${e.javaClass.simpleName}: ${e.message ?: "অজানা সমস্যা"}"
+                    }
+                    if (!cancelledAiRequests.contains(requestId)) deliverAiResult(requestId, false, detail)
+                } finally {
+                    activeAiConnections.remove(requestId)
+                    cancelledAiRequests.remove(requestId)
+                    connection?.disconnect()
+                }
+            }
+        }
+
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {
             cancelledAiRequests.remove(requestId)
             if (key.isBlank()) {
