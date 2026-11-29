@@ -23,10 +23,13 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.concurrent.ConcurrentHashMap
 
 class MainActivity : ComponentActivity() {
     private val aiExecutor = Executors.newSingleThreadExecutor()
     private val agentCore = AgentCore()
+    private val activeAiConnections = ConcurrentHashMap<String, HttpURLConnection>()
+    private val cancelledAiRequests = ConcurrentHashMap.newKeySet<String>()
     private lateinit var webView: WebView
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
@@ -240,7 +243,14 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        @JavascriptInterface fun cancelAiRequest(requestId: String) {
+            if (requestId.isBlank()) return
+            cancelledAiRequests.add(requestId)
+            activeAiConnections[requestId]?.disconnect()
+        }
+
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {
+            cancelledAiRequests.remove(requestId)
             if (key.isBlank()) {
                 deliverAiResult(requestId, false, "API Key ফাঁকা")
                 return
@@ -297,6 +307,7 @@ class MainActivity : ComponentActivity() {
                             body.put("include_reasoning", false)
                         }
                     }
+                    if (cancelledAiRequests.contains(requestId)) return@execute
                     connection = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
                         connectTimeout = 10000
@@ -305,6 +316,11 @@ class MainActivity : ComponentActivity() {
                         setRequestProperty("Content-Type", "application/json; charset=utf-8")
                         if (isGemini) setRequestProperty("x-goog-api-key", key)
                         else setRequestProperty("Authorization", "Bearer $key")
+                    }
+                    activeAiConnections[requestId] = connection
+                    if (cancelledAiRequests.contains(requestId)) {
+                        connection.disconnect()
+                        return@execute
                     }
                     connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                     val status = connection.responseCode
@@ -330,8 +346,10 @@ class MainActivity : ComponentActivity() {
                         is javax.net.ssl.SSLException -> "নিরাপদ HTTPS সংযোগ ব্যর্থ: ${e.message ?: "SSL ত্রুটি"}"
                         else -> "${e.javaClass.simpleName}: ${e.message ?: "অজানা সমস্যা"}"
                     }
-                    deliverAiResult(requestId, false, detail)
+                    if (!cancelledAiRequests.contains(requestId)) deliverAiResult(requestId, false, detail)
                 } finally {
+                    activeAiConnections.remove(requestId)
+                    cancelledAiRequests.remove(requestId)
                     connection?.disconnect()
                 }
             }
