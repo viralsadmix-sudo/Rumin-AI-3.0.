@@ -376,7 +376,7 @@ function nativeAiRequest(provider,key,msgs,extra){
 }
 async function askAI(msgs=hist,extra='',role='answer'){
   // Spoken/chat answers prefer Gemini; intent routing prefers the faster task-planning lane.
-  const providers=role==='router' ? [
+  const providers=(role==='router' ? [
     ['groq',LS.get('rumin_groqcloud_key')],
     ['gemini',LS.get('rumin_gemini_key')],
     ['grok',LS.get('rumin_grok_key')],
@@ -388,7 +388,7 @@ async function askAI(msgs=hist,extra='',role='answer'){
     ['grok',LS.get('rumin_grok_key')],
     ['openai',LS.get('rumin_openai_key')],
     ['muse',LS.get('rumin_muse_key')]
-  ].filter(x=>x[1]);
+  ]).filter(x=>x[1]);
   if(!providers.length)throw new Error('কোনো AI API Key সেট করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');
   const failures=[];
   for(const [provider,key] of providers){
