@@ -511,7 +511,7 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun executeAgentTool(action: String, first: String, second: String, taskId: String) {
-            if (taskId.isNotBlank() && cancelledAgentTasks.contains(taskId)) {
+            if (taskId.isNotBlank() && cancelledAgentTasks.remove(taskId)) {
                 agentCore.cancel(taskId)
                 return
             }
@@ -527,7 +527,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
             runOnUiThread {
-                if (taskId.isNotBlank() && cancelledAgentTasks.contains(taskId)) {
+                if (taskId.isNotBlank() && cancelledAgentTasks.remove(taskId)) {
                     agentCore.cancel(taskId)
                     return@runOnUiThread
                 }
