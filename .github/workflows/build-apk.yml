@@ -43,8 +43,9 @@ jobs:
             echo "RUMIN_KEYSTORE_BASE64 contains characters outside the standard Base64 alphabet." >&2
             exit 1
           fi
-          # Some clipboard/Base64 tools omit trailing padding. Restore only the
-          # missing '=' characters; keytool below still validates the real keystore.
+          # Normalize any existing trailing padding first, then restore the
+          # exact amount required. keytool below validates the actual keystore.
+          KEYSTORE_B64="${KEYSTORE_B64%%=*}"
           remainder=$(( ${#KEYSTORE_B64} % 4 ))
           case "$remainder" in
             0) ;;
