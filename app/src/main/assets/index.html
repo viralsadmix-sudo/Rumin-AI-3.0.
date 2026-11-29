@@ -422,7 +422,7 @@ function nativeAiRequest(provider,key,msgs,extra){
     const conversation=msgs.slice(0,-1).map(m=>({role:m.r==='b'?'assistant':'user',content:m.t}));
     conversation.unshift({role:'user',content:system(extra)});
     const current=msgs.length?msgs[msgs.length-1].t:'';
-    const timeout=setTimeout(()=>{delete aiWaiters[id];reject(new Error('AI উত্তর দিতে সময় নিয়েছে; আবার চেষ্টা করুন'))},60000);
+    const timeout=setTimeout(()=>{\n      // A JS timeout must also abort the native HTTP request; otherwise it keeps\n      // running after the UI has moved on and can occupy an executor worker.\n      try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}\n      delete aiWaiters[id];\n      reject(new Error('AI উত্তর দিতে সময় নিয়েছে; নেটওয়ার্ক অনুরোধ বন্ধ করা হয়েছে। আবার চেষ্টা করুন'))\n    },35000);
     aiWaiters[id]={
       resolve:value=>{clearTimeout(timeout);resolve(value)},
       reject:error=>{clearTimeout(timeout);reject(error)},
@@ -471,7 +471,7 @@ function nativeGeminiAgentRequest(key,history,extra,currentText){
   return new Promise((resolve,reject)=>{
     if(!N||typeof N.requestGeminiAgent!=='function'){reject(new Error('Gemini Function Calling bridge পাওয়া যায়নি'));return}
     const id='gagent-'+Date.now()+'-'+(++counter);
-    const timeout=setTimeout(()=>{delete aiWaiters[id];reject(new Error('Gemini Agent উত্তর দিতে সময় নিয়েছে'))},60000);
+    const timeout=setTimeout(()=>{\n      // Abort the Android-side request as well as clearing the JS waiter.\n      try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}\n      delete aiWaiters[id];\n      reject(new Error('Gemini Agent উত্তর দিতে সময় নিয়েছে; নেটওয়ার্ক অনুরোধ বন্ধ করা হয়েছে।'))\n    },35000);
     aiWaiters[id]={
       resolve:value=>{clearTimeout(timeout);resolve(value)},
       reject:error=>{clearTimeout(timeout);reject(error)},
