@@ -34,6 +34,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import com.ruminai.app.core.FastIntentRouter
 import com.ruminai.app.agent.AgentJobManager
+import com.ruminai.app.safety.SafeCommunicationDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private val cancelledAiRequests = ConcurrentHashMap.newKeySet<String>()
     private val agentCore = AgentCore()
     private val fastIntentRouter by lazy { FastIntentRouter(applicationContext) }
+    private val safeCommunicationDispatcher by lazy { SafeCommunicationDispatcher(applicationContext) }
     private lateinit var webView: WebView
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
@@ -547,6 +549,16 @@ class MainActivity : ComponentActivity() {
                             needed.add(Manifest.permission.POST_NOTIFICATIONS)
                         }
                         phonePermissions.launch(needed.distinct().toTypedArray())
+                        return@runOnUiThread
+                    }
+                    if (action == "call") {
+                        val opened = safeCommunicationDispatcher.openDialerSafely(first)
+                        deliverCommandResult(opened, if (opened) "ডায়ালার খুলেছি। নম্বর যাচাই করে আপনি নিজে কল করুন।" else "নম্বরটি সঠিক নয় অথবা ডায়ালার খোলা যায়নি।", taskId)
+                        return@runOnUiThread
+                    }
+                    if (action == "sms") {
+                        val opened = safeCommunicationDispatcher.prepareSmsSafely(first, second)
+                        deliverCommandResult(opened, if (opened) "মেসেজের Draft তৈরি করেছি। দেখে নিয়ে আপনি নিজে Send চাপুন।" else "নম্বর বা মেসেজ সঠিক নয়, অথবা মেসেজ অ্যাপ খোলা যায়নি।", taskId)
                         return@runOnUiThread
                     }
                     if (action == "home" || action == "back" || action == "recents" || action == "notifications" || action == "quicksettings" || action == "power") {
