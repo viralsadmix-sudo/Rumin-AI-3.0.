@@ -245,14 +245,15 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun startLiveVoice(key: String) {
             runOnUiThread {
-                if (key.isBlank()) {
+                val secureKey = readRuminApiKey("gemini").ifBlank { key }
+                if (secureKey.isBlank()) {
                     reportLiveVoice("Settings থেকে Gemini API Key সেভ করুন", "stopped")
                     return@runOnUiThread
                 }
                 if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    pendingLiveKey = key
+                    pendingLiveKey = secureKey
                     micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                } else startLiveVoiceInternal(key)
+                } else startLiveVoiceInternal(secureKey)
             }
         }
 
@@ -316,7 +317,9 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {
-            if (key.isBlank()) {
+            val providerId = when (provider.trim().lowercase()) { "groq" -> "groqcloud"; else -> provider.trim().lowercase() }
+            val effectiveKey = readRuminApiKey(providerId).ifBlank { key }
+            if (effectiveKey.isBlank()) {
                 deliverAiResult(requestId, false, "API Key ফাঁকা")
                 return
             }
@@ -380,8 +383,8 @@ class MainActivity : ComponentActivity() {
                         readTimeout = 35000
                         doOutput = true
                         setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                        if (isGemini) setRequestProperty("x-goog-api-key", key)
-                        else setRequestProperty("Authorization", "Bearer $key")
+                        if (isGemini) setRequestProperty("x-goog-api-key", effectiveKey)
+                        else setRequestProperty("Authorization", "Bearer $effectiveKey")
                     }
                     connection = activeConnection
                     activeAiConnections[requestId] = activeConnection
