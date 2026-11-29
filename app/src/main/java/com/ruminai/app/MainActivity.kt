@@ -468,7 +468,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (action == "launch_app") {
                         val pkg = first.trim()
-                        if (!pkg.matches(Regex("[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+"))) {
+                        if (!pkg.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) {
                             deliverCommandResult(false, "অ্যাপের package name সঠিক নয়। আগে list_apps দিয়ে যাচাই করুন।", taskId)
                             return@runOnUiThread
                         }
