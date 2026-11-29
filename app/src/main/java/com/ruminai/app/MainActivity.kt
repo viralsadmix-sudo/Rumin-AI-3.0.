@@ -33,6 +33,9 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import com.ruminai.app.core.FastIntentRouter
+import com.ruminai.app.agent.AgentJobManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val aiExecutor = Executors.newFixedThreadPool(3)
@@ -323,6 +326,10 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        @JavascriptInterface fun cancelAgentExecution() {
+            AgentJobManager.stopCurrentTask()
+        }
+
         @JavascriptInterface fun cancelAiRequest(requestId: String) {
             if (requestId.isBlank()) return
             cancelledAiRequests.add(requestId)
@@ -481,19 +488,22 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { deliverCommandResult(false, "এই Tool Registry-তে কমান্ডটি নেই: $actualAction", taskId) }
                 return
             }
-            runOnUiThread {
-                if (accessibility) {
-                    val result = RuminAccessibilityService.nativeAction(actualAction, first)
-                    val raw = result.toString()
-                    val verified = AgentVerifier.verifyNativeJson(raw)
-                    agentCore.complete(taskId, verified, result.optString("message"))
-                    webView.evaluateJavascript(
-                        "window.onNativeActionResult && window.onNativeActionResult(${JSONObject.quote(raw)}, ${JSONObject.quote(taskId)})",
-                        null
-                    )
-                } else {
-                    performCommand(actualAction, first, second, taskId)
+            if (accessibility) {
+                AgentJobManager.startNewTask(taskId) {
+                    withContext(Dispatchers.Main.immediate) {
+                        if (!AgentJobManager.isTaskAlive()) return@withContext
+                        val result = RuminAccessibilityService.nativeAction(actualAction, first, taskAware = true)
+                        val raw = result.toString()
+                        val verified = AgentVerifier.verifyNativeJson(raw)
+                        agentCore.complete(taskId, verified, result.optString("message"))
+                        webView.evaluateJavascript(
+                            "window.onNativeActionResult && window.onNativeActionResult(${JSONObject.quote(raw)}, ${JSONObject.quote(taskId)})",
+                            null
+                        )
+                    }
                 }
+            } else {
+                runOnUiThread { performCommand(actualAction, first, second, taskId) }
             }
         }
 
