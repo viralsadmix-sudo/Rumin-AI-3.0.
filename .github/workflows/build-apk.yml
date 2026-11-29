@@ -23,6 +23,47 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Validate embedded JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.kind = ""
+                  self.parts = []
+                  self.blocks = []
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      self.kind = attrs.get("type", "").lower()
+                      self.active = self.kind in ("", "text/javascript", "application/javascript", "module")
+                      self.parts = []
+              def handle_data(self, data):
+                  if self.active:
+                      self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.active:
+                      self.blocks.append("".join(self.parts))
+                  if tag.lower() == "script":
+                      self.active = False
+          parser = Scripts()
+          parser.feed(Path("app/src/main/assets/index.html").read_text(encoding="utf-8"))
+          if not parser.blocks:
+              raise SystemExit("No executable JavaScript blocks found")
+          for index, block in enumerate(parser.blocks, 1):
+              Path(f"/tmp/rumin-script-{index}.js").write_text(block, encoding="utf-8")
+          print(f"Extracted {len(parser.blocks)} JavaScript block(s) for syntax validation")
+          PY
+          for script in /tmp/rumin-script-*.js; do
+            node --check "$script"
+          done
+          echo "Embedded JavaScript syntax validation passed."
+ 
       - name: Validate and prepare existing release keystore
         if: github.event_name != 'pull_request'
         shell: bash
