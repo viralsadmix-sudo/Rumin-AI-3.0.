@@ -24,6 +24,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.ConcurrentHashMap
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : ComponentActivity() {
     private val aiExecutor = Executors.newFixedThreadPool(3)
@@ -178,7 +186,63 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun ruminApiKeySecret(): SecretKey {
+        val alias = "rumin_api_keys_aes_v1"
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = store.getKey(alias, null) as? SecretKey
+        if (existing != null) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun storeRuminApiKey(provider: String, value: String) {
+        require(provider in setOf("gemini", "grok", "groqcloud", "openai", "muse"))
+        val prefs = getSharedPreferences("rumin_secure_api_keys", MODE_PRIVATE)
+        if (value.isBlank()) {
+            prefs.edit().remove(provider).apply()
+            return
+        }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, ruminApiKeySecret())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val packed = cipher.iv + encrypted
+        prefs.edit().putString(provider, Base64.encodeToString(packed, Base64.NO_WRAP)).apply()
+    }
+
+    private fun readRuminApiKey(provider: String): String {
+        require(provider in setOf("gemini", "grok", "groqcloud", "openai", "muse"))
+        val encoded = getSharedPreferences("rumin_secure_api_keys", MODE_PRIVATE).getString(provider, null) ?: return ""
+        return try {
+            val packed = Base64.decode(encoded, Base64.NO_WRAP)
+            if (packed.size <= 12) return ""
+            val iv = packed.copyOfRange(0, 12)
+            val encrypted = packed.copyOfRange(12, packed.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, ruminApiKeySecret(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(encrypted), Charsets.UTF_8)
+        } catch (_: Exception) { "" }
+    }
+
     inner class NativeBridge {
+        @JavascriptInterface fun saveApiKey(provider: String, value: String): Boolean {
+            return try { storeRuminApiKey(provider, value); true } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface fun getApiKey(provider: String): String {
+            return try { readRuminApiKey(provider) } catch (_: Exception) { "" }
+        }
+
+        @JavascriptInterface fun clearApiKeys() {
+            getSharedPreferences("rumin_secure_api_keys", MODE_PRIVATE).edit().clear().apply()
+        }
+
         @JavascriptInterface fun startLiveVoice(key: String) {
             runOnUiThread {
                 if (key.isBlank()) {
