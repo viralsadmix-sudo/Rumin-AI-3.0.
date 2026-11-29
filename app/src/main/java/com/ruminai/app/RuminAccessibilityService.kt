@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONArray
+import com.ruminai.app.agent.AgentJobManager
 import org.json.JSONObject
 
 /** Accessibility bridge: inspect semantic UI nodes and use node actions with gesture fallbacks. */
@@ -45,19 +46,29 @@ class RuminAccessibilityService : AccessibilityService() {
         } catch (_: Exception) { false }
     }
 
-    private fun walk(root: AccessibilityNodeInfo?, visit: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
-        if (root == null) return null
+    private fun walk(root: AccessibilityNodeInfo?, shouldContinue: () -> Boolean, visit: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        if (root == null || !shouldContinue()) return null
         if (visit(root)) return root
         for (i in 0 until root.childCount) {
-            val found = walk(root.getChild(i), visit)
+            if (!shouldContinue()) return null
+            val found = walk(root.getChild(i), shouldContinue, visit)
             if (found != null) return found
         }
         return null
     }
 
-    private fun nodeLabel(node: AccessibilityNodeInfo): String =
-        listOf(node.text?.toString(), node.contentDescription?.toString())
-            .filterNotNull().map { it.trim() }.filter { it.isNotBlank() }.distinct().joinToString(" ")
+    private fun nodeLabel(node: AccessibilityNodeInfo): String {
+        val labels = mutableListOf<String>()
+        node.text?.toString()?.let { labels.add(it) }
+        node.contentDescription?.toString()?.let { labels.add(it) }
+        if (Build.VERSION.SDK_INT >= 26) node.hintText?.toString()?.let { labels.add(it) }
+        if (Build.VERSION.SDK_INT >= 28) {
+            node.paneTitle?.toString()?.let { labels.add(it) }
+            node.tooltipText?.toString()?.let { labels.add(it) }
+        }
+        if (Build.VERSION.SDK_INT >= 30) node.stateDescription?.toString()?.let { labels.add(it) }
+        return labels.map { it.trim() }.filter { it.isNotBlank() }.distinct().joinToString(" ")
+    }
 
     private fun nodeJson(node: AccessibilityNodeInfo, index: Int): JSONObject {
         val bounds = Rect()
@@ -78,7 +89,8 @@ class RuminAccessibilityService : AccessibilityService() {
             .put("right", bounds.right).put("bottom", bounds.bottom)
     }
 
-    fun runNativeAction(name: String, value: String): JSONObject {
+    fun runNativeAction(name: String, value: String, taskAware: Boolean = false): JSONObject {
+        val shouldContinue = { !taskAware || AgentJobManager.isTaskAlive() }
         return try {
             when (name) {
                 "inspect_screen" -> {
@@ -88,7 +100,7 @@ class RuminAccessibilityService : AccessibilityService() {
                         val rows = JSONArray()
                         val elements = JSONArray()
                         fun visit(node: AccessibilityNodeInfo?, depth: Int) {
-                            if (node == null || depth > 22 || elements.length() >= 180) return
+                            if (node == null || !shouldContinue() || depth > 22 || elements.length() >= 180) return
                             val label = nodeLabel(node)
                             if (label.isNotBlank()) rows.put(label.take(180))
                             val bounds = Rect(); node.getBoundsInScreen(bounds)
@@ -96,17 +108,24 @@ class RuminAccessibilityService : AccessibilityService() {
                                 (label.isNotBlank() || node.isClickable || node.isEditable || node.isScrollable)) {
                                 elements.put(nodeJson(node, elements.length()))
                             }
-                            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+                            for (i in 0 until node.childCount) {
+                                if (!shouldContinue()) return
+                                visit(node.getChild(i), depth + 1)
+                            }
                         }
                         visit(root, 0)
-                        JSONObject().put("ok", true).put("items", rows).put("elements", elements)
-                            .put("message", if (elements.length() == 0) "স্ক্রিনে শনাক্তযোগ্য উপাদান পাওয়া যায়নি।" else "স্ক্রিনের উপাদান পড়েছি।")
+                        if (!shouldContinue()) {
+                            JSONObject().put("ok", false).put("cancelled", true).put("message", "স্ক্রিন পড়ার কাজ বাতিল করা হয়েছে।")
+                        } else {
+                            JSONObject().put("ok", true).put("items", rows).put("elements", elements)
+                                .put("message", if (elements.length() == 0) "স্ক্রিনে শনাক্তযোগ্য উপাদান পাওয়া যায়নি।" else "স্ক্রিনের উপাদান পড়েছি।")
+                        }
                     }
                 }
                 "click_text" -> {
                     val root = rootInActiveWindow
                     val wanted = value.trim().lowercase()
-                    val matched = walk(root) { node ->
+                    val matched = walk(root, shouldContinue) { node ->
                         val label = nodeLabel(node).lowercase()
                         val id = node.viewIdResourceName.orEmpty().lowercase()
                         wanted.isNotBlank() && (label.contains(wanted) || id.contains(wanted))
@@ -129,7 +148,7 @@ class RuminAccessibilityService : AccessibilityService() {
                 }
                 "type_text" -> {
                     val root = rootInActiveWindow
-                    val field = walk(root) { it.isEditable && (it.isFocused || it.isVisibleToUser) }
+                    val field = walk(root, shouldContinue) { it.isEditable && (it.isFocused || it.isVisibleToUser) }
                     var ok = false
                     if (field != null) {
                         if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
@@ -148,7 +167,7 @@ class RuminAccessibilityService : AccessibilityService() {
                 }
                 "scroll_down", "scroll_up" -> {
                     val root = rootInActiveWindow
-                    val target = walk(root) { it.isScrollable }
+                    val target = walk(root, shouldContinue) { it.isScrollable }
                     val action = if (name == "scroll_down") AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
                     var ok = target?.performAction(action) == true
                     if (!ok) {
@@ -177,8 +196,8 @@ class RuminAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile private var instance: RuminAccessibilityService? = null
         fun perform(name: String): Boolean = instance?.runGlobalAction(name) ?: false
-        fun nativeAction(name: String, value: String): JSONObject =
-            instance?.runNativeAction(name, value)
+        fun nativeAction(name: String, value: String, taskAware: Boolean = false): JSONObject =
+            instance?.runNativeAction(name, value, taskAware)
                 ?: JSONObject().put("ok", false).put("message", "RUMIN AI Accessibility Service চালু নেই।")
     }
 }

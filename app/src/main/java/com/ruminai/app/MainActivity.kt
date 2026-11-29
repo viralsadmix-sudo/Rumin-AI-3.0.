@@ -23,10 +23,28 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.concurrent.ConcurrentHashMap
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import com.ruminai.app.core.FastIntentRouter
+import com.ruminai.app.agent.AgentJobManager
+import com.ruminai.app.safety.SafeCommunicationDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
-    private val aiExecutor = Executors.newSingleThreadExecutor()
+    private val aiExecutor = Executors.newFixedThreadPool(3)
+    private val activeAiConnections = ConcurrentHashMap<String, HttpURLConnection>()
+    private val cancelledAiRequests = ConcurrentHashMap.newKeySet<String>()
     private val agentCore = AgentCore()
+    private val fastIntentRouter by lazy { FastIntentRouter(applicationContext) }
+    private val safeCommunicationDispatcher by lazy { SafeCommunicationDispatcher(applicationContext) }
     private lateinit var webView: WebView
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
@@ -35,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private var continuousRecognizer: SpeechRecognizer? = null
     private var continuousListening = false
     private var pendingLiveKey: String? = null
+    @Volatile private var liveVoiceEnabled = false
 
     private val phonePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         val granted = results.filterValues { it }.keys
@@ -64,9 +83,9 @@ class MainActivity : ComponentActivity() {
         }
         val liveKey = pendingLiveKey
         pendingLiveKey = null
-        if (liveKey != null) {
+        if (liveKey != null && liveVoiceEnabled) {
             if (granted) startLiveVoiceInternal(liveKey)
-            else reportLiveVoice("মাইক্রোফোনের অনুমতি দিন", "stopped")
+            else { liveVoiceEnabled = false; reportLiveVoice("মাইক্রোফোনের অনুমতি দিন", "stopped") }
         }
     }
 
@@ -175,22 +194,95 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun ruminApiKeySecret(): SecretKey {
+        val alias = "rumin_api_keys_aes_v1"
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = store.getKey(alias, null) as? SecretKey
+        if (existing != null) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun storeRuminApiKey(provider: String, value: String) {
+        require(provider in setOf("gemini", "grok", "groqcloud", "openai", "muse"))
+        val prefs = getSharedPreferences("rumin_secure_api_keys", MODE_PRIVATE)
+        if (value.isBlank()) {
+            prefs.edit().remove(provider).apply()
+            return
+        }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, ruminApiKeySecret())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val packed = cipher.iv + encrypted
+        prefs.edit().putString(provider, Base64.encodeToString(packed, Base64.NO_WRAP)).apply()
+    }
+
+    private fun readRuminApiKey(provider: String): String {
+        require(provider in setOf("gemini", "grok", "groqcloud", "openai", "muse"))
+        val encoded = getSharedPreferences("rumin_secure_api_keys", MODE_PRIVATE).getString(provider, null) ?: return ""
+        return try {
+            val packed = Base64.decode(encoded, Base64.NO_WRAP)
+            if (packed.size <= 12) return ""
+            val iv = packed.copyOfRange(0, 12)
+            val encrypted = packed.copyOfRange(12, packed.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, ruminApiKeySecret(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(encrypted), Charsets.UTF_8)
+        } catch (_: Exception) { "" }
+    }
+
     inner class NativeBridge {
+        @JavascriptInterface fun routeFastIntent(rawInput: String): String {
+            return try {
+                when (val result = fastIntentRouter.evaluate(rawInput)) {
+                    is FastIntentRouter.RouteResult.ExecutedLocally ->
+                        JSONObject().put("route", "local").put("message", result.message).toString()
+                    FastIntentRouter.RouteResult.ForwardToCloudAI ->
+                        JSONObject().put("route", "cloud").toString()
+                }
+            } catch (e: Exception) {
+                JSONObject().put("route", "cloud").put("reason", e.message ?: "local route unavailable").toString()
+            }
+        }
+
+        @JavascriptInterface fun saveApiKey(provider: String, value: String): Boolean {
+            return try { storeRuminApiKey(provider, value); true } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface fun getApiKey(provider: String): String {
+            return try { readRuminApiKey(provider) } catch (_: Exception) { "" }
+        }
+
+        @JavascriptInterface fun clearApiKeys() {
+            getSharedPreferences("rumin_secure_api_keys", MODE_PRIVATE).edit().clear().apply()
+        }
+
         @JavascriptInterface fun startLiveVoice(key: String) {
             runOnUiThread {
-                if (key.isBlank()) {
+                val secureKey = readRuminApiKey("gemini").ifBlank { key }
+                if (secureKey.isBlank()) {
                     reportLiveVoice("Settings থেকে Gemini API Key সেভ করুন", "stopped")
                     return@runOnUiThread
                 }
                 if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    pendingLiveKey = key
+                    pendingLiveKey = secureKey
                     micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                } else startLiveVoiceInternal(key)
+                } else startLiveVoiceInternal(secureKey)
             }
         }
 
         @JavascriptInterface fun stopLiveVoice() {
             runOnUiThread {
+                liveVoiceEnabled = false
+                pendingLiveKey = null
+                textToSpeech?.stop()
                 val intent = Intent(this@MainActivity, RuminLiveVoiceService::class.java).apply { action = RuminLiveVoiceService.ACTION_STOP }
                 startService(intent)
                 reportLiveVoice("লাইভ ভয়েস বন্ধ করা হয়েছে", "stopped")
@@ -240,14 +332,30 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        @JavascriptInterface fun cancelAgentExecution() {
+            AgentJobManager.stopCurrentTask()
+        }
+
+        @JavascriptInterface fun cancelAiRequest(requestId: String) {
+            if (requestId.isBlank()) return
+            cancelledAiRequests.add(requestId)
+            activeAiConnections.remove(requestId)?.let { connection ->
+                try { connection.disconnect() } catch (_: Exception) { }
+            }
+        }
+
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {
-            if (key.isBlank()) {
+            val providerId = when (provider.trim().lowercase()) { "groq" -> "groqcloud"; else -> provider.trim().lowercase() }
+            val effectiveKey = readRuminApiKey(providerId).ifBlank { key }
+            if (effectiveKey.isBlank()) {
                 deliverAiResult(requestId, false, "API Key ফাঁকা")
                 return
             }
+            cancelledAiRequests.remove(requestId)
             aiExecutor.execute {
                 var connection: HttpURLConnection? = null
                 try {
+                    if (cancelledAiRequests.contains(requestId)) return@execute
                     val p = provider.trim().lowercase()
                     val isGemini = p == "gemini"
                     val baseUrl = when (p) {
@@ -269,7 +377,7 @@ class MainActivity : ComponentActivity() {
                             lines.add(label + item.optString("content"))
                         }
                         lines.add("ব্যবহারকারী: " + currentText)
-                        body = JSONObject().put("model", "gemini-3.6-flash").put("input", lines.joinToString("\n"))
+                        body = JSONObject().put("model", "gemini-3.8-flash").put("input", lines.joinToString("\n"))
                     } else {
                         val messages = JSONArray()
                         messages.put(JSONObject().put("role", "system").put("content", "তুমি Rumin AI-এর Task Agent Planner। ব্যবহারকারীর লক্ষ্য, স্ক্রিন ও আগের ধাপ দেখে পরবর্তী একটি নিরাপদ Android tool action বেছে নাও। শুধু বৈধ JSON দাও; ফোনে কাজ Native Android bridge করবে, তুমি নিজে ফোন নিয়ন্ত্রণ করো না। কাজ শেষ না হলে done:true দেবে না।"))
@@ -297,18 +405,25 @@ class MainActivity : ComponentActivity() {
                             body.put("include_reasoning", false)
                         }
                     }
-                    connection = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
+                    val activeConnection = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
-                        connectTimeout = 20000
-                        readTimeout = 60000
+                        connectTimeout = 12000
+                        readTimeout = 35000
                         doOutput = true
                         setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                        if (isGemini) setRequestProperty("x-goog-api-key", key)
-                        else setRequestProperty("Authorization", "Bearer $key")
+                        if (isGemini) setRequestProperty("x-goog-api-key", effectiveKey)
+                        else setRequestProperty("Authorization", "Bearer $effectiveKey")
                     }
-                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                    val status = connection.responseCode
-                    val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                    connection = activeConnection
+                    activeAiConnections[requestId] = activeConnection
+                    if (cancelledAiRequests.contains(requestId)) {
+                        activeConnection.disconnect()
+                        return@execute
+                    }
+                    activeConnection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    if (cancelledAiRequests.contains(requestId)) return@execute
+                    val status = activeConnection.responseCode
+                    val stream = if (status in 200..299) activeConnection.inputStream else activeConnection.errorStream
                     val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                     val response = try { JSONObject(responseText) } catch (_: Exception) { JSONObject() }
                     if (status !in 200..299) {
@@ -322,7 +437,7 @@ class MainActivity : ComponentActivity() {
                     val reply = if (isGemini) extractGeminiText(response)
                         else response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
                     if (reply.isBlank()) throw IllegalStateException("AI থেকে ফাঁকা উত্তর এসেছে")
-                    deliverAiResult(requestId, true, reply)
+                    if (!cancelledAiRequests.contains(requestId)) deliverAiResult(requestId, true, reply)
                 } catch (e: Exception) {
                     val detail = when (e) {
                         is java.net.UnknownHostException -> "ইন্টারনেট/DNS সংযোগ নেই: ${e.message ?: "হোস্ট খুঁজে পাওয়া যায়নি"}"
@@ -330,8 +445,10 @@ class MainActivity : ComponentActivity() {
                         is javax.net.ssl.SSLException -> "নিরাপদ HTTPS সংযোগ ব্যর্থ: ${e.message ?: "SSL ত্রুটি"}"
                         else -> "${e.javaClass.simpleName}: ${e.message ?: "অজানা সমস্যা"}"
                     }
-                    deliverAiResult(requestId, false, detail)
+                    if (!cancelledAiRequests.contains(requestId)) deliverAiResult(requestId, false, detail)
                 } finally {
+                    activeAiConnections.remove(requestId)
+                    cancelledAiRequests.remove(requestId)
                     connection?.disconnect()
                 }
             }
@@ -344,7 +461,9 @@ class MainActivity : ComponentActivity() {
                 if (array == null) return
                 for (i in 0 until array.length()) {
                     val item = array.optJSONObject(i) ?: continue
-                    if (item.optString("type") == "text") item.optString("text").takeIf { it.isNotBlank() }?.let { pieces.add(it) }
+                    val type = item.optString("type").lowercase()
+                    val text = item.optString("text").takeIf { it.isNotBlank() }
+                    if (text != null && (type.contains("text") || type == "message" || type == "output")) pieces.add(text)
                     collect(item.optJSONArray("content"))
                 }
             }
@@ -375,19 +494,22 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { deliverCommandResult(false, "এই Tool Registry-তে কমান্ডটি নেই: $actualAction", taskId) }
                 return
             }
-            runOnUiThread {
-                if (accessibility) {
-                    val result = RuminAccessibilityService.nativeAction(actualAction, first)
-                    val raw = result.toString()
-                    val verified = AgentVerifier.verifyNativeJson(raw)
-                    agentCore.complete(taskId, verified, result.optString("message"))
-                    webView.evaluateJavascript(
-                        "window.onNativeActionResult && window.onNativeActionResult(${JSONObject.quote(raw)}, ${JSONObject.quote(taskId)})",
-                        null
-                    )
-                } else {
-                    performCommand(actualAction, first, second, taskId)
+            if (accessibility) {
+                AgentJobManager.startNewTask(taskId) {
+                    withContext(Dispatchers.Main.immediate) {
+                        if (!AgentJobManager.isTaskAlive()) return@withContext
+                        val result = RuminAccessibilityService.nativeAction(actualAction, first, taskAware = true)
+                        val raw = result.toString()
+                        val verified = AgentVerifier.verifyNativeJson(raw)
+                        agentCore.complete(taskId, verified, result.optString("message"))
+                        webView.evaluateJavascript(
+                            "window.onNativeActionResult && window.onNativeActionResult(${JSONObject.quote(raw)}, ${JSONObject.quote(taskId)})",
+                            null
+                        )
+                    }
                 }
+            } else {
+                runOnUiThread { performCommand(actualAction, first, second, taskId) }
             }
         }
 
@@ -431,6 +553,16 @@ class MainActivity : ComponentActivity() {
                             needed.add(Manifest.permission.POST_NOTIFICATIONS)
                         }
                         phonePermissions.launch(needed.distinct().toTypedArray())
+                        return@runOnUiThread
+                    }
+                    if (action == "call") {
+                        val opened = safeCommunicationDispatcher.openDialerSafely(first)
+                        deliverCommandResult(opened, if (opened) "ডায়ালার খুলেছি। নম্বর যাচাই করে আপনি নিজে কল করুন।" else "নম্বরটি সঠিক নয় অথবা ডায়ালার খোলা যায়নি।", taskId)
+                        return@runOnUiThread
+                    }
+                    if (action == "sms") {
+                        val opened = safeCommunicationDispatcher.prepareSmsSafely(first, second)
+                        deliverCommandResult(opened, if (opened) "মেসেজের Draft তৈরি করেছি। দেখে নিয়ে আপনি নিজে Send চাপুন।" else "নম্বর বা মেসেজ সঠিক নয়, অথবা মেসেজ অ্যাপ খোলা যায়নি।", taskId)
                         return@runOnUiThread
                     }
                     if (action == "home" || action == "back" || action == "recents" || action == "notifications" || action == "quicksettings" || action == "power") {
@@ -577,6 +709,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startLiveVoiceInternal(key: String) {
+        liveVoiceEnabled = true
         try {
             val intent = Intent(this, RuminLiveVoiceService::class.java).apply {
                 action = RuminLiveVoiceService.ACTION_START
@@ -585,16 +718,21 @@ class MainActivity : ComponentActivity() {
             androidx.core.content.ContextCompat.startForegroundService(this, intent)
             reportLiveVoice("ব্যাকগ্রাউন্ড Live Voice Service চালু হচ্ছে…", "connecting")
         } catch (e: Exception) {
+            liveVoiceEnabled = false
             reportLiveVoice("Background Voice Service চালু করা যায়নি: ${e.message ?: "Android অনুমতি/সার্ভিস পরীক্ষা করুন"}", "stopped")
         }
     }
 
     private val liveUiListener = object : RuminLiveVoiceService.Listener {
-        override fun onStatus(message: String, state: String) { reportLiveVoice(message, state) }
+        override fun onStatus(message: String, state: String) {
+            if (state == "stopped" || state == "error") liveVoiceEnabled = false
+            reportLiveVoice(message, state)
+        }
         override fun onTurn(userText: String, assistantText: String, audioReceived: Boolean) {
             runOnUiThread {
                 if (::webView.isInitialized) webView.evaluateJavascript("window.onLiveVoiceTurn && window.onLiveVoiceTurn(" + JSONObject.quote(userText) + ", " + JSONObject.quote(assistantText) + ")", null)
-                if (assistantText.isNotBlank() && !audioReceived) {
+                // A delayed Gemini callback must never restart speech after the user disables Live Voice.
+                if (liveVoiceEnabled && assistantText.isNotBlank() && !audioReceived) {
                     val tts = textToSpeech
                     if (tts != null && ttsReady) {
                         val languageResult = tts.setLanguage(Locale("bn", "BD"))
@@ -617,17 +755,25 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         RuminLiveVoiceService.listener = liveUiListener
-        RuminLiveVoiceService.current?.let { reportLiveVoice("Live Voice ব্যাকগ্রাউন্ডে চালু আছে।", "listening") }
+        RuminLiveVoiceService.current?.let {
+            liveVoiceEnabled = true
+            reportLiveVoice("Live Voice ব্যাকগ্রাউন্ডে চালু আছে।", "listening")
+        }
     }
 
     override fun onDestroy() {
+        liveVoiceEnabled = false
+        pendingLiveKey = null
         if (RuminLiveVoiceService.listener === liveUiListener) RuminLiveVoiceService.listener = null
         textToSpeech?.stop()
         continuousListening = false
         continuousRecognizer?.destroy()
         continuousRecognizer = null
         textToSpeech?.shutdown()
-        aiExecutor.shutdown()
+        cancelledAiRequests.addAll(activeAiConnections.keys)
+        activeAiConnections.values.forEach { try { it.disconnect() } catch (_: Exception) { } }
+        activeAiConnections.clear()
+        aiExecutor.shutdownNow()
         super.onDestroy()
     }
 

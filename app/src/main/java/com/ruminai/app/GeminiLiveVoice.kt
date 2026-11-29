@@ -55,16 +55,17 @@ class GeminiLiveVoice(
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     onStatus("Gemini Live সার্ভারে সংযোগ হয়েছে; সেশন প্রস্তুত হচ্ছে…", "connecting")
                     Thread {
-                        try { Thread.sleep(12000) } catch (_: InterruptedException) { return@Thread }
+                        try { Thread.sleep(20000) } catch (_: InterruptedException) { return@Thread }
                         if (active.get() && !setupDone) {
                             val serverName = response.header("server") ?: "অজানা"
                             val requestId = response.header("x-goog-request-id")
                                 ?: response.header("x-request-id")
                                 ?: "পাওয়া যায়নি"
                             onStatus(
-                                "Live setup-এর উত্তর ১২ সেকেন্ডেও আসেনি। WebSocket HTTP ${response.code}; setup পাঠানো হয়েছে; server=$serverName; requestId=$requestId; শেষ বার্তা: $lastServerEvent। সংযোগটি ডায়াগনস্টিকের জন্য খোলা রাখা হয়েছে।",
-                                "connecting"
+                                "Live setup ২০ সেকেন্ডেও সম্পন্ন হয়নি (HTTP ${response.code}; server=$serverName; requestId=$requestId; শেষ বার্তা: $lastServerEvent)। এখন Text Voice fallback চালু হবে।",
+                                "error"
                             )
+                            stop()
                         }
                     }.start()
                     val setup = JSONObject()
@@ -114,7 +115,7 @@ class GeminiLiveVoice(
                             val message = error?.optString("message")?.takeIf { it.isNotBlank() }
                                 ?: root.optString("message").takeIf { it.isNotBlank() }
                                 ?: text.take(500)
-                            onStatus("Gemini Live API ত্রুটি: $message", "stopped")
+                            onStatus("Gemini Live API ত্রুটি: $message", "error")
                             stop()
                             return
                         }
@@ -186,7 +187,7 @@ class GeminiLiveVoice(
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     if (active.get()) {
                         val http = response?.code?.let { " (HTTP $it)" }.orEmpty()
-                        onStatus("লাইভ WebSocket সংযোগ ব্যর্থ$http: " + (t.message ?: "নেটওয়ার্ক/API সংযোগ ত্রুটি"), "stopped")
+                        onStatus("লাইভ WebSocket সংযোগ ব্যর্থ$http: " + (t.message ?: "নেটওয়ার্ক/API সংযোগ ত্রুটি"), "error")
                         stop()
                     }
                 }
@@ -344,13 +345,13 @@ class GeminiLiveVoice(
                         }
                         try { Thread.sleep(10) } catch (_: InterruptedException) { break }
                     } else if (count < 0) {
-                        if (active.get()) onStatus("মাইক্রোফোন থেকে অডিও পড়া বন্ধ হয়েছে (read=$count)।", "stopped")
+                        if (active.get()) onStatus("মাইক্রোফোন থেকে অডিও পড়া বন্ধ হয়েছে (read=$count)।", "error")
                         break
                     }
                 }
             }.start()
         } catch (e: Exception) {
-            onStatus("মাইক্রোফোন চালু হয়নি: " + (e.message ?: "অনুমতি/ডিভাইস পরীক্ষা করুন"), "stopped")
+            onStatus("মাইক্রোফোন চালু হয়নি: " + (e.message ?: "অনুমতি/ডিভাইস পরীক্ষা করুন"), "error")
             stop()
         }
     }
