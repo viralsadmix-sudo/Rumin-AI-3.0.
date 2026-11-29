@@ -410,6 +410,42 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun performCommand(action: String, first: String, second: String, taskId: String = "") {
             runOnUiThread {
                 try {
+                    if (action == "list_apps") {
+                        val filter = first.trim()
+                        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        val apps = packageManager.queryIntentActivities(launcherIntent, 0)
+                            .mapNotNull { resolved ->
+                                val info = resolved.activityInfo ?: return@mapNotNull null
+                                val pkg = info.packageName
+                                if (pkg == packageName) null else Pair(resolved.loadLabel(packageManager).toString(), pkg)
+                            }
+                            .filter { filter.isBlank() || it.first.contains(filter, ignoreCase = true) || it.second.contains(filter, ignoreCase = true) }
+                            .distinctBy { it.second }
+                            .sortedBy { it.first.lowercase() }
+                            .take(80)
+                        val listing = JSONArray()
+                        apps.forEach { (label, pkg) ->
+                            listing.put(JSONObject().put("name", label).put("packageName", pkg))
+                        }
+                        deliverCommandResult(true, "ইনস্টল করা চালু করা যায় এমন অ্যাপের তালিকা: " + listing.toString(), taskId)
+                        return@runOnUiThread
+                    }
+                    if (action == "launch_app") {
+                        val pkg = first.trim()
+                        if (!pkg.matches(Regex("[A-Za-z0-9_]+(\\\\.[A-Za-z0-9_]+)+"))) {
+                            deliverCommandResult(false, "অ্যাপের package name সঠিক নয়। আগে list_apps দিয়ে যাচাই করুন।", taskId)
+                            return@runOnUiThread
+                        }
+                        val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
+                        if (launchIntent == null) {
+                            deliverCommandResult(false, "এই package-এর ইনস্টল করা launchable অ্যাপ পাওয়া যায়নি: " + pkg, taskId)
+                            return@runOnUiThread
+                        }
+                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(launchIntent)
+                        deliverCommandResult(true, "অ্যাপ চালু করার নির্দেশ পাঠানো হয়েছে: " + pkg, taskId)
+                        return@runOnUiThread
+                    }
                     if (action == "requestpermissions") {
                         // Request only runtime permissions supported by this Android version.
                         // Microphone was missing from the original bulk permission flow.
