@@ -26,10 +26,11 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ConcurrentHashMap
 
 class MainActivity : ComponentActivity() {
-    private val aiExecutor = Executors.newSingleThreadExecutor()
+    private val aiExecutor = Executors.newFixedThreadPool(4)
     private val agentCore = AgentCore()
     private val activeAiConnections = ConcurrentHashMap<String, HttpURLConnection>()
     private val cancelledAiRequests = ConcurrentHashMap.newKeySet<String>()
+    private val cancelledAgentTasks = ConcurrentHashMap.newKeySet<String>()
     private val discoveredLauncherPackages = ConcurrentHashMap.newKeySet<String>()
     private lateinit var webView: WebView
     private var textToSpeech: TextToSpeech? = null
@@ -245,6 +246,12 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun beginAgentTask() { discoveredLauncherPackages.clear() }
+
+        @JavascriptInterface fun cancelAgentTool(taskId: String) {
+            if (taskId.isBlank()) return
+            cancelledAgentTasks.add(taskId)
+            agentCore.cancel(taskId)
+        }
 
         @JavascriptInterface fun cancelAiRequest(requestId: String) {
             if (requestId.isBlank()) return
@@ -504,6 +511,10 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun executeAgentTool(action: String, first: String, second: String, taskId: String) {
+            if (taskId.isNotBlank() && cancelledAgentTasks.contains(taskId)) {
+                agentCore.cancel(taskId)
+                return
+            }
             val accessibility = action.startsWith("accessibility:")
             val actualAction = if (accessibility) action.removePrefix("accessibility:") else action
             val category = if (accessibility) "accessibility" else "command"
@@ -516,10 +527,18 @@ class MainActivity : ComponentActivity() {
                 return
             }
             runOnUiThread {
+                if (taskId.isNotBlank() && cancelledAgentTasks.contains(taskId)) {
+                    agentCore.cancel(taskId)
+                    return@runOnUiThread
+                }
                 if (accessibility) {
                     if (actualAction == "inspect_screen") {
                         RuminAccessibilityService.inspectWithOcr { result ->
                             runOnUiThread {
+                                if (cancelledAgentTasks.remove(taskId)) {
+                                    agentCore.cancel(taskId)
+                                    return@runOnUiThread
+                                }
                                 val raw = result.toString()
                                 val verified = AgentVerifier.verifyNativeJson(raw)
                                 agentCore.complete(taskId, verified, result.optString("message"))
@@ -546,6 +565,10 @@ class MainActivity : ComponentActivity() {
         }
 
         private fun deliverCommandResult(ok: Boolean, message: String, taskId: String) {
+            if (taskId.isNotBlank() && cancelledAgentTasks.remove(taskId)) {
+                agentCore.cancel(taskId)
+                return
+            }
             if (taskId.isNotBlank()) agentCore.complete(taskId, ok, message)
             webView.evaluateJavascript(
                 "window.onNativeCommandResult && window.onNativeCommandResult($ok, ${JSONObject.quote(message)}, ${JSONObject.quote(taskId)})",
