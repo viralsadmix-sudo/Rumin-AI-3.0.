@@ -368,7 +368,7 @@ function nativeAiRequest(provider,key,msgs,extra){
     const conversation=msgs.slice(0,-1).map(m=>({role:m.r==='b'?'assistant':'user',content:m.t}));
     conversation.unshift({role:'user',content:system(extra)});
     const current=msgs.length?msgs[msgs.length-1].t:'';
-    const timeout=setTimeout(()=>{delete aiWaiters[id];reject(new Error('AI উত্তর দিতে সময় নিয়েছে; আবার চেষ্টা করুন'))},60000);
+    const timeout=setTimeout(()=>{try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){};delete aiWaiters[id];reject(new Error('AI উত্তর দিতে সময় নিয়েছে; Request বাতিল করা হয়েছে'))},40000);
     aiWaiters[id]={resolve:value=>{clearTimeout(timeout);resolve(value)},reject:error=>{clearTimeout(timeout);reject(error)}};
     try{N.requestAi(provider,key,JSON.stringify(conversation),current,id)}
     catch(e){clearTimeout(timeout);delete aiWaiters[id];reject(e)}
@@ -477,6 +477,8 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   agentGeneration++;
   agentRun=false;
   busy=false;
+  for(const id of Object.keys(aiWaiters)){try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}}
+  for(const id of Object.keys(aiWaiters)){const pending=aiWaiters[id];if(pending)pending.reject(new Error(reason));}
   for(const id of Object.keys(waiters)){
     const done=waiters[id];
     if(done)done({ok:false,cancelled:true,message:reason});
