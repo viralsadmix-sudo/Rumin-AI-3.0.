@@ -244,6 +244,8 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        @JavascriptInterface fun beginAgentTask() { discoveredLauncherPackages.clear() }
+
         @JavascriptInterface fun cancelAiRequest(requestId: String) {
             if (requestId.isBlank()) return
             cancelledAiRequests.add(requestId)
