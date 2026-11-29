@@ -167,7 +167,7 @@ const SkillVault={
 };
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল। তিনি Sabbir Rubel Tech-এর প্রতিষ্ঠাতা এবং Rumin AI-এর নির্মাতা। আমি রুমিন AI—তাঁর তৈরি ব্যক্তিগত AI সহকারী।';
-const TOOLS=['home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','type_text','scroll_down','scroll_up'];
+const TOOLS=['list_apps','launch_app','open_app','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','type_text','scroll_down','scroll_up'];
 const ACC=['inspect_screen','click_text','type_text','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
@@ -411,7 +411,16 @@ function nativeAiRequest(provider,key,msgs,extra){
     conversation.unshift({role:'user',content:system(extra)});
     const current=msgs.length?msgs[msgs.length-1].t:'';
     const timeout=setTimeout(()=>{delete aiWaiters[id];reject(new Error('AI উত্তর দিতে সময় নিয়েছে; আবার চেষ্টা করুন'))},60000);
-    aiWaiters[id]={resolve:value=>{clearTimeout(timeout);resolve(value)},reject:error=>{clearTimeout(timeout);reject(error)}};
+    aiWaiters[id]={
+      resolve:value=>{clearTimeout(timeout);resolve(value)},
+      reject:error=>{clearTimeout(timeout);reject(error)},
+      cancel:()=>{
+        clearTimeout(timeout);
+        try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}
+        delete aiWaiters[id];
+        reject(new Error('ব্যবহারকারীর নির্দেশে AI অনুরোধ বাতিল হয়েছে'));
+      }
+    };
     try{N.requestAi(provider,key,JSON.stringify(conversation),current,id)}
     catch(e){clearTimeout(timeout);delete aiWaiters[id];reject(e)}
   });
@@ -528,6 +537,10 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   for(const id of Object.keys(waiters)){
     const done=waiters[id];
     if(done)done({ok:false,cancelled:true,message:reason});
+  }
+  for(const id of Object.keys(aiWaiters)){
+    const pending=aiWaiters[id];
+    if(pending&&typeof pending.cancel==='function')pending.cancel();
   }
   status('কাজ বাতিল হয়েছে');
   mood('calm',false);
