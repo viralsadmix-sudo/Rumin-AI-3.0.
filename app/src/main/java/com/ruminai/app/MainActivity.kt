@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private var continuousRecognizer: SpeechRecognizer? = null
     private var continuousListening = false
     private var pendingLiveKey: String? = null
+    @Volatile private var liveVoiceEnabled = false
 
     private val phonePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         val granted = results.filterValues { it }.keys
@@ -82,9 +83,9 @@ class MainActivity : ComponentActivity() {
         }
         val liveKey = pendingLiveKey
         pendingLiveKey = null
-        if (liveKey != null) {
+        if (liveKey != null && liveVoiceEnabled) {
             if (granted) startLiveVoiceInternal(liveKey)
-            else reportLiveVoice("মাইক্রোফোনের অনুমতি দিন", "stopped")
+            else { liveVoiceEnabled = false; reportLiveVoice("মাইক্রোফোনের অনুমতি দিন", "stopped") }
         }
     }
 
@@ -279,6 +280,9 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun stopLiveVoice() {
             runOnUiThread {
+                liveVoiceEnabled = false
+                pendingLiveKey = null
+                textToSpeech?.stop()
                 val intent = Intent(this@MainActivity, RuminLiveVoiceService::class.java).apply { action = RuminLiveVoiceService.ACTION_STOP }
                 startService(intent)
                 reportLiveVoice("লাইভ ভয়েস বন্ধ করা হয়েছে", "stopped")
@@ -705,6 +709,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startLiveVoiceInternal(key: String) {
+        liveVoiceEnabled = true
         try {
             val intent = Intent(this, RuminLiveVoiceService::class.java).apply {
                 action = RuminLiveVoiceService.ACTION_START
@@ -713,16 +718,21 @@ class MainActivity : ComponentActivity() {
             androidx.core.content.ContextCompat.startForegroundService(this, intent)
             reportLiveVoice("ব্যাকগ্রাউন্ড Live Voice Service চালু হচ্ছে…", "connecting")
         } catch (e: Exception) {
+            liveVoiceEnabled = false
             reportLiveVoice("Background Voice Service চালু করা যায়নি: ${e.message ?: "Android অনুমতি/সার্ভিস পরীক্ষা করুন"}", "stopped")
         }
     }
 
     private val liveUiListener = object : RuminLiveVoiceService.Listener {
-        override fun onStatus(message: String, state: String) { reportLiveVoice(message, state) }
+        override fun onStatus(message: String, state: String) {
+            if (state == "stopped" || state == "error") liveVoiceEnabled = false
+            reportLiveVoice(message, state)
+        }
         override fun onTurn(userText: String, assistantText: String, audioReceived: Boolean) {
             runOnUiThread {
                 if (::webView.isInitialized) webView.evaluateJavascript("window.onLiveVoiceTurn && window.onLiveVoiceTurn(" + JSONObject.quote(userText) + ", " + JSONObject.quote(assistantText) + ")", null)
-                if (assistantText.isNotBlank() && !audioReceived) {
+                // A delayed Gemini callback must never restart speech after the user disables Live Voice.
+                if (liveVoiceEnabled && assistantText.isNotBlank() && !audioReceived) {
                     val tts = textToSpeech
                     if (tts != null && ttsReady) {
                         val languageResult = tts.setLanguage(Locale("bn", "BD"))
@@ -745,10 +755,15 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         RuminLiveVoiceService.listener = liveUiListener
-        RuminLiveVoiceService.current?.let { reportLiveVoice("Live Voice ব্যাকগ্রাউন্ডে চালু আছে।", "listening") }
+        RuminLiveVoiceService.current?.let {
+            liveVoiceEnabled = true
+            reportLiveVoice("Live Voice ব্যাকগ্রাউন্ডে চালু আছে।", "listening")
+        }
     }
 
     override fun onDestroy() {
+        liveVoiceEnabled = false
+        pendingLiveKey = null
         if (RuminLiveVoiceService.listener === liveUiListener) RuminLiveVoiceService.listener = null
         textToSpeech?.stop()
         continuousListening = false
