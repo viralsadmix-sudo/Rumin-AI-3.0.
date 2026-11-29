@@ -32,7 +32,7 @@ internal class AgentToolRegistry {
         "home", "back", "recents", "notifications", "quicksettings", "power", "list_apps", "launch_app", "open_app",
         "writesettings", "volumeup", "volumedown", "volumemute", "volumeunmute",
         "alarm", "timer", "showalarms", "showtimers", "call", "sms", "dialer",
-        "accessibility", "notificationaccess", "apppermissions", "ttssettings",
+        "accessibility", "notificationaccess", "apppermissions", "ttssettings", "location", "airplane", "battery", "storage", "date_time", "wireless",
         "settings", "wifi", "bluetooth", "display", "sound", "camera", "contacts",
         "browser", "youtube", "facebook", "whatsapp", "instagram", "gmail",
         "playstore", "maps", "chatgpt"
