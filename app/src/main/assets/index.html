@@ -478,7 +478,7 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   agentRun=false;
   busy=false;
   for(const id of Object.keys(aiWaiters)){try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}}
-  for(const id of Object.keys(aiWaiters)){const pending=aiWaiters[id];if(pending)pending.reject(new Error(reason));}
+  for(const id of Object.keys(aiWaiters)){const pending=aiWaiters[id];delete aiWaiters[id];if(pending)pending.reject(new Error(reason));}
   for(const id of Object.keys(waiters)){
     const done=waiters[id];
     if(done)done({ok:false,cancelled:true,message:reason});
@@ -682,7 +682,7 @@ on('save',()=>{
   LS.set('rumin_openai_key',$('ko').value.trim());
   LS.set('rumin_muse_key',$('km').value.trim());
   LS.set('rumin_groqcloud_key',$('kq').value.trim());
-  LS.set('rumin_provider','gemini');LS.set('rumin_gemini_model','gemini-3.6-flash');
+  LS.set('rumin_provider','gemini');LS.set('rumin_gemini_model','gemini-3.8-flash');
   $('set').classList.remove('open');add('চারটি AI-এর Key সেটিংস সেভ হয়েছে। যেগুলোর Key আছে সেগুলোই ব্যবহার হবে।','s');status('Multi-AI Key সেটিংস সেভ হয়েছে')
 });
 async function verifyGeminiKey(){
