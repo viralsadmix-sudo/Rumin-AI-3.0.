@@ -167,7 +167,7 @@ const SkillVault={
 };
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল। তিনি Sabbir Rubel Tech-এর প্রতিষ্ঠাতা এবং Rumin AI-এর নির্মাতা। আমি রুমিন AI—তাঁর তৈরি ব্যক্তিগত AI সহকারী।';
-const TOOLS=['list_apps','launch_app','open_app','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','type_text','scroll_down','scroll_up'];
+const TOOLS=['list_apps','launch_app','open_app','location','airplane','battery','storage','date_time','wireless','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','type_text','scroll_down','scroll_up'];
 const ACC=['inspect_screen','click_text','type_text','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
@@ -295,7 +295,13 @@ function local(raw){
     [/^bluetooth সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'bluetooth','Bluetooth সেটিংস'],
     [/^(ডিসপ্লে|display) সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'display','ডিসপ্লে সেটিংস'],
     [/^(সাউন্ড|sound) সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'sound','সাউন্ড সেটিংস'],
-    [/^(accessibility|অ্যাক্সেসিবিলিটি) সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'accessibility','Accessibility সেটিংস']
+    [/^(accessibility|অ্যাক্সেসিবিলিটি) সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'accessibility','Accessibility সেটিংস'],
+    [/^(লোকেশন|অবস্থান)(\\s*(সেটিংস|খোলো|চালু করো))?$/i,'location','লোকেশন সেটিংস'],
+    [/^(এয়ারপ্লেন মোড|বিমান মোড)(\\s*(সেটিংস|খোলো|চালু করো))?$/i,'airplane','এয়ারপ্লেন মোড সেটিংস'],
+    [/^ব্যাটারি(\\s*সেটিংস)?$/i,'battery','ব্যাটারি সেটিংস'],
+    [/^স্টোরেজ(\\s*সেটিংস)?$/i,'storage','স্টোরেজ সেটিংস'],
+    [/^(তারিখ ও সময়|date and time)(\\s*সেটিংস)?$/i,'date_time','তারিখ ও সময় সেটিংস'],
+    [/^(ওয়্যারলেস|wireless)(\\s*সেটিংস)?$/i,'wireless','ওয়্যারলেস সেটিংস']
   ];
   const systemMatch=quickSystem.find(([pattern])=>pattern.test(text.trim()));
   if(systemMatch){
@@ -721,7 +727,7 @@ function startVoice(){
 function openUrl(u){u=/^https?:\/\//i.test(u)?u:'https://'+u;try{if(N&&typeof N.openUrl==='function'){N.openUrl(u);return}}catch(e){}add('লিংক খুলতে অ্যাপের Kotlin অংশে openUrl যোগ করতে হবে। লিংক: '+u,'s');go('chat')}
 
 const QUICK=['হোম স্ক্রিনে কী আছে বলো','এই স্ক্রিনে কী লেখা আছে বলো','ভলিউম বাড়াও','ভলিউম কমাও','৫ মিনিটের টাইমার দাও','আমার অ্যালার্মগুলো দেখাও','আমার মন ভালো করার মতো কিছু বলো'];
-const TILES=[['▶','YouTube','youtube'],['📘','Facebook','facebook'],['💬','WhatsApp','whatsapp'],['📸','Instagram','instagram'],['✉','Gmail','gmail'],['🛍','Play Store','playstore'],['🗺','Maps','maps'],['📷','ক্যামেরা','camera'],['🌐','ব্রাউজার','browser'],['⚙','সেটিংস','settings'],['📶','Wi-Fi','wifi'],['🔵','ব্লুটুথ','bluetooth'],['🔊','ভলিউম +','volumeup'],['🔉','ভলিউম −','volumedown'],['🔇','মিউট','volumemute'],['🏠','হোম','home'],['↩','ব্যাক','back'],['🔔','নোটিফিকেশন','notifications'],['👁','স্ক্রিন পড়ো','@screen'],['🧭','হোম স্ক্রিন পড়ো','@home']];
+const TILES=[['▶','YouTube','youtube'],['📘','Facebook','facebook'],['💬','WhatsApp','whatsapp'],['📸','Instagram','instagram'],['✉','Gmail','gmail'],['🛍','Play Store','playstore'],['🗺','Maps','maps'],['📍','লোকেশন','location'],['✈','এয়ারপ্লেন মোড','airplane'],['🔋','ব্যাটারি','battery'],['💾','স্টোরেজ','storage'],['🕒','তারিখ ও সময়','date_time'],['📡','ওয়্যারলেস','wireless'],['📷','ক্যামেরা','camera'],['🌐','ব্রাউজার','browser'],['⚙','সেটিংস','settings'],['📶','Wi-Fi','wifi'],['🔵','ব্লুটুথ','bluetooth'],['🔊','ভলিউম +','volumeup'],['🔉','ভলিউম −','volumedown'],['🔇','মিউট','volumemute'],['🏠','হোম','home'],['↩','ব্যাক','back'],['🔔','নোটিফিকেশন','notifications'],['👁','স্ক্রিন পড়ো','@screen'],['🧭','হোম স্ক্রিন পড়ো','@home']];
 TILES.forEach(([ic,nm,t])=>{const b=document.createElement('button');b.className='tl';b.innerHTML='<span>'+ic+'</span>'+nm;b.onclick=()=>{
   if(t==='@screen')runTool('inspect_screen');
   else if(t==='@home')agent('হোম স্ক্রিনে যাও এবং দেখে বলো কোন অ্যাপ, ফোল্ডার ও উইজেট আছে');
