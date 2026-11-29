@@ -155,7 +155,7 @@ const SkillVault={
   key:'rumin_agent_skills_v1',
   list(){try{const v=JSON.parse(LS.get(this.key,'[]'));return Array.isArray(v)?v.filter(x=>x&&typeof x.name==='string'&&Array.isArray(x.steps)):[]}catch(e){return[]}},
   save(name,description,steps){
-    const allowed=new Set(['home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','type_text','scroll_down','scroll_up']);
+    const allowed=new Set(['home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','list_apps','launch_app','inspect_screen','click_text','type_text','scroll_down','scroll_up']);
     if(!name||name.length>60||!Array.isArray(steps)||steps.length<1||steps.length>12)return false;
     const clean=[];
     for(const s of steps){if(!s||!allowed.has(String(s.tool))||['call','sms','power'].includes(String(s.tool)))return false;clean.push({tool:String(s.tool),a:String(s.a||'').slice(0,500),b:String(s.b||'').slice(0,500)})}
@@ -477,7 +477,7 @@ const AGENT_RULES=`তুমি এখন Rumin-এর autonomous task planner�
 সংরক্ষিত Skill: ${JSON.stringify(SkillVault.context())}। প্রাসঙ্গিক হলে ধাপগুলো বর্তমান স্ক্রিন দেখে মানিয়ে নেবে।
 উপলভ্য tool: ${TOOLS.join(', ')}। এগুলো ছাড়া tool বানিয়ে ডাকবে না। ব্যবহারকারীর উদ্দেশ্য থেকে tool ও arguments নিজে নির্বাচন করবে; fixed command phrase/keyword matching করবে না।
 পদ্ধতি: (১) কাজের জন্য কোন অ্যাপ/স্ক্রিন দরকার তা নির্ধারণ করো। (২) দরকার হলে home বা উপযুক্ত app tool দিয়ে খোলো। (৩) inspect_screen দিয়ে বর্তমান স্ক্রিন পড়ো; সেখানে UI উপাদানের text, description, viewId, clickable, editable, bounds এবং অবস্থান থাকবে—এসব দেখে লক্ষ্য বেছে নাও। (৪) click_text দিয়ে দৃশ্যমান label বা viewId মিলিয়ে চাপ দাও; Native layer node click ব্যর্থ হলে অবস্থানভিত্তিক tap চেষ্টা করে। (৫) type_text দৃশ্যমান editable field নিজে খুঁজে focus করে লেখা বসানোর চেষ্টা করে; একাধিক ইনপুট থাকলে আগে সঠিক field-এ click_text করো। (৬) scroll action-এ node scroll ব্যর্থ হলে swipe gesture চেষ্টা হয়। (৭) প্রতিটি action-এর পর inspect_screen চালিয়ে নতুন স্ক্রিন ও UI উপাদান দেখে পরের ধাপ বেছে নাও। (৮) ব্যর্থ হলে error string মুখস্থ করে বলবে না; স্ক্রিন আবার পড়ে ভিন্ন নিরাপদ পদ্ধতি চেষ্টা করো। একই ব্যর্থ action ও একই arguments অন্ধভাবে পুনরাবৃত্তি করবে না।
-যে অ্যাপ সরাসরি তালিকায় নেই, সেটি হোম/অ্যাপ ড্রয়ার/সার্চ থেকে খুঁজে খোলার চেষ্টা করো; না পেলে সীমাবদ্ধতা জানাও। স্ক্রিনে নেই এমন বোতাম, লেখা, ফলাফল বা কাজ কল্পনা করবে না। ব্যবহারকারী শুধু প্রশ্ন/কথা বলতে চাইলে কোনো ফোন action নিও না, done:true দিয়ে উত্তর দাও।
+ব্যবহারকারী এমন অ্যাপ খুলতে বললে যার জন্য নির্দিষ্ট tool নেই, আগে list_apps দিয়ে ইনস্টল করা অ্যাপের নাম ও packageName খুঁজে নাও; ফলাফলে সঠিক packageName থাকলেই launch_app দিয়ে খোলো। তালিকায় না থাকলে কোনো package অনুমান করবে না; সীমাবদ্ধতা জানাও। স্ক্রিনে নেই এমন বোতাম, লেখা, ফলাফল বা কাজ কল্পনা করবে না। ব্যবহারকারী শুধু প্রশ্ন/কথা বলতে চাইলে কোনো ফোন action নিও না, done:true দিয়ে উত্তর দাও।
 কল বা SMS-এর ক্ষেত্রে শুধু ডায়ালার/মেসেজ compose screen খুলবে; প্রকৃত কল বা Send ব্যবহারকারী নিজে করবেন। পেমেন্ট/কেনাকাটা, পোস্ট/শেয়ার, ডিলিট, নিরাপত্তা বা গোপনীয়তা পরিবর্তন, power action নিজে থেকে চালাবে না; আগে স্পষ্ট অনুমতি ও নিরাপদ যাচাই দরকার হলে থামবে। OTP/পাসওয়ার্ড কখনো সংগ্রহ করবে না। সর্বোচ্চ 20টি ধাপ; কাজ সম্ভব না হলে কারণ জানিয়ে থামো.`;
 function cancelAgentTask(reason='ব্যবহারকারীর নির্দেশে কাজ বাতিল'){
   agentGeneration++;
@@ -612,6 +612,25 @@ function handle(text){
     const p=pendingConfirm;pendingConfirm=null;const n=bn2en(text).toLowerCase();
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
     if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, বাতিল করলাম।','calm');return}
+  }
+  const quickApps=[
+    [/^(ইউটিউব|youtube|yt)(\\s*(অ্যাপ)?)?\\s*(খোলো|খুলে দাও|চালু করো|open)?$/i,'youtube','YouTube'],
+    [/^(ফেসবুক|facebook)(\\s*(অ্যাপ)?)?\\s*(খোলো|খুলে দাও|চালু করো|open)?$/i,'facebook','Facebook'],
+    [/^(হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|whatsapp)(\\s*(অ্যাপ)?)?\\s*(খোলো|খুলে দাও|চালু করো|open)?$/i,'whatsapp','WhatsApp'],
+    [/^(ইনস্টাগ্রাম|instagram)(\\s*(অ্যাপ)?)?\\s*(খোলো|খুলে দাও|চালু করো|open)?$/i,'instagram','Instagram'],
+    [/^(জিমেইল|gmail)(\\s*(অ্যাপ)?)?\\s*(খোলো|খুলে দাও|চালু করো|open)?$/i,'gmail','Gmail'],
+    [/^(সেটিংস|settings)(\\s*(অ্যাপ)?)?\\s*(খোলো|খুলে দাও|চালু করো|open)?$/i,'settings','Settings']
+  ];
+  const quick=quickApps.find(([pattern])=>pattern.test(bn2en(text).toLowerCase().trim())||pattern.test(text.toLowerCase().trim()));
+  if(quick){
+    const [,tool,label]=quick;
+    busy=true;status(label+' খুলছি…');mood('thinking',true);
+    callTool(tool,'','',5000).then(r=>{
+      busy=false;
+      reply(r.ok?label+' খোলার নির্দেশ পাঠানো হয়েছে।':label+' খোলা যায়নি: '+(r.message||'অজানা সমস্যা'),r.ok?'happy':'sad');
+      if(live)setTimeout(()=>{if(!busy)startListening()},1000);else idle();
+    });
+    return;
   }
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
   think(text);
