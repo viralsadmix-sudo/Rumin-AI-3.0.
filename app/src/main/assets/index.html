@@ -155,7 +155,7 @@ const SkillVault={
   key:'rumin_agent_skills_v1',
   list(){try{const v=JSON.parse(LS.get(this.key,'[]'));return Array.isArray(v)?v.filter(x=>x&&typeof x.name==='string'&&Array.isArray(x.steps)):[]}catch(e){return[]}},
   save(name,description,steps){
-    const allowed=new Set(['home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','list_apps','launch_app','inspect_screen','click_text','type_text','scroll_down','scroll_up']);
+    const allowed=new Set(['home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','list_apps','launch_app','open_app','inspect_screen','click_text','type_text','scroll_down','scroll_up']);
     if(!name||name.length>60||!Array.isArray(steps)||steps.length<1||steps.length>12)return false;
     const clean=[];
     for(const s of steps){if(!s||!allowed.has(String(s.tool))||['call','sms','power'].includes(String(s.tool)))return false;clean.push({tool:String(s.tool),a:String(s.a||'').slice(0,500),b:String(s.b||'').slice(0,500)})}
@@ -282,6 +282,21 @@ function local(raw){
   if(mem){const f=JSON.parse(LS.get('rumin_saved_facts','[]'));f.push(mem[2]);LS.set('rumin_saved_facts',JSON.stringify(f.slice(-40)));reply('ঠিক আছে বস, মনে রাখলাম: '+mem[2],'happy');return true}
   // Instant lane: obvious, reversible one-step device commands bypass remote AI planning.
   // Multi-step or ambiguous requests still use the full Agent planner.
+  const openVerb=/(খুলে দাও|খুলে|খোলো|চালু করো|ওপেন করো|open|launch|start)/i;
+  if(openVerb.test(text)){
+    const appName=text
+      .replace(/(আমাকে|আমার ফোনে|ফোনে|একটু|অ্যাপটি|অ্যাপ|খুলে দাও|খুলে|খোলো|চালু করো|ওপেন করো|open|launch|start|করো|দাও)/gi,' ')
+      .replace(/[।,.!?]/g,' ').replace(/\\s+/g,' ').trim();
+    if(appName.length>1){
+      busy=true;status(appName+' অ্যাপ খুঁজছি…');mood('thinking',true);
+      callTool('open_app',appName,'',4500).then(r=>{
+        busy=false;
+        if(r.ok){reply(r.message||appName+' চালু হয়েছে।','happy');if(live)setTimeout(()=>{if(!busy)startListening()},1000);else idle();}
+        else{status('AI Planner-এ পাঠানো হচ্ছে…');think(text);}
+      });
+      return;
+    }
+  }
   const quickApps=[
     ['chatgpt',/(chat ?gpt|চ্যাট ?জিপিটি|চ্যাটজিপিটি)/i],
     ['youtube',/(ইউ ?টিউব|youtube)/i],['facebook',/(ফেইস?বুক|facebook)/i],
