@@ -620,6 +620,7 @@ async function agent(goal,firstAction=null){
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
   geminiAgentHistory=[];
+  try{if(N&&typeof N.beginAgentTask==='function')N.beginAgentTask()}catch(e){}
   const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',finished=false,lastError='';
   // The intent-classification response already selected a safe first step.
   // Read the screen immediately instead of making a second AI round-trip just to request it.
