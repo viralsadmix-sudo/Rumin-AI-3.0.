@@ -23,10 +23,15 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.concurrent.ConcurrentHashMap
 
 class MainActivity : ComponentActivity() {
-    private val aiExecutor = Executors.newSingleThreadExecutor()
+    private val aiExecutor = Executors.newFixedThreadPool(4)
     private val agentCore = AgentCore()
+    private val activeAiConnections = ConcurrentHashMap<String, HttpURLConnection>()
+    private val cancelledAiRequests = ConcurrentHashMap.newKeySet<String>()
+    private val cancelledAgentTasks = ConcurrentHashMap.newKeySet<String>()
+    private val discoveredLauncherPackages = ConcurrentHashMap.newKeySet<String>()
     private lateinit var webView: WebView
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
@@ -240,7 +245,141 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        @JavascriptInterface fun beginAgentTask() { discoveredLauncherPackages.clear() }
+
+        @JavascriptInterface fun cancelAgentTool(taskId: String) {
+            if (taskId.isBlank()) return
+            cancelledAgentTasks.add(taskId)
+            agentCore.cancel(taskId)
+        }
+
+        @JavascriptInterface fun cancelAiRequest(requestId: String) {
+            if (requestId.isBlank()) return
+            cancelledAiRequests.add(requestId)
+            activeAiConnections[requestId]?.disconnect()
+        }
+
+
+        private fun geminiAgentToolDeclarations(): JSONArray {
+            fun tool(name: String, description: String, properties: JSONObject = JSONObject(), required: JSONArray = JSONArray()): JSONObject {
+                return JSONObject()
+                    .put("name", name)
+                    .put("description", description)
+                    .put("parameters", JSONObject()
+                        .put("type", "OBJECT")
+                        .put("properties", properties)
+                        .put("required", required))
+            }
+            fun stringProperty(description: String): JSONObject =
+                JSONObject().put("type", "STRING").put("description", description)
+            val declarations = JSONArray()
+            declarations.put(tool("open_app", "Opens an installed Android app by its visible app name.", JSONObject().put("app_name", stringProperty("Installed app label, e.g. YouTube or Camera")), JSONArray().put("app_name")))
+            declarations.put(tool("list_apps", "Lists installed apps and their verified package names."))
+            declarations.put(tool("launch_app", "Launches an app only with a package name returned by list_apps.", JSONObject().put("package_name", stringProperty("Exact packageName from list_apps")), JSONArray().put("package_name")))
+            declarations.put(tool("inspect_screen", "Reads visible screen text and accessible UI controls."))
+            declarations.put(tool("click_text", "Taps a visible UI control by its displayed label.", JSONObject().put("text", stringProperty("Exact or distinctive visible label")), JSONArray().put("text")))
+            declarations.put(tool("type_text", "Types text into the currently focused visible text field.", JSONObject().put("text", stringProperty("Text to enter")), JSONArray().put("text")))
+            declarations.put(tool("scroll_down", "Scrolls the current screen down."))
+            declarations.put(tool("scroll_up", "Scrolls the current screen up."))
+            declarations.put(tool("set_alarm", "Opens Android Clock to create an alarm. User reviews and confirms in Clock.", JSONObject().put("time", stringProperty("24-hour local time HH:mm, e.g. 06:30")), JSONArray().put("time")))
+            declarations.put(tool("set_timer", "Opens Android Clock to create a timer.", JSONObject().put("seconds", stringProperty("Timer duration in seconds")).put("label", stringProperty("Optional timer label")), JSONArray().put("seconds")))
+            val settingEnum = JSONArray().put("settings").put("wifi").put("bluetooth").put("display").put("sound").put("location").put("airplane").put("battery").put("storage").put("date_time").put("wireless").put("accessibility")
+            declarations.put(tool("open_system_settings", "Opens the requested Android Settings panel; protected switches remain under user control.", JSONObject().put("setting", JSONObject().put("type", "STRING").put("enum", settingEnum)), JSONArray().put("setting")))
+            declarations.put(tool("send_sms", "Prepares an SMS draft in the Android messaging app. NEVER sends it; user must review the recipient and full text and tap Send manually.", JSONObject().put("recipient", stringProperty("Recipient phone number or contact name")).put("message", stringProperty("Complete SMS body")), JSONArray().put("recipient").put("message")))
+            declarations.put(tool("start_call", "Opens the dialer with a number; NEVER places the call automatically.", JSONObject().put("recipient", stringProperty("Phone number")), JSONArray().put("recipient")))
+            declarations.put(tool("go_home", "Returns to the Android home screen."))
+            declarations.put(tool("go_back", "Performs Android Back navigation."))
+            declarations.put(tool("open_notifications", "Opens the Android notification shade."))
+            declarations.put(tool("open_quick_settings", "Opens Android Quick Settings."))
+            return declarations
+        }
+
+        @JavascriptInterface fun requestGeminiAgent(key: String, historyJson: String, currentText: String, systemPrompt: String, requestId: String) {
+            cancelledAiRequests.remove(requestId)
+            if (key.isBlank()) {
+                deliverAiResult(requestId, false, "Gemini API Key ফাঁকা")
+                return
+            }
+            aiExecutor.execute {
+                var connection: HttpURLConnection? = null
+                try {
+                    val contents = JSONArray(historyJson)
+                    contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", currentText))))
+                    val body = JSONObject()
+                        .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
+                        .put("contents", contents)
+                        .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", geminiAgentToolDeclarations())))
+                        .put("toolConfig", JSONObject().put("functionCallingConfig", JSONObject().put("mode", "AUTO")))
+                        .put("generationConfig", JSONObject().put("temperature", 0.2).put("maxOutputTokens", 1024))
+                    if (cancelledAiRequests.contains(requestId)) return@execute
+                    connection = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 10000
+                        readTimeout = 25000
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                        setRequestProperty("x-goog-api-key", key)
+                    }
+                    activeAiConnections[requestId] = connection
+                    if (cancelledAiRequests.contains(requestId)) {
+                        connection.disconnect()
+                        return@execute
+                    }
+                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    val status = connection.responseCode
+                    val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                    val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    val response = try { JSONObject(responseText) } catch (_: Exception) { JSONObject() }
+                    if (status !in 200..299) {
+                        val detail = response.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() } ?: "HTTP $status"
+                        throw IllegalStateException("Gemini Function Calling HTTP $status — $detail")
+                    }
+                    val candidate = response.optJSONArray("candidates")?.optJSONObject(0)
+                    val modelContent = candidate?.optJSONObject("content")
+                    val parts = modelContent?.optJSONArray("parts")
+                    var functionCall: JSONObject? = null
+                    var functionPart: JSONObject? = null
+                    val textParts = mutableListOf<String>()
+                    if (parts != null) {
+                        for (i in 0 until parts.length()) {
+                            val part = parts.optJSONObject(i) ?: continue
+                            val call = part.optJSONObject("functionCall")
+                            if (call != null) { functionCall = call; functionPart = part; break }
+                            part.optString("text").takeIf { it.isNotBlank() }?.let { textParts.add(it) }
+                        }
+                    }
+                    val result = if (functionCall != null) {
+                        // Keep only the selected function call in the model turn so a parallel
+                        // function call cannot remain unanswered in the next GenerateContent turn.
+                        val selectedModelTurn = JSONObject()
+                            .put("role", modelContent?.optString("role")?.takeIf { it.isNotBlank() } ?: "model")
+                            .put("parts", JSONArray().put(functionPart ?: JSONObject().put("functionCall", functionCall)))
+                        JSONObject().put("kind", "function_call")
+                            .put("name", functionCall!!.optString("name"))
+                            .put("args", functionCall!!.optJSONObject("args") ?: JSONObject())
+                            .put("modelContent", selectedModelTurn)
+                    } else {
+                        JSONObject().put("kind", "text")
+                            .put("text", textParts.joinToString("\\n").ifBlank { "Gemini কোনো Tool Call বা উত্তর ফেরত দেয়নি।" })
+                    }
+                    if (!cancelledAiRequests.contains(requestId)) deliverAiResult(requestId, true, result.toString())
+                } catch (e: Exception) {
+                    val detail = when (e) {
+                        is java.net.UnknownHostException -> "ইন্টারনেট/DNS সংযোগ নেই: ${e.message ?: "হোস্ট খুঁজে পাওয়া যায়নি"}"
+                        is java.net.SocketTimeoutException -> "Gemini Function Calling সময় শেষ: ${e.message ?: "timeout"}"
+                        else -> "${e.javaClass.simpleName}: ${e.message ?: "অজানা সমস্যা"}"
+                    }
+                    if (!cancelledAiRequests.contains(requestId)) deliverAiResult(requestId, false, detail)
+                } finally {
+                    activeAiConnections.remove(requestId)
+                    cancelledAiRequests.remove(requestId)
+                    connection?.disconnect()
+                }
+            }
+        }
+
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {
+            cancelledAiRequests.remove(requestId)
             if (key.isBlank()) {
                 deliverAiResult(requestId, false, "API Key ফাঁকা")
                 return
@@ -269,7 +408,7 @@ class MainActivity : ComponentActivity() {
                             lines.add(label + item.optString("content"))
                         }
                         lines.add("ব্যবহারকারী: " + currentText)
-                        body = JSONObject().put("model", "gemini-3.6-flash").put("input", lines.joinToString("\n"))
+                        body = JSONObject().put("model", "gemini-3.8-flash").put("input", lines.joinToString("\n"))
                     } else {
                         val messages = JSONArray()
                         messages.put(JSONObject().put("role", "system").put("content", "তুমি Rumin AI-এর Task Agent Planner। ব্যবহারকারীর লক্ষ্য, স্ক্রিন ও আগের ধাপ দেখে পরবর্তী একটি নিরাপদ Android tool action বেছে নাও। শুধু বৈধ JSON দাও; ফোনে কাজ Native Android bridge করবে, তুমি নিজে ফোন নিয়ন্ত্রণ করো না। কাজ শেষ না হলে done:true দেবে না।"))
@@ -297,14 +436,20 @@ class MainActivity : ComponentActivity() {
                             body.put("include_reasoning", false)
                         }
                     }
+                    if (cancelledAiRequests.contains(requestId)) return@execute
                     connection = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
-                        connectTimeout = 20000
-                        readTimeout = 60000
+                        connectTimeout = 10000
+                        readTimeout = 25000
                         doOutput = true
                         setRequestProperty("Content-Type", "application/json; charset=utf-8")
                         if (isGemini) setRequestProperty("x-goog-api-key", key)
                         else setRequestProperty("Authorization", "Bearer $key")
+                    }
+                    activeAiConnections[requestId] = connection
+                    if (cancelledAiRequests.contains(requestId)) {
+                        connection.disconnect()
+                        return@execute
                     }
                     connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                     val status = connection.responseCode
@@ -330,8 +475,10 @@ class MainActivity : ComponentActivity() {
                         is javax.net.ssl.SSLException -> "নিরাপদ HTTPS সংযোগ ব্যর্থ: ${e.message ?: "SSL ত্রুটি"}"
                         else -> "${e.javaClass.simpleName}: ${e.message ?: "অজানা সমস্যা"}"
                     }
-                    deliverAiResult(requestId, false, detail)
+                    if (!cancelledAiRequests.contains(requestId)) deliverAiResult(requestId, false, detail)
                 } finally {
+                    activeAiConnections.remove(requestId)
+                    cancelledAiRequests.remove(requestId)
                     connection?.disconnect()
                 }
             }
@@ -364,6 +511,10 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun executeAgentTool(action: String, first: String, second: String, taskId: String) {
+            if (taskId.isNotBlank() && cancelledAgentTasks.remove(taskId)) {
+                agentCore.cancel(taskId)
+                return
+            }
             val accessibility = action.startsWith("accessibility:")
             val actualAction = if (accessibility) action.removePrefix("accessibility:") else action
             val category = if (accessibility) "accessibility" else "command"
@@ -376,7 +527,29 @@ class MainActivity : ComponentActivity() {
                 return
             }
             runOnUiThread {
+                if (taskId.isNotBlank() && cancelledAgentTasks.remove(taskId)) {
+                    agentCore.cancel(taskId)
+                    return@runOnUiThread
+                }
                 if (accessibility) {
+                    if (actualAction == "inspect_screen") {
+                        RuminAccessibilityService.inspectWithOcr { result ->
+                            runOnUiThread {
+                                if (cancelledAgentTasks.remove(taskId)) {
+                                    agentCore.cancel(taskId)
+                                    return@runOnUiThread
+                                }
+                                val raw = result.toString()
+                                val verified = AgentVerifier.verifyNativeJson(raw)
+                                agentCore.complete(taskId, verified, result.optString("message"))
+                                webView.evaluateJavascript(
+                                    "window.onNativeActionResult && window.onNativeActionResult(" + JSONObject.quote(raw) + ", " + JSONObject.quote(taskId) + ")",
+                                    null
+                                )
+                            }
+                        }
+                        return@runOnUiThread
+                    }
                     val result = RuminAccessibilityService.nativeAction(actualAction, first)
                     val raw = result.toString()
                     val verified = AgentVerifier.verifyNativeJson(raw)
@@ -392,6 +565,10 @@ class MainActivity : ComponentActivity() {
         }
 
         private fun deliverCommandResult(ok: Boolean, message: String, taskId: String) {
+            if (taskId.isNotBlank() && cancelledAgentTasks.remove(taskId)) {
+                agentCore.cancel(taskId)
+                return
+            }
             if (taskId.isNotBlank()) agentCore.complete(taskId, ok, message)
             webView.evaluateJavascript(
                 "window.onNativeCommandResult && window.onNativeCommandResult($ok, ${JSONObject.quote(message)}, ${JSONObject.quote(taskId)})",
@@ -407,9 +584,128 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        private fun resolvePhoneRecipient(raw: String): Pair<String?, String?> {
+            val input = raw.trim()
+            if (input.matches(Regex("^[+0-9][0-9\\s().-]{4,}$"))) {
+                return Pair(input.filter { it.isDigit() || it == '+' }, null)
+            }
+            if (input.isBlank()) return Pair(null, "প্রাপকের নাম বা ফোন নম্বর দেওয়া হয়নি।")
+            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                return Pair(null, "নাম দিয়ে যোগাযোগ খুঁজতে Contacts permission দরকার। Settings থেকে অনুমতি দিন।")
+            }
+            return try {
+                val uri = android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI
+                    .buildUpon().appendPath(Uri.encode(input)).build()
+                val matches = linkedMapOf<String, String>()
+                contentResolver.query(
+                    uri,
+                    arrayOf(
+                        android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+                        android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+                    ),
+                    null, null, null
+                )?.use { cursor ->
+                    val numberIndex = cursor.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER)
+                    val nameIndex = cursor.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                    while (cursor.moveToNext()) {
+                        if (numberIndex >= 0) {
+                            val number = cursor.getString(numberIndex)?.trim().orEmpty()
+                            val name = if (nameIndex >= 0) cursor.getString(nameIndex)?.trim().orEmpty() else input
+                            if (number.isNotBlank()) matches[number] = name
+                        }
+                    }
+                }
+                when (matches.size) {
+                    0 -> Pair(null, "Contacts-এ ‘$input’ নামে কোনো ফোন নম্বর পাওয়া যায়নি।")
+                    1 -> Pair(matches.keys.first(), null)
+                    else -> Pair(null, "‘$input’ নামে একাধিক নম্বর আছে: " + matches.entries.take(5).joinToString(" / ") { it.value + ": " + it.key } + "। নির্দিষ্ট নম্বর বলুন।")
+                }
+            } catch (error: Exception) {
+                Pair(null, "Contacts থেকে নম্বর পড়া যায়নি: ${error.message ?: "অজানা ত্রুটি"}")
+            }
+        }
+
         @JavascriptInterface fun performCommand(action: String, first: String, second: String, taskId: String = "") {
             runOnUiThread {
                 try {
+                    if (action == "open_app") {
+                        val wanted = first.trim()
+                        if (wanted.isBlank()) {
+                            deliverCommandResult(false, "কোন অ্যাপ খুলতে হবে তার নাম দিন।", taskId)
+                            return@runOnUiThread
+                        }
+                        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        val candidates = packageManager.queryIntentActivities(launcherIntent, 0)
+                            .mapNotNull { resolved ->
+                                val info = resolved.activityInfo ?: return@mapNotNull null
+                                if (info.packageName == packageName) null
+                                else Triple(resolved.loadLabel(packageManager).toString(), info.packageName, info.name)
+                            }
+                            .distinctBy { it.second }
+                        val exact = candidates.filter { it.first.equals(wanted, ignoreCase = true) || it.second.equals(wanted, ignoreCase = true) }
+                        val matches = if (exact.isNotEmpty()) exact else candidates.filter {
+                            it.first.contains(wanted, ignoreCase = true) || it.second.contains(wanted, ignoreCase = true)
+                        }
+                        if (matches.size != 1) {
+                            val names = matches.take(12).joinToString(", ") { it.first + " (" + it.second + ")" }
+                            val message = if (matches.isEmpty()) "ইনস্টল করা অ্যাপে ‘" + wanted + "’ খুঁজে পাইনি। list_apps দিয়ে তালিকা দেখা যাবে।"
+                                else "একাধিক অ্যাপ মিলে গেছে: " + names + "। নির্দিষ্ট নাম বলুন।"
+                            deliverCommandResult(false, message, taskId)
+                            return@runOnUiThread
+                        }
+                        val pkg = matches.first().second
+                        if (!discoveredLauncherPackages.contains(pkg)) {
+                            deliverCommandResult(false, "এই package-টি এই Task-এ list_apps দিয়ে যাচাই করা হয়নি। আগে ইনস্টল করা অ্যাপের তালিকা নিন।", taskId)
+                            return@runOnUiThread
+                        }
+                        val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
+                        if (launchIntent == null) {
+                            deliverCommandResult(false, "এই অ্যাপটি চালু করার Intent পাওয়া যায়নি: " + matches.first().first, taskId)
+                            return@runOnUiThread
+                        }
+                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(launchIntent)
+                        deliverCommandResult(true, matches.first().first + " চালু করার নির্দেশ পাঠানো হয়েছে।", taskId)
+                        return@runOnUiThread
+                    }
+                    if (action == "list_apps") {
+                        val filter = first.trim()
+                        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        val apps = packageManager.queryIntentActivities(launcherIntent, 0)
+                            .mapNotNull { resolved ->
+                                val info = resolved.activityInfo ?: return@mapNotNull null
+                                val pkg = info.packageName
+                                if (pkg == packageName) null else Pair(resolved.loadLabel(packageManager).toString(), pkg)
+                            }
+                            .filter { filter.isBlank() || it.first.contains(filter, ignoreCase = true) || it.second.contains(filter, ignoreCase = true) }
+                            .distinctBy { it.second }
+                            .sortedBy { it.first.lowercase() }
+                            .take(80)
+                        val listing = JSONArray()
+                        discoveredLauncherPackages.clear()
+                        apps.forEach { (label, pkg) ->
+                            discoveredLauncherPackages.add(pkg)
+                            listing.put(JSONObject().put("name", label).put("packageName", pkg))
+                        }
+                        deliverCommandResult(true, "ইনস্টল করা চালু করা যায় এমন অ্যাপের তালিকা: " + listing.toString(), taskId)
+                        return@runOnUiThread
+                    }
+                    if (action == "launch_app") {
+                        val pkg = first.trim()
+                        if (!pkg.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) {
+                            deliverCommandResult(false, "অ্যাপের package name সঠিক নয়। আগে list_apps দিয়ে যাচাই করুন।", taskId)
+                            return@runOnUiThread
+                        }
+                        val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
+                        if (launchIntent == null) {
+                            deliverCommandResult(false, "এই package-এর ইনস্টল করা launchable অ্যাপ পাওয়া যায়নি: " + pkg, taskId)
+                            return@runOnUiThread
+                        }
+                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(launchIntent)
+                        deliverCommandResult(true, "অ্যাপ চালু করার নির্দেশ পাঠানো হয়েছে: " + pkg, taskId)
+                        return@runOnUiThread
+                    }
                     if (action == "requestpermissions") {
                         // Request only runtime permissions supported by this Android version.
                         // Microphone was missing from the original bulk permission flow.
@@ -484,6 +780,12 @@ class MainActivity : ComponentActivity() {
                         deliverCommandResult(true, message, taskId)
                         return@runOnUiThread
                     }
+                    val resolvedRecipient = if (action == "sms" || action == "call") resolvePhoneRecipient(first) else Pair(first, null)
+                    if ((action == "sms" || action == "call") && resolvedRecipient.first == null) {
+                        deliverCommandResult(false, resolvedRecipient.second ?: "প্রাপক যাচাই করা যায়নি।", taskId)
+                        return@runOnUiThread
+                    }
+                    val recipientNumber = resolvedRecipient.first ?: first
                     val intent = when (action) {
                         "alarm" -> Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
                             putExtra(android.provider.AlarmClock.EXTRA_HOUR, first.toInt())
@@ -497,8 +799,8 @@ class MainActivity : ComponentActivity() {
                         }
                         "showalarms" -> Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
                         "showtimers" -> Intent(android.provider.AlarmClock.ACTION_SHOW_TIMERS)
-                        "call" -> Intent(Intent.ACTION_DIAL, Uri.parse("tel:$first"))
-                        "sms" -> Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$first")).apply {
+                        "call" -> Intent(Intent.ACTION_DIAL, Uri.parse("tel:$recipientNumber"))
+                        "sms" -> Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$recipientNumber")).apply {
                             putExtra("sms_body", second)
                         }
                         "dialer" -> Intent(Intent.ACTION_DIAL)
@@ -509,6 +811,12 @@ class MainActivity : ComponentActivity() {
                         "apppermissions" -> Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
                         "ttssettings" -> Intent("com.android.settings.TTS_SETTINGS")
                         "settings" -> Intent(android.provider.Settings.ACTION_SETTINGS)
+                        "location" -> Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                        "airplane" -> Intent(android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+                        "battery" -> Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS)
+                        "storage" -> Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+                        "date_time" -> Intent(android.provider.Settings.ACTION_DATE_SETTINGS)
+                        "wireless" -> Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)
                         "wifi" -> Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
                         "bluetooth" -> Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
                         "display" -> Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS)
