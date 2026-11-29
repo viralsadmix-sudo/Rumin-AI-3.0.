@@ -87,7 +87,7 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
 <canvas id="stars"></canvas>
 <header>
   <button class="gl" id="menu" aria-label="মেনু">☰</button>
-  <div id="brand"><b>Rumin <i>AI</i></b><span class="ver">3.0</span><small>Your Personal AI Assistant</small></div>
+  <div id="brand"><b>Rumin <i>AI</i></b><span class="ver">3.0</span><small>Developed by Sabbir Ahmed Rubel · Sabbir Rubel Tech</small></div>
   <div id="net"><span class="dot" id="dot"></span><span id="netT">Online</span></div>
   <button class="gl" id="gear" aria-label="সেটিংস">⚙</button>
 </header>
@@ -166,7 +166,7 @@ const SkillVault={
   context(){return this.list().map(x=>({name:x.name,description:x.description,steps:x.steps})).slice(-15)}
 };
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
-const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল—Sabbir Rubel Tech-এর প্রতিষ্ঠাতা। আমি রুমিন AI।';
+const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল। তিনি Sabbir Rubel Tech-এর প্রতিষ্ঠাতা এবং Rumin AI-এর নির্মাতা। আমি রুমিন AI—তাঁর তৈরি ব্যক্তিগত AI সহকারী।';
 const TOOLS=['home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','type_text','scroll_down','scroll_up'];
 const ACC=['inspect_screen','click_text','type_text','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
@@ -275,7 +275,7 @@ const APPS=[['youtube',/ইউ ?টিউব|youtube/i],['facebook',/ফেই�
 function local(raw){
   const t=bn2en(raw).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
   if(/^(থামো|থাম|চুপ করো?|চুপ|কথা বন্ধ করো?|stop|be quiet)$/.test(t)){cancelAgentTask('কাজ থামানো হয়েছে');stopSpeaking();stopListening();status('ঠিক আছে বস, থামলাম।');return true}
-  if(/(কে|কারা).*(বানিয়েছে|তৈরি করেছে|বানিয়েছ)|নির্মাতা|স্রষ্টা|ডেভেলপার|who (made|created) you|your (developer|creator)/.test(t)){reply(DEV,'happy');return true}
+  if(/(কে|কারা).*(বানিয়েছে|বানাইছে|বানিয়েছ|তৈরি করেছে|তৈরি করেছ|তৈরি করলো)|রুমিন.*(কে|কারা).*(বানিয়েছে|বানাইছে|তৈরি)|নির্মাতা|স্রষ্টা|ডেভেলপার|who (made|created) you|who built you|your (developer|creator)/.test(raw.toLowerCase())||/(নির্মাতা|স্রষ্টা|ডেভেলপার|who (made|created|built) you|your (developer|creator))/.test(t)){reply(DEV,'happy');return true}
   const skillSave=raw.trim().match(/^(এই কাজটা|কাজটা) (স্কিল হিসেবে )?(শিখে রাখো|মনে রাখো)(?: নাম (.+))?$/i);
   if(skillSave){if(!lastAgentRecipe.length){reply('বস, আগে একটি ফোনের কাজ সফলভাবে শেষ হতে দিন, তারপর সেটিকে Skill হিসেবে সংরক্ষণ করতে পারব।','calm');return true;}const name=(skillSave[4]||'আমার সংরক্ষিত কাজ').trim();const ok=SkillVault.save(name,'বসের সফলভাবে সম্পন্ন করা কাজ থেকে তৈরি পুনর্ব্যবহারযোগ্য রুটিন',lastAgentRecipe);reply(ok?'বস, “'+name+'” Skill হিসেবে ফোনে সংরক্ষণ করেছি।':'এই কাজটিকে নিরাপদ Skill হিসেবে সংরক্ষণ করা যায়নি।','happy');return true;}
   const mem=raw.trim().match(/^(মনে রেখো|মনে রাখো|এটা মনে রেখো|remember)\s+(.+)/i);
@@ -375,8 +375,14 @@ function nativeAiRequest(provider,key,msgs,extra){
   });
 }
 async function askAI(msgs=hist,extra='',role='answer'){
-  // Use every configured provider in order; Gemini is preferred, but must not be a single point of failure.
-  const providers=[
+  // Spoken/chat answers prefer Gemini; intent routing prefers the faster task-planning lane.
+  const providers=role==='router' ? [
+    ['groq',LS.get('rumin_groqcloud_key')],
+    ['gemini',LS.get('rumin_gemini_key')],
+    ['grok',LS.get('rumin_grok_key')],
+    ['openai',LS.get('rumin_openai_key')],
+    ['muse',LS.get('rumin_muse_key')]
+  ] : [
     ['gemini',LS.get('rumin_gemini_key')],
     ['groq',LS.get('rumin_groqcloud_key')],
     ['grok',LS.get('rumin_grok_key')],
@@ -401,13 +407,13 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   // Reuse the user's existing Gemini key first: no separate Grok/OpenAI/Muse key is required for the core task planner.
   // This is the Gemini API planner lane; Gemini Live remains the voice/conversation lane.
   const providers=[
-    ['gemini',LS.get('rumin_gemini_key')],
     ['groq',LS.get('rumin_groqcloud_key')],
+    ['gemini',LS.get('rumin_gemini_key')],
     ['grok',LS.get('rumin_grok_key')],
     ['openai',LS.get('rumin_openai_key')],
     ['muse',LS.get('rumin_muse_key')]
   ].filter(x=>x[1]);
-  if(!providers.length)throw new Error('Task Agent চালাতে Settings-এ Gemini API Key দিন।');
+  if(!providers.length)throw new Error('Task Agent চালাতে Settings-এ অন্তত একটি AI API Key দিন।');
   let last='';
   for(const [provider,key] of providers){
     try{
@@ -448,7 +454,7 @@ async function think(text,hidden){
   hist.push({r:'u',t:text});hist=hist.slice(-14);
   try{
     const intentRules = `তুমি Rumin AI-এর intent router। নিচের কথোপকথন ও সর্বশেষ ব্যবহারকারীর বার্তা দেখে সিদ্ধান্ত নাও এটি সাধারণ আলাপ/প্রশ্ন, নাকি ফোনে বাস্তব কাজের নির্দেশ। ফোনে কোনো কাজ করতে বললে অবশ্যই শুধু এই JSON দেবে: {"agent":true,"goal":"ব্যবহারকারীর সম্পূর্ণ লক্ষ্যটি বাংলায়","first_action":{"tool":"inspect_screen","a":"","b":""},"reply":"ঠিক আছে বস, আমি কাজটি শুরু করছি।","emotion":"thinking"}। ফোনের কাজের জন্য agent:true বাধ্যতামূলক; শুধু reply বা actions দেবে না। ফোনের কাজের উদাহরণ: Home screen-এ যাওয়া, অ্যাপ খোলা, স্ক্রিনে কিছু খোঁজা/চাপা/লেখা, স্ক্রল, সেটিংস বা ফোনের কোনো কাজ। শুধু প্রশ্ন, সাধারণ জ্ঞান, ব্যাখ্যা, অনুবাদ, লেখা, মতামত বা আলাপ হলে কোনো action করবে না; শুধু এই JSON দেবে: {"reply":"স্বাভাবিক বাংলা উত্তর","emotion":"calm"}। অস্পষ্ট হলে একটি ছোট প্রশ্ন করবে, ফোনে কাজ শুরু করবে না। কোনো অতিরিক্ত লেখা বা Markdown নয়—শুধু বৈধ JSON।`;
-    const o=parse(await askAI(hist,intentRules+'\n'+modeExtra()));
+    const o=parse(await askAI(hist,intentRules+'\n'+modeExtra(),'router'));
     busy=false;
     if(o.agent){reply(o.reply||'ঠিক আছে বস, কাজটা শুরু করছি।',o.emotion);agent(o.goal||text,o.first_action);return}
     const acts=Array.isArray(o.actions)?o.actions.filter(x=>x&&TOOLS.includes(x.tool)).slice(0,4):[];
