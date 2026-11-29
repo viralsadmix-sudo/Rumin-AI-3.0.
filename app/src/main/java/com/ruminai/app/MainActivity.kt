@@ -23,9 +23,12 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.concurrent.ConcurrentHashMap
 
 class MainActivity : ComponentActivity() {
-    private val aiExecutor = Executors.newSingleThreadExecutor()
+    private val aiExecutor = Executors.newCachedThreadPool()
+    private val activeAiConnections = ConcurrentHashMap<String, HttpURLConnection>()
+    private val cancelledAiRequests = ConcurrentHashMap.newKeySet<String>()
     private val agentCore = AgentCore()
     private lateinit var webView: WebView
     private var textToSpeech: TextToSpeech? = null
@@ -240,14 +243,24 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        @JavascriptInterface fun cancelAiRequest(requestId: String) {
+            if (requestId.isBlank()) return
+            cancelledAiRequests.add(requestId)
+            activeAiConnections.remove(requestId)?.let { connection ->
+                try { connection.disconnect() } catch (_: Exception) { }
+            }
+        }
+
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {
             if (key.isBlank()) {
                 deliverAiResult(requestId, false, "API Key ফাঁকা")
                 return
             }
+            cancelledAiRequests.remove(requestId)
             aiExecutor.execute {
                 var connection: HttpURLConnection? = null
                 try {
+                    if (cancelledAiRequests.contains(requestId)) return@execute
                     val p = provider.trim().lowercase()
                     val isGemini = p == "gemini"
                     val baseUrl = when (p) {
@@ -299,14 +312,20 @@ class MainActivity : ComponentActivity() {
                     }
                     connection = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
-                        connectTimeout = 20000
-                        readTimeout = 60000
+                        connectTimeout = 12000
+                        readTimeout = 35000
                         doOutput = true
                         setRequestProperty("Content-Type", "application/json; charset=utf-8")
                         if (isGemini) setRequestProperty("x-goog-api-key", key)
                         else setRequestProperty("Authorization", "Bearer $key")
                     }
+                    activeAiConnections[requestId] = connection
+                    if (cancelledAiRequests.contains(requestId)) {
+                        connection.disconnect()
+                        return@execute
+                    }
                     connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    if (cancelledAiRequests.contains(requestId)) return@execute
                     val status = connection.responseCode
                     val stream = if (status in 200..299) connection.inputStream else connection.errorStream
                     val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
@@ -322,7 +341,7 @@ class MainActivity : ComponentActivity() {
                     val reply = if (isGemini) extractGeminiText(response)
                         else response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
                     if (reply.isBlank()) throw IllegalStateException("AI থেকে ফাঁকা উত্তর এসেছে")
-                    deliverAiResult(requestId, true, reply)
+                    if (!cancelledAiRequests.contains(requestId)) deliverAiResult(requestId, true, reply)
                 } catch (e: Exception) {
                     val detail = when (e) {
                         is java.net.UnknownHostException -> "ইন্টারনেট/DNS সংযোগ নেই: ${e.message ?: "হোস্ট খুঁজে পাওয়া যায়নি"}"
@@ -330,8 +349,10 @@ class MainActivity : ComponentActivity() {
                         is javax.net.ssl.SSLException -> "নিরাপদ HTTPS সংযোগ ব্যর্থ: ${e.message ?: "SSL ত্রুটি"}"
                         else -> "${e.javaClass.simpleName}: ${e.message ?: "অজানা সমস্যা"}"
                     }
-                    deliverAiResult(requestId, false, detail)
+                    if (!cancelledAiRequests.contains(requestId)) deliverAiResult(requestId, false, detail)
                 } finally {
+                    activeAiConnections.remove(requestId)
+                    cancelledAiRequests.remove(requestId)
                     connection?.disconnect()
                 }
             }
