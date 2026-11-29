@@ -558,6 +558,47 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        private fun resolvePhoneRecipient(raw: String): Pair<String?, String?> {
+            val input = raw.trim()
+            if (input.matches(Regex("^[+0-9][0-9\\s().-]{4,}$"))) {
+                return Pair(input.filter { it.isDigit() || it == '+' }, null)
+            }
+            if (input.isBlank()) return Pair(null, "প্রাপকের নাম বা ফোন নম্বর দেওয়া হয়নি।")
+            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                return Pair(null, "নাম দিয়ে যোগাযোগ খুঁজতে Contacts permission দরকার। Settings থেকে অনুমতি দিন।")
+            }
+            return try {
+                val uri = android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI
+                    .buildUpon().appendPath(Uri.encode(input)).build()
+                val matches = linkedMapOf<String, String>()
+                contentResolver.query(
+                    uri,
+                    arrayOf(
+                        android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+                        android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+                    ),
+                    null, null, null
+                )?.use { cursor ->
+                    val numberIndex = cursor.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER)
+                    val nameIndex = cursor.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                    while (cursor.moveToNext()) {
+                        if (numberIndex >= 0) {
+                            val number = cursor.getString(numberIndex)?.trim().orEmpty()
+                            val name = if (nameIndex >= 0) cursor.getString(nameIndex)?.trim().orEmpty() else input
+                            if (number.isNotBlank()) matches[number] = name
+                        }
+                    }
+                }
+                when (matches.size) {
+                    0 -> Pair(null, "Contacts-এ ‘$input’ নামে কোনো ফোন নম্বর পাওয়া যায়নি।")
+                    1 -> Pair(matches.keys.first(), null)
+                    else -> Pair(null, "‘$input’ নামে একাধিক নম্বর আছে: " + matches.entries.take(5).joinToString(" / ") { it.value + ": " + it.key } + "। নির্দিষ্ট নম্বর বলুন।")
+                }
+            } catch (error: Exception) {
+                Pair(null, "Contacts থেকে নম্বর পড়া যায়নি: ${error.message ?: "অজানা ত্রুটি"}")
+            }
+        }
+
         @JavascriptInterface fun performCommand(action: String, first: String, second: String, taskId: String = "") {
             runOnUiThread {
                 try {
@@ -707,6 +748,12 @@ class MainActivity : ComponentActivity() {
                         deliverCommandResult(true, message, taskId)
                         return@runOnUiThread
                     }
+                    val resolvedRecipient = if (action == "sms" || action == "call") resolvePhoneRecipient(first) else Pair(first, null)
+                    if ((action == "sms" || action == "call") && resolvedRecipient.first == null) {
+                        deliverCommandResult(false, resolvedRecipient.second ?: "প্রাপক যাচাই করা যায়নি।", taskId)
+                        return@runOnUiThread
+                    }
+                    val recipientNumber = resolvedRecipient.first ?: first
                     val intent = when (action) {
                         "alarm" -> Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
                             putExtra(android.provider.AlarmClock.EXTRA_HOUR, first.toInt())
@@ -720,8 +767,8 @@ class MainActivity : ComponentActivity() {
                         }
                         "showalarms" -> Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
                         "showtimers" -> Intent(android.provider.AlarmClock.ACTION_SHOW_TIMERS)
-                        "call" -> Intent(Intent.ACTION_DIAL, Uri.parse("tel:$first"))
-                        "sms" -> Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$first")).apply {
+                        "call" -> Intent(Intent.ACTION_DIAL, Uri.parse("tel:$recipientNumber"))
+                        "sms" -> Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$recipientNumber")).apply {
                             putExtra("sms_body", second)
                         }
                         "dialer" -> Intent(Intent.ACTION_DIAL)
