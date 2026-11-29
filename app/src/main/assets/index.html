@@ -171,6 +171,8 @@ const TOOLS=['list_apps','launch_app','open_app','location','airplane','battery'
 const ACC=['inspect_screen','click_text','type_text','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 let geminiAgentHistory=[];
+let thinkGeneration=0;
+const cancelledWaiters=new Set();
 
 /* ---------- UI helpers ---------- */
 function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9;if(cls==='b'){const bb=$('bubble');if(bb)bb.textContent=text.length>90?text.slice(0,88)+'…':text}return d}
@@ -233,7 +235,7 @@ function runTool(tool,a='',b=''){
 function callTool(tool,a='',b='',ms=9000){
   return new Promise(res=>{
     const id='ui-'+Date.now()+'-'+(++counter);
-    const t=setTimeout(()=>{delete waiters[id];res({ok:false,message:'সাড়া পাওয়া যায়নি'})},ms);
+    const t=setTimeout(()=>{delete waiters[id];cancelledWaiters.add(id);try{N&&N.cancelAgentTool&&N.cancelAgentTool(id)}catch(e){}res({ok:false,message:'সাড়া পাওয়া যায়নি'})},ms);
     waiters[id]=r=>{clearTimeout(t);delete waiters[id];res(r)};
     if(!sendNative(tool,a,b,id)){clearTimeout(t);delete waiters[id];res({ok:false,message:'কমান্ড পাঠানো যায়নি'})}
   });
@@ -255,10 +257,12 @@ window.onLiveToolCall=(callId,functionName,argsJson)=>{
   });
 };
 window.onNativeCommandResult=(ok,msg,id)=>{
+  if(id&&cancelledWaiters.has(id)){cancelledWaiters.delete(id);return}
   if(id&&waiters[id]){waiters[id]({ok,message:msg});return}
   if(msg)add(msg,ok?'s':'b');if(!ok&&msg)speak(msg)
 };
 window.onNativeActionResult=(raw,id)=>{
+  if(id&&cancelledWaiters.has(id)){cancelledWaiters.delete(id);return}
   let r;try{r=JSON.parse(raw)}catch(e){r={ok:false,message:'ফলাফল পড়া যায়নি।'}}
   if(id&&waiters[id]){waiters[id](r);return}
   const p=pending;pending='';
@@ -534,10 +538,19 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
         const response=await nativeGeminiAgentRequest(key,geminiAgentHistory,extra,current);
         const parsed=parse(response);
         if(parsed.kind==='function_call')return JSON.stringify(parsed);
-        if(parsed.kind==='text')return JSON.stringify({done:true,verified:false,reply:parsed.text||'Gemini কোনো ফল ফেরত দেয়নি।'});
-        return response;
+        if(parsed.kind==='text'){
+          const textPlan=parse(parsed.text||'');
+          if(textPlan&&typeof textPlan==='object'&&(textPlan.done===true||textPlan.action))return JSON.stringify(textPlan);
+          throw new Error('Gemini Function Calling থেকে Tool Call/বৈধ পরিকল্পনা আসেনি; বিকল্প Planner চেষ্টা করছি।');
+        }
+        const jsonPlan=parse(response);
+        if(jsonPlan&&typeof jsonPlan==='object'&&(jsonPlan.done===true||jsonPlan.action))return JSON.stringify(jsonPlan);
+        throw new Error('Gemini থেকে বৈধ Agent পরিকল্পনা আসেনি; বিকল্প Planner চেষ্টা করছি।');
       }
-      return await nativeAiRequest(provider,key,msgs,extra+'\\nGemini Function Calling unavailable: return only JSON {reply,done,verified,action:{tool,a,b}} using the registered native tool names. Never claim execution; the Android tool result will be supplied on the next step.');
+      const raw=await nativeAiRequest(provider,key,msgs,extra+'\\nGemini Function Calling unavailable: return only JSON {reply,done,verified,action:{tool,a,b}} using the registered native tool names. Never claim execution; the Android tool result will be supplied on the next step.');
+      const plan=parse(raw);
+      if(!plan||typeof plan!=='object'||!(plan.done===true||(plan.action&&TOOLS.includes(plan.action.tool))))throw new Error('বিকল্প Provider বৈধ Agent JSON দেয়নি।');
+      return JSON.stringify(plan);
     }catch(e){last=(provider+': '+(e.message||'সংযোগ ব্যর্থ'));add(last+' — পরের Agent চেষ্টা করছি।','s')}
   }
   throw new Error('সব Task Agent ব্যর্থ হয়েছে। '+last);
@@ -569,11 +582,13 @@ window.onLiveVoiceTurn=(userText,assistantText,audioReceived)=>{
   status(audioReceived?'লাইভ ভয়েসে কথা হচ্ছে…':'উত্তর প্রস্তুত');
 };
 async function think(text,hidden){
-  if(busy)return;busy=true;status('ভাবছি…');mood('thinking',true);
+  if(busy)return;const turnId=++thinkGeneration;busy=true;status('ভাবছি…');mood('thinking',true);
   hist.push({r:'u',t:text});hist=hist.slice(-14);
   try{
     const intentRules = `তুমি Rumin AI-এর intent router। নিচের কথোপকথন ও সর্বশেষ ব্যবহারকারীর বার্তা দেখে সিদ্ধান্ত নাও এটি সাধারণ আলাপ/প্রশ্ন, নাকি ফোনে বাস্তব কাজের নির্দেশ। ফোনে কোনো কাজ করতে বললে অবশ্যই শুধু এই JSON দেবে: {"agent":true,"goal":"ব্যবহারকারীর সম্পূর্ণ লক্ষ্যটি বাংলায়","first_action":{"tool":"inspect_screen","a":"","b":""},"reply":"ঠিক আছে বস, আমি কাজটি শুরু করছি।","emotion":"thinking"}। ফোনের কাজের জন্য agent:true বাধ্যতামূলক; শুধু reply বা actions দেবে না। ফোনের কাজের উদাহরণ: Home screen-এ যাওয়া, অ্যাপ খোলা, স্ক্রিনে কিছু খোঁজা/চাপা/লেখা, স্ক্রল, সেটিংস বা ফোনের কোনো কাজ। শুধু প্রশ্ন, সাধারণ জ্ঞান, ব্যাখ্যা, অনুবাদ, লেখা, মতামত বা আলাপ হলে কোনো action করবে না; শুধু এই JSON দেবে: {"reply":"স্বাভাবিক বাংলা উত্তর","emotion":"calm"}। অস্পষ্ট হলে একটি ছোট প্রশ্ন করবে, ফোনে কাজ শুরু করবে না। কোনো অতিরিক্ত লেখা বা Markdown নয়—শুধু বৈধ JSON।`;
-    const o=parse(await askAI(hist,intentRules+'\n'+modeExtra(),'router'));
+    const raw=await askAI(hist,intentRules+'\n'+modeExtra(),'router');
+    if(turnId!==thinkGeneration)return;
+    const o=parse(raw);
     busy=false;
     if(o.agent){reply(o.reply||'ঠিক আছে বস, কাজটা শুরু করছি।',o.emotion);agent(o.goal||text,o.first_action);return}
     const acts=Array.isArray(o.actions)?o.actions.filter(x=>x&&TOOLS.includes(x.tool)).slice(0,4):[];
@@ -586,6 +601,7 @@ async function think(text,hidden){
     }
     reply(o.reply||'ঠিক আছে বস।',o.emotion);
   }catch(e){
+    if(turnId!==thinkGeneration)return;
     busy=false;const m='সমস্যা হয়েছে: '+(e.message||'অজানা');add(m,'b');status('আবার চেষ্টা করুন');mood('sad',false);hist.pop();if(!live){voiceMode=false;idle()}else status('আবার চেষ্টা করুন');
   }
 }
@@ -600,9 +616,12 @@ const AGENT_RULES=`তুমি এখন Rumin-এর autonomous task planner�
 কল বা SMS-এর ক্ষেত্রে শুধু ডায়ালার/মেসেজ compose screen খুলবে; প্রকৃত কল বা Send ব্যবহারকারী নিজে করবেন। পেমেন্ট/কেনাকাটা, পোস্ট/শেয়ার, ডিলিট, নিরাপত্তা বা গোপনীয়তা পরিবর্তন, power action নিজে থেকে চালাবে না; আগে স্পষ্ট অনুমতি ও নিরাপদ যাচাই দরকার হলে থামবে। OTP/পাসওয়ার্ড কখনো সংগ্রহ করবে না। সর্বোচ্চ 20টি ধাপ; কাজ সম্ভব না হলে কারণ জানিয়ে থামো.`;
 function cancelAgentTask(reason='ব্যবহারকারীর নির্দেশে কাজ বাতিল'){
   agentGeneration++;
+  thinkGeneration++;
   agentRun=false;
   busy=false;
   for(const id of Object.keys(waiters)){
+    cancelledWaiters.add(id);
+    try{N&&N.cancelAgentTool&&N.cancelAgentTool(id)}catch(e){}
     const done=waiters[id];
     if(done)done({ok:false,cancelled:true,message:reason});
   }
