@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
     private val agentCore = AgentCore()
     private val activeAiConnections = ConcurrentHashMap<String, HttpURLConnection>()
     private val cancelledAiRequests = ConcurrentHashMap.newKeySet<String>()
+    private val discoveredLauncherPackages = ConcurrentHashMap.newKeySet<String>()
     private lateinit var webView: WebView
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
@@ -628,6 +629,10 @@ class MainActivity : ComponentActivity() {
                             return@runOnUiThread
                         }
                         val pkg = matches.first().second
+                        if (!discoveredLauncherPackages.contains(pkg)) {
+                            deliverCommandResult(false, "এই package-টি এই Task-এ list_apps দিয়ে যাচাই করা হয়নি। আগে ইনস্টল করা অ্যাপের তালিকা নিন।", taskId)
+                            return@runOnUiThread
+                        }
                         val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
                         if (launchIntent == null) {
                             deliverCommandResult(false, "এই অ্যাপটি চালু করার Intent পাওয়া যায়নি: " + matches.first().first, taskId)
@@ -652,7 +657,9 @@ class MainActivity : ComponentActivity() {
                             .sortedBy { it.first.lowercase() }
                             .take(80)
                         val listing = JSONArray()
+                        discoveredLauncherPackages.clear()
                         apps.forEach { (label, pkg) ->
+                            discoveredLauncherPackages.add(pkg)
                             listing.put(JSONObject().put("name", label).put("packageName", pkg))
                         }
                         deliverCommandResult(true, "ইনস্টল করা চালু করা যায় এমন অ্যাপের তালিকা: " + listing.toString(), taskId)
