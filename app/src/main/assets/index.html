@@ -151,11 +151,11 @@ const $=id=>document.getElementById(id), N=window.RuminNative||null;
 const LS={get:(k,d='')=>{try{return localStorage.getItem(k)||d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const KEY_IDS={gemini:'rumin_gemini_key',grok:'rumin_grok_key',openai:'rumin_openai_key',muse:'rumin_muse_key',groqcloud:'rumin_groqcloud_key'};
 function apiKey(provider){
-  try{if(N&&typeof N.getApiKey==='function'){const value=N.getApiKey(provider);if(value)return value}}catch(e){}
+  try{if(N&&typeof N.getApiKey==='function')return N.getApiKey(provider)||''}catch(e){return ''}
   return LS.get(KEY_IDS[provider]||'', '');
 }
 function saveApiKey(provider,value){
-  try{if(N&&typeof N.saveApiKey==='function'&&N.saveApiKey(provider,value)){LS.set(KEY_IDS[provider]||'', '');return true}}catch(e){}
+  try{if(N&&typeof N.saveApiKey==='function'){const saved=N.saveApiKey(provider,value);if(saved)LS.set(KEY_IDS[provider]||'', '');return !!saved}}catch(e){return false}
   LS.set(KEY_IDS[provider]||'',value);return false;
 }
 // One-time migration: move existing plaintext WebView keys into Android Keystore-backed storage.
@@ -692,13 +692,17 @@ on('mic',()=>{
 });
 on('close',()=>$('set').classList.remove('open'));
 on('save',()=>{
-  saveApiKey('gemini',$('kg').value.trim());
-  saveApiKey('grok',$('kx').value.trim());
-  saveApiKey('openai',$('ko').value.trim());
-  saveApiKey('muse',$('km').value.trim());
-  saveApiKey('groqcloud',$('kq').value.trim());
+  const keySaveOk=[
+    saveApiKey('gemini',$('kg').value.trim()),
+    saveApiKey('grok',$('kx').value.trim()),
+    saveApiKey('openai',$('ko').value.trim()),
+    saveApiKey('muse',$('km').value.trim()),
+    saveApiKey('groqcloud',$('kq').value.trim())
+  ].every(Boolean);
   LS.set('rumin_provider','gemini');LS.set('rumin_gemini_model','gemini-3.8-flash');
-  $('set').classList.remove('open');add('চারটি AI-এর Key সেটিংস সেভ হয়েছে। যেগুলোর Key আছে সেগুলোই ব্যবহার হবে।','s');status('Multi-AI Key সেটিংস সেভ হয়েছে')
+  $('set').classList.remove('open');
+  if(keySaveOk){add('AI API Key Android Keystore-এ এনক্রিপ্ট করে সেভ হয়েছে।','s');status('Secure API Key storage সফল')}
+  else{add('API Key নিরাপদভাবে সেভ হয়নি। আবার চেষ্টা করুন।','s');status('Secure API Key storage ব্যর্থ')}
 });
 async function verifyGeminiKey(){
   const key=$('kg').value.trim();
