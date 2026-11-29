@@ -396,7 +396,7 @@ async function requestProviderWithRetry(provider,key,msgs,extra){
     // Retry only transient service/transport failures once; auth, quota and malformed-request errors go straight to fallback.
     if(!/HTTP (?:500|502|503|504)|SocketTimeoutException|Read timed out|Connection reset|network/i.test(detail))throw e;
     await sleep(/HTTP 503|HTTP 504/.test(detail)?900:450);
-    return await requestProviderWithRetry(provider,key,msgs,extra);
+    return await nativeAiRequest(provider,key,msgs,extra);
   }
 }
 async function askAI(msgs=hist,extra='',role='answer'){
