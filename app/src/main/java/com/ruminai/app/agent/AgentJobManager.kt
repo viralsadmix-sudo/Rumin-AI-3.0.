@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
@@ -60,7 +61,7 @@ object AgentJobManager {
                 // Keep the manager alive; callers should report task errors themselves.
                 error.printStackTrace()
             } finally {
-                withContext(Dispatchers.Default) {
+                withContext(NonCancellable + Dispatchers.Default) {
                     synchronized(this@AgentJobManager) {
                         if (generation.get() == taskGeneration &&
                             currentExecutionJob === thisTaskJob
