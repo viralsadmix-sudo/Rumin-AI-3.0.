@@ -40,7 +40,10 @@ android {
         getByName("release") {
             // CI supplies the existing private release keystore. Local builds retain
             // the previous debug-signing fallback when no release keystore is supplied.
-            signingConfig = if (System.getenv("RUMIN_KEYSTORE_FILE").isNullOrBlank()) {
+            val keystorePath = System.getenv("RUMIN_KEYSTORE_FILE")
+            // Pull-request builds do not receive release secrets. Use debug
+            // signing only when the protected release keystore is absent.
+            signingConfig = if (keystorePath.isNullOrBlank() || !file(keystorePath).isFile) {
                 signingConfigs.getByName("debug")
             } else {
                 signingConfigs.getByName("release")
