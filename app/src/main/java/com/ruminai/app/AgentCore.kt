@@ -84,6 +84,12 @@ internal class AgentExecutor(private val logger: AgentLogger) {
         return true
     }
 
+    fun cancel(taskId: String): Boolean {
+        val plan = running.remove(taskId) ?: return false
+        logger.record(AgentLogEvent(System.currentTimeMillis(), taskId, plan.action, "cancelled", "Task cancelled by user"))
+        return true
+    }
+
     fun complete(taskId: String, ok: Boolean, message: String): Boolean {
         val plan = running.remove(taskId) ?: return false
         val verified = AgentVerifier.verifyCallback(ok, message)
@@ -124,6 +130,8 @@ class AgentCore {
 
     fun complete(taskId: String, ok: Boolean, message: String): Boolean =
         executor.complete(taskId, ok, message)
+
+    fun cancel(taskId: String): Boolean = executor.cancel(taskId)
 
     internal fun recentEvents(): List<AgentLogEvent> = executor.recentEvents()
 }
