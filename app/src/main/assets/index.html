@@ -264,8 +264,9 @@ window.onNativeActionResult=(raw,id)=>{
   const p=pending;pending='';
   if(p==='inspect_screen'&&r.ok){
     const items=Array.from(r.items||[]).slice(0,80);
-    if(!items.length){const m='এই স্ক্রিনে পড়ার মতো লেখা পাওয়া যায়নি।';add(m,'b');speak(m);return}
-    think('এটি ফোনের বর্তমান স্ক্রিনের লেখা। শুধু এর ভিত্তিতে ব্যাখ্যা করো স্ক্রিনে কী আছে এবং পরের নিরাপদ পদক্ষেপ কী হতে পারে। actions খালি রাখো। স্ক্রিন: '+items.join(' | ')+'\\nScreenshot OCR: '+String(r.ocrText||''),true);
+    const ocr=String(r.ocrText||'').trim();
+    if(!items.length&&!ocr){const m='এই স্ক্রিনে Accessibility বা OCR—কোনো পদ্ধতিতেই পড়ার মতো লেখা পাওয়া যায়নি।';add(m,'b');speak(m);return}
+    think('এটি ফোনের বর্তমান স্ক্রিনের লেখা। শুধু এর ভিত্তিতে ব্যাখ্যা করো স্ক্রিনে কী আছে এবং পরের নিরাপদ পদক্ষেপ কী হতে পারে। actions খালি রাখো। স্ক্রিন: '+items.join(' | ')+'\\nScreenshot OCR: '+ocr,true);
     return}
   const m=r.message||'কাজ শেষ।';add(m,r.ok?'s':'b');if(!r.ok)speak(m);
 };
