@@ -410,6 +410,42 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun performCommand(action: String, first: String, second: String, taskId: String = "") {
             runOnUiThread {
                 try {
+                    if (action == "open_app") {
+                        val wanted = first.trim()
+                        if (wanted.isBlank()) {
+                            deliverCommandResult(false, "কোন অ্যাপ খুলতে হবে তার নাম দিন।", taskId)
+                            return@runOnUiThread
+                        }
+                        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        val candidates = packageManager.queryIntentActivities(launcherIntent, 0)
+                            .mapNotNull { resolved ->
+                                val info = resolved.activityInfo ?: return@mapNotNull null
+                                if (info.packageName == packageName) null
+                                else Triple(resolved.loadLabel(packageManager).toString(), info.packageName, info.name)
+                            }
+                            .distinctBy { it.second }
+                        val exact = candidates.filter { it.first.equals(wanted, ignoreCase = true) || it.second.equals(wanted, ignoreCase = true) }
+                        val matches = if (exact.isNotEmpty()) exact else candidates.filter {
+                            it.first.contains(wanted, ignoreCase = true) || it.second.contains(wanted, ignoreCase = true)
+                        }
+                        if (matches.size != 1) {
+                            val names = matches.take(12).joinToString(", ") { it.first + " (" + it.second + ")" }
+                            val message = if (matches.isEmpty()) "ইনস্টল করা অ্যাপে ‘" + wanted + "’ খুঁজে পাইনি। list_apps দিয়ে তালিকা দেখা যাবে।"
+                                else "একাধিক অ্যাপ মিলে গেছে: " + names + "। নির্দিষ্ট নাম বলুন।"
+                            deliverCommandResult(false, message, taskId)
+                            return@runOnUiThread
+                        }
+                        val pkg = matches.first().second
+                        val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
+                        if (launchIntent == null) {
+                            deliverCommandResult(false, "এই অ্যাপটি চালু করার Intent পাওয়া যায়নি: " + matches.first().first, taskId)
+                            return@runOnUiThread
+                        }
+                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(launchIntent)
+                        deliverCommandResult(true, matches.first().first + " চালু করার নির্দেশ পাঠানো হয়েছে।", taskId)
+                        return@runOnUiThread
+                    }
                     if (action == "list_apps") {
                         val filter = first.trim()
                         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
