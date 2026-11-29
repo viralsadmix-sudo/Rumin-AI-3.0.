@@ -39,11 +39,14 @@ class RuminAccessibilityService : AccessibilityService() {
         try {
             takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
                 override fun onSuccess(screenshot: ScreenshotResult) {
-                    var bitmap: Bitmap? = null
+                    var hardwareBuffer: HardwareBuffer? = null
                     try {
-                        bitmap = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
-                        screenshot.hardwareBuffer.close()
-                        val softwareBitmap = bitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                        val buffer = screenshot.hardwareBuffer
+                        hardwareBuffer = buffer
+                        val hardwareBitmap = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                        val softwareBitmap = hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                        buffer.close()
+                        hardwareBuffer = null
                         if (softwareBitmap == null) {
                             base.put("ocrAvailable", false).put("ocrError", "স্ক্রিনশট থেকে ছবি তৈরি করা যায়নি।")
                             callback(base)
@@ -68,7 +71,7 @@ class RuminAccessibilityService : AccessibilityService() {
                                 recognizer.close()
                             }
                     } catch (error: Exception) {
-                        try { screenshot.hardwareBuffer.close() } catch (_: Exception) {}
+                        try { hardwareBuffer?.close() } catch (_: Exception) {}
                         base.put("ocrAvailable", false).put("ocrError", error.message ?: "OCR ব্যর্থ হয়েছে।")
                         callback(base)
                     }
