@@ -477,7 +477,12 @@ function nativeGeminiAgentRequest(key,history,extra,currentText){
   return new Promise((resolve,reject)=>{
     if(!N||typeof N.requestGeminiAgent!=='function'){reject(new Error('Gemini Function Calling bridge পাওয়া যায়নি'));return}
     const id='gagent-'+Date.now()+'-'+(++counter);
-    const timeout=setTimeout(()=>{\n      // Abort the Android-side request as well as clearing the JS waiter.\n      try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}\n      delete aiWaiters[id];\n      reject(new Error('Gemini Agent উত্তর দিতে সময় নিয়েছে; নেটওয়ার্ক অনুরোধ বন্ধ করা হয়েছে।'))\n    },35000);
+    const timeout=setTimeout(()=>{
+      // Abort the Android-side request as well as clearing the JS waiter.
+      try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}
+      delete aiWaiters[id];
+      reject(new Error('Gemini Agent উত্তর দিতে সময় নিয়েছে; নেটওয়ার্ক অনুরোধ বন্ধ করা হয়েছে।'))
+    },35000);
     aiWaiters[id]={
       resolve:value=>{clearTimeout(timeout);resolve(value)},
       reject:error=>{clearTimeout(timeout);reject(error)},
