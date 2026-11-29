@@ -345,13 +345,13 @@ class GeminiLiveVoice(
                         }
                         try { Thread.sleep(10) } catch (_: InterruptedException) { break }
                     } else if (count < 0) {
-                        if (active.get()) onStatus("মাইক্রোফোন থেকে অডিও পড়া বন্ধ হয়েছে (read=$count)।", "stopped")
+                        if (active.get()) onStatus("মাইক্রোফোন থেকে অডিও পড়া বন্ধ হয়েছে (read=$count)।", "error")
                         break
                     }
                 }
             }.start()
         } catch (e: Exception) {
-            onStatus("মাইক্রোফোন চালু হয়নি: " + (e.message ?: "অনুমতি/ডিভাইস পরীক্ষা করুন"), "stopped")
+            onStatus("মাইক্রোফোন চালু হয়নি: " + (e.message ?: "অনুমতি/ডিভাইস পরীক্ষা করুন"), "error")
             stop()
         }
     }
