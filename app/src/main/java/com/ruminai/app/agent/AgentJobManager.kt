@@ -6,7 +6,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +49,7 @@ object AgentJobManager {
 
         // LAZY ensures currentExecutionJob is assigned before the coroutine runs.
         val newJob = scope.launch(start = CoroutineStart.LAZY) {
+            val thisTaskJob = currentCoroutineContext()[Job]
             try {
                 currentCoroutineContext().ensureActive()
                 actionBlock()
@@ -63,7 +63,7 @@ object AgentJobManager {
                 withContext(Dispatchers.Default) {
                     synchronized(this@AgentJobManager) {
                         if (generation.get() == taskGeneration &&
-                            currentExecutionJob === currentCoroutineContext()[Job]
+                            currentExecutionJob === thisTaskJob
                         ) {
                             currentExecutionJob = null
                             _isExecuting.value = false
