@@ -43,6 +43,15 @@ jobs:
             echo "RUMIN_KEYSTORE_BASE64 contains characters outside the standard Base64 alphabet." >&2
             exit 1
           fi
+          # Some clipboard/Base64 tools omit trailing padding. Restore only the
+          # missing '=' characters; keytool below still validates the real keystore.
+          remainder=$(( ${#KEYSTORE_B64} % 4 ))
+          case "$remainder" in
+            0) ;;
+            2) KEYSTORE_B64="${KEYSTORE_B64}==" ;;
+            3) KEYSTORE_B64="${KEYSTORE_B64}=" ;;
+            *) echo "RUMIN_KEYSTORE_BASE64 has an invalid encoded length." >&2; exit 1 ;;
+          esac
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUMIN_KEYSTORE_FILE"
           test -s "$RUMIN_KEYSTORE_FILE"
           keytool -list -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" >/dev/null
