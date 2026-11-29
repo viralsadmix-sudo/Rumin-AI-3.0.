@@ -191,9 +191,9 @@ function status(t){$('status').textContent=t}
 function mood(m,on){$('hero').style.setProperty('--c',MOODS[m]||MOODS.calm);$('orb').classList.toggle('on',!!on);$('pill').classList.toggle('on',!!on)}
 
 /* ---------- Speech output ---------- */
-let voiceMode=false;
+let voiceMode=false,manualLiveVoiceStop=false;
 function speak(text){
-  if(!text || !voiceMode || live)return;
+  if(!text || !voiceMode || live || manualLiveVoiceStop)return;
   try{
     if(N&&typeof N.speakText==='function'){N.speakText(text);return}
     if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='bn-BD';speechSynthesis.speak(u)}
@@ -472,7 +472,7 @@ function parse(s){
 /* ---------- Main flow ---------- */
 function reply(text,emotion){
   add(text,'b');hist.push({r:'b',t:text});if(!live){const th=JSON.parse(LS.get('rumin_text_history','[]'));th.push({r:'b',t:text});LS.set('rumin_text_history',JSON.stringify(th.slice(-80)))}mood(emotion||'calm',true);
-  if(voiceMode&&!live){status('বলছি…');afterSpeak=()=>{afterSpeak=null;mood('calm',false);status('শুনছি…');if(voiceMode&&!busy)startListening()};speak(text);if(!(N&&typeof N.speakText==='function'))setTimeout(()=>{if(afterSpeak){afterSpeak();afterSpeak=null}},Math.min(9000,900+text.length*65))}
+  if(voiceMode&&!live&&!manualLiveVoiceStop){status('বলছি…');afterSpeak=()=>{afterSpeak=null;mood('calm',false);status('শুনছি…');if(voiceMode&&!busy)startListening()};speak(text);if(!(N&&typeof N.speakText==='function'))setTimeout(()=>{if(afterSpeak){afterSpeak();afterSpeak=null}},Math.min(9000,900+text.length*65))}
   else{status('মাইক চেপে কথা বলুন');mood(emotion||'calm',false)}
 }
 window.onNativeTtsDone=()=>{const f=afterSpeak;afterSpeak=null;if(f)setTimeout(f,250)};
@@ -484,7 +484,8 @@ window.onLiveVoiceStatus=(message,state)=>{
   $('mic').classList.toggle('on',active);mood(active?'listening':(state==='error'?'sad':'calm'),active);
   if(state==='stopped'||state==='error'){
     live=false;voiceMode=false;$('mic').classList.remove('on');
-    if(state==='error'&&apiKey('gemini')){
+    if(state==='stopped')manualLiveVoiceStop=true;
+    if(state==='error'&&!manualLiveVoiceStop&&apiKey('gemini')){
       voiceMode=true;
       status('Live Voice সংযোগে সমস্যা। Text Voice ও Provider Fallback দিয়ে চালিয়ে যাচ্ছি…');
       listenTimer=setTimeout(()=>{if(voiceMode&&!live&&!busy)startListening()},700);
@@ -685,6 +686,7 @@ function openSettings(){
 }
 function modeExtra(){return promptMode?'এখন প্রম্পট-লেখক মোড: ব্যবহারকারী যা চায় তার জন্য একটি পেশাদার, স্পষ্ট AI প্রম্পট (ইংরেজিতে) লিখে reply-তে দাও, সাথে এক লাইনে বাংলা ব্যাখ্যা। actions খালি রাখো।':''}
 function startVoice(){
+  manualLiveVoiceStop=false;
   go('home');hist=JSON.parse(LS.get('rumin_voice_history','[]'));stopSpeaking();stopListening();voiceMode=false;
   const key=apiKey('gemini');
   if(!key){status('প্রথমে Settings-এ Gemini API Key দিন');openSettings();return}
@@ -705,7 +707,7 @@ TILES.forEach(([ic,nm,t])=>{const b=document.createElement('button');b.className
   else{runTool(t);status(nm+'…')}};$('grid').appendChild(b)});
 
 on('bVoice',startVoice);
-on('bText',()=>{smartMode=false;promptMode=false;live=false;voiceMode=false;hist=JSON.parse(LS.get('rumin_text_history','[]'));go('chat')});
+on('bText',()=>{manualLiveVoiceStop=true;clearTimeout(listenTimer);afterSpeak=null;stopSpeaking();smartMode=false;promptMode=false;live=false;voiceMode=false;hist=JSON.parse(LS.get('rumin_text_history','[]'));go('chat')});
 on('bSmart',()=>{smartMode=true;promptMode=false;go('chat');add('স্মার্ট মোড চালু। যেকোনো কাজ বলুন, ধাপে ধাপে করব। বন্ধ করতে “টেক্সট চ্যাট” চাপুন।','s')});
 on('bQuick',()=>sheet('দ্রুত কাজ',b=>QUICK.forEach(q=>opt(b,q,()=>{go('chat');handle(q)}))));
 on('bAct',()=>go('act'));on('bSet',openSettings);on('gear',openSettings);
@@ -727,7 +729,7 @@ document.querySelectorAll('.lk').forEach(el=>{
 on('send',()=>handle($('txt').value));
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')handle($('txt').value)});
 on('mic',()=>{
-  if(agentRun||live||voiceMode||$('mic').classList.contains('on')){live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('বন্ধ করা হয়েছে');return}
+  if(agentRun||live||voiceMode||$('mic').classList.contains('on')){manualLiveVoiceStop=true;clearTimeout(listenTimer);afterSpeak=null;live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('বন্ধ করা হয়েছে');return}
   startVoice()
 });
 on('close',()=>$('set').classList.remove('open'));
