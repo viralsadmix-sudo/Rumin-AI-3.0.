@@ -155,7 +155,7 @@ const SkillVault={
   key:'rumin_agent_skills_v1',
   list(){try{const v=JSON.parse(LS.get(this.key,'[]'));return Array.isArray(v)?v.filter(x=>x&&typeof x.name==='string'&&Array.isArray(x.steps)):[]}catch(e){return[]}},
   save(name,description,steps){
-    const allowed=new Set(['home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','list_apps','launch_app','open_app','inspect_screen','click_text','type_text','scroll_down','scroll_up']);
+    const allowed=new Set(['home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','list_apps','launch_app','open_app','location','airplane','battery','storage','date_time','wireless','inspect_screen','click_text','type_text','scroll_down','scroll_up']);
     if(!name||name.length>60||!Array.isArray(steps)||steps.length<1||steps.length>12)return false;
     const clean=[];
     for(const s of steps){if(!s||!allowed.has(String(s.tool))||['call','sms','power'].includes(String(s.tool)))return false;clean.push({tool:String(s.tool),a:String(s.a||'').slice(0,500),b:String(s.b||'').slice(0,500)})}
@@ -167,7 +167,7 @@ const SkillVault={
 };
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল। তিনি Sabbir Rubel Tech-এর প্রতিষ্ঠাতা এবং Rumin AI-এর নির্মাতা। আমি রুমিন AI—তাঁর তৈরি ব্যক্তিগত AI সহকারী।';
-const TOOLS=['list_apps','launch_app','open_app','location','airplane','battery','storage','date_time','wireless','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','location','airplane','battery','storage','date_time','wireless','list_apps','launch_app','open_app','inspect_screen','click_text','type_text','scroll_down','scroll_up'];
+const TOOLS=['list_apps','launch_app','open_app','location','airplane','battery','storage','date_time','wireless','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','type_text','scroll_down','scroll_up'];
 const ACC=['inspect_screen','click_text','type_text','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 let geminiAgentHistory=[];
@@ -284,25 +284,25 @@ function local(raw){
   // Instant lane: obvious, reversible one-step device commands bypass remote AI planning.
   // Multi-step or ambiguous requests still use the full Agent planner.
   const quickSystem=[
-    [/^(হোম|হোম স্ক্রিন|home)(\\s*(এ|তে))?\\s*(যাও|যাও|খোলো|চালু করো)?$/i,'home','হোম স্ক্রিন'],
-    [/^(ব্যাক|পেছনে যাও|আগের স্ক্রিনে যাও|back)(\\s*করো)?$/i,'back','আগের স্ক্রিন'],
-    [/^(নোটিফিকেশন|বিজ্ঞপ্তি)(\\s*(দেখাও|খোলো))?$/i,'notifications','নোটিফিকেশন'],
-    [/^(কুইক সেটিংস|দ্রুত সেটিংস|quick settings)(\\s*(খোলো|দেখাও))?$/i,'quicksettings','দ্রুত সেটিংস'],
-    [/^(ভলিউম|শব্দ)(\\s*(বাড়াও|বাড়াও|increase|up))$/i,'volumeup','ভলিউম'],
-    [/^(ভলিউম|শব্দ)(\\s*(কমাও|কমিয়ে দাও|lower|down))$/i,'volumedown','ভলিউম'],
-    [/^(মিউট|সাইলেন্ট)(\\s*(করো|দাও))?$/i,'volumemute','মিউট'],
-    [/^(ফোনের )?সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'settings','সেটিংস'],
-    [/^wi[- ]?fi সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'wifi','Wi-Fi সেটিংস'],
-    [/^bluetooth সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'bluetooth','Bluetooth সেটিংস'],
-    [/^(ডিসপ্লে|display) সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'display','ডিসপ্লে সেটিংস'],
-    [/^(সাউন্ড|sound) সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'sound','সাউন্ড সেটিংস'],
-    [/^(accessibility|অ্যাক্সেসিবিলিটি) সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'accessibility','Accessibility সেটিংস'],
-    [/^(লোকেশন|অবস্থান)(\\s*(সেটিংস|খোলো|চালু করো))?$/i,'location','লোকেশন সেটিংস'],
-    [/^(এয়ারপ্লেন মোড|বিমান মোড)(\\s*(সেটিংস|খোলো|চালু করো))?$/i,'airplane','এয়ারপ্লেন মোড সেটিংস'],
-    [/^ব্যাটারি(\\s*সেটিংস)?$/i,'battery','ব্যাটারি সেটিংস'],
-    [/^স্টোরেজ(\\s*সেটিংস)?$/i,'storage','স্টোরেজ সেটিংস'],
-    [/^(তারিখ ও সময়|date and time)(\\s*সেটিংস)?$/i,'date_time','তারিখ ও সময় সেটিংস'],
-    [/^(ওয়্যারলেস|wireless)(\\s*সেটিংস)?$/i,'wireless','ওয়্যারলেস সেটিংস']
+    [/^(হোম|হোম স্ক্রিন|home)(\s*(এ|তে))?\s*(যাও|যাও|খোলো|চালু করো)?$/i,'home','হোম স্ক্রিন'],
+    [/^(ব্যাক|পেছনে যাও|আগের স্ক্রিনে যাও|back)(\s*করো)?$/i,'back','আগের স্ক্রিন'],
+    [/^(নোটিফিকেশন|বিজ্ঞপ্তি)(\s*(দেখাও|খোলো))?$/i,'notifications','নোটিফিকেশন'],
+    [/^(কুইক সেটিংস|দ্রুত সেটিংস|quick settings)(\s*(খোলো|দেখাও))?$/i,'quicksettings','দ্রুত সেটিংস'],
+    [/^(ভলিউম|শব্দ)(\s*(বাড়াও|বাড়াও|increase|up))$/i,'volumeup','ভলিউম'],
+    [/^(ভলিউম|শব্দ)(\s*(কমাও|কমিয়ে দাও|lower|down))$/i,'volumedown','ভলিউম'],
+    [/^(মিউট|সাইলেন্ট)(\s*(করো|দাও))?$/i,'volumemute','মিউট'],
+    [/^(ফোনের )?সেটিংস(\s*(খোলো|খুলে দাও))?$/i,'settings','সেটিংস'],
+    [/^wi[- ]?fi সেটিংস(\s*(খোলো|খুলে দাও))?$/i,'wifi','Wi-Fi সেটিংস'],
+    [/^bluetooth সেটিংস(\s*(খোলো|খুলে দাও))?$/i,'bluetooth','Bluetooth সেটিংস'],
+    [/^(ডিসপ্লে|display) সেটিংস(\s*(খোলো|খুলে দাও))?$/i,'display','ডিসপ্লে সেটিংস'],
+    [/^(সাউন্ড|sound) সেটিংস(\s*(খোলো|খুলে দাও))?$/i,'sound','সাউন্ড সেটিংস'],
+    [/^(accessibility|অ্যাক্সেসিবিলিটি) সেটিংস(\s*(খোলো|খুলে দাও))?$/i,'accessibility','Accessibility সেটিংস'],
+    [/^(লোকেশন|অবস্থান)(\s*(সেটিংস|খোলো|চালু করো))?$/i,'location','লোকেশন সেটিংস'],
+    [/^(এয়ারপ্লেন মোড|বিমান মোড)(\s*(সেটিংস|খোলো|চালু করো))?$/i,'airplane','এয়ারপ্লেন মোড সেটিংস'],
+    [/^ব্যাটারি(\s*সেটিংস)?$/i,'battery','ব্যাটারি সেটিংস'],
+    [/^স্টোরেজ(\s*সেটিংস)?$/i,'storage','স্টোরেজ সেটিংস'],
+    [/^(তারিখ ও সময়|date and time)(\s*সেটিংস)?$/i,'date_time','তারিখ ও সময় সেটিংস'],
+    [/^(ওয়্যারলেস|wireless)(\s*সেটিংস)?$/i,'wireless','ওয়্যারলেস সেটিংস']
   ];
   const systemMatch=quickSystem.find(([pattern])=>pattern.test(text.trim()));
   if(systemMatch){
