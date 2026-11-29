@@ -282,6 +282,33 @@ function local(raw){
   if(mem){const f=JSON.parse(LS.get('rumin_saved_facts','[]'));f.push(mem[2]);LS.set('rumin_saved_facts',JSON.stringify(f.slice(-40)));reply('ঠিক আছে বস, মনে রাখলাম: '+mem[2],'happy');return true}
   // Instant lane: obvious, reversible one-step device commands bypass remote AI planning.
   // Multi-step or ambiguous requests still use the full Agent planner.
+  const quickSystem=[
+    [/^(হোম|হোম স্ক্রিন|home)(\\s*(এ|তে))?\\s*(যাও|যাও|খোলো|চালু করো)?$/i,'home','হোম স্ক্রিন'],
+    [/^(ব্যাক|পেছনে যাও|আগের স্ক্রিনে যাও|back)(\\s*করো)?$/i,'back','আগের স্ক্রিন'],
+    [/^(নোটিফিকেশন|বিজ্ঞপ্তি)(\\s*(দেখাও|খোলো))?$/i,'notifications','নোটিফিকেশন'],
+    [/^(কুইক সেটিংস|দ্রুত সেটিংস|quick settings)(\\s*(খোলো|দেখাও))?$/i,'quicksettings','দ্রুত সেটিংস'],
+    [/^(ভলিউম|শব্দ)(\\s*(বাড়াও|বাড়াও|increase|up))$/i,'volumeup','ভলিউম'],
+    [/^(ভলিউম|শব্দ)(\\s*(কমাও|কমিয়ে দাও|lower|down))$/i,'volumedown','ভলিউম'],
+    [/^(মিউট|সাইলেন্ট)(\\s*(করো|দাও))?$/i,'volumemute','মিউট'],
+    [/^(ফোনের )?সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'settings','সেটিংস'],
+    [/^wi[- ]?fi সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'wifi','Wi-Fi সেটিংস'],
+    [/^bluetooth সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'bluetooth','Bluetooth সেটিংস'],
+    [/^(ডিসপ্লে|display) সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'display','ডিসপ্লে সেটিংস'],
+    [/^(সাউন্ড|sound) সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'sound','সাউন্ড সেটিংস'],
+    [/^(accessibility|অ্যাক্সেসিবিলিটি) সেটিংস(\\s*(খোলো|খুলে দাও))?$/i,'accessibility','Accessibility সেটিংস']
+  ];
+  const systemMatch=quickSystem.find(([pattern])=>pattern.test(text.trim()));
+  if(systemMatch){
+    const [,tool,label]=systemMatch;
+    busy=true;status(label+' চালু করছি…');mood('thinking',true);
+    callTool(tool,'','',4500).then(r=>{
+      busy=false;
+      if(r.cancelled)return;
+      reply(r.ok?(r.message||label+' খোলা হয়েছে।'):label+' চালু করা যায়নি: '+(r.message||'অনুমতি পরীক্ষা করুন'),r.ok?'happy':'sad');
+      if(live)setTimeout(()=>{if(!busy)startListening()},1000);else idle();
+    });
+    return;
+  }
   const openVerb=/(খুলে দাও|খুলে|খোলো|চালু করো|ওপেন করো|open|launch|start)/i;
   if(openVerb.test(text)){
     const appName=text
