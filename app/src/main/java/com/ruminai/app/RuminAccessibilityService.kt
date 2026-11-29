@@ -55,9 +55,18 @@ class RuminAccessibilityService : AccessibilityService() {
         return null
     }
 
-    private fun nodeLabel(node: AccessibilityNodeInfo): String =
-        listOf(node.text?.toString(), node.contentDescription?.toString())
-            .filterNotNull().map { it.trim() }.filter { it.isNotBlank() }.distinct().joinToString(" ")
+    private fun nodeLabel(node: AccessibilityNodeInfo): String {
+        val labels = mutableListOf<String>()
+        node.text?.toString()?.let { labels.add(it) }
+        node.contentDescription?.toString()?.let { labels.add(it) }
+        if (Build.VERSION.SDK_INT >= 26) node.hintText?.toString()?.let { labels.add(it) }
+        if (Build.VERSION.SDK_INT >= 28) {
+            node.paneTitle?.toString()?.let { labels.add(it) }
+            node.tooltipText?.toString()?.let { labels.add(it) }
+        }
+        if (Build.VERSION.SDK_INT >= 30) node.stateDescription?.toString()?.let { labels.add(it) }
+        return labels.map { it.trim() }.filter { it.isNotBlank() }.distinct().joinToString(" ")
+    }
 
     private fun nodeJson(node: AccessibilityNodeInfo, index: Int): JSONObject {
         val bounds = Rect()
