@@ -32,12 +32,14 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import com.ruminai.app.core.FastIntentRouter
 
 class MainActivity : ComponentActivity() {
     private val aiExecutor = Executors.newFixedThreadPool(3)
     private val activeAiConnections = ConcurrentHashMap<String, HttpURLConnection>()
     private val cancelledAiRequests = ConcurrentHashMap.newKeySet<String>()
     private val agentCore = AgentCore()
+    private val fastIntentRouter by lazy { FastIntentRouter(applicationContext) }
     private lateinit var webView: WebView
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
@@ -231,6 +233,19 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class NativeBridge {
+        @JavascriptInterface fun routeFastIntent(rawInput: String): String {
+            return try {
+                when (val result = fastIntentRouter.evaluate(rawInput)) {
+                    is FastIntentRouter.RouteResult.ExecutedLocally ->
+                        JSONObject().put("route", "local").put("message", result.message).toString()
+                    FastIntentRouter.RouteResult.ForwardToCloudAI ->
+                        JSONObject().put("route", "cloud").toString()
+                }
+            } catch (e: Exception) {
+                JSONObject().put("route", "cloud").put("reason", e.message ?: "local route unavailable").toString()
+            }
+        }
+
         @JavascriptInterface fun saveApiKey(provider: String, value: String): Boolean {
             return try { storeRuminApiKey(provider, value); true } catch (_: Exception) { false }
         }
