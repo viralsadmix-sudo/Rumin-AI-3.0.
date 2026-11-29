@@ -328,20 +328,26 @@ class MainActivity : ComponentActivity() {
                     val modelContent = candidate?.optJSONObject("content")
                     val parts = modelContent?.optJSONArray("parts")
                     var functionCall: JSONObject? = null
+                    var functionPart: JSONObject? = null
                     val textParts = mutableListOf<String>()
                     if (parts != null) {
                         for (i in 0 until parts.length()) {
                             val part = parts.optJSONObject(i) ?: continue
                             val call = part.optJSONObject("functionCall")
-                            if (call != null) { functionCall = call; break }
+                            if (call != null) { functionCall = call; functionPart = part; break }
                             part.optString("text").takeIf { it.isNotBlank() }?.let { textParts.add(it) }
                         }
                     }
                     val result = if (functionCall != null) {
+                        // Keep only the selected function call in the model turn so a parallel
+                        // function call cannot remain unanswered in the next GenerateContent turn.
+                        val selectedModelTurn = JSONObject()
+                            .put("role", modelContent?.optString("role")?.takeIf { it.isNotBlank() } ?: "model")
+                            .put("parts", JSONArray().put(functionPart ?: JSONObject().put("functionCall", functionCall)))
                         JSONObject().put("kind", "function_call")
                             .put("name", functionCall!!.optString("name"))
                             .put("args", functionCall!!.optJSONObject("args") ?: JSONObject())
-                            .put("modelContent", modelContent ?: JSONObject())
+                            .put("modelContent", selectedModelTurn)
                     } else {
                         JSONObject().put("kind", "text")
                             .put("text", textParts.joinToString("\\n").ifBlank { "Gemini কোনো Tool Call বা উত্তর ফেরত দেয়নি।" })
