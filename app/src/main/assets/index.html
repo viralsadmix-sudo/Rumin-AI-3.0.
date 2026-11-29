@@ -149,6 +149,20 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
 <script>
 const $=id=>document.getElementById(id), N=window.RuminNative||null;
 const LS={get:(k,d='')=>{try{return localStorage.getItem(k)||d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const KEY_IDS={gemini:'rumin_gemini_key',grok:'rumin_grok_key',openai:'rumin_openai_key',muse:'rumin_muse_key',groqcloud:'rumin_groqcloud_key'};
+function apiKey(provider){
+  try{if(N&&typeof N.getApiKey==='function'){const value=N.getApiKey(provider);if(value)return value}}catch(e){}
+  return LS.get(KEY_IDS[provider]||'', '');
+}
+function saveApiKey(provider,value){
+  try{if(N&&typeof N.saveApiKey==='function'&&N.saveApiKey(provider,value)){LS.set(KEY_IDS[provider]||'', '');return true}}catch(e){}
+  LS.set(KEY_IDS[provider]||'',value);return false;
+}
+// One-time migration: move existing plaintext WebView keys into Android Keystore-backed storage.
+for(const [provider,storageKey] of Object.entries(KEY_IDS)){
+  const old=LS.get(storageKey,'');
+  if(old&&N&&typeof N.saveApiKey==='function'&&N.saveApiKey(provider,old))LS.set(storageKey,'');
+}
 /* Persistent, constrained Skill Vault: skills are reusable plans over existing native tools only. */
 let lastAgentRecipe=[];
 const SkillVault={
@@ -377,11 +391,11 @@ function nativeAiRequest(provider,key,msgs,extra){
 async function askAI(msgs=hist,extra='',role='answer'){
   // Use every configured provider in order; Gemini is preferred, but must not be a single point of failure.
   const providers=[
-    ['gemini',LS.get('rumin_gemini_key')],
-    ['groq',LS.get('rumin_groqcloud_key')],
-    ['grok',LS.get('rumin_grok_key')],
-    ['openai',LS.get('rumin_openai_key')],
-    ['muse',LS.get('rumin_muse_key')]
+    ['gemini',apiKey('gemini')],
+    ['groq',apiKey('groqcloud')],
+    ['grok',apiKey('grok')],
+    ['openai',apiKey('openai')],
+    ['muse',apiKey('muse')]
   ].filter(x=>x[1]);
   if(!providers.length)throw new Error('কোনো AI API Key সেট করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');
   const failures=[];
@@ -401,11 +415,11 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   // Reuse the user's existing Gemini key first: no separate Grok/OpenAI/Muse key is required for the core task planner.
   // This is the Gemini API planner lane; Gemini Live remains the voice/conversation lane.
   const providers=[
-    ['gemini',LS.get('rumin_gemini_key')],
-    ['groq',LS.get('rumin_groqcloud_key')],
-    ['grok',LS.get('rumin_grok_key')],
-    ['openai',LS.get('rumin_openai_key')],
-    ['muse',LS.get('rumin_muse_key')]
+    ['gemini',apiKey('gemini')],
+    ['groq',apiKey('groqcloud')],
+    ['grok',apiKey('grok')],
+    ['openai',apiKey('openai')],
+    ['muse',apiKey('muse')]
   ].filter(x=>x[1]);
   if(!providers.length)throw new Error('Task Agent চালাতে Settings-এ Gemini API Key দিন।');
   let last='';
@@ -621,17 +635,17 @@ function closeSheet(){$('sheet').classList.remove('open')}
 function opt(b,label,fn){const o=document.createElement('button');o.className='opt';o.textContent=label;o.onclick=()=>{closeSheet();fn()};b.appendChild(o)}
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeSheet()});
 function openSettings(){
-  $('kg').value=LS.get('rumin_gemini_key');
-  $('kx').value=LS.get('rumin_grok_key');
-  $('ko').value=LS.get('rumin_openai_key');
-  $('km').value=LS.get('rumin_muse_key');
-  $('kq').value=LS.get('rumin_groqcloud_key');
+  $('kg').value=apiKey('gemini');
+  $('kx').value=apiKey('grok');
+  $('ko').value=apiKey('openai');
+  $('km').value=apiKey('muse');
+  $('kq').value=apiKey('groqcloud');
   $('set').classList.add('open')
 }
 function modeExtra(){return promptMode?'এখন প্রম্পট-লেখক মোড: ব্যবহারকারী যা চায় তার জন্য একটি পেশাদার, স্পষ্ট AI প্রম্পট (ইংরেজিতে) লিখে reply-তে দাও, সাথে এক লাইনে বাংলা ব্যাখ্যা। actions খালি রাখো।':''}
 function startVoice(){
   go('home');hist=JSON.parse(LS.get('rumin_voice_history','[]'));stopSpeaking();stopListening();voiceMode=false;
-  const key=LS.get('rumin_gemini_key');
+  const key=apiKey('gemini');
   if(!key){status('প্রথমে Settings-এ Gemini API Key দিন');openSettings();return}
   if(N&&typeof N.startLiveVoice==='function'){
     live=true;status('Gemini Live-এ সংযোগ করছি…');mood('thinking',true);$('mic').classList.add('on');
@@ -677,11 +691,11 @@ on('mic',()=>{
 });
 on('close',()=>$('set').classList.remove('open'));
 on('save',()=>{
-  LS.set('rumin_gemini_key',$('kg').value.trim());
-  LS.set('rumin_grok_key',$('kx').value.trim());
-  LS.set('rumin_openai_key',$('ko').value.trim());
-  LS.set('rumin_muse_key',$('km').value.trim());
-  LS.set('rumin_groqcloud_key',$('kq').value.trim());
+  saveApiKey('gemini',$('kg').value.trim());
+  saveApiKey('grok',$('kx').value.trim());
+  saveApiKey('openai',$('ko').value.trim());
+  saveApiKey('muse',$('km').value.trim());
+  saveApiKey('groqcloud',$('kq').value.trim());
   LS.set('rumin_provider','gemini');LS.set('rumin_gemini_model','gemini-3.8-flash');
   $('set').classList.remove('open');add('চারটি AI-এর Key সেটিংস সেভ হয়েছে। যেগুলোর Key আছে সেগুলোই ব্যবহার হবে।','s');status('Multi-AI Key সেটিংস সেভ হয়েছে')
 });
@@ -692,12 +706,12 @@ async function verifyGeminiKey(){
   try{
     const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models',{headers:{'x-goog-api-key':key}});
     if(!response.ok){let detail='HTTP '+response.status;try{const j=await response.json();detail=j.error?.message||detail}catch(e){}throw new Error(detail)}
-    LS.set('rumin_gemini_key',key);LS.set('rumin_provider','gemini');
+    saveApiKey('gemini',key);LS.set('rumin_provider','gemini');
     status('Gemini API Key যাচাই সফল ✓ এবং সেভ হয়েছে');
   }catch(e){status('Gemini Key যাচাই হয়নি: '+(e.message||'নেটওয়ার্ক সমস্যা'))}
 }
 on('verifyGemini',verifyGeminiKey);
-on('clearKeys',()=>{['rumin_gemini_key','rumin_grok_key','rumin_openai_key','rumin_muse_key','rumin_groqcloud_key'].forEach(k=>LS.set(k,''));['kg','kx','ko','km','kq'].forEach(k=>$(k).value='');status('সব সংরক্ষিত AI API Key মুছে ফেলা হয়েছে')});
+on('clearKeys',()=>{try{if(N&&typeof N.clearApiKeys==='function')N.clearApiKeys()}catch(e){};Object.values(KEY_IDS).forEach(k=>LS.set(k,''));['kg','kx','ko','km','kq'].forEach(k=>$(k).value='');status('সব সংরক্ষিত AI API Key মুছে ফেলা হয়েছে')});
 on('clr',()=>{hist=[];LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');$('log').innerHTML='';$('set').classList.remove('open')});
 on('perm',()=>{$('set').classList.remove('open');if(!N||typeof N.performCommand!=='function'){status('Native permission bridge পাওয়া যায়নি।');return}try{N.performCommand('requestpermissions','','','');setTimeout(()=>{try{if(N&&typeof N.performCommand==='function')N.performCommand('accessibility','','','')}catch(e){status('Accessibility Settings খোলা যায়নি। ফোনের Settings থেকে RUMIN AI চালু করুন।')}},7000)}catch(e){status('অনুমতির অনুরোধ পাঠানো যায়নি: '+(e.message||'অজানা সমস্যা'))}});
 function net(){const o=navigator.onLine;$('netT').textContent=o?'Online':'Offline';$('dot').style.background=o?'#12b886':'#868e96'}
@@ -717,7 +731,7 @@ function stars(){
 try{stars()}catch(e){}
 hist=JSON.parse(LS.get('rumin_text_history','[]'));
 add('আসসালামু আলাইকুম বস! আমি রুমিন AI। মাইক চেপে বলুন, যেমন: “ইউটিউব খোলো”, “ভলিউম বাড়াও”, “আমার মন খারাপ”।','b');
-if(!LS.get('rumin_gemini_key'))add('শুরু করতে ⚙ সেটিংসে Gemini API Key দিন।','s');
+if(!apiKey('gemini'))add('শুরু করতে ⚙ সেটিংসে Gemini API Key দিন।','s');
 </script>
 </body>
 </html>
