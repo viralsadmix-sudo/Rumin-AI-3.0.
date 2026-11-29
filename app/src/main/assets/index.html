@@ -304,7 +304,7 @@ function local(raw){
     [/^(তারিখ ও সময়|date and time)(\s*সেটিংস)?$/i,'date_time','তারিখ ও সময় সেটিংস'],
     [/^(ওয়্যারলেস|wireless)(\s*সেটিংস)?$/i,'wireless','ওয়্যারলেস সেটিংস']
   ];
-  const systemMatch=quickSystem.find(([pattern])=>pattern.test(text.trim()));
+  const systemMatch=quickSystem.find(([pattern])=>pattern.test(t.trim()));
   if(systemMatch){
     const [,tool,label]=systemMatch;
     busy=true;status(label+' চালু করছি…');mood('thinking',true);
@@ -317,10 +317,10 @@ function local(raw){
     return;
   }
   const openVerb=/(খুলে দাও|খুলে|খোলো|চালু করো|ওপেন করো|open|launch|start)/i;
-  if(openVerb.test(text)){
-    const appName=text
+  if(openVerb.test(t)){
+    const appName=t
       .replace(/(আমাকে|আমার ফোনে|ফোনে|একটু|অ্যাপটি|অ্যাপ|খুলে দাও|খুলে|খোলো|চালু করো|ওপেন করো|open|launch|start|করো|দাও)/gi,' ')
-      .replace(/[।,.!?]/g,' ').replace(/\\s+/g,' ').trim();
+      .replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
     if(appName.length>1){
       busy=true;status(appName+' অ্যাপ খুঁজছি…');mood('thinking',true);
       callTool('open_app',appName,'',4500).then(r=>{
