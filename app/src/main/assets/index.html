@@ -169,7 +169,7 @@ const SkillVault={
   key:'rumin_agent_skills_v1',
   list(){try{const v=JSON.parse(LS.get(this.key,'[]'));return Array.isArray(v)?v.filter(x=>x&&typeof x.name==='string'&&Array.isArray(x.steps)):[]}catch(e){return[]}},
   save(name,description,steps){
-    const allowed=new Set(['home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','type_text','scroll_down','scroll_up']);
+    const allowed=new Set(['home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','battery','readnotifications','briefing','flashlighton','flashlightoff','media_play_pause','media_next','media_previous','music','inspect_screen','click_text','type_text','scroll_down','scroll_up']);
     if(!name||name.length>60||!Array.isArray(steps)||steps.length<1||steps.length>12)return false;
     const clean=[];
     for(const s of steps){if(!s||!allowed.has(String(s.tool))||['call','sms','power'].includes(String(s.tool)))return false;clean.push({tool:String(s.tool),a:String(s.a||'').slice(0,500),b:String(s.b||'').slice(0,500)})}
@@ -181,7 +181,7 @@ const SkillVault={
 };
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল—Sabbir Rubel Tech-এর প্রতিষ্ঠাতা। আমি রুমিন AI।';
-const TOOLS=['home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','type_text','scroll_down','scroll_up'];
+const TOOLS=['home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','battery','readnotifications','briefing','flashlighton','flashlightoff','media_play_pause','media_next','media_previous','music','inspect_screen','click_text','type_text','scroll_down','scroll_up'];
 const ACC=['inspect_screen','click_text','type_text','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
@@ -331,13 +331,22 @@ function local(raw){
   const quickActions=[
     ['volumeup',/(ভলিউম|সাউন্ড).*(বাড়াও|বাড়িয়ে|up|increase)|volume up/i],
     ['volumedown',/(ভলিউম|সাউন্ড).*(কমাও|কমানো|down|decrease)|volume down/i],
+    ['battery',/(ব্যাটারি|চার্জ).*(কত|অবস্থা|পার্সেন্ট|percentage|status)|battery (status|percentage|level)|how much battery/i],
+    ['briefing',/(আজকের আপডেট|দিনের আপডেট|morning briefing|daily briefing|আমার আপডেট দাও)/i],
+    ['readnotifications',/(নোটিফিকেশন|মেসেজ|নতুন মেসেজ).*(পড়ে শোনাও|পড়ো|দেখাও|কী এসেছে)|read (my )?notifications|read my messages/i],
+    ['flashlighton',/(ফ্ল্যাশলাইট|টর্চ).*(চালু|জ্বালাও|on)|turn (the )?flashlight on/i],
+    ['flashlightoff',/(ফ্ল্যাশলাইট|টর্চ).*(বন্ধ|নিভাও|off)|turn (the )?flashlight off/i],
+    ['media_play_pause',/(গান|মিউজিক).*(চালাও|পজ|থামাও|বিরতি)|play pause|pause music|resume music/i],
+    ['media_next',/(পরের গান|next song|next track)/i],
+    ['media_previous',/(আগের গান|previous song|previous track)/i],
+    ['music',/(মিউজিক অ্যাপ|গান চালানোর অ্যাপ).*(খোলো|চালু)|open music app/i],
     ['home',/(হোম স্ক্রিনে যাও|home screen|go home)/i],
     ['back',/(এক ধাপ পিছনে|ব্যাক যাও|go back)/i]
   ];
   const quick=quickActions.find(([,re])=>re.test(t));
   if(quick){
     const [tool]=quick;status('দ্রুত কাজ করছি…');
-    callTool(tool,'','',5000).then(r=>{add(r.message|| (r.ok?'কাজ সম্পন্ন হয়েছে।':'কাজটি করা যায়নি।'),r.ok?'s':'b');status(r.ok?'কাজ সম্পন্ন':'আবার চেষ্টা করুন');mood(r.ok?'happy':'sad',false)});
+    callTool(tool,'','',tool==='readnotifications'||tool==='briefing'?12000:7000).then(r=>{add(r.message|| (r.ok?'কাজ সম্পন্ন হয়েছে।':'কাজটি করা যায়নি।'),r.ok?'s':'b');status(r.ok?'কাজ সম্পন্ন':'আবার চেষ্টা করুন');mood(r.ok?'happy':'sad',false)});
     return true;
   }
   return false;
@@ -521,7 +530,7 @@ async function think(text,hidden){
 }
 
 /* ---------- Agent: multi-step phone tasks ---------- */
-const OPENERS=['youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','camera','browser','settings','wifi','bluetooth','display','sound','contacts','dialer'];
+const OPENERS=['youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','camera','browser','settings','wifi','bluetooth','display','sound','contacts','dialer','music'];
 const AGENT_RULES=`তুমি এখন Rumin-এর autonomous task planner। বসের স্বাভাবিক ভাষার লক্ষ্য পূরণে নিজে ধাপে ধাপে পরিকল্পনা তৈরি করো; ব্যবহারকারীকে command syntax শেখাবে না বা নির্দিষ্ট phrase চাইবে না। প্রতিবার বর্তমান স্ক্রিন ও আগের ফলাফল দেখে সবচেয়ে যুক্তিসঙ্গত পরবর্তী একটি কাজ বেছে নাও। ব্যবহারকারীর লক্ষ্য যদি একটিমাত্র কাজ হয় এবং সেই কাজ সফলভাবে সম্পন্ন হয়, তাহলে সঙ্গে সঙ্গে done:true দাও; নিজের থেকে দ্বিতীয় কাজ যোগ করবে না, একই কাজ পুনরাবৃত্তি করবে না, বা একটি নির্দেশকে একাধিক উদ্দেশ্যে ভাগ করবে না। স্ক্রিন পড়ার ব্যর্থতাকে ফোনের action ব্যর্থতা হিসেবে গণ্য করবে না; action result সফল হলে সেটি আলাদা করে বিবেচনা করবে। শুধু JSON দাও: {"reply":"এখন কী করছ এক লাইনে","done":false,"action":{"tool":"উপলভ্য tool-এর নাম","a":"প্রথম যুক্তি","b":"দ্বিতীয় যুক্তি"}}। কাজ সম্পূর্ণ হলে {"reply":"যাচাইকৃত ফলাফল","done":true,"verified":true} দাও। verified:true শুধু তখনই দেবে যখন শেষ স্ক্রিনের বাস্তব প্রমাণে ব্যবহারকারীর লক্ষ্য পূরণ স্পষ্ট। শুধু অ্যাপ খুলেছে বা স্ক্রিনে লেখা আছে—এটুকু দিয়ে বড় কাজ সফল বলবে না।
 সংরক্ষিত Skill: ${JSON.stringify(SkillVault.context())}। প্রাসঙ্গিক হলে ধাপগুলো বর্তমান স্ক্রিন দেখে মানিয়ে নেবে।
 উপলভ্য tool: ${TOOLS.join(', ')}। এগুলো ছাড়া tool বানিয়ে ডাকবে না। ব্যবহারকারীর উদ্দেশ্য থেকে tool ও arguments নিজে নির্বাচন করবে; fixed command phrase/keyword matching করবে না।
