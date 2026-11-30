@@ -35,7 +35,8 @@ internal class AgentToolRegistry {
         "accessibility", "notificationaccess", "apppermissions", "ttssettings",
         "settings", "wifi", "bluetooth", "display", "sound", "camera", "contacts",
         "browser", "youtube", "facebook", "whatsapp", "instagram", "gmail",
-        "playstore", "maps", "chatgpt"
+        "playstore", "maps", "chatgpt", "battery", "readnotifications", "briefing",
+        "flashlighton", "flashlightoff", "media_play_pause", "media_next", "media_previous", "music"
     )
     private val accessibilityTools = setOf(
         "inspect_screen", "click_text", "type_text", "scroll_down", "scroll_up",
