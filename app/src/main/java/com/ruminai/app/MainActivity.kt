@@ -667,7 +667,7 @@ class MainActivity : ComponentActivity() {
                         val message = when (action) {
                             "battery" -> batterySummary()
                             "readnotifications" -> recentNotificationsSummary()
-                            else -> batterySummary() + "\\n" + recentNotificationsSummary()
+                            else -> batterySummary() + "\n" + recentNotificationsSummary()
                         }
                         val accessMissing = action != "battery" && !RuminNotificationListenerService.hasAccess(this@MainActivity)
                         deliverCommandResult(!accessMissing, message, taskId)
