@@ -34,6 +34,10 @@ class RuminNotificationListenerService : NotificationListenerService() {
             if (isBlank() && lines.isNotEmpty()) append(lines.joinToString(" · "))
         }.take(700)
         if (title.isBlank() && text.isBlank()) return
+        val sensitiveNotice = Regex(
+            "(?i)\\b(otp|one[- ]time|verification code|passcode|password|pin code|security code)\\b|ওটিপি|যাচাইকরণ কোড|পাসওয়ার্ড|পিন কোড"
+        ).containsMatchIn("$title $text")
+        if (sensitiveNotice) return
         synchronized(recent) {
             recent.addLast(NotificationItem(item.packageName, title.take(160), text, item.postTime))
             while (recent.size > MAX_ITEMS) recent.removeFirst()
