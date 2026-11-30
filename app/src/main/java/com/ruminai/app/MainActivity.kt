@@ -337,9 +337,9 @@ class MainActivity : ComponentActivity() {
             else -> return false
         }
         val audio = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-        val down = audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
-        val up = audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
-        return down || up
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        return true
     }
 
     inner class NativeBridge {
