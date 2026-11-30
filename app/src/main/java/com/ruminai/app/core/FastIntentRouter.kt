@@ -23,6 +23,16 @@ class FastIntentRouter(private val context: Context) {
         val input = rawInput.trim().lowercase(Locale.ROOT)
         return try {
             when {
+                // Android HOME is a system navigation action. Keep it entirely local:
+                // it must never depend on Gemini/Groq availability or an Agent plan.
+                isHomeRequest(input) -> {
+                    val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_HOME)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    start(homeIntent)
+                    RouteResult.ExecutedLocally("বস, হোম স্ক্রিনে ফিরে যাচ্ছি।")
+                }
                 input.contains("volume up") || input.contains("ভলিউম বাড়াও") ||
                     input.contains("ভলিউম বাড়াও") || input.contains("সাউন্ড বাড়াও") ||
                     input.contains("সাউন্ড বাড়াও") -> {
@@ -59,6 +69,38 @@ class FastIntentRouter(private val context: Context) {
             }
         } catch (_: Exception) {
             RouteResult.ForwardToCloudAI
+        }
+    }
+
+    private fun isHomeRequest(input: String): Boolean {
+        val normalized = input
+            .replace('য়', 'য়')
+            .replace(Regex("[\\s]+"), " ")
+            .trim()
+        val phrases = listOf(
+            "হোম স্ক্রিনে যাও",
+            "হোম স্ক্রিনে নিয়ে যাও",
+            "হোম স্ক্রিনে নিয়ে যাও",
+            "হোমে যাও",
+            "হোমে নিয়ে যাও",
+            "হোমে নিয়ে যাও",
+            "মূল স্ক্রিনে যাও",
+            "প্রথম স্ক্রিনে যাও",
+            "home screen",
+            "go home",
+            "go to home",
+            "go to home screen",
+            "take me home",
+            "home screen e jao",
+            "home screen e niye jao",
+            "home screen e niye cholo",
+            "home e jao",
+            "home e niye jao"
+        )
+        return phrases.any { phrase ->
+            normalized == phrase ||
+                normalized.startsWith("$phrase ") ||
+                normalized.endsWith(" $phrase")
         }
     }
 
