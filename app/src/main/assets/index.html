@@ -571,7 +571,7 @@ async function agent(goal,firstAction=null){
   const runId=++agentGeneration;
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
-  const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',finished=false,lastError='';
+  const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',finished=false,lastError='',invalidPlanCount=0;
   // The intent-classification response already selected a safe first step.
   // Read the screen immediately instead of making a second AI round-trip just to request it.
   if(firstAction&&firstAction.tool==='inspect_screen'){
@@ -624,10 +624,13 @@ async function agent(goal,firstAction=null){
     }
     const x=o.action;
     if(!x||!TOOLS.includes(x.tool)){
+      invalidPlanCount++;
       lastError='Planner বৈধ পরবর্তী action দেয়নি';
-      log.push(lastError+'; JSON plan আবার চাওয়া হয়েছে');
+      log.push(lastError+' ('+invalidPlanCount+'/2)');
+      if(invalidPlanCount>=2)break;
       continue;
     }
+    invalidPlanCount=0;
     const actionKey=[x.tool,String(x.a||''),String(x.b||'')].join('|');
     if(failedActions.has(actionKey)||(OPENERS.includes(x.tool)&&executedActions.has(actionKey))){
       lastError='একই ব্যর্থ action বা একই app-open পুনরায় চালানো নিরাপত্তার জন্য বন্ধ করা হয়েছে: '+x.tool;
