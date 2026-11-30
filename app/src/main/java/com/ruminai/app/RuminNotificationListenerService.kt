@@ -14,6 +14,11 @@ import java.util.ArrayDeque
  * No notification content is written to disk or uploaded automatically.
  */
 class RuminNotificationListenerService : NotificationListenerService() {
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        activeNotifications?.forEach { onNotificationPosted(it) }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val item = sbn ?: return
         if (item.packageName == packageName) return
