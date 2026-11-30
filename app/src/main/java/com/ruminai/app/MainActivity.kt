@@ -664,13 +664,18 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     if (action == "battery" || action == "readnotifications" || action == "briefing") {
+                        val accessMissing = action != "battery" && !RuminNotificationListenerService.hasAccess(this@MainActivity)
+                        if (accessMissing) {
+                            try { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (_: Exception) { }
+                            deliverCommandResult(false, "নোটিফিকেশন পড়তে Settings-এর Notification Access-এ RUMIN AI চালু করুন। অনুমতি দেওয়ার পর আবার বলুন।", taskId)
+                            return@runOnUiThread
+                        }
                         val message = when (action) {
                             "battery" -> batterySummary()
                             "readnotifications" -> recentNotificationsSummary()
                             else -> batterySummary() + "\n" + recentNotificationsSummary()
                         }
-                        val accessMissing = action != "battery" && !RuminNotificationListenerService.hasAccess(this@MainActivity)
-                        deliverCommandResult(!accessMissing, message, taskId)
+                        deliverCommandResult(true, message, taskId)
                         return@runOnUiThread
                     }
                     if (action == "media_play_pause" || action == "media_next" || action == "media_previous") {
