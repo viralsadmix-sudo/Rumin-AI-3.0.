@@ -366,6 +366,10 @@ class GeminiLiveVoice(
         socket = null
         try { ws?.cancel() } catch (_: Exception) {}
 
+        // Mute/flush any already-buffered assistant audio immediately when the
+        // user presses Stop; release the hardware asynchronously below.
+        try { player?.pause(); player?.flush() } catch (_: Exception) {}
+        assistantSpeaking = false
         playbackQueue.clear()
         playbackQueue.offer(stopMarker)
 
