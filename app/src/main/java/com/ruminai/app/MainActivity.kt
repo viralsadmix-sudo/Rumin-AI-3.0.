@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.hardware.camera2.CameraManager
+import android.view.KeyEvent
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -54,6 +56,8 @@ class MainActivity : ComponentActivity() {
     private var continuousListening = false
     private var pendingLiveKey: String? = null
     @Volatile private var liveVoiceEnabled = false
+    private var pendingFlashlightEnabled: Boolean? = null
+    private var pendingFlashlightTaskId: String = ""
 
     private val phonePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         val granted = results.filterValues { it }.keys
@@ -86,6 +90,17 @@ class MainActivity : ComponentActivity() {
         if (liveKey != null && liveVoiceEnabled) {
             if (granted) startLiveVoiceInternal(liveKey)
             else { liveVoiceEnabled = false; reportLiveVoice("মাইক্রোফোনের অনুমতি দিন", "stopped") }
+        }
+    }
+
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val enabled = pendingFlashlightEnabled
+        val taskId = pendingFlashlightTaskId
+        pendingFlashlightEnabled = null
+        pendingFlashlightTaskId = ""
+        if (enabled != null) {
+            if (granted) applyFlashlight(enabled, taskId)
+            else deliverJsCommandResult(false, "ফ্ল্যাশলাইট ব্যবহারের জন্য Camera permission দিতে হবে।", taskId)
         }
     }
 
@@ -236,6 +251,94 @@ class MainActivity : ComponentActivity() {
             cipher.init(Cipher.DECRYPT_MODE, ruminApiKeySecret(), GCMParameterSpec(128, iv))
             String(cipher.doFinal(encrypted), Charsets.UTF_8)
         } catch (_: Exception) { "" }
+    }
+
+    private fun deliverJsCommandResult(ok: Boolean, message: String, taskId: String) {
+        if (!::webView.isInitialized) return
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "window.onNativeCommandResult && window.onNativeCommandResult($ok, ${JSONObject.quote(message)}, ${JSONObject.quote(taskId)})",
+                null
+            )
+        }
+    }
+
+    private fun requestFlashlight(enabled: Boolean, taskId: String) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            applyFlashlight(enabled, taskId)
+        } else {
+            pendingFlashlightEnabled = enabled
+            pendingFlashlightTaskId = taskId
+            cameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun applyFlashlight(enabled: Boolean, taskId: String) {
+        try {
+            val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val cameraId = manager.cameraIdList.firstOrNull { id ->
+                manager.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+            if (cameraId == null) {
+                deliverJsCommandResult(false, "এই ফোনে LED ফ্ল্যাশলাইট পাওয়া যায়নি।", taskId)
+                return
+            }
+            manager.setTorchMode(cameraId, enabled)
+            deliverJsCommandResult(true, if (enabled) "ফ্ল্যাশলাইট চালু করেছি।" else "ফ্ল্যাশলাইট বন্ধ করেছি।", taskId)
+        } catch (e: Exception) {
+            deliverJsCommandResult(false, "ফ্ল্যাশলাইট নিয়ন্ত্রণ করা যায়নি: ${e.message ?: "Android অনুমতি পরীক্ষা করুন"}", taskId)
+        }
+    }
+
+    private fun batterySummary(): String {
+        val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?: return "ব্যাটারির তথ্য পাওয়া যায়নি।"
+        val level = battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+        val scale = battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        val percent = if (level >= 0) (level * 100 / scale) else -1
+        val status = battery.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == android.os.BatteryManager.BATTERY_STATUS_FULL
+        val health = when (battery.getIntExtra(android.os.BatteryManager.EXTRA_HEALTH, -1)) {
+            android.os.BatteryManager.BATTERY_HEALTH_OVERHEAT -> "অতিরিক্ত গরম"
+            android.os.BatteryManager.BATTERY_HEALTH_DEAD -> "ব্যাটারি ত্রুটি"
+            else -> "স্বাভাবিক"
+        }
+        return if (percent >= 0) "ব্যাটারি ${percent}%। ${if (charging) "চার্জ হচ্ছে" else "চার্জ হচ্ছে না"}। অবস্থা: $health।"
+            else "ব্যাটারির শতাংশ পড়া যায়নি।"
+    }
+
+    private fun recentNotificationsSummary(): String {
+        if (!RuminNotificationListenerService.hasAccess(this)) {
+            return "Notification Access চালু নেই। Settings-এর Notification Access থেকে RUMIN AI-কে অনুমতি দিন।"
+        }
+        val items = RuminNotificationListenerService.snapshot(10)
+        if (items.length() == 0) return "সাম্প্রতিক কোনো নোটিফিকেশন পাওয়া যায়নি।"
+        val lines = mutableListOf<String>()
+        for (i in 0 until items.length()) {
+            val item = items.optJSONObject(i) ?: continue
+            val packageName = item.optString("app")
+            val appName = try {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+            } catch (_: Exception) { packageName }
+            val title = item.optString("title").ifBlank { appName }
+            val body = item.optString("text")
+            lines.add("$appName — $title${if (body.isNotBlank()) ": $body" else ""}")
+        }
+        return "সাম্প্রতিক নোটিফিকেশন (শুধু এই ডিভাইসের অস্থায়ী মেমোরি থেকে):\n" + lines.joinToString("\n")
+    }
+
+    private fun dispatchMediaCommand(action: String): Boolean {
+        val keyCode = when (action) {
+            "media_play_pause" -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            "media_next" -> KeyEvent.KEYCODE_MEDIA_NEXT
+            "media_previous" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            else -> return false
+        }
+        val audio = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        val down = audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        val up = audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        return down || up
     }
 
     inner class NativeBridge {
@@ -555,6 +658,30 @@ class MainActivity : ComponentActivity() {
                         phonePermissions.launch(needed.distinct().toTypedArray())
                         return@runOnUiThread
                     }
+                    if (action == "flashlighton" || action == "flashlightoff") {
+                        requestFlashlight(action == "flashlighton", taskId)
+                        return@runOnUiThread
+                    }
+                    if (action == "battery" || action == "readnotifications" || action == "briefing") {
+                        val message = when (action) {
+                            "battery" -> batterySummary()
+                            "readnotifications" -> recentNotificationsSummary()
+                            else -> batterySummary() + "\\n" + recentNotificationsSummary()
+                        }
+                        val accessMissing = action != "battery" && !RuminNotificationListenerService.hasAccess(this@MainActivity)
+                        deliverCommandResult(!accessMissing, message, taskId)
+                        return@runOnUiThread
+                    }
+                    if (action == "media_play_pause" || action == "media_next" || action == "media_previous") {
+                        val ok = dispatchMediaCommand(action)
+                        val message = if (ok) when (action) {
+                            "media_play_pause" -> "গান চালু বা বিরতি দেওয়ার নির্দেশ পাঠিয়েছি।"
+                            "media_next" -> "পরের গান চালানোর নির্দেশ পাঠিয়েছি।"
+                            else -> "আগের গান চালানোর নির্দেশ পাঠিয়েছি।"
+                        } else "কোনো সক্রিয় Media Session পাওয়া যায়নি। আগে একটি গান চালু করুন।"
+                        deliverCommandResult(ok, message, taskId)
+                        return@runOnUiThread
+                    }
                     if (action == "call") {
                         val opened = safeCommunicationDispatcher.openDialerSafely(first)
                         deliverCommandResult(opened, if (opened) "ডায়ালার খুলেছি। নম্বর যাচাই করে আপনি নিজে কল করুন।" else "নম্বরটি সঠিক নয় অথবা ডায়ালার খোলা যায়নি।", taskId)
@@ -645,6 +772,7 @@ class MainActivity : ComponentActivity() {
                         "bluetooth" -> Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
                         "display" -> Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS)
                         "sound" -> Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)
+                        "music" -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
                         "camera" -> Intent("android.media.action.IMAGE_CAPTURE")
                         "contacts" -> Intent(Intent.ACTION_VIEW, Uri.parse("content://contacts/people/"))
                         "browser" -> Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"))
@@ -680,6 +808,7 @@ class MainActivity : ComponentActivity() {
                         "bluetooth" -> "Bluetooth সেটিংস খুলেছি।"
                         "display" -> "ডিসপ্লে সেটিংস খুলেছি।"
                         "sound" -> "সাউন্ড সেটিংস খুলেছি।"
+                        "music" -> "মিউজিক অ্যাপ খোলার চেষ্টা করেছি।"
                         "camera" -> "ক্যামেরা খুলেছি।"
                         "contacts" -> "কন্টাক্টস খুলেছি।"
                         "browser" -> "ব্রাউজার খুলেছি।"
