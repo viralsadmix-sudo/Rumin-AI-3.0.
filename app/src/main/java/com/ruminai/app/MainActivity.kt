@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    @Volatile private var ttsGeneration = 0
     private var pendingPermissionRequest: PermissionRequest? = null
     private var pendingNativeSpeech = false
     private var continuousRecognizer: SpeechRecognizer? = null
@@ -124,7 +125,7 @@ class MainActivity : ComponentActivity() {
                 tts?.setPitch(1.12f)
                 tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {}
-                    override fun onDone(utteranceId: String?) { runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript("window.onNativeSpeakDone && window.onNativeSpeakDone(); window.onNativeTtsDone && window.onNativeTtsDone()", null) } }
+                    override fun onDone(utteranceId: String?) { runOnUiThread { if (utteranceId == "rumin_answer_$ttsGeneration" && ::webView.isInitialized) webView.evaluateJavascript("window.onNativeSpeakDone && window.onNativeSpeakDone(); window.onNativeTtsDone && window.onNativeTtsDone()", null) } }
                     @Deprecated("Deprecated in Java") override fun onError(utteranceId: String?) { runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript("window.onNativeTtsError && window.onNativeTtsError(\u0027ফোনের বাংলা কণ্ঠে উত্তর দিতে সমস্যা হয়েছে\u0027)", null) } }
                 })
                 val femaleVoice = tts?.voices?.firstOrNull { voice -> voice.locale.language == "bn" && voice.name.contains("female", ignoreCase = true) }
@@ -386,6 +387,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 liveVoiceEnabled = false
                 pendingLiveKey = null
+                ttsGeneration++
                 textToSpeech?.stop()
                 val intent = Intent(this@MainActivity, RuminLiveVoiceService::class.java).apply { action = RuminLiveVoiceService.ACTION_STOP }
                 startService(intent)
@@ -410,16 +412,17 @@ class MainActivity : ComponentActivity() {
                     webView.evaluateJavascript("window.onNativeTtsError && window.onNativeTtsError('ফোনের বাংলা Text-to-Speech প্রস্তুত নয়। Settings থেকে Bengali voice data ইনস্টল করুন।')", null)
                     return@runOnUiThread
                 }
-                val result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "rumin_answer")
+                val generation = ++ttsGeneration
+                val result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "rumin_answer_$generation")
                 if (result == TextToSpeech.ERROR) webView.evaluateJavascript("window.onNativeTtsError && window.onNativeTtsError('ভয়েস চালু করা যায়নি। ফোনের Text-to-Speech সেটিংস পরীক্ষা করুন।')", null)
             }
         }
 
         @JavascriptInterface fun speak(text: String) { speakText(text) }
 
-        @JavascriptInterface fun stopSpeaking() { runOnUiThread { textToSpeech?.stop() } }
+        @JavascriptInterface fun stopSpeaking() { runOnUiThread { ttsGeneration++; textToSpeech?.stop() } }
 
-        @JavascriptInterface fun stopSpeechRecognition() { runOnUiThread { continuousListening = false; continuousRecognizer?.cancel(); continuousRecognizer?.destroy(); continuousRecognizer = null; textToSpeech?.stop() } }
+        @JavascriptInterface fun stopSpeechRecognition() { runOnUiThread { continuousListening = false; continuousRecognizer?.cancel(); continuousRecognizer?.destroy(); continuousRecognizer = null; ttsGeneration++; textToSpeech?.stop() } }
 
         @JavascriptInterface fun startSpeechRecognition() {
             runOnUiThread {
