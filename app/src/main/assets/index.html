@@ -408,24 +408,38 @@ function nativeAiRequest(provider,key,msgs,extra){
     catch(e){clearTimeout(timeout);delete aiWaiters[id];reject(e)}
   });
 }
-const providerCooldownUntil={gemini:0};
+// Per-provider cooldown prevents repeated calls with exhausted quotas or invalid credentials.
+const providerCooldownUntil={gemini:0,groq:0,grok:0,openai:0,muse:0};
+function providerIsCooling(provider){return Date.now()<(providerCooldownUntil[provider]||0)}
+function recordProviderFailure(provider,error){
+  const detail=String(error&&error.message||error);
+  let duration=0;
+  if(/HTTP 401|HTTP 400|invalid.argument|invalid api key|incorrect api key|unauthorized/i.test(detail))duration=6*60*60*1000;
+  else if(/HTTP 429|rate limit|tokens per minute|quota exceeded|no credits remaining/i.test(detail))duration=60000;
+  else if(/HTTP (?:500|502|503|504)|high demand|overloaded|SocketTimeoutException|Read timed out|Connection reset|network/i.test(detail))duration=180000;
+  if(duration)providerCooldownUntil[provider]=Date.now()+duration;
+}
 async function requestProviderWithRetry(provider,key,msgs,extra){
   try{
     const answer=await nativeAiRequest(provider,key,msgs,extra);
-    if(provider==='gemini')providerCooldownUntil.gemini=0;
+    providerCooldownUntil[provider]=0;
     return answer;
   }catch(e){
     const detail=String(e&&e.message||e);
-    // Retry transient transport/service errors once. Quota/auth errors immediately move to another provider.
-    if(!/HTTP (?:429|500|502|503|504)|SocketTimeoutException|Read timed out|Connection reset|network|high demand/i.test(detail))throw e;
-    await sleep(/HTTP 503|HTTP 504|high demand/i.test(detail)?900:450);
+    // Bad credentials and quota failures are not retried; cool them down and immediately fail over.
+    if(/HTTP 401|HTTP 400|invalid.argument|invalid api key|incorrect api key|unauthorized|HTTP 429|rate limit|tokens per minute|quota exceeded|no credits remaining/i.test(detail)){
+      recordProviderFailure(provider,e);
+      throw e;
+    }
+    // Retry only transient transport/server errors once.
+    if(!/HTTP (?:500|502|503|504)|SocketTimeoutException|Read timed out|Connection reset|network|high demand|overloaded/i.test(detail))throw e;
+    await sleep(/HTTP 503|HTTP 504|high demand|overloaded/i.test(detail)?900:450);
     try{
       const answer=await nativeAiRequest(provider,key,msgs,extra);
-      if(provider==='gemini')providerCooldownUntil.gemini=0;
+      providerCooldownUntil[provider]=0;
       return answer;
     }catch(retryError){
-      const retryDetail=String(retryError&&retryError.message||retryError);
-      if(provider==='gemini'&&/HTTP (?:429|503|504)|high demand|overloaded/i.test(retryDetail))providerCooldownUntil.gemini=Date.now()+180000;
+      recordProviderFailure(provider,retryError);
       throw retryError;
     }
   }
@@ -438,7 +452,7 @@ async function askAI(msgs=hist,extra='',role='answer'){
     ['grok',apiKey('grok')],
     ['openai',apiKey('openai')],
     ['muse',apiKey('muse')]
-  ].filter(x=>x[1]&&!(x[0]==='gemini'&&Date.now()<providerCooldownUntil.gemini));
+  ].filter(x=>x[1]&&!providerIsCooling(x[0]));
   if(!providers.length){if(apiKey('gemini')&&Date.now()<providerCooldownUntil.gemini)throw new Error('Gemini সাময়িক কুলডাউনে আছে; অন্য Provider Key দিন অথবা ৩ মিনিট পর আবার চেষ্টা করুন।');throw new Error('কোনো AI API Key সেট করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');}
   const failures=[];
   for(const [provider,key] of providers){
