@@ -74,7 +74,7 @@ class FastIntentRouter(private val context: Context) {
 
     private fun isHomeRequest(input: String): Boolean {
         val normalized = input
-            .replace('য়', 'য়')
+            .replace("য়", "য়")
             .replace(Regex("[\\s]+"), " ")
             .trim()
         val phrases = listOf(
