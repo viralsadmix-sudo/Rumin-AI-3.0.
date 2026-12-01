@@ -296,7 +296,7 @@ function local(raw){
     if(N&&typeof N.routeFastIntent==='function'){
       const routed=JSON.parse(N.routeFastIntent(raw)||'{}');
       if(routed.route==='local'){
-        reply(routed.message||'কাজটি স্থানীয়ভাবে সম্পন্ন হয়েছে, বস।','happy');
+        reply(routed.message||'কাজটি স্থানীয়ভাবে সম্পন্ন হয়েছে, বস।',routed.ok===false?'sad':'happy');
         return true;
       }
     }
