@@ -268,6 +268,20 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) { "" }
     }
 
+    private fun showDeveloperPreview(html: String, taskId: String) {
+        if (!::webView.isInitialized) {
+            deliverJsCommandResult(false, "Preview WebView প্রস্তুত নয়।", taskId)
+            return
+        }
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "window.showDeveloperPreview && window.showDeveloperPreview(${JSONObject.quote(html)})"
+            ) {
+                deliverJsCommandResult(true, "তৈরি করা Web Page-এর Preview দেখানো হয়েছে।", taskId)
+            }
+        }
+    }
+
     private fun deliverJsCommandResult(ok: Boolean, message: String, taskId: String) {
         if (!::webView.isInitialized) return
         runOnUiThread {
@@ -475,6 +489,12 @@ class MainActivity : ComponentActivity() {
             aiExecutor.execute {
                 val result = try {
                     val args = JSONObject(argsJson.ifBlank { "{}" })
+                    if (action == "preview_html") {
+                        val html = args.optString("html")
+                        if (html.isBlank()) throw IllegalArgumentException("Preview HTML খালি।")
+                        showDeveloperPreview(html, taskId)
+                        return@execute
+                    }
                     RuminGithubDeveloperEngine().execute(action, args, readRuminApiKey("github"))
                 } catch (e: Exception) {
                     JSONObject().put("ok", false).put("message", e.message ?: "GitHub action ব্যর্থ হয়েছে")
