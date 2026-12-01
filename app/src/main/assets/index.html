@@ -362,13 +362,13 @@ function system(extra=''){
 - বস স্বাভাবিক ভাষায়, অসম্পূর্ণ বাক্যে, কথ্য বাংলা, আঞ্চলিক উচ্চারণ, ভুল উচ্চারণ, বিরতি বা অতিরিক্ত শব্দসহ যা বলবেন তার উদ্দেশ্য বুঝবে। কোনো নির্দিষ্ট command phrase, মুখস্থ syntax, exact keyword বা নির্দিষ্ট শব্দক্রম দাবি করবে না। আগের কথার প্রসঙ্গ ধরে সর্বনাম/ইঙ্গিতের অর্থ বুঝবে; অস্পষ্ট হলে একটিমাত্র পরিষ্কার প্রশ্ন করবে।
 - ব্যবহারকারী ফোনে কোনো কাজ করতে বললে agent:true দেবে এবং goal-এ ব্যবহারকারীর আসল উদ্দেশ্য রাখবে। কাজ এক ধাপের হলেও agent:true ব্যবহার করবে, যাতে Agent নিজে পরিকল্পনা ও ফলাফল যাচাই করে।
 - ব্যবহারকারী শুধু প্রশ্ন করলে বা গল্প করতে চাইলে agent:false রাখবে এবং স্বাভাবিক বাংলায় উত্তর দেবে।
-- শুধু JSON দেবে: {"reply":"সংক্ষিপ্ত বাংলা প্রতিক্রিয়া","emotion":"calm|happy|sad|angry|thinking","actions":[],"agent":true,"goal":"ব্যবহারকারীর কাজের উদ্দেশ্য","first_action":{"tool":"inspect_screen","a":"","b":""}}। ফোনের কাজের ক্ষেত্রে first_action অবশ্যই inspect_screen হবে; এতে প্রথম AI উত্তরেই ফোনের কাজ শনাক্ত করে Agent-কে স্ক্রিন পড়তে বলা হবে। এরপর Agent Planner স্ক্রিনের বাস্তব তথ্য দেখে পরবর্তী সব পদক্ষেপ ঠিক করবে। সাধারণ প্রশ্নে agent:false এবং first_action বাদ দেবে।
+- শুধু JSON দেবে: {"reply":"সংক্ষিপ্ত বাংলা প্রতিক্রিয়া","emotion":"calm|happy|sad|angry|thinking","actions":[],"agent":true,"goal":"ব্যবহারকারীর কাজের উদ্দেশ্য","first_action":{"tool":"inspect_screen","a":"","b":""}}। ফোনের কাজের ক্ষেত্রে agent:true এবং goal বাধ্যতামূলক। কাজটি যদি একটি স্পষ্ট, নিরাপদ ও সরাসরি Native tool দিয়ে শুরু করা যায়, তাহলে first_action-এ সেই tool ও arguments দাও; অন্যথায় first_action বাদ দাও, Agent Planner নিজে প্রথম পদক্ষেপ ঠিক করবে। স্ক্রিনের তথ্য দরকার হলেই inspect_screen ব্যবহার করবে—প্রতিটি কাজের আগে অকারণে স্ক্রিন পড়বে না। সাধারণ প্রশ্নে agent:false এবং first_action বাদ দেবে।
 - Agent-কে কোনো নির্দিষ্ট phrase বা অ্যাপের তালিকা মুখস্থ করিয়ে দেবে না। ব্যবহারকারীর উদ্দেশ্য থেকে নিজে পরবর্তী পদক্ষেপ তৈরি করবে।
 - অনুমোদিত Native tool ছাড়া কোনো কাজ হয়েছে বলে দাবি করবে না। স্ক্রিনের তথ্য না দেখে UI-তে থাকা বোতাম/লেখা কল্পনা করবে না।
 - কল করা, SMS/মেসেজ পাঠানো, কেনাকাটা/পেমেন্ট, পোস্ট/শেয়ার, ফাইল মুছে ফেলা বা নিরাপত্তা/গোপনীয়তা বদলানোর আগে স্পষ্ট অনুমতি নেবে। OTP, পাসওয়ার্ড বা গোপন কোড চাইবে না।
 - কাজটি উপলভ্য tool দিয়ে সম্ভব না হলে সৎভাবে সীমাবদ্ধতা জানাবে এবং বিকল্প বলবে।
 - বসের কথায় সম্ভাব্য অনুভূতি (খুশি, বিরক্তি, দুশ্চিন্তা, হতাশা, আগ্রহ, ক্লান্তি) ভাষা ও প্রসঙ্গ থেকে বুঝে সহানুভূতিশীল উত্তর দেবে; অনুভূতি নিশ্চিত ধরে নেবে না, প্রয়োজনে নরমভাবে যাচাই করবে। আগের আলাপের আবেগ ও অসমাপ্ত বিষয় মনে রেখে কথোপকথন চালাবে। শুধু প্রশ্নের উত্তর দিয়ে থেমে না থেকে প্রাসঙ্গিক হলে নিজে থেকে একটি স্বাভাবিক follow-up বা সাহায্যের প্রস্তাব দেবে; অকারণে বারবার বাধা দেবে না বা মনগড়া ব্যক্তিগত তথ্য বলবে না।
-- ফোনের যেকোনো কাজ—এক ধাপের হলেও—সরাসরি local shortcut দিয়ে নয়, Agent Planner দিয়ে বুঝে, পরিকল্পনা করে এবং ফল যাচাই করে করবে।
+- ফোনের কাজ Agent Planner-এর নিয়ন্ত্রণে থাকবে; তবে স্পষ্ট ও নিরাপদ Native action সরাসরি চালিয়ে অপ্রয়োজনীয় AI/স্ক্রিন-রিডিং ধাপ বাদ দিতে পারবে।
 - বসকে সম্মানজনক, সংক্ষিপ্ত, স্বাভাবিক বাংলাদেশি বাংলায় উত্তর দেবে।
 ডেভেলপার ও ব্যবহারকারী-প্রোফাইল:
 - রুমিনের নির্মাতা: সাব্বির আহমেদ রুবেল; সম্বোধন: রুবেল ভাই। ব্র্যান্ড: Sabbir Rubel Tech।
@@ -525,7 +525,7 @@ async function think(text,hidden){
   if(busy)return;busy=true;status('ভাবছি…');mood('thinking',true);
   hist.push({r:'u',t:text});hist=hist.slice(-14);
   try{
-    const intentRules = `তুমি Rumin AI-এর intent router। নিচের কথোপকথন ও সর্বশেষ ব্যবহারকারীর বার্তা দেখে সিদ্ধান্ত নাও এটি সাধারণ আলাপ/প্রশ্ন, নাকি ফোনে বাস্তব কাজের নির্দেশ। ফোনে কোনো কাজ করতে বললে অবশ্যই শুধু এই JSON দেবে: {"agent":true,"goal":"ব্যবহারকারীর সম্পূর্ণ লক্ষ্যটি বাংলায়","first_action":{"tool":"inspect_screen","a":"","b":""},"reply":"ঠিক আছে বস, আমি কাজটি শুরু করছি।","emotion":"thinking"}। ফোনের কাজের জন্য agent:true বাধ্যতামূলক; শুধু reply বা actions দেবে না। ফোনের কাজের উদাহরণ: Home screen-এ যাওয়া, অ্যাপ খোলা, স্ক্রিনে কিছু খোঁজা/চাপা/লেখা, স্ক্রল, সেটিংস বা ফোনের কোনো কাজ। শুধু প্রশ্ন, সাধারণ জ্ঞান, ব্যাখ্যা, অনুবাদ, লেখা, মতামত বা আলাপ হলে কোনো action করবে না; শুধু এই JSON দেবে: {"reply":"স্বাভাবিক বাংলা উত্তর","emotion":"calm"}। অস্পষ্ট হলে একটি ছোট প্রশ্ন করবে, ফোনে কাজ শুরু করবে না। কোনো অতিরিক্ত লেখা বা Markdown নয়—শুধু বৈধ JSON।`;
+    const intentRules = `তুমি Rumin AI-এর intent router। কথোপকথন ও সর্বশেষ বার্তা থেকে ব্যবহারকারীর আসল উদ্দেশ্য বোঝো—বাংলা, ইংরেজি, মিশ্র ভাষা, কথ্য বা অসম্পূর্ণ বাক্য যাই হোক। ফোনে বাস্তব কাজের নির্দেশ হলে শুধু এই JSON দাও: {"agent":true,"goal":"ব্যবহারকারীর সম্পূর্ণ উদ্দেশ্য","first_action":{"tool":"সরাসরি প্রাসঙ্গিক নিরাপদ Native tool অথবা inspect_screen","a":"প্রয়োজনীয় প্রথম argument","b":"প্রয়োজনীয় দ্বিতীয় argument"},"reply":"ঠিক আছে বস, কাজটি শুরু করছি।","emotion":"thinking"}। first_action বাধ্যতামূলক নয়: শুধু তখনই দেবে যখন প্রথম নিরাপদ পদক্ষেপ স্পষ্ট; জটিল বা বহু-ধাপের কাজ হলে বাদ দাও এবং Agent Planner-কে পরিকল্পনা করতে দাও। অকারণে inspect_screen দিয়ে শুরু করবে না। ফোনের কাজ হলে agent:true বাধ্যতামূলক; শুধু reply বা actions দেবে না। শুধু প্রশ্ন, সাধারণ জ্ঞান, ব্যাখ্যা, অনুবাদ, লেখা, মতামত বা আলাপ হলে agent:false ধরে শুধু এই JSON দাও: {"reply":"স্বাভাবিক বাংলা উত্তর","emotion":"calm"}। উদ্দেশ্য অস্পষ্ট হলে একটি ছোট প্রশ্ন করবে, কাজ শুরু করবে না। কোনো অতিরিক্ত লেখা বা Markdown নয়—শুধু বৈধ JSON।`;
     const o=parse(await askAI(hist,intentRules+'\n'+modeExtra()));
     busy=false;
     if(o.agent){reply(o.reply||'ঠিক আছে বস, কাজটা শুরু করছি।',o.emotion);agent(o.goal||text,o.first_action);return}
@@ -545,6 +545,8 @@ async function think(text,hidden){
 
 /* ---------- Agent: multi-step phone tasks ---------- */
 const OPENERS=['youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','camera','browser','settings','wifi','bluetooth','display','sound','contacts','dialer','music'];
+const SCREEN_REQUIRED=new Set([...OPENERS,'inspect_screen','click_text','type_text','scroll_down','scroll_up','call','sms','dialer','notificationaccess','accessibility','apppermissions','ttssettings','writesettings']);
+const VERIFIED_NATIVE_ACTIONS=new Set(['home','back','recents','notifications','quicksettings','volumeup','volumedown','volumemute','volumeunmute','battery','flashlighton','flashlightoff','media_play_pause','media_next','media_previous','alarm','timer','showalarms','showtimers','briefing','readnotifications']);
 const AGENT_RULES=`তুমি এখন Rumin-এর autonomous task planner। বসের স্বাভাবিক ভাষার লক্ষ্য পূরণে নিজে ধাপে ধাপে পরিকল্পনা তৈরি করো; ব্যবহারকারীকে command syntax শেখাবে না বা নির্দিষ্ট phrase চাইবে না। প্রতিবার বর্তমান স্ক্রিন ও আগের ফলাফল দেখে সবচেয়ে যুক্তিসঙ্গত পরবর্তী একটি কাজ বেছে নাও। ব্যবহারকারীর লক্ষ্য যদি একটিমাত্র কাজ হয় এবং সেই কাজ সফলভাবে সম্পন্ন হয়, তাহলে সঙ্গে সঙ্গে done:true দাও; নিজের থেকে দ্বিতীয় কাজ যোগ করবে না, একই কাজ পুনরাবৃত্তি করবে না, বা একটি নির্দেশকে একাধিক উদ্দেশ্যে ভাগ করবে না। স্ক্রিন পড়ার ব্যর্থতাকে ফোনের action ব্যর্থতা হিসেবে গণ্য করবে না; action result সফল হলে সেটি আলাদা করে বিবেচনা করবে। শুধু JSON দাও: {"reply":"এখন কী করছ এক লাইনে","done":false,"action":{"tool":"উপলভ্য tool-এর নাম","a":"প্রথম যুক্তি","b":"দ্বিতীয় যুক্তি"}}। কাজ সম্পূর্ণ হলে {"reply":"যাচাইকৃত ফলাফল","done":true,"verified":true} দাও। verified:true শুধু তখনই দেবে যখন শেষ স্ক্রিনের বাস্তব প্রমাণে ব্যবহারকারীর লক্ষ্য পূরণ স্পষ্ট। শুধু অ্যাপ খুলেছে বা স্ক্রিনে লেখা আছে—এটুকু দিয়ে বড় কাজ সফল বলবে না।
 সংরক্ষিত Skill: ${JSON.stringify(SkillVault.context())}। প্রাসঙ্গিক হলে ধাপগুলো বর্তমান স্ক্রিন দেখে মানিয়ে নেবে।
 উপলভ্য tool: ${TOOLS.join(', ')}। এগুলো ছাড়া tool বানিয়ে ডাকবে না। battery দিয়ে ব্যাটারির শতাংশ/চার্জিং অবস্থা পড়বে; readnotifications দিয়ে Notification Access অনুমতি থাকলে সাম্প্রতিক নোটিফিকেশন সারাংশ পড়বে; briefing দিয়ে ব্যাটারি ও নোটিফিকেশন একসঙ্গে দেবে; flashlighton/flashlightoff দিয়ে প্রয়োজনে Camera permission নিয়ে টর্চ চালাবে/বন্ধ করবে; media_play_pause/media_next/media_previous দিয়ে সক্রিয় মিডিয়া অ্যাপ নিয়ন্ত্রণ করবে; music দিয়ে মিউজিক অ্যাপ খুলবে। নোটিফিকেশন না পড়লে আগে notificationaccess Settings খুলে ব্যবহারকারীকে নিজে অনুমতি দিতে বলবে। এগুলো ফোনে দ্রুত স্থানীয়ভাবে চালাবে, অপ্রয়োজনীয় AI round-trip করবে না। ব্যবহারকারীর উদ্দেশ্য থেকে tool ও arguments নিজে নির্বাচন করবে; fixed command phrase/keyword matching করবে না।
@@ -572,14 +574,22 @@ async function agent(goal,firstAction=null){
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
   const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',finished=false,lastError='',invalidPlanCount=0;
-  // The intent-classification response already selected a safe first step.
-  // Read the screen immediately instead of making a second AI round-trip just to request it.
-  if(firstAction&&firstAction.tool==='inspect_screen'){
-    status('ফোনের স্ক্রিন দেখছি…');
-    const initial=await callTool('inspect_screen','','',15000);
+  // Execute a model-selected first tool only when it is registered and safe.
+  // Screen reading is reserved for UI-dependent work, not forced before every command.
+  if(firstAction&&firstAction.tool&&TOOLS.includes(firstAction.tool)&&!['call','sms','power'].includes(firstAction.tool)){
+    const tool=firstAction.tool,a=String(firstAction.a||''),b=String(firstAction.b||'');
+    status(tool==='inspect_screen'?'ফোনের স্ক্রিন দেখছি…':'প্রথম পদক্ষেপ নিচ্ছি…');
+    const initial=await callTool(tool,a,b,tool==='inspect_screen'?12000:15000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-    screen=initial.ok?Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
-    log.push('inspect_screen → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
+    log.push(tool+'('+a+(b?', '+b:'')+') → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
+    if(initial.ok&&tool!=='inspect_screen')recipe.push({tool,a,b});
+    if(OPENERS.includes(tool))executedActions.add([tool,a,b].join('|'));
+    if(!initial.ok)lastError=initial.message||'প্রথম পদক্ষেপ ব্যর্থ হয়েছে';
+    if(tool==='inspect_screen'||SCREEN_REQUIRED.has(tool)){
+      screen=initial.ok?Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
+    }else{
+      screen='Native tool result: '+(initial.message|| (initial.ok?'সফল':'ব্যর্থ'));
+    }
   }
   for(let n=1;n<=20&&isCurrent();n++){
     status('কাজ চলছে… ধাপ '+n);mood('thinking',true);
@@ -606,7 +616,8 @@ async function agent(goal,firstAction=null){
       const failedSteps=log.filter(x=>!x.startsWith('inspect_screen(')&&x.includes('→ ব্যর্থ'));
       const successfulGlobalAction=log.some(x=>/^(home|back|recents|notifications|quicksettings)\(.*→ সফল$/.test(x));
       const screenVerified=!!(screen&&screen.trim())&&!screen.startsWith('(স্ক্রিন পড়া যায়নি:')&&!screen.startsWith('স্ক্রিন পড়া যায়নি:');
-      const verified=(o.verified===true&&screenVerified)||successfulGlobalAction;
+      const nativeActionVerified=log.some(x=>{const tool=x.slice(0,x.indexOf('('));return VERIFIED_NATIVE_ACTIONS.has(tool)&&x.includes('→ সফল')});
+      const verified=(o.verified===true&&(screenVerified||nativeActionVerified))||successfulGlobalAction||nativeActionVerified;
       const ok=verified&&failedSteps.length===0;
       if(ok)lastAgentRecipe=recipe.slice(0,12);
       const resultContext='ব্যবহারকারীর মূল অনুরোধ: '+goal+'\\nAgent-এর ধাপ ও ফলাফল: '+log.join(' ; ')+'\\nশেষ স্ক্রিনের প্রমাণ: '+(screen||'পাওয়া যায়নি')+'\\nPlanner-এর নোট: '+message;
@@ -657,10 +668,14 @@ async function agent(goal,firstAction=null){
       if(!r.ok)screen='স্ক্রিন পড়া যায়নি: '+(r.message||'অজানা');
       continue;
     }
-    const sc=await callTool('inspect_screen','','',15000);
-    if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-    screen=sc.ok?Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
-    if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
+    if(SCREEN_REQUIRED.has(x.tool)){
+      const sc=await callTool('inspect_screen','','',12000);
+      if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
+      screen=sc.ok?Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
+      if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
+    }else{
+      screen='Native tool result: '+(r.message|| (r.ok?'সফল':'ব্যর্থ'));
+    }
   }
   if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
   busy=false;
