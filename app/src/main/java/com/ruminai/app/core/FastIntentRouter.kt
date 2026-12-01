@@ -137,7 +137,7 @@ class FastIntentRouter(private val context: Context) {
 
     private fun normalize(value: String): String = value
         .lowercase(Locale.ROOT)
-        .replace('য়', 'য়')
+        .replace("য়", "য়")
         .replace(Regex("[।,.!?;:]+"), " ")
         .replace(Regex("\\s+"), " ")
         .trim()
