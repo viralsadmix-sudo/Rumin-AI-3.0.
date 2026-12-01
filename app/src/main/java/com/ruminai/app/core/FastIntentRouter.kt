@@ -77,13 +77,21 @@ class FastIntentRouter(private val context: Context) {
             .replace("য়", "য়")
             .replace(Regex("[\\s]+"), " ")
             .trim()
+            // Ignore common conversational lead-ins so natural requests stay local.
+            .replace(
+                Regex("^(আমার|আমাকে|একটু|দয়া করে|দয়া করে|প্লিজ|রুমিন|রুমিন তুমি|please|can you|could you)\\s+"),
+                ""
+            )
+            .trim()
         val phrases = listOf(
             "হোম স্ক্রিনে যাও",
             "হোম স্ক্রিনে নিয়ে যাও",
             "হোম স্ক্রিনে নিয়ে যাও",
+            "হোম স্ক্রিনে চলো",
             "হোমে যাও",
             "হোমে নিয়ে যাও",
             "হোমে নিয়ে যাও",
+            "হোমে চলো",
             "মূল স্ক্রিনে যাও",
             "প্রথম স্ক্রিনে যাও",
             "home screen",
