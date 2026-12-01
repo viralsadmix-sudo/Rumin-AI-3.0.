@@ -118,6 +118,7 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
     <button class="lk" data-k="apk"><span>📦</span>APK Link<small>অ্যাপ ডাউনলোড</small></button>
     <button class="lk" data-k="web"><span>🔗</span>Web Link<small>ওয়েব সাইট</small></button>
     <button class="lk" data-k="remini"><span>🖼</span>Remini<small>ছবি উন্নত করুন</small></button>
+    <button class="lk" data-k="apps"><span>📱</span>সব অ্যাপ<small>ফোনের অ্যাপ খুলুন</small></button>
   </div>
  </section>
  <section class="view" id="v-chat"><div id="log"></div></section>
@@ -143,6 +144,9 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
   <p>নোট: API Key এই ডিভাইসের অ্যাপ স্টোরেজে রাখা হবে। নিরাপদ সার্ভার-ভিত্তিক Key Vault এখনো সংযুক্ত নয়। API ব্যবহারে খরচ হতে পারে।</p>
   <div class="row"><button class="g" id="clr">কথোপকথন মুছুন</button><button id="save">সেভ করুন</button></div>
   <p>ফোন কন্ট্রোলের জন্য: Accessibility সেবা চালু রাখুন। Android 13+ এ সাইডলোড করা অ্যাপে App info → ⋮ → “Allow restricted settings” দিতে হতে পারে।</p>
+  <p id="launcherStatus">বর্তমান Default Home যাচাই হচ্ছে…</p>
+  <div class="row"><button class="g" id="setLauncher">Rumin-কে Default Launcher করুন</button></div>
+  <p>এটি ঐচ্ছিক। যেকোনো সময় Android Settings থেকে আগের Home অ্যাপ নির্বাচন করতে পারবেন।</p>
   <div class="row"><button class="g" id="perm">অনুমতি চালু করুন</button><button class="g" id="close">বন্ধ করুন</button></div>
 </div>
 
@@ -723,6 +727,9 @@ function closeSheet(){$('sheet').classList.remove('open')}
 function opt(b,label,fn){const o=document.createElement('button');o.className='opt';o.textContent=label;o.onclick=()=>{closeSheet();fn()};b.appendChild(o)}
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeSheet()});
 function openSettings(){
+  $('launcherStatus').textContent = (N && typeof N.isDefaultLauncher==='function' && N.isDefaultLauncher())
+    ? 'Rumin AI বর্তমানে Default Home Launcher।'
+    : 'বর্তমানে অন্য Home অ্যাপ Default হিসেবে সেট করা আছে।';
   $('kg').value=apiKey('gemini');
   $('kx').value=apiKey('grok');
   $('ko').value=apiKey('openai');
@@ -730,6 +737,44 @@ function openSettings(){
   $('kq').value=apiKey('groqcloud');
   $('set').classList.add('open')
 }
+window.onRuminLauncherStatus = isDefault => {
+  const status = $('launcherStatus');
+  if(status) status.textContent = isDefault
+    ? 'Rumin AI বর্তমানে Default Home Launcher।'
+    : 'বর্তমানে অন্য Home অ্যাপ Default হিসেবে সেট করা আছে।';
+};
+window.onRuminLauncherError = message => status('Launcher সেট করা যায়নি: '+message);
+
+function openAppDrawer(){
+  let apps=[];
+  try {
+    if(N && typeof N.listInstalledApps==='function') apps=JSON.parse(N.listInstalledApps()||'[]');
+  } catch(e) { apps=[]; }
+  sheet('ফোনের সব অ্যাপ',box=>{
+    const search=document.createElement('input');
+    search.placeholder='অ্যাপের নাম লিখে খুঁজুন…';
+    search.style.cssText='width:100%;height:44px;padding:0 12px;border-radius:10px;background:#1a2040;color:#fff;margin-bottom:10px';
+    box.appendChild(search);
+    const list=document.createElement('div');
+    box.appendChild(list);
+    const render=()=>{
+      const q=search.value.trim().toLowerCase();
+      list.innerHTML='';
+      const matches=apps.filter(app=>(app.label||'').toLowerCase().includes(q)).slice(0,120);
+      if(!matches.length){
+        const empty=document.createElement('p');empty.textContent='কোনো অ্যাপ পাওয়া যায়নি।';list.appendChild(empty);return;
+      }
+      matches.forEach(app=>opt(list,app.label||app.packageName,()=>{
+        let opened=false;
+        try{opened=!!(N&&N.launchInstalledApp(app.packageName))}catch(e){}
+        status(opened?'অ্যাপ খোলার অনুরোধ পাঠানো হয়েছে।':'অ্যাপটি খোলা যায়নি।');
+      }));
+    };
+    search.addEventListener('input',render);
+    render();
+  });
+}
+
 function modeExtra(){return promptMode?'এখন প্রম্পট-লেখক মোড: ব্যবহারকারী যা চায় তার জন্য একটি পেশাদার, স্পষ্ট AI প্রম্পট (ইংরেজিতে) লিখে reply-তে দাও, সাথে এক লাইনে বাংলা ব্যাখ্যা। actions খালি রাখো।':''}
 function startVoice(){
   manualLiveVoiceStop=false;
@@ -757,6 +802,11 @@ on('bText',()=>{manualLiveVoiceStop=true;clearTimeout(listenTimer);afterSpeak=nu
 on('bSmart',()=>{smartMode=true;promptMode=false;go('chat');add('স্মার্ট মোড চালু। যেকোনো কাজ বলুন, ধাপে ধাপে করব। বন্ধ করতে “টেক্সট চ্যাট” চাপুন।','s')});
 on('bQuick',()=>sheet('দ্রুত কাজ',b=>QUICK.forEach(q=>opt(b,q,()=>{go('chat');handle(q)}))));
 on('bAct',()=>go('act'));on('bSet',openSettings);on('gear',openSettings);
+on('setLauncher',()=>{
+  if(!N||typeof N.requestDefaultLauncher!=='function'){status('Default Launcher bridge পাওয়া যায়নি।');return}
+  status('Android-এর Default Home নির্বাচন খুলছি…');
+  N.requestDefaultLauncher();
+});
 on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল | Sabbir Rubel Tech | কম্পিউটার ও রুবেল টেলিকম';b.appendChild(p);opt(b,'কথোপকথন মুছুন',()=>{hist=[];$('log').innerHTML=''});opt(b,'অনুমতি চালু করুন',()=>$('perm').click())}));
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='set')openSettings();else go(b.dataset.v)}));
 
@@ -764,11 +814,12 @@ const LK={movie:'Movie Link',apk:'APK Link',web:'Web Link',remini:'Remini'};
 function editLink(k){sheet(LK[k]+' লিংক',b=>{const i=document.createElement('input');i.placeholder='https://…';i.value=LS.get('rumin_link_'+k);b.appendChild(i);opt(b,'সেভ করুন',()=>{LS.set('rumin_link_'+k,i.value.trim());add('লিংক সেভ হয়েছে।','s')});if(i.value)opt(b,'এই লিংক খুলুন',()=>openUrl(i.value.trim()))})}
 document.querySelectorAll('.lk').forEach(el=>{
   const k=el.dataset.k;let t=0,long=false;
-  el.addEventListener('touchstart',()=>{long=false;if(k!=='prompt')t=setTimeout(()=>{long=true;editLink(k)},650)},{passive:true});
+  el.addEventListener('touchstart',()=>{long=false;if(k!=='prompt'&&k!=='apps')t=setTimeout(()=>{long=true;editLink(k)},650)},{passive:true});
   ['touchend','touchmove'].forEach(ev=>el.addEventListener(ev,()=>clearTimeout(t),{passive:true}));
   el.addEventListener('click',()=>{
     if(long){long=false;return}
     if(k==='prompt'){promptMode=true;smartMode=false;go('chat');add('এআই প্রম্পট মোড: কী চান বলুন, আমি পেশাদার প্রম্পট লিখে দেব।','s');return}
+    if(k==='apps'){openAppDrawer();return}
     const u=LS.get('rumin_link_'+k,k==='remini'?'https://play.google.com/store/search?q=remini&c=apps':'');
     if(u)openUrl(u);else editLink(k)})});
 

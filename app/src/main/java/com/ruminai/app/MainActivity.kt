@@ -1,6 +1,9 @@
 package com.ruminai.app
 
 import android.Manifest
+import android.app.role.RoleManager
+import android.os.Build
+import android.provider.Settings
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -343,7 +346,75 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
+    private fun isRuminDefaultLauncher(): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_HOME) == true
+            } else {
+                val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                    ?.activityInfo?.packageName == packageName
+            }
+        } catch (_: Exception) { false }
+    }
+
     inner class NativeBridge {
+        @JavascriptInterface fun isDefaultLauncher(): Boolean = isRuminDefaultLauncher()
+
+        @JavascriptInterface fun requestDefaultLauncher() {
+            runOnUiThread {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val roleManager = getSystemService(RoleManager::class.java)
+                        if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                            if (roleManager.isRoleHeld(RoleManager.ROLE_HOME)) {
+                                webView.evaluateJavascript("window.onRuminLauncherStatus && window.onRuminLauncherStatus(true)", null)
+                            } else {
+                                startActivity(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                            }
+                        } else {
+                            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                        }
+                    } else {
+                        startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                    }
+                } catch (error: Exception) {
+                    val message = JSONObject.quote(error.message ?: "Default Launcher নির্বাচন করা যায়নি")
+                    webView.evaluateJavascript("window.onRuminLauncherError && window.onRuminLauncherError($message)", null)
+                }
+            }
+        }
+
+        @JavascriptInterface fun listInstalledApps(): String {
+            return try {
+                val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val apps = packageManager.queryIntentActivities(launcherIntent, 0)
+                    .mapNotNull { info ->
+                        val activity = info.activityInfo ?: return@mapNotNull null
+                        val appPackage = activity.packageName
+                        if (appPackage == packageName) return@mapNotNull null
+                        JSONObject()
+                            .put("label", info.loadLabel(packageManager).toString())
+                            .put("packageName", appPackage)
+                    }
+                    .distinctBy { it.optString("packageName") }
+                    .sortedBy { it.optString("label").lowercase(Locale.ROOT) }
+                JSONArray(apps).toString()
+            } catch (_: Exception) { "[]" }
+        }
+
+        @JavascriptInterface fun launchInstalledApp(packageName: String): Boolean {
+            val target = packageName.trim()
+            if (target.isBlank() || target.length > 200) return false
+            val launchIntent = try { packageManager.getLaunchIntentForPackage(target) } catch (_: Exception) { null }
+                ?: return false
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runOnUiThread {
+                try { startActivity(launchIntent) } catch (_: Exception) { }
+            }
+            return true
+        }
+
         @JavascriptInterface fun routeFastIntent(rawInput: String): String {
             return try {
                 when (val result = fastIntentRouter.evaluate(rawInput)) {
@@ -915,6 +986,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::webView.isInitialized) {
+            val isDefaultHome = isRuminDefaultLauncher()
+            webView.evaluateJavascript("window.onRuminLauncherStatus && window.onRuminLauncherStatus($isDefaultHome)", null)
+        }
         RuminLiveVoiceService.listener = liveUiListener
         RuminLiveVoiceService.current?.let {
             liveVoiceEnabled = true
