@@ -61,11 +61,11 @@ class FastIntentRouter(private val context: Context) {
                     audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
                     RouteResult.ExecutedLocally("ভলিউম কমানো হয়েছে, বস।")
                 }
-                isAppLaunchRequest(input) -> launchRequestedApp(input)
                 containsAny(input, "open camera", "ক্যামেরা খোলো", "ক্যামেরা খুলে দাও", "ক্যামেরা চালু করো", "ক্যামেরা ওপেন") -> {
                     context.startActivity(Intent("android.media.action.IMAGE_CAPTURE").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     RouteResult.ExecutedLocally("ক্যামেরা চালু করা হয়েছে।")
                 }
+                isAppLaunchRequest(input) -> launchRequestedApp(input)
                 containsAny(input, "bluetooth settings", "ব্লুটুথ সেটিংস", "ব্লুটুথ চালু") -> {
                     context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     RouteResult.ExecutedLocally("ব্লুটুথ সেটিংস খোলা হয়েছে।")
