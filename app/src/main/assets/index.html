@@ -118,6 +118,7 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
     <button class="lk" data-k="apk"><span>📦</span>APK Link<small>অ্যাপ ডাউনলোড</small></button>
     <button class="lk" data-k="web"><span>🔗</span>Web Link<small>ওয়েব সাইট</small></button>
     <button class="lk" data-k="remini"><span>🖼</span>Remini<small>ছবি উন্নত করুন</small></button>
+    <button class="lk" data-k="apps"><span>📱</span>সব অ্যাপ<small>ফোনের অ্যাপ খুলুন</small></button>
   </div>
  </section>
  <section class="view" id="v-chat"><div id="log"></div></section>
@@ -143,19 +144,36 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
   <p>নোট: API Key এই ডিভাইসের অ্যাপ স্টোরেজে রাখা হবে। নিরাপদ সার্ভার-ভিত্তিক Key Vault এখনো সংযুক্ত নয়। API ব্যবহারে খরচ হতে পারে।</p>
   <div class="row"><button class="g" id="clr">কথোপকথন মুছুন</button><button id="save">সেভ করুন</button></div>
   <p>ফোন কন্ট্রোলের জন্য: Accessibility সেবা চালু রাখুন। Android 13+ এ সাইডলোড করা অ্যাপে App info → ⋮ → “Allow restricted settings” দিতে হতে পারে।</p>
+  <p id="launcherStatus">বর্তমান Default Home যাচাই হচ্ছে…</p>
+  <div class="row"><button class="g" id="setLauncher">Rumin-কে Default Launcher করুন</button></div>
+  <p>এটি ঐচ্ছিক। যেকোনো সময় Android Settings থেকে আগের Home অ্যাপ নির্বাচন করতে পারবেন।</p>
   <div class="row"><button class="g" id="perm">অনুমতি চালু করুন</button><button class="g" id="close">বন্ধ করুন</button></div>
 </div>
 
 <script>
 const $=id=>document.getElementById(id), N=window.RuminNative||null;
 const LS={get:(k,d='')=>{try{return localStorage.getItem(k)||d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const KEY_IDS={gemini:'rumin_gemini_key',grok:'rumin_grok_key',openai:'rumin_openai_key',muse:'rumin_muse_key',groqcloud:'rumin_groqcloud_key'};
+function apiKey(provider){
+  try{if(N&&typeof N.getApiKey==='function')return N.getApiKey(provider)||''}catch(e){return ''}
+  return LS.get(KEY_IDS[provider]||'', '');
+}
+function saveApiKey(provider,value){
+  try{if(N&&typeof N.saveApiKey==='function'){const saved=N.saveApiKey(provider,value);if(saved)LS.set(KEY_IDS[provider]||'', '');return !!saved}}catch(e){return false}
+  LS.set(KEY_IDS[provider]||'',value);return false;
+}
+// One-time migration: move existing plaintext WebView keys into Android Keystore-backed storage.
+for(const [provider,storageKey] of Object.entries(KEY_IDS)){
+  const old=LS.get(storageKey,'');
+  if(old&&N&&typeof N.saveApiKey==='function'&&N.saveApiKey(provider,old))LS.set(storageKey,'');
+}
 /* Persistent, constrained Skill Vault: skills are reusable plans over existing native tools only. */
 let lastAgentRecipe=[];
 const SkillVault={
   key:'rumin_agent_skills_v1',
   list(){try{const v=JSON.parse(LS.get(this.key,'[]'));return Array.isArray(v)?v.filter(x=>x&&typeof x.name==='string'&&Array.isArray(x.steps)):[]}catch(e){return[]}},
   save(name,description,steps){
-    const allowed=new Set(['home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','type_text','scroll_down','scroll_up']);
+    const allowed=new Set(['home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','open_app','chrome','battery','readnotifications','briefing','flashlighton','flashlightoff','media_play_pause','media_next','media_previous','music','inspect_screen','click_text','type_text','scroll_down','scroll_up']);
     if(!name||name.length>60||!Array.isArray(steps)||steps.length<1||steps.length>12)return false;
     const clean=[];
     for(const s of steps){if(!s||!allowed.has(String(s.tool))||['call','sms','power'].includes(String(s.tool)))return false;clean.push({tool:String(s.tool),a:String(s.a||'').slice(0,500),b:String(s.b||'').slice(0,500)})}
@@ -167,7 +185,7 @@ const SkillVault={
 };
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল—Sabbir Rubel Tech-এর প্রতিষ্ঠাতা। আমি রুমিন AI।';
-const TOOLS=['home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','type_text','scroll_down','scroll_up'];
+const TOOLS=['home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','open_app','chrome','battery','readnotifications','briefing','flashlighton','flashlightoff','media_play_pause','media_next','media_previous','music','inspect_screen','click_text','type_text','scroll_down','scroll_up'];
 const ACC=['inspect_screen','click_text','type_text','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
@@ -177,9 +195,9 @@ function status(t){$('status').textContent=t}
 function mood(m,on){$('hero').style.setProperty('--c',MOODS[m]||MOODS.calm);$('orb').classList.toggle('on',!!on);$('pill').classList.toggle('on',!!on)}
 
 /* ---------- Speech output ---------- */
-let voiceMode=false;
+let voiceMode=false,manualLiveVoiceStop=false;
 function speak(text){
-  if(!text || !voiceMode || live)return;
+  if(!text || !voiceMode || live || manualLiveVoiceStop)return;
   try{
     if(N&&typeof N.speakText==='function'){N.speakText(text);return}
     if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='bn-BD';speechSynthesis.speak(u)}
@@ -208,7 +226,7 @@ function idle(){$('mic').classList.remove('on');if(!busy)mood('calm',false)}
 function onHeard(t){$('mic').classList.remove('on');t=(t||'').trim();if(t)handle(t);else if(live)setTimeout(startListening,500);else idle()}
 /* Native layer may call any of these names with the recognized text */
 ['onNativeSpeechResult','onSpeechResult','onVoiceResult','onNativeSpeech','onSpeechRecognized'].forEach(n=>{window[n]=t=>onHeard(typeof t==='string'?t:(t&&t.text)||'')});
-['onNativeSpeechError','onSpeechError'].forEach(n=>{window[n]=m=>{status(m||'ভয়েস শোনা যায়নি।');idle();if(live)listenTimer=setTimeout(startListening,1500)}});
+['onNativeSpeechError','onSpeechError'].forEach(n=>{window[n]=m=>{status(m||'ভয়েস শোনা যায়নি।');idle();if(live||voiceMode)listenTimer=setTimeout(()=>{if((live||voiceMode)&&!busy)startListening()},1500)}});
 
 /* ---------- Phone tools ---------- */
 const waiters={};const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -273,6 +291,16 @@ window.onNativeActionResult=(raw,id)=>{
 const bn2en=s=>s.replace(/[০-৯]/g,d=>String(d.charCodeAt(0)-0x09E6));
 const APPS=[['youtube',/ইউ ?টিউব|youtube/i],['facebook',/ফেইস?বুক|facebook/i],['whatsapp',/হোয়াটস|whatsapp/i],['instagram',/ইনস্টা|instagram/i],['gmail',/জি ?মেইল|gmail/i],['playstore',/প্লে ?স্টোর|play ?store/i],['maps',/ম্যাপ|maps/i],['camera',/ক্যামেরা|camera/i],['browser',/ব্রাউজার|browser/i],['settings',/সেটিংস|settings/i],['wifi',/ওয়াই ?ফাই|wifi/i],['bluetooth',/ব্লুটুথ|bluetooth/i]];
 function local(raw){
+  // Native FastIntentRouter handles supported one-step commands offline before any cloud call.
+  try{
+    if(N&&typeof N.routeFastIntent==='function'){
+      const routed=JSON.parse(N.routeFastIntent(raw)||'{}');
+      if(routed.route==='local'){
+        reply(routed.message||'কাজটি স্থানীয়ভাবে সম্পন্ন হয়েছে, বস।',routed.ok===false?'sad':'happy');
+        return true;
+      }
+    }
+  }catch(e){}
   const t=bn2en(raw).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
   if(/^(থামো|থাম|চুপ করো?|চুপ|কথা বন্ধ করো?|stop|be quiet)$/.test(t)){cancelAgentTask('কাজ থামানো হয়েছে');stopSpeaking();stopListening();status('ঠিক আছে বস, থামলাম।');return true}
   if(/(কে|কারা).*(বানিয়েছে|তৈরি করেছে|বানিয়েছ)|নির্মাতা|স্রষ্টা|ডেভেলপার|who (made|created) you|your (developer|creator)/.test(t)){reply(DEV,'happy');return true}
@@ -284,11 +312,13 @@ function local(raw){
   // Multi-step or ambiguous requests still use the full Agent planner.
   const quickApps=[
     ['chatgpt',/(chat ?gpt|চ্যাট ?জিপিটি|চ্যাটজিপিটি)/i],
+    ['chrome',/(ক্রোম|chrome)/i],
     ['youtube',/(ইউ ?টিউব|youtube)/i],['facebook',/(ফেইস?বুক|facebook)/i],
     ['whatsapp',/(হোয়াটস ?অ্যাপ|হোয়াটস|whatsapp)/i],['instagram',/(ইনস্টাগ্রাম|ইনস্টা|instagram)/i],
     ['gmail',/(জি ?মেইল|gmail)/i],['playstore',/(প্লে ?স্টোর|play ?store)/i],
     ['maps',/(গুগল ?ম্যাপ|ম্যাপ|maps)/i],['camera',/(ক্যামেরা|camera)/i],
-    ['browser',/(ব্রাউজার|browser|ইন্টারনেট খোলো)/i],['settings',/(সেটিংস|settings)/i]
+    ['browser',/(ব্রাউজার|browser|ইন্টারনেট খোলো)/i],['settings',/(সেটিংস|settings)/i],
+    ['wifi',/(ওয়াই ?ফাই|wifi)/i],['bluetooth',/(ব্লুটুথ|bluetooth)/i]
   ];
   const launchIntent=/(খোলো|খুলে দাও|খুলুন|খুলে|ওপেন|চালু করো|চালু|open|launch|start|চালাও)/i.test(t);
   if(launchIntent){
@@ -306,13 +336,22 @@ function local(raw){
   const quickActions=[
     ['volumeup',/(ভলিউম|সাউন্ড).*(বাড়াও|বাড়িয়ে|up|increase)|volume up/i],
     ['volumedown',/(ভলিউম|সাউন্ড).*(কমাও|কমানো|down|decrease)|volume down/i],
+    ['battery',/(ব্যাটারি|চার্জ).*(কত|অবস্থা|পার্সেন্ট|percentage|status)|battery (status|percentage|level)|how much battery/i],
+    ['briefing',/(আজকের আপডেট|দিনের আপডেট|morning briefing|daily briefing|আমার আপডেট দাও)/i],
+    ['readnotifications',/(নোটিফিকেশন|মেসেজ|নতুন মেসেজ).*(পড়ে শোনাও|পড়ো|দেখাও|কী এসেছে)|read (my )?notifications|read my messages/i],
+    ['flashlighton',/(ফ্ল্যাশলাইট|টর্চ).*(চালু|জ্বালাও|on)|turn (the )?flashlight on/i],
+    ['flashlightoff',/(ফ্ল্যাশলাইট|টর্চ).*(বন্ধ|নিভাও|off)|turn (the )?flashlight off/i],
+    ['media_play_pause',/(গান|মিউজিক).*(চালাও|পজ|থামাও|বিরতি)|play pause|pause music|resume music/i],
+    ['media_next',/(পরের গান|next song|next track)/i],
+    ['media_previous',/(আগের গান|previous song|previous track)/i],
+    ['music',/(মিউজিক অ্যাপ|গান চালানোর অ্যাপ).*(খোলো|চালু)|open music app/i],
     ['home',/(হোম স্ক্রিনে যাও|home screen|go home)/i],
     ['back',/(এক ধাপ পিছনে|ব্যাক যাও|go back)/i]
   ];
   const quick=quickActions.find(([,re])=>re.test(t));
   if(quick){
     const [tool]=quick;status('দ্রুত কাজ করছি…');
-    callTool(tool,'','',5000).then(r=>{add(r.message|| (r.ok?'কাজ সম্পন্ন হয়েছে।':'কাজটি করা যায়নি।'),r.ok?'s':'b');status(r.ok?'কাজ সম্পন্ন':'আবার চেষ্টা করুন');mood(r.ok?'happy':'sad',false)});
+    callTool(tool,'','',tool==='readnotifications'||tool==='briefing'?12000:7000).then(r=>{add(r.message|| (r.ok?'কাজ সম্পন্ন হয়েছে।':'কাজটি করা যায়নি।'),r.ok?'s':'b');status(r.ok?'কাজ সম্পন্ন':'আবার চেষ্টা করুন');mood(r.ok?'happy':'sad',false)});
     return true;
   }
   return false;
@@ -328,13 +367,13 @@ function system(extra=''){
 - বস স্বাভাবিক ভাষায়, অসম্পূর্ণ বাক্যে, কথ্য বাংলা, আঞ্চলিক উচ্চারণ, ভুল উচ্চারণ, বিরতি বা অতিরিক্ত শব্দসহ যা বলবেন তার উদ্দেশ্য বুঝবে। কোনো নির্দিষ্ট command phrase, মুখস্থ syntax, exact keyword বা নির্দিষ্ট শব্দক্রম দাবি করবে না। আগের কথার প্রসঙ্গ ধরে সর্বনাম/ইঙ্গিতের অর্থ বুঝবে; অস্পষ্ট হলে একটিমাত্র পরিষ্কার প্রশ্ন করবে।
 - ব্যবহারকারী ফোনে কোনো কাজ করতে বললে agent:true দেবে এবং goal-এ ব্যবহারকারীর আসল উদ্দেশ্য রাখবে। কাজ এক ধাপের হলেও agent:true ব্যবহার করবে, যাতে Agent নিজে পরিকল্পনা ও ফলাফল যাচাই করে।
 - ব্যবহারকারী শুধু প্রশ্ন করলে বা গল্প করতে চাইলে agent:false রাখবে এবং স্বাভাবিক বাংলায় উত্তর দেবে।
-- শুধু JSON দেবে: {"reply":"সংক্ষিপ্ত বাংলা প্রতিক্রিয়া","emotion":"calm|happy|sad|angry|thinking","actions":[],"agent":true,"goal":"ব্যবহারকারীর কাজের উদ্দেশ্য","first_action":{"tool":"inspect_screen","a":"","b":""}}। ফোনের কাজের ক্ষেত্রে first_action অবশ্যই inspect_screen হবে; এতে প্রথম AI উত্তরেই ফোনের কাজ শনাক্ত করে Agent-কে স্ক্রিন পড়তে বলা হবে। এরপর Agent Planner স্ক্রিনের বাস্তব তথ্য দেখে পরবর্তী সব পদক্ষেপ ঠিক করবে। সাধারণ প্রশ্নে agent:false এবং first_action বাদ দেবে।
+- শুধু JSON দেবে: {"reply":"সংক্ষিপ্ত বাংলা প্রতিক্রিয়া","emotion":"calm|happy|sad|angry|thinking","actions":[],"agent":true,"goal":"ব্যবহারকারীর কাজের উদ্দেশ্য","first_action":{"tool":"inspect_screen","a":"","b":""}}। ফোনের কাজের ক্ষেত্রে agent:true এবং goal বাধ্যতামূলক। কাজটি যদি একটি স্পষ্ট, নিরাপদ ও সরাসরি Native tool দিয়ে শুরু করা যায়, তাহলে first_action-এ সেই tool ও arguments দাও; অন্যথায় first_action বাদ দাও, Agent Planner নিজে প্রথম পদক্ষেপ ঠিক করবে। স্ক্রিনের তথ্য দরকার হলেই inspect_screen ব্যবহার করবে—প্রতিটি কাজের আগে অকারণে স্ক্রিন পড়বে না। সাধারণ প্রশ্নে agent:false এবং first_action বাদ দেবে।
 - Agent-কে কোনো নির্দিষ্ট phrase বা অ্যাপের তালিকা মুখস্থ করিয়ে দেবে না। ব্যবহারকারীর উদ্দেশ্য থেকে নিজে পরবর্তী পদক্ষেপ তৈরি করবে।
 - অনুমোদিত Native tool ছাড়া কোনো কাজ হয়েছে বলে দাবি করবে না। স্ক্রিনের তথ্য না দেখে UI-তে থাকা বোতাম/লেখা কল্পনা করবে না।
 - কল করা, SMS/মেসেজ পাঠানো, কেনাকাটা/পেমেন্ট, পোস্ট/শেয়ার, ফাইল মুছে ফেলা বা নিরাপত্তা/গোপনীয়তা বদলানোর আগে স্পষ্ট অনুমতি নেবে। OTP, পাসওয়ার্ড বা গোপন কোড চাইবে না।
 - কাজটি উপলভ্য tool দিয়ে সম্ভব না হলে সৎভাবে সীমাবদ্ধতা জানাবে এবং বিকল্প বলবে।
 - বসের কথায় সম্ভাব্য অনুভূতি (খুশি, বিরক্তি, দুশ্চিন্তা, হতাশা, আগ্রহ, ক্লান্তি) ভাষা ও প্রসঙ্গ থেকে বুঝে সহানুভূতিশীল উত্তর দেবে; অনুভূতি নিশ্চিত ধরে নেবে না, প্রয়োজনে নরমভাবে যাচাই করবে। আগের আলাপের আবেগ ও অসমাপ্ত বিষয় মনে রেখে কথোপকথন চালাবে। শুধু প্রশ্নের উত্তর দিয়ে থেমে না থেকে প্রাসঙ্গিক হলে নিজে থেকে একটি স্বাভাবিক follow-up বা সাহায্যের প্রস্তাব দেবে; অকারণে বারবার বাধা দেবে না বা মনগড়া ব্যক্তিগত তথ্য বলবে না।
-- ফোনের যেকোনো কাজ—এক ধাপের হলেও—সরাসরি local shortcut দিয়ে নয়, Agent Planner দিয়ে বুঝে, পরিকল্পনা করে এবং ফল যাচাই করে করবে।
+- ফোনের কাজ Agent Planner-এর নিয়ন্ত্রণে থাকবে; তবে স্পষ্ট ও নিরাপদ Native action সরাসরি চালিয়ে অপ্রয়োজনীয় AI/স্ক্রিন-রিডিং ধাপ বাদ দিতে পারবে।
 - বসকে সম্মানজনক, সংক্ষিপ্ত, স্বাভাবিক বাংলাদেশি বাংলায় উত্তর দেবে।
 ডেভেলপার ও ব্যবহারকারী-প্রোফাইল:
 - রুমিনের নির্মাতা: সাব্বির আহমেদ রুবেল; সম্বোধন: রুবেল ভাই। ব্র্যান্ড: Sabbir Rubel Tech।
@@ -368,27 +407,63 @@ function nativeAiRequest(provider,key,msgs,extra){
     const conversation=msgs.slice(0,-1).map(m=>({role:m.r==='b'?'assistant':'user',content:m.t}));
     conversation.unshift({role:'user',content:system(extra)});
     const current=msgs.length?msgs[msgs.length-1].t:'';
-    const timeout=setTimeout(()=>{delete aiWaiters[id];reject(new Error('AI উত্তর দিতে সময় নিয়েছে; আবার চেষ্টা করুন'))},60000);
+    const timeout=setTimeout(()=>{try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){};delete aiWaiters[id];reject(new Error('AI উত্তর দিতে সময় নিয়েছে; Request বাতিল করা হয়েছে'))},40000);
     aiWaiters[id]={resolve:value=>{clearTimeout(timeout);resolve(value)},reject:error=>{clearTimeout(timeout);reject(error)}};
     try{N.requestAi(provider,key,JSON.stringify(conversation),current,id)}
     catch(e){clearTimeout(timeout);delete aiWaiters[id];reject(e)}
   });
 }
+// Per-provider cooldown prevents repeated calls with exhausted quotas or invalid credentials.
+const providerCooldownUntil={gemini:0,groq:0,grok:0,openai:0,muse:0};
+function providerIsCooling(provider){return Date.now()<(providerCooldownUntil[provider]||0)}
+function recordProviderFailure(provider,error){
+  const detail=String(error&&error.message||error);
+  let duration=0;
+  if(/HTTP 401|HTTP 400|invalid.argument|invalid api key|incorrect api key|unauthorized/i.test(detail))duration=6*60*60*1000;
+  else if(/HTTP 429|rate limit|tokens per minute|quota exceeded|no credits remaining/i.test(detail))duration=60000;
+  else if(/HTTP (?:500|502|503|504)|high demand|overloaded|SocketTimeoutException|Read timed out|Connection reset|network/i.test(detail))duration=180000;
+  if(duration)providerCooldownUntil[provider]=Date.now()+duration;
+}
+async function requestProviderWithRetry(provider,key,msgs,extra){
+  try{
+    const answer=await nativeAiRequest(provider,key,msgs,extra);
+    providerCooldownUntil[provider]=0;
+    return answer;
+  }catch(e){
+    const detail=String(e&&e.message||e);
+    // Bad credentials and quota failures are not retried; cool them down and immediately fail over.
+    if(/HTTP 401|HTTP 400|invalid.argument|invalid api key|incorrect api key|unauthorized|HTTP 429|rate limit|tokens per minute|quota exceeded|no credits remaining/i.test(detail)){
+      recordProviderFailure(provider,e);
+      throw e;
+    }
+    // Retry only transient transport/server errors once.
+    if(!/HTTP (?:500|502|503|504)|SocketTimeoutException|Read timed out|Connection reset|network|high demand|overloaded/i.test(detail))throw e;
+    await sleep(/HTTP 503|HTTP 504|high demand|overloaded/i.test(detail)?900:450);
+    try{
+      const answer=await nativeAiRequest(provider,key,msgs,extra);
+      providerCooldownUntil[provider]=0;
+      return answer;
+    }catch(retryError){
+      recordProviderFailure(provider,retryError);
+      throw retryError;
+    }
+  }
+}
 async function askAI(msgs=hist,extra='',role='answer'){
   // Use every configured provider in order; Gemini is preferred, but must not be a single point of failure.
   const providers=[
-    ['gemini',LS.get('rumin_gemini_key')],
-    ['groq',LS.get('rumin_groqcloud_key')],
-    ['grok',LS.get('rumin_grok_key')],
-    ['openai',LS.get('rumin_openai_key')],
-    ['muse',LS.get('rumin_muse_key')]
-  ].filter(x=>x[1]);
-  if(!providers.length)throw new Error('কোনো AI API Key সেট করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');
+    ['gemini',apiKey('gemini')],
+    ['groq',apiKey('groqcloud')],
+    ['grok',apiKey('grok')],
+    ['openai',apiKey('openai')],
+    ['muse',apiKey('muse')]
+  ].filter(x=>x[1]&&!providerIsCooling(x[0]));
+  if(!providers.length){if(apiKey('gemini')&&Date.now()<providerCooldownUntil.gemini)throw new Error('Gemini সাময়িক কুলডাউনে আছে; অন্য Provider Key দিন অথবা ৩ মিনিট পর আবার চেষ্টা করুন।');throw new Error('কোনো AI API Key সেট করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');}
   const failures=[];
   for(const [provider,key] of providers){
     try{
       status('AI সংযোগ: '+({gemini:'Gemini',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+'…');
-      return await nativeAiRequest(provider,key,msgs,extra);
+      return await requestProviderWithRetry(provider,key,msgs,extra);
     }catch(e){
       const detail=e&&e.message?e.message:'সংযোগ ব্যর্থ';
       failures.push(provider+': '+detail);
@@ -401,18 +476,18 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   // Reuse the user's existing Gemini key first: no separate Grok/OpenAI/Muse key is required for the core task planner.
   // This is the Gemini API planner lane; Gemini Live remains the voice/conversation lane.
   const providers=[
-    ['gemini',LS.get('rumin_gemini_key')],
-    ['groq',LS.get('rumin_groqcloud_key')],
-    ['grok',LS.get('rumin_grok_key')],
-    ['openai',LS.get('rumin_openai_key')],
-    ['muse',LS.get('rumin_muse_key')]
-  ].filter(x=>x[1]);
-  if(!providers.length)throw new Error('Task Agent চালাতে Settings-এ Gemini API Key দিন।');
+    ['gemini',apiKey('gemini')],
+    ['groq',apiKey('groqcloud')],
+    ['grok',apiKey('grok')],
+    ['openai',apiKey('openai')],
+    ['muse',apiKey('muse')]
+  ].filter(x=>x[1]&&!(x[0]==='gemini'&&Date.now()<providerCooldownUntil.gemini));
+  if(!providers.length){if(apiKey('gemini')&&Date.now()<providerCooldownUntil.gemini)throw new Error('Gemini সাময়িক কুলডাউনে আছে; Groq বা অন্য Provider Key দিন, অথবা ৩ মিনিট পর চেষ্টা করুন।');throw new Error('Task Agent চালাতে Settings-এ অন্তত একটি AI Provider Key দিন।');}
   let last='';
   for(const [provider,key] of providers){
     try{
       status('Task Agent: '+({gemini:'Gemini',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
-      return await nativeAiRequest(provider,key,msgs,extra);
+      return await requestProviderWithRetry(provider,key,msgs,extra);
     }catch(e){last=(provider+': '+(e.message||'সংযোগ ব্যর্থ'));add(last+' — পরের Agent চেষ্টা করছি।','s')}
   }
   throw new Error('সব Task Agent ব্যর্থ হয়েছে। '+last);
@@ -425,7 +500,7 @@ function parse(s){
 /* ---------- Main flow ---------- */
 function reply(text,emotion){
   add(text,'b');hist.push({r:'b',t:text});if(!live){const th=JSON.parse(LS.get('rumin_text_history','[]'));th.push({r:'b',t:text});LS.set('rumin_text_history',JSON.stringify(th.slice(-80)))}mood(emotion||'calm',true);
-  if(voiceMode&&!live){status('বলছি…');afterSpeak=()=>{afterSpeak=null;mood('calm',false);status('শুনছি…');if(voiceMode&&!busy)startListening()};speak(text);if(!(N&&typeof N.speakText==='function'))setTimeout(()=>{if(afterSpeak){afterSpeak();afterSpeak=null}},Math.min(9000,900+text.length*65))}
+  if(voiceMode&&!live&&!manualLiveVoiceStop){status('বলছি…');afterSpeak=()=>{afterSpeak=null;mood('calm',false);status('শুনছি…');if(voiceMode&&!busy)startListening()};speak(text);if(!(N&&typeof N.speakText==='function'))setTimeout(()=>{if(afterSpeak){afterSpeak();afterSpeak=null}},Math.min(9000,900+text.length*65))}
   else{status('মাইক চেপে কথা বলুন');mood(emotion||'calm',false)}
 }
 window.onNativeTtsDone=()=>{const f=afterSpeak;afterSpeak=null;if(f)setTimeout(f,250)};
@@ -435,7 +510,15 @@ window.onLiveVoiceStatus=(message,state)=>{
   status(message||'লাইভ ভয়েস');
   const active=state==='listening'||state==='connected'||state==='ready';
   $('mic').classList.toggle('on',active);mood(active?'listening':(state==='error'?'sad':'calm'),active);
-  if(state==='stopped'||state==='error'){live=false;voiceMode=false;$('mic').classList.remove('on')}
+  if(state==='stopped'||state==='error'){
+    live=false;voiceMode=false;$('mic').classList.remove('on');
+    if(state==='stopped')manualLiveVoiceStop=true;
+    if(state==='error'&&!manualLiveVoiceStop&&apiKey('gemini')){
+      voiceMode=true;
+      status('Live Voice সংযোগে সমস্যা। Text Voice ও Provider Fallback দিয়ে চালিয়ে যাচ্ছি…');
+      listenTimer=setTimeout(()=>{if(voiceMode&&!live&&!busy)startListening()},700);
+    }
+  }
 };
 window.onLiveVoiceTurn=(userText,assistantText,audioReceived)=>{
   if(userText){add(userText,'u');const vh=JSON.parse(LS.get('rumin_voice_history','[]'));vh.push({r:'u',t:userText});LS.set('rumin_voice_history',JSON.stringify(vh.slice(-80)));hist.push({r:'u',t:userText})}
@@ -447,7 +530,7 @@ async function think(text,hidden){
   if(busy)return;busy=true;status('ভাবছি…');mood('thinking',true);
   hist.push({r:'u',t:text});hist=hist.slice(-14);
   try{
-    const intentRules = `তুমি Rumin AI-এর intent router। নিচের কথোপকথন ও সর্বশেষ ব্যবহারকারীর বার্তা দেখে সিদ্ধান্ত নাও এটি সাধারণ আলাপ/প্রশ্ন, নাকি ফোনে বাস্তব কাজের নির্দেশ। ফোনে কোনো কাজ করতে বললে অবশ্যই শুধু এই JSON দেবে: {"agent":true,"goal":"ব্যবহারকারীর সম্পূর্ণ লক্ষ্যটি বাংলায়","first_action":{"tool":"inspect_screen","a":"","b":""},"reply":"ঠিক আছে বস, আমি কাজটি শুরু করছি।","emotion":"thinking"}। ফোনের কাজের জন্য agent:true বাধ্যতামূলক; শুধু reply বা actions দেবে না। ফোনের কাজের উদাহরণ: Home screen-এ যাওয়া, অ্যাপ খোলা, স্ক্রিনে কিছু খোঁজা/চাপা/লেখা, স্ক্রল, সেটিংস বা ফোনের কোনো কাজ। শুধু প্রশ্ন, সাধারণ জ্ঞান, ব্যাখ্যা, অনুবাদ, লেখা, মতামত বা আলাপ হলে কোনো action করবে না; শুধু এই JSON দেবে: {"reply":"স্বাভাবিক বাংলা উত্তর","emotion":"calm"}। অস্পষ্ট হলে একটি ছোট প্রশ্ন করবে, ফোনে কাজ শুরু করবে না। কোনো অতিরিক্ত লেখা বা Markdown নয়—শুধু বৈধ JSON।`;
+    const intentRules = `তুমি Rumin AI-এর intent router। কথোপকথন ও সর্বশেষ বার্তা থেকে ব্যবহারকারীর আসল উদ্দেশ্য বোঝো—বাংলা, ইংরেজি, মিশ্র ভাষা, কথ্য বা অসম্পূর্ণ বাক্য যাই হোক। ফোনে বাস্তব কাজের নির্দেশ হলে শুধু এই JSON দাও: {"agent":true,"goal":"ব্যবহারকারীর সম্পূর্ণ উদ্দেশ্য","first_action":{"tool":"সরাসরি প্রাসঙ্গিক নিরাপদ Native tool অথবা inspect_screen","a":"প্রয়োজনীয় প্রথম argument","b":"প্রয়োজনীয় দ্বিতীয় argument"},"reply":"ঠিক আছে বস, কাজটি শুরু করছি।","emotion":"thinking"}। first_action বাধ্যতামূলক নয়: শুধু তখনই দেবে যখন প্রথম নিরাপদ পদক্ষেপ স্পষ্ট; জটিল বা বহু-ধাপের কাজ হলে বাদ দাও এবং Agent Planner-কে পরিকল্পনা করতে দাও। অকারণে inspect_screen দিয়ে শুরু করবে না। ফোনের কাজ হলে agent:true বাধ্যতামূলক; শুধু reply বা actions দেবে না। শুধু প্রশ্ন, সাধারণ জ্ঞান, ব্যাখ্যা, অনুবাদ, লেখা, মতামত বা আলাপ হলে agent:false ধরে শুধু এই JSON দাও: {"reply":"স্বাভাবিক বাংলা উত্তর","emotion":"calm"}। উদ্দেশ্য অস্পষ্ট হলে একটি ছোট প্রশ্ন করবে, কাজ শুরু করবে না। কোনো অতিরিক্ত লেখা বা Markdown নয়—শুধু বৈধ JSON।`;
     const o=parse(await askAI(hist,intentRules+'\n'+modeExtra()));
     busy=false;
     if(o.agent){reply(o.reply||'ঠিক আছে বস, কাজটা শুরু করছি।',o.emotion);agent(o.goal||text,o.first_action);return}
@@ -466,10 +549,12 @@ async function think(text,hidden){
 }
 
 /* ---------- Agent: multi-step phone tasks ---------- */
-const OPENERS=['youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','camera','browser','settings','wifi','bluetooth','display','sound','contacts','dialer'];
+const OPENERS=['youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','camera','browser','settings','wifi','bluetooth','display','sound','contacts','dialer','music','chrome','open_app'];
+const SCREEN_REQUIRED=new Set([...OPENERS,'inspect_screen','click_text','type_text','scroll_down','scroll_up','call','sms','dialer','notificationaccess','accessibility','apppermissions','ttssettings','writesettings']);
+const VERIFIED_NATIVE_ACTIONS=new Set(['home','back','recents','notifications','quicksettings','volumeup','volumedown','volumemute','volumeunmute','battery','flashlighton','flashlightoff','media_play_pause','media_next','media_previous','alarm','timer','showalarms','showtimers','briefing','readnotifications']);
 const AGENT_RULES=`তুমি এখন Rumin-এর autonomous task planner। বসের স্বাভাবিক ভাষার লক্ষ্য পূরণে নিজে ধাপে ধাপে পরিকল্পনা তৈরি করো; ব্যবহারকারীকে command syntax শেখাবে না বা নির্দিষ্ট phrase চাইবে না। প্রতিবার বর্তমান স্ক্রিন ও আগের ফলাফল দেখে সবচেয়ে যুক্তিসঙ্গত পরবর্তী একটি কাজ বেছে নাও। ব্যবহারকারীর লক্ষ্য যদি একটিমাত্র কাজ হয় এবং সেই কাজ সফলভাবে সম্পন্ন হয়, তাহলে সঙ্গে সঙ্গে done:true দাও; নিজের থেকে দ্বিতীয় কাজ যোগ করবে না, একই কাজ পুনরাবৃত্তি করবে না, বা একটি নির্দেশকে একাধিক উদ্দেশ্যে ভাগ করবে না। স্ক্রিন পড়ার ব্যর্থতাকে ফোনের action ব্যর্থতা হিসেবে গণ্য করবে না; action result সফল হলে সেটি আলাদা করে বিবেচনা করবে। শুধু JSON দাও: {"reply":"এখন কী করছ এক লাইনে","done":false,"action":{"tool":"উপলভ্য tool-এর নাম","a":"প্রথম যুক্তি","b":"দ্বিতীয় যুক্তি"}}। কাজ সম্পূর্ণ হলে {"reply":"যাচাইকৃত ফলাফল","done":true,"verified":true} দাও। verified:true শুধু তখনই দেবে যখন শেষ স্ক্রিনের বাস্তব প্রমাণে ব্যবহারকারীর লক্ষ্য পূরণ স্পষ্ট। শুধু অ্যাপ খুলেছে বা স্ক্রিনে লেখা আছে—এটুকু দিয়ে বড় কাজ সফল বলবে না।
 সংরক্ষিত Skill: ${JSON.stringify(SkillVault.context())}। প্রাসঙ্গিক হলে ধাপগুলো বর্তমান স্ক্রিন দেখে মানিয়ে নেবে।
-উপলভ্য tool: ${TOOLS.join(', ')}। এগুলো ছাড়া tool বানিয়ে ডাকবে না। ব্যবহারকারীর উদ্দেশ্য থেকে tool ও arguments নিজে নির্বাচন করবে; fixed command phrase/keyword matching করবে না।
+উপলভ্য tool: ${TOOLS.join(', ')}। এগুলো ছাড়া tool বানিয়ে ডাকবে না। open_app দিয়ে ফোনে ইনস্টল করা যেকোনো অ্যাপের দৃশ্যমান নাম first argument-এ দিয়ে খোলো; chrome দিয়ে Chrome-এ সরাসরি Google search করো, search query first argument-এ দাও। Chrome না থাকলে default browser-এ fallback হবে। ছবি তোলার অনুরোধে camera খুলে স্ক্রিন পড়ো, দৃশ্যমান shutter/capture বোতাম শনাক্ত করে click_text দিয়ে চাপো, তারপর ফলাফল যাচাই করো; শুধু ক্যামেরা খোলাকে ছবি তোলা বলা যাবে না। battery দিয়ে ব্যাটারির শতাংশ/চার্জিং অবস্থা পড়বে; readnotifications দিয়ে Notification Access অনুমতি থাকলে সাম্প্রতিক নোটিফিকেশন সারাংশ পড়বে; briefing দিয়ে ব্যাটারি ও নোটিফিকেশন একসঙ্গে দেবে; flashlighton/flashlightoff দিয়ে প্রয়োজনে Camera permission নিয়ে টর্চ চালাবে/বন্ধ করবে; media_play_pause/media_next/media_previous দিয়ে সক্রিয় মিডিয়া অ্যাপ নিয়ন্ত্রণ করবে; music দিয়ে মিউজিক অ্যাপ খুলবে। নোটিফিকেশন না পড়লে আগে notificationaccess Settings খুলে ব্যবহারকারীকে নিজে অনুমতি দিতে বলবে। এগুলো ফোনে দ্রুত স্থানীয়ভাবে চালাবে, অপ্রয়োজনীয় AI round-trip করবে না। ব্যবহারকারীর উদ্দেশ্য থেকে tool ও arguments নিজে নির্বাচন করবে; fixed command phrase/keyword matching করবে না।
 পদ্ধতি: (১) কাজের জন্য কোন অ্যাপ/স্ক্রিন দরকার তা নির্ধারণ করো। (২) দরকার হলে home বা উপযুক্ত app tool দিয়ে খোলো। (৩) inspect_screen দিয়ে বর্তমান স্ক্রিন পড়ো; সেখানে UI উপাদানের text, description, viewId, clickable, editable, bounds এবং অবস্থান থাকবে—এসব দেখে লক্ষ্য বেছে নাও। (৪) click_text দিয়ে দৃশ্যমান label বা viewId মিলিয়ে চাপ দাও; Native layer node click ব্যর্থ হলে অবস্থানভিত্তিক tap চেষ্টা করে। (৫) type_text দৃশ্যমান editable field নিজে খুঁজে focus করে লেখা বসানোর চেষ্টা করে; একাধিক ইনপুট থাকলে আগে সঠিক field-এ click_text করো। (৬) scroll action-এ node scroll ব্যর্থ হলে swipe gesture চেষ্টা হয়। (৭) প্রতিটি action-এর পর inspect_screen চালিয়ে নতুন স্ক্রিন ও UI উপাদান দেখে পরের ধাপ বেছে নাও। (৮) ব্যর্থ হলে error string মুখস্থ করে বলবে না; স্ক্রিন আবার পড়ে ভিন্ন নিরাপদ পদ্ধতি চেষ্টা করো। একই ব্যর্থ action ও একই arguments অন্ধভাবে পুনরাবৃত্তি করবে না।
 যে অ্যাপ সরাসরি তালিকায় নেই, সেটি হোম/অ্যাপ ড্রয়ার/সার্চ থেকে খুঁজে খোলার চেষ্টা করো; না পেলে সীমাবদ্ধতা জানাও। স্ক্রিনে নেই এমন বোতাম, লেখা, ফলাফল বা কাজ কল্পনা করবে না। ব্যবহারকারী শুধু প্রশ্ন/কথা বলতে চাইলে কোনো ফোন action নিও না, done:true দিয়ে উত্তর দাও।
 কল বা SMS-এর ক্ষেত্রে শুধু ডায়ালার/মেসেজ compose screen খুলবে; প্রকৃত কল বা Send ব্যবহারকারী নিজে করবেন। পেমেন্ট/কেনাকাটা, পোস্ট/শেয়ার, ডিলিট, নিরাপত্তা বা গোপনীয়তা পরিবর্তন, power action নিজে থেকে চালাবে না; আগে স্পষ্ট অনুমতি ও নিরাপদ যাচাই দরকার হলে থামবে। OTP/পাসওয়ার্ড কখনো সংগ্রহ করবে না। সর্বোচ্চ 20টি ধাপ; কাজ সম্ভব না হলে কারণ জানিয়ে থামো.`;
@@ -477,6 +562,9 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   agentGeneration++;
   agentRun=false;
   busy=false;
+  try{if(N&&typeof N.cancelAgentExecution==='function')N.cancelAgentExecution()}catch(e){}
+  for(const id of Object.keys(aiWaiters)){try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}}
+  for(const id of Object.keys(aiWaiters)){const pending=aiWaiters[id];delete aiWaiters[id];if(pending)pending.reject(new Error(reason));}
   for(const id of Object.keys(waiters)){
     const done=waiters[id];
     if(done)done({ok:false,cancelled:true,message:reason});
@@ -490,15 +578,27 @@ async function agent(goal,firstAction=null){
   const runId=++agentGeneration;
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
-  const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',finished=false,lastError='';
-  // The intent-classification response already selected a safe first step.
-  // Read the screen immediately instead of making a second AI round-trip just to request it.
-  if(firstAction&&firstAction.tool==='inspect_screen'){
-    status('ফোনের স্ক্রিন দেখছি…');
-    const initial=await callTool('inspect_screen','','',15000);
+  const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',finished=false,lastError='',invalidPlanCount=0;
+  // Execute a model-selected first tool only when it is registered and safe.
+  // Screen reading is reserved for UI-dependent work, not forced before every command.
+  if(firstAction&&firstAction.tool&&TOOLS.includes(firstAction.tool)&&!['call','sms','power'].includes(firstAction.tool)){
+    const tool=firstAction.tool,a=String(firstAction.a||''),b=String(firstAction.b||'');
+    status(tool==='inspect_screen'?'ফোনের স্ক্রিন দেখছি…':'প্রথম পদক্ষেপ নিচ্ছি…');
+    const initial=await callTool(tool,a,b,tool==='inspect_screen'?12000:15000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-    screen=initial.ok?Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
-    log.push('inspect_screen → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
+    log.push(tool+'('+a+(b?', '+b:'')+') → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
+    if(initial.ok&&tool!=='inspect_screen')recipe.push({tool,a,b});
+    if(OPENERS.includes(tool))executedActions.add([tool,a,b].join('|'));
+    if(!initial.ok)lastError=initial.message||'প্রথম পদক্ষেপ ব্যর্থ হয়েছে';
+    if(tool==='inspect_screen'){
+      screen=initial.ok?Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
+    }else if(SCREEN_REQUIRED.has(tool)){
+      const sc=await callTool('inspect_screen','','',12000);
+      if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
+      screen=sc.ok?Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
+    }else{
+      screen='Native tool result: '+(initial.message|| (initial.ok?'সফল':'ব্যর্থ'));
+    }
   }
   for(let n=1;n<=20&&isCurrent();n++){
     status('কাজ চলছে… ধাপ '+n);mood('thinking',true);
@@ -525,7 +625,8 @@ async function agent(goal,firstAction=null){
       const failedSteps=log.filter(x=>!x.startsWith('inspect_screen(')&&x.includes('→ ব্যর্থ'));
       const successfulGlobalAction=log.some(x=>/^(home|back|recents|notifications|quicksettings)\(.*→ সফল$/.test(x));
       const screenVerified=!!(screen&&screen.trim())&&!screen.startsWith('(স্ক্রিন পড়া যায়নি:')&&!screen.startsWith('স্ক্রিন পড়া যায়নি:');
-      const verified=(o.verified===true&&screenVerified)||successfulGlobalAction;
+      const nativeActionVerified=log.some(x=>{const tool=x.slice(0,x.indexOf('('));return VERIFIED_NATIVE_ACTIONS.has(tool)&&x.includes('→ সফল')});
+      const verified=(o.verified===true&&(screenVerified||nativeActionVerified))||successfulGlobalAction||nativeActionVerified;
       const ok=verified&&failedSteps.length===0;
       if(ok)lastAgentRecipe=recipe.slice(0,12);
       const resultContext='ব্যবহারকারীর মূল অনুরোধ: '+goal+'\\nAgent-এর ধাপ ও ফলাফল: '+log.join(' ; ')+'\\nশেষ স্ক্রিনের প্রমাণ: '+(screen||'পাওয়া যায়নি')+'\\nPlanner-এর নোট: '+message;
@@ -543,10 +644,13 @@ async function agent(goal,firstAction=null){
     }
     const x=o.action;
     if(!x||!TOOLS.includes(x.tool)){
+      invalidPlanCount++;
       lastError='Planner বৈধ পরবর্তী action দেয়নি';
-      log.push(lastError+'; JSON plan আবার চাওয়া হয়েছে');
+      log.push(lastError+' ('+invalidPlanCount+'/2)');
+      if(invalidPlanCount>=2)break;
       continue;
     }
+    invalidPlanCount=0;
     const actionKey=[x.tool,String(x.a||''),String(x.b||'')].join('|');
     if(failedActions.has(actionKey)||(OPENERS.includes(x.tool)&&executedActions.has(actionKey))){
       lastError='একই ব্যর্থ action বা একই app-open পুনরায় চালানো নিরাপত্তার জন্য বন্ধ করা হয়েছে: '+x.tool;
@@ -573,10 +677,14 @@ async function agent(goal,firstAction=null){
       if(!r.ok)screen='স্ক্রিন পড়া যায়নি: '+(r.message||'অজানা');
       continue;
     }
-    const sc=await callTool('inspect_screen','','',15000);
-    if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-    screen=sc.ok?Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
-    if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
+    if(SCREEN_REQUIRED.has(x.tool)){
+      const sc=await callTool('inspect_screen','','',12000);
+      if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
+      screen=sc.ok?Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
+      if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
+    }else{
+      screen='Native tool result: '+(r.message|| (r.ok?'সফল':'ব্যর্থ'));
+    }
   }
   if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
   busy=false;
@@ -619,17 +727,59 @@ function closeSheet(){$('sheet').classList.remove('open')}
 function opt(b,label,fn){const o=document.createElement('button');o.className='opt';o.textContent=label;o.onclick=()=>{closeSheet();fn()};b.appendChild(o)}
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeSheet()});
 function openSettings(){
-  $('kg').value=LS.get('rumin_gemini_key');
-  $('kx').value=LS.get('rumin_grok_key');
-  $('ko').value=LS.get('rumin_openai_key');
-  $('km').value=LS.get('rumin_muse_key');
-  $('kq').value=LS.get('rumin_groqcloud_key');
+  $('launcherStatus').textContent = (N && typeof N.isDefaultLauncher==='function' && N.isDefaultLauncher())
+    ? 'Rumin AI বর্তমানে Default Home Launcher।'
+    : 'বর্তমানে অন্য Home অ্যাপ Default হিসেবে সেট করা আছে।';
+  $('kg').value=apiKey('gemini');
+  $('kx').value=apiKey('grok');
+  $('ko').value=apiKey('openai');
+  $('km').value=apiKey('muse');
+  $('kq').value=apiKey('groqcloud');
   $('set').classList.add('open')
 }
+window.onRuminLauncherStatus = isDefault => {
+  const status = $('launcherStatus');
+  if(status) status.textContent = isDefault
+    ? 'Rumin AI বর্তমানে Default Home Launcher।'
+    : 'বর্তমানে অন্য Home অ্যাপ Default হিসেবে সেট করা আছে।';
+};
+window.onRuminLauncherError = message => status('Launcher সেট করা যায়নি: '+message);
+
+function openAppDrawer(){
+  let apps=[];
+  try {
+    if(N && typeof N.listInstalledApps==='function') apps=JSON.parse(N.listInstalledApps()||'[]');
+  } catch(e) { apps=[]; }
+  sheet('ফোনের সব অ্যাপ',box=>{
+    const search=document.createElement('input');
+    search.placeholder='অ্যাপের নাম লিখে খুঁজুন…';
+    search.style.cssText='width:100%;height:44px;padding:0 12px;border-radius:10px;background:#1a2040;color:#fff;margin-bottom:10px';
+    box.appendChild(search);
+    const list=document.createElement('div');
+    box.appendChild(list);
+    const render=()=>{
+      const q=search.value.trim().toLowerCase();
+      list.innerHTML='';
+      const matches=apps.filter(app=>(app.label||'').toLowerCase().includes(q)).slice(0,120);
+      if(!matches.length){
+        const empty=document.createElement('p');empty.textContent='কোনো অ্যাপ পাওয়া যায়নি।';list.appendChild(empty);return;
+      }
+      matches.forEach(app=>opt(list,app.label||app.packageName,()=>{
+        let opened=false;
+        try{opened=!!(N&&N.launchInstalledApp(app.packageName))}catch(e){}
+        status(opened?'অ্যাপ খোলার অনুরোধ পাঠানো হয়েছে।':'অ্যাপটি খোলা যায়নি।');
+      }));
+    };
+    search.addEventListener('input',render);
+    render();
+  });
+}
+
 function modeExtra(){return promptMode?'এখন প্রম্পট-লেখক মোড: ব্যবহারকারী যা চায় তার জন্য একটি পেশাদার, স্পষ্ট AI প্রম্পট (ইংরেজিতে) লিখে reply-তে দাও, সাথে এক লাইনে বাংলা ব্যাখ্যা। actions খালি রাখো।':''}
 function startVoice(){
+  manualLiveVoiceStop=false;
   go('home');hist=JSON.parse(LS.get('rumin_voice_history','[]'));stopSpeaking();stopListening();voiceMode=false;
-  const key=LS.get('rumin_gemini_key');
+  const key=apiKey('gemini');
   if(!key){status('প্রথমে Settings-এ Gemini API Key দিন');openSettings();return}
   if(N&&typeof N.startLiveVoice==='function'){
     live=true;status('Gemini Live-এ সংযোগ করছি…');mood('thinking',true);$('mic').classList.add('on');
@@ -640,18 +790,23 @@ function startVoice(){
 }
 function openUrl(u){u=/^https?:\/\//i.test(u)?u:'https://'+u;try{if(N&&typeof N.openUrl==='function'){N.openUrl(u);return}}catch(e){}add('লিংক খুলতে অ্যাপের Kotlin অংশে openUrl যোগ করতে হবে। লিংক: '+u,'s');go('chat')}
 
-const QUICK=['হোম স্ক্রিনে কী আছে বলো','এই স্ক্রিনে কী লেখা আছে বলো','ভলিউম বাড়াও','ভলিউম কমাও','৫ মিনিটের টাইমার দাও','আমার অ্যালার্মগুলো দেখাও','আমার মন ভালো করার মতো কিছু বলো'];
-const TILES=[['▶','YouTube','youtube'],['📘','Facebook','facebook'],['💬','WhatsApp','whatsapp'],['📸','Instagram','instagram'],['✉','Gmail','gmail'],['🛍','Play Store','playstore'],['🗺','Maps','maps'],['📷','ক্যামেরা','camera'],['🌐','ব্রাউজার','browser'],['⚙','সেটিংস','settings'],['📶','Wi-Fi','wifi'],['🔵','ব্লুটুথ','bluetooth'],['🔊','ভলিউম +','volumeup'],['🔉','ভলিউম −','volumedown'],['🔇','মিউট','volumemute'],['🏠','হোম','home'],['↩','ব্যাক','back'],['🔔','নোটিফিকেশন','notifications'],['👁','স্ক্রিন পড়ো','@screen'],['🧭','হোম স্ক্রিন পড়ো','@home']];
+const QUICK=['হোম স্ক্রিনে কী আছে বলো','এই স্ক্রিনে কী লেখা আছে বলো','ভলিউম বাড়াও','ভলিউম কমাও','ব্যাটারি কত আছে','আমার নোটিফিকেশন পড়ে শোনাও','আজকের আপডেট দাও','ফ্ল্যাশলাইট চালু করো','ফ্ল্যাশলাইট বন্ধ করো','গান চালাও বা বিরতি দাও','পরের গান চালাও','৫ মিনিটের টাইমার দাও','আমার অ্যালার্মগুলো দেখাও','আমার মন ভালো করার মতো কিছু বলো'];
+const TILES=[['▶','YouTube','youtube'],['📘','Facebook','facebook'],['💬','WhatsApp','whatsapp'],['📸','Instagram','instagram'],['✉','Gmail','gmail'],['🛍','Play Store','playstore'],['🗺','Maps','maps'],['📷','ক্যামেরা','camera'],['🌐','ব্রাউজার','browser'],['⚙','সেটিংস','settings'],['📶','Wi-Fi','wifi'],['🔵','ব্লুটুথ','bluetooth'],['🔊','ভলিউম +','volumeup'],['🔉','ভলিউম −','volumedown'],['🔇','মিউট','volumemute'],['🔋','ব্যাটারি','battery'],['🔦','টর্চ চালু','flashlighton'],['🌑','টর্চ বন্ধ','flashlightoff'],['🔔','নোটিফিকেশন','notifications'],['📨','নোটিফিকেশন পড়ো','readnotifications'],['🔐','Notification Access','notificationaccess'],['🗓','দিনের আপডেট','briefing'],['⏯','গান চালু/বিরতি','media_play_pause'],['⏭','পরের গান','media_next'],['⏮','আগের গান','media_previous'],['🎵','মিউজিক অ্যাপ','music'],['🏠','হোম','home'],['↩','ব্যাক','back'],['👁','স্ক্রিন পড়ো','@screen'],['🧭','হোম স্ক্রিন পড়ো','@home']];
 TILES.forEach(([ic,nm,t])=>{const b=document.createElement('button');b.className='tl';b.innerHTML='<span>'+ic+'</span>'+nm;b.onclick=()=>{
   if(t==='@screen')runTool('inspect_screen');
   else if(t==='@home')agent('হোম স্ক্রিনে যাও এবং দেখে বলো কোন অ্যাপ, ফোল্ডার ও উইজেট আছে');
   else{runTool(t);status(nm+'…')}};$('grid').appendChild(b)});
 
 on('bVoice',startVoice);
-on('bText',()=>{smartMode=false;promptMode=false;live=false;voiceMode=false;hist=JSON.parse(LS.get('rumin_text_history','[]'));go('chat')});
+on('bText',()=>{manualLiveVoiceStop=true;clearTimeout(listenTimer);afterSpeak=null;stopSpeaking();smartMode=false;promptMode=false;live=false;voiceMode=false;hist=JSON.parse(LS.get('rumin_text_history','[]'));go('chat')});
 on('bSmart',()=>{smartMode=true;promptMode=false;go('chat');add('স্মার্ট মোড চালু। যেকোনো কাজ বলুন, ধাপে ধাপে করব। বন্ধ করতে “টেক্সট চ্যাট” চাপুন।','s')});
 on('bQuick',()=>sheet('দ্রুত কাজ',b=>QUICK.forEach(q=>opt(b,q,()=>{go('chat');handle(q)}))));
 on('bAct',()=>go('act'));on('bSet',openSettings);on('gear',openSettings);
+on('setLauncher',()=>{
+  if(!N||typeof N.requestDefaultLauncher!=='function'){status('Default Launcher bridge পাওয়া যায়নি।');return}
+  status('Android-এর Default Home নির্বাচন খুলছি…');
+  N.requestDefaultLauncher();
+});
 on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল | Sabbir Rubel Tech | কম্পিউটার ও রুবেল টেলিকম';b.appendChild(p);opt(b,'কথোপকথন মুছুন',()=>{hist=[];$('log').innerHTML=''});opt(b,'অনুমতি চালু করুন',()=>$('perm').click())}));
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='set')openSettings();else go(b.dataset.v)}));
 
@@ -659,29 +814,34 @@ const LK={movie:'Movie Link',apk:'APK Link',web:'Web Link',remini:'Remini'};
 function editLink(k){sheet(LK[k]+' লিংক',b=>{const i=document.createElement('input');i.placeholder='https://…';i.value=LS.get('rumin_link_'+k);b.appendChild(i);opt(b,'সেভ করুন',()=>{LS.set('rumin_link_'+k,i.value.trim());add('লিংক সেভ হয়েছে।','s')});if(i.value)opt(b,'এই লিংক খুলুন',()=>openUrl(i.value.trim()))})}
 document.querySelectorAll('.lk').forEach(el=>{
   const k=el.dataset.k;let t=0,long=false;
-  el.addEventListener('touchstart',()=>{long=false;if(k!=='prompt')t=setTimeout(()=>{long=true;editLink(k)},650)},{passive:true});
+  el.addEventListener('touchstart',()=>{long=false;if(k!=='prompt'&&k!=='apps')t=setTimeout(()=>{long=true;editLink(k)},650)},{passive:true});
   ['touchend','touchmove'].forEach(ev=>el.addEventListener(ev,()=>clearTimeout(t),{passive:true}));
   el.addEventListener('click',()=>{
     if(long){long=false;return}
     if(k==='prompt'){promptMode=true;smartMode=false;go('chat');add('এআই প্রম্পট মোড: কী চান বলুন, আমি পেশাদার প্রম্পট লিখে দেব।','s');return}
+    if(k==='apps'){openAppDrawer();return}
     const u=LS.get('rumin_link_'+k,k==='remini'?'https://play.google.com/store/search?q=remini&c=apps':'');
     if(u)openUrl(u);else editLink(k)})});
 
 on('send',()=>handle($('txt').value));
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')handle($('txt').value)});
 on('mic',()=>{
-  if(agentRun||live||voiceMode||$('mic').classList.contains('on')){live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('বন্ধ করা হয়েছে');return}
+  if(agentRun||live||voiceMode||$('mic').classList.contains('on')){manualLiveVoiceStop=true;clearTimeout(listenTimer);afterSpeak=null;live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('বন্ধ করা হয়েছে');return}
   startVoice()
 });
 on('close',()=>$('set').classList.remove('open'));
 on('save',()=>{
-  LS.set('rumin_gemini_key',$('kg').value.trim());
-  LS.set('rumin_grok_key',$('kx').value.trim());
-  LS.set('rumin_openai_key',$('ko').value.trim());
-  LS.set('rumin_muse_key',$('km').value.trim());
-  LS.set('rumin_groqcloud_key',$('kq').value.trim());
-  LS.set('rumin_provider','gemini');LS.set('rumin_gemini_model','gemini-3.6-flash');
-  $('set').classList.remove('open');add('চারটি AI-এর Key সেটিংস সেভ হয়েছে। যেগুলোর Key আছে সেগুলোই ব্যবহার হবে।','s');status('Multi-AI Key সেটিংস সেভ হয়েছে')
+  const keySaveOk=[
+    saveApiKey('gemini',$('kg').value.trim()),
+    saveApiKey('grok',$('kx').value.trim()),
+    saveApiKey('openai',$('ko').value.trim()),
+    saveApiKey('muse',$('km').value.trim()),
+    saveApiKey('groqcloud',$('kq').value.trim())
+  ].every(Boolean);
+  LS.set('rumin_provider','gemini');LS.set('rumin_gemini_model','gemini-3.8-flash');
+  $('set').classList.remove('open');
+  if(keySaveOk){add('AI API Key Android Keystore-এ এনক্রিপ্ট করে সেভ হয়েছে।','s');status('Secure API Key storage সফল')}
+  else{add('API Key নিরাপদভাবে সেভ হয়নি। আবার চেষ্টা করুন।','s');status('Secure API Key storage ব্যর্থ')}
 });
 async function verifyGeminiKey(){
   const key=$('kg').value.trim();
@@ -690,12 +850,12 @@ async function verifyGeminiKey(){
   try{
     const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models',{headers:{'x-goog-api-key':key}});
     if(!response.ok){let detail='HTTP '+response.status;try{const j=await response.json();detail=j.error?.message||detail}catch(e){}throw new Error(detail)}
-    LS.set('rumin_gemini_key',key);LS.set('rumin_provider','gemini');
+    saveApiKey('gemini',key);LS.set('rumin_provider','gemini');
     status('Gemini API Key যাচাই সফল ✓ এবং সেভ হয়েছে');
   }catch(e){status('Gemini Key যাচাই হয়নি: '+(e.message||'নেটওয়ার্ক সমস্যা'))}
 }
 on('verifyGemini',verifyGeminiKey);
-on('clearKeys',()=>{['rumin_gemini_key','rumin_grok_key','rumin_openai_key','rumin_muse_key','rumin_groqcloud_key'].forEach(k=>LS.set(k,''));['kg','kx','ko','km','kq'].forEach(k=>$(k).value='');status('সব সংরক্ষিত AI API Key মুছে ফেলা হয়েছে')});
+on('clearKeys',()=>{try{if(N&&typeof N.clearApiKeys==='function')N.clearApiKeys()}catch(e){};Object.values(KEY_IDS).forEach(k=>LS.set(k,''));['kg','kx','ko','km','kq'].forEach(k=>$(k).value='');status('সব সংরক্ষিত AI API Key মুছে ফেলা হয়েছে')});
 on('clr',()=>{hist=[];LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');$('log').innerHTML='';$('set').classList.remove('open')});
 on('perm',()=>{$('set').classList.remove('open');if(!N||typeof N.performCommand!=='function'){status('Native permission bridge পাওয়া যায়নি।');return}try{N.performCommand('requestpermissions','','','');setTimeout(()=>{try{if(N&&typeof N.performCommand==='function')N.performCommand('accessibility','','','')}catch(e){status('Accessibility Settings খোলা যায়নি। ফোনের Settings থেকে RUMIN AI চালু করুন।')}},7000)}catch(e){status('অনুমতির অনুরোধ পাঠানো যায়নি: '+(e.message||'অজানা সমস্যা'))}});
 function net(){const o=navigator.onLine;$('netT').textContent=o?'Online':'Offline';$('dot').style.background=o?'#12b886':'#868e96'}
@@ -715,7 +875,7 @@ function stars(){
 try{stars()}catch(e){}
 hist=JSON.parse(LS.get('rumin_text_history','[]'));
 add('আসসালামু আলাইকুম বস! আমি রুমিন AI। মাইক চেপে বলুন, যেমন: “ইউটিউব খোলো”, “ভলিউম বাড়াও”, “আমার মন খারাপ”।','b');
-if(!LS.get('rumin_gemini_key'))add('শুরু করতে ⚙ সেটিংসে Gemini API Key দিন।','s');
+if(!apiKey('gemini'))add('শুরু করতে ⚙ সেটিংসে Gemini API Key দিন।','s');
 </script>
 </body>
 </html>
