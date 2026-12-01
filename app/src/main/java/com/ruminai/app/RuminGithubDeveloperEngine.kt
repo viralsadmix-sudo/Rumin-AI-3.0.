@@ -134,6 +134,14 @@ class RuminGithubDeveloperEngine {
         }
     }
 
+    private fun safeRepository(value: String): String {
+        val repo = value.trim()
+        require(repo.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}"))) {
+            "Repository অবশ্যই owner/name ফরম্যাটে দিতে হবে।"
+        }
+        return repo
+    }
+
     private fun safePath(value: String): String {
         val path = value.trim().trimStart('/')
         require(path.isNotBlank() && !path.contains("..") && !path.contains("\\") && !path.contains("?") && !path.contains("#")) {
