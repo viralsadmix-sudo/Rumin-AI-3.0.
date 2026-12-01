@@ -98,6 +98,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val homeRoleRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val isDefault = isRuminDefaultLauncher()
+        if (::webView.isInitialized) {
+            webView.evaluateJavascript("window.onRuminLauncherStatus && window.onRuminLauncherStatus($isDefault)", null)
+            if (!isDefault) {
+                webView.evaluateJavascript("window.onRuminLauncherError && window.onRuminLauncherError('Android-এর Default Home নির্বাচন সম্পন্ন হয়নি। তালিকা থেকে Rumin AI নির্বাচন করে Always/সর্বদা চাপুন।')", null)
+            }
+        }
+    }
+
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val enabled = pendingFlashlightEnabled
         val taskId = pendingFlashlightTaskId
@@ -364,25 +374,39 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun requestDefaultLauncher() {
             runOnUiThread {
                 try {
+                    if (isRuminDefaultLauncher()) {
+                        webView.evaluateJavascript("window.onRuminLauncherStatus && window.onRuminLauncherStatus(true)", null)
+                        return@runOnUiThread
+                    }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         val roleManager = getSystemService(RoleManager::class.java)
                         if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
-                            if (roleManager.isRoleHeld(RoleManager.ROLE_HOME)) {
-                                webView.evaluateJavascript("window.onRuminLauncherStatus && window.onRuminLauncherStatus(true)", null)
-                            } else {
-                                startActivity(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
-                            }
+                            homeRoleRequest.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
                         } else {
-                            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                            openHomeRoleSettings()
                         }
                     } else {
-                        startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                        openHomeRoleSettings()
                     }
                 } catch (error: Exception) {
                     val message = JSONObject.quote(error.message ?: "Default Launcher নির্বাচন করা যায়নি")
                     webView.evaluateJavascript("window.onRuminLauncherError && window.onRuminLauncherError($message)", null)
                 }
             }
+        }
+
+        private fun openHomeRoleSettings() {
+            val homeSettings = Intent(Settings.ACTION_HOME_SETTINGS)
+            if (homeSettings.resolveActivity(packageManager) != null) {
+                startActivity(homeSettings)
+                return
+            }
+            val defaultAppsSettings = Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
+            if (defaultAppsSettings.resolveActivity(packageManager) != null) {
+                startActivity(defaultAppsSettings)
+                return
+            }
+            throw IllegalStateException("এই Android সংস্করণে Default Home সেটিংস খুঁজে পাওয়া যায়নি")
         }
 
         @JavascriptInterface fun listInstalledApps(): String {
@@ -419,7 +443,7 @@ class MainActivity : ComponentActivity() {
             return try {
                 when (val result = fastIntentRouter.evaluate(rawInput)) {
                     is FastIntentRouter.RouteResult.ExecutedLocally ->
-                        JSONObject().put("route", "local").put("message", result.message).toString()
+                        JSONObject().put("route", "local").put("ok", result.success).put("message", result.message).toString()
                     FastIntentRouter.RouteResult.ForwardToCloudAI ->
                         JSONObject().put("route", "cloud").toString()
                 }
