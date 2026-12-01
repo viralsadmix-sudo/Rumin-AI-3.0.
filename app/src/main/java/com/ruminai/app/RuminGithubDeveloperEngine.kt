@@ -19,19 +19,22 @@ class RuminGithubDeveloperEngine {
     fun execute(action: String, args: JSONObject, token: String): JSONObject {
         if (token.isBlank()) return fail("GitHub সংযোগ নেই। Settings-এ Fine-grained token সংরক্ষণ করুন।")
         return try {
+            val repository = safeRepository(args.optString("repository", REPOSITORY))
             when (action) {
-                "repo_info" -> request("GET", "/repos/$REPOSITORY", null, token)
+                "list_repositories" -> request("GET", "/user/repos?affiliation=owner,collaborator,organization_member&per_page=100", null, token)
+                "preview_html" -> JSONObject().put("ok", true).put("preview_ready", true)
+                "repo_info" -> request("GET", "/repos/$repository", null, token)
                 "list_files" -> {
                     val branch = safeBranch(args.optString("branch", "main"))
-                    val ref = request("GET", "/repos/$REPOSITORY/branches/${enc(branch)}", null, token)
+                    val ref = request("GET", "/repos/$repository/branches/${enc(branch)}", null, token)
                     val treeSha = ref.optJSONObject("commit")?.optJSONObject("commit")?.optJSONObject("tree")?.optString("sha").orEmpty()
                     if (treeSha.isBlank()) fail("Branch-এর Git tree SHA পাওয়া যায়নি।")
-                    else request("GET", "/repos/$REPOSITORY/git/trees/${enc(treeSha)}?recursive=1", null, token)
+                    else request("GET", "/repos/$repository/git/trees/${enc(treeSha)}?recursive=1", null, token)
                 }
                 "read_file" -> {
                     val path = safePath(args.optString("path"))
                     val branch = safeBranch(args.optString("branch", "main"))
-                    val data = request("GET", "/repos/$REPOSITORY/contents/$path?ref=${enc(branch)}", null, token)
+                    val data = request("GET", "/repos/$repository/contents/$path?ref=${enc(branch)}", null, token)
                     val encoded = data.optString("content").replace("\n", "")
                     if (encoded.isBlank()) data.put("decoded_content", "")
                     else data.put("decoded_content", String(Base64.decode(encoded, Base64.DEFAULT), Charsets.UTF_8))
@@ -39,11 +42,12 @@ class RuminGithubDeveloperEngine {
                 }
                 "create_branch" -> {
                     val name = safeBranch(args.optString("branch"))
+                    require(name != "main") { "main branch-কে feature branch হিসেবে ব্যবহার করা যাবে না।" }
                     val base = safeBranch(args.optString("base", "main"))
-                    val ref = request("GET", "/repos/$REPOSITORY/git/ref/heads/${enc(base)}", null, token)
+                    val ref = request("GET", "/repos/$repository/git/ref/heads/${enc(base)}", null, token)
                     val sha = ref.optJSONObject("object")?.optString("sha").orEmpty()
                     if (sha.isBlank()) fail("Base branch-এর commit SHA পাওয়া যায়নি।")
-                    else request("POST", "/repos/$REPOSITORY/git/refs",
+                    else request("POST", "/repos/$repository/git/refs",
                         JSONObject().put("ref", "refs/heads/$name").put("sha", sha), token)
                 }
                 "write_file" -> {
@@ -52,39 +56,44 @@ class RuminGithubDeveloperEngine {
                     require(branch != "main") { "নিরাপত্তার জন্য main branch-এ সরাসরি commit করা যাবে না; আগে নতুন feature branch তৈরি করুন।" }
                     val content = args.optString("content")
                     if (content.length > 180000) return fail("একটি ফাইলে ১৮০ KB-এর বেশি পরিবর্তন একবারে পাঠানো যাবে না।")
-                    val existing = try { request("GET", "/repos/$REPOSITORY/contents/$path?ref=${enc(branch)}", null, token) } catch (_: Exception) { JSONObject() }
+                    val existing = try {
+                        request("GET", "/repos/$repository/contents/$path?ref=${enc(branch)}", null, token)
+                    } catch (error: Exception) {
+                        if (error.message?.contains("404") == true) JSONObject() else throw error
+                    }
                     val body = JSONObject()
                         .put("message", args.optString("message", "Rumin AI: update $path"))
                         .put("content", Base64.encodeToString(content.toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
                         .put("branch", branch)
                     val sha = existing.optString("sha")
                     if (sha.isNotBlank()) body.put("sha", sha)
-                    request("PUT", "/repos/$REPOSITORY/contents/$path", body, token)
+                    request("PUT", "/repos/$repository/contents/$path", body, token)
                 }
                 "create_pr" -> {
                     val head = safeBranch(args.optString("branch"))
+                    require(head != "main") { "main branch থেকে Draft PR তৈরি করা যাবে না।" }
                     val base = safeBranch(args.optString("base", "main"))
                     val title = args.optString("title").take(200)
                     if (title.isBlank()) return fail("Pull Request title দিতে হবে।")
-                    request("POST", "/repos/$REPOSITORY/pulls",
+                    request("POST", "/repos/$repository/pulls",
                         JSONObject().put("title", title).put("body", args.optString("body").take(5000))
                             .put("head", head).put("base", base).put("draft", true), token)
                 }
-                "list_workflows" -> request("GET", "/repos/$REPOSITORY/actions/runs?per_page=10", null, token)
+                "list_workflows" -> request("GET", "/repos/$repository/actions/runs?per_page=10", null, token)
                 "get_jobs" -> {
                     val id = args.optLong("run_id")
                     if (id <= 0) return fail("সঠিক workflow run_id দিতে হবে।")
-                    request("GET", "/repos/$REPOSITORY/actions/runs/$id/jobs?per_page=50", null, token)
+                    request("GET", "/repos/$repository/actions/runs/$id/jobs?per_page=50", null, token)
                 }
                 "rerun_failed" -> {
                     val id = args.optLong("run_id")
                     if (id <= 0) return fail("সঠিক workflow run_id দিতে হবে।")
-                    request("POST", "/repos/$REPOSITORY/actions/runs/$id/rerun-failed-jobs", JSONObject(), token)
+                    request("POST", "/repos/$repository/actions/runs/$id/rerun-failed-jobs", JSONObject(), token)
                 }
                 "cancel_run" -> {
                     val id = args.optLong("run_id")
                     if (id <= 0) return fail("সঠিক workflow run_id দিতে হবে।")
-                    request("POST", "/repos/$REPOSITORY/actions/runs/$id/cancel", JSONObject(), token)
+                    request("POST", "/repos/$repository/actions/runs/$id/cancel", JSONObject(), token)
                 }
                 else -> fail("অজানা GitHub action: $action")
             }
@@ -94,7 +103,10 @@ class RuminGithubDeveloperEngine {
     }
 
     private fun request(method: String, path: String, body: JSONObject?, token: String): JSONObject {
-        require(path == "/repos/$REPOSITORY" || path.startsWith("/repos/$REPOSITORY/")) { "নিরাপত্তার জন্য শুধু Rumin AI repository-তে কাজ করা যাবে।" }
+        require(path == "/user/repos?affiliation=owner,collaborator,organization_member&per_page=100" ||
+            path.matches(Regex("/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/.*)?"))) {
+            "GitHub API path নিরাপদ নয়।"
+        }
         val connection = (URL(API + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 12000
