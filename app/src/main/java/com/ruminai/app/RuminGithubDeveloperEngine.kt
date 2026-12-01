@@ -94,7 +94,7 @@ class RuminGithubDeveloperEngine {
     }
 
     private fun request(method: String, path: String, body: JSONObject?, token: String): JSONObject {
-        require(path.startsWith("/repos/$REPOSITORY/")) { "নিরাপত্তার জন্য শুধু Rumin AI repository-তে কাজ করা যাবে।" }
+        require(path == "/repos/$REPOSITORY" || path.startsWith("/repos/$REPOSITORY/")) { "নিরাপত্তার জন্য শুধু Rumin AI repository-তে কাজ করা যাবে।" }
         val connection = (URL(API + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 12000
