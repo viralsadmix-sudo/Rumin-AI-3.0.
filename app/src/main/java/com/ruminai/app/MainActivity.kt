@@ -241,7 +241,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun storeRuminApiKey(provider: String, value: String) {
-        require(provider in setOf("gemini", "grok", "groqcloud", "openai", "muse"))
+        require(provider in setOf("gemini", "grok", "groqcloud", "openai", "muse", "github"))
         val prefs = getSharedPreferences("rumin_secure_api_keys", MODE_PRIVATE)
         if (value.isBlank()) {
             prefs.edit().remove(provider).apply()
@@ -255,7 +255,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun readRuminApiKey(provider: String): String {
-        require(provider in setOf("gemini", "grok", "groqcloud", "openai", "muse"))
+        require(provider in setOf("gemini", "grok", "groqcloud", "openai", "muse", "github"))
         val encoded = getSharedPreferences("rumin_secure_api_keys", MODE_PRIVATE).getString(provider, null) ?: return ""
         return try {
             val packed = Base64.decode(encoded, Base64.NO_WRAP)
@@ -458,6 +458,32 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun getApiKey(provider: String): String {
             return try { readRuminApiKey(provider) } catch (_: Exception) { "" }
+        }
+
+
+        @JavascriptInterface fun saveGithubToken(value: String): Boolean {
+            return try {
+                if (value.isBlank() || value.length > 500) return false
+                storeRuminApiKey("github", value.trim())
+                true
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface fun githubConnected(): Boolean = readRuminApiKey("github").isNotBlank()
+
+        private fun performGithubAction(action: String, argsJson: String, taskId: String) {
+            aiExecutor.execute {
+                val result = try {
+                    val args = JSONObject(argsJson.ifBlank { "{}" })
+                    RuminGithubDeveloperEngine().execute(action, args, readRuminApiKey("github"))
+                } catch (e: Exception) {
+                    JSONObject().put("ok", false).put("message", e.message ?: "GitHub action ব্যর্থ হয়েছে")
+                }
+                val ok = result.optBoolean("ok", result.optInt("_http_status", 0) in 200..299)
+                val message = if (ok) "GitHub $action সফল: " + result.toString().take(3500)
+                              else "GitHub $action ব্যর্থ: " + result.optString("message", result.toString()).take(1200)
+                deliverJsCommandResult(ok, message, taskId)
+            }
         }
 
         @JavascriptInterface fun clearApiKeys() {
@@ -690,6 +716,10 @@ class MainActivity : ComponentActivity() {
             val category = if (accessibility) "accessibility" else "command"
             if (!accessibility && actualAction == "requestpermissions") {
                 performCommand(actualAction, first, second, "")
+                return
+            }
+            if (actualAction == "github") {
+                performGithubAction(first, second, taskId)
                 return
             }
             if (!agentCore.begin(actualAction, first, second, category, taskId)) {
