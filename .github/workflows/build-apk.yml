@@ -82,6 +82,17 @@ jobs:
             fallback_to_debug "RUMIN_KEYSTORE_BASE64 contains non-Base64 characters."
           fi
 
+          # GitHub clipboard values may omit Base64 trailing padding.
+          # Strip any existing padding and restore the exact required amount.
+          KEYSTORE_B64="${KEYSTORE_B64%%=*}"
+          remainder=$(( ${#KEYSTORE_B64} % 4 ))
+          case "$remainder" in
+            0) ;;
+            2) KEYSTORE_B64="${KEYSTORE_B64}==" ;;
+            3) KEYSTORE_B64="${KEYSTORE_B64}=" ;;
+            *) fallback_to_debug "RUMIN_KEYSTORE_BASE64 has an invalid encoded length." ;;
+          esac
+
           mkdir -p "$RUNNER_TEMP/rumin-signing"
           KEYSTORE_FILE="$RUNNER_TEMP/rumin-signing/rumin-release.jks"
           if ! printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_FILE"; then
