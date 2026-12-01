@@ -234,6 +234,27 @@ function callTool(tool,a='',b='',ms=9000){
     if(!sendNative(tool,a,b,id)){clearTimeout(t);delete waiters[id];res({ok:false,message:'কমান্ড পাঠানো যায়নি'})}
   });
 }
+function resolveLiveQuickAction(raw){
+  const t=bn2en(String(raw||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\\s+/g,' ').trim();
+  const hasGo=/(যাও|যান|যেতে|যাই|jao|jan|jaben|jaite|খোলো|খুলে|খুলুন|চালু|চালাও|ওপেন|open|launch|start|go\\s+to)/i.test(t);
+  if(hasGo && /(হোম\\s*স্ক্রিন|home\\s*screen|go\\s+home)/i.test(t)) return {tool:'home'};
+  if(hasGo && /(ইউ\\s*টিউব|youtube)/i.test(t)) return {tool:'youtube'};
+  if(hasGo && /(ফেইস?বুক|facebook)/i.test(t)) return {tool:'facebook'};
+  if(hasGo && /(হোয়াটস ?অ্যাপ|হোয়াটস|whatsapp)/i.test(t)) return {tool:'whatsapp'};
+  if(hasGo && /(ইনস্টাগ্রাম|ইনস্টা|instagram)/i.test(t)) return {tool:'instagram'};
+  if(hasGo && /(জি ?মেইল|gmail)/i.test(t)) return {tool:'gmail'};
+  if(hasGo && /(প্লে ?স্টোর|play ?store)/i.test(t)) return {tool:'playstore'};
+  if(hasGo && /(গুগল ?ম্যাপ|ম্যাপ|maps)/i.test(t)) return {tool:'maps'};
+  if(hasGo && /(ক্যামেরা|camera)/i.test(t)) return {tool:'camera'};
+  if(hasGo && /(ব্রাউজার|browser)/i.test(t)) return {tool:'browser'};
+  if(hasGo && /(সেটিংস|settings)/i.test(t)) return {tool:'settings'};
+  if(hasGo && /(ওয়াই ?ফাই|wifi)/i.test(t)) return {tool:'wifi'};
+  if(hasGo && /(ব্লুটুথ|bluetooth)/i.test(t)) return {tool:'bluetooth'};
+  if(/(ভলিউম|সাউন্ড).*(বাড়াও|বাড়িয়ে|up|increase)|volume up/i.test(t)) return {tool:'volumeup'};
+  if(/(ভলিউম|সাউন্ড).*(কমাও|কমানো|down|decrease)|volume down/i.test(t)) return {tool:'volumedown'};
+  if(/(ব্যাক|পিছনে|back).*(যাও|যান|go)|go back/i.test(t)) return {tool:'back'};
+  return null;
+}
 window.onLiveToolCall=(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
   if(functionName!=='start_agent_task'){
@@ -242,6 +263,21 @@ window.onLiveToolCall=(callId,functionName,argsJson)=>{
   const goal=String(args.goal||'').trim();
   if(!goal){
     N&&N.sendLiveToolResponse&&N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:'কাজের নির্দেশ পাওয়া যায়নি।'}));return;
+  }
+  // Live Voice uses this native fast lane for obvious one-step actions.
+  // It avoids a second remote planner request for Home/app launch/volume commands.
+  const quick=resolveLiveQuickAction(goal);
+  if(quick){
+    status('Live Voice: দ্রুত '+quick.tool+' কমান্ড চালাচ্ছি…');
+    callTool(quick.tool,'','',9000).then(result=>{
+      const payload=result&&result.ok
+        ? {ok:true,verified:true,tool:quick.tool,goal,steps:1,message:'কাজটি Native Android command দিয়ে সম্পন্ন হয়েছে।'}
+        : {ok:false,verified:false,tool:quick.tool,goal,message:result?.message||'Native Android command ব্যর্থ হয়েছে।'};
+      if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify(payload));
+    }).catch(error=>{
+      if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,verified:false,tool:quick.tool,goal,message:error?.message||'Native command ব্যর্থ হয়েছে।'}));
+    });
+    return;
   }
   agent(goal).then(result=>{
     const payload=result&&typeof result==='object'?result:{ok:false,message:'Agent Planner কোনো ফল ফেরত দেয়নি।'};
@@ -305,7 +341,7 @@ function local(raw){
     ['maps',/(গুগল ?ম্যাপ|ম্যাপ|maps)/i],['camera',/(ক্যামেরা|camera)/i],
     ['browser',/(ব্রাউজার|browser|ইন্টারনেট খোলো)/i],['settings',/(সেটিংস|settings)/i]
   ];
-  const launchIntent=/(খোলো|খুলে দাও|খুলুন|খুলে|ওপেন|চালু করো|চালু|open|launch|start|চালাও)/i.test(t);
+  const launchIntent=/(খোলো|খুলে দাও|খুলুন|খুলে|ওপেন|চালু করো|চালু|চালাও|যাও|যান|যেতে|যাই|open|launch|start|go\\s+to|jao|jan|jaben|jaite)/i.test(t);
   if(launchIntent){
     const match=quickApps.find(([tool,re])=>re.test(t));
     if(match){
@@ -321,7 +357,7 @@ function local(raw){
   const quickActions=[
     ['volumeup',/(ভলিউম|সাউন্ড).*(বাড়াও|বাড়িয়ে|up|increase)|volume up/i],
     ['volumedown',/(ভলিউম|সাউন্ড).*(কমাও|কমানো|down|decrease)|volume down/i],
-    ['home',/(হোম স্ক্রিনে যাও|home screen|go home)/i],
+    ['home',/(হোম\\s*স্ক্রিন.*(যাও|যান|যেতে)|home\\s*screen.*(go|jao|jan)|go\\s+home)/i],
     ['back',/(এক ধাপ পিছনে|ব্যাক যাও|go back)/i]
   ];
   const quick=quickActions.find(([,re])=>re.test(t));
@@ -348,7 +384,7 @@ function system(extra=''){
 - কল করা, SMS/মেসেজ পাঠানো, কেনাকাটা/পেমেন্ট, পোস্ট/শেয়ার, ফাইল মুছে ফেলা বা নিরাপত্তা/গোপনীয়তা বদলানোর আগে স্পষ্ট অনুমতি নেবে। OTP, পাসওয়ার্ড বা গোপন কোড চাইবে না।
 - কাজটি উপলভ্য tool দিয়ে সম্ভব না হলে সৎভাবে সীমাবদ্ধতা জানাবে এবং বিকল্প বলবে।
 - বসের কথায় সম্ভাব্য অনুভূতি (খুশি, বিরক্তি, দুশ্চিন্তা, হতাশা, আগ্রহ, ক্লান্তি) ভাষা ও প্রসঙ্গ থেকে বুঝে সহানুভূতিশীল উত্তর দেবে; অনুভূতি নিশ্চিত ধরে নেবে না, প্রয়োজনে নরমভাবে যাচাই করবে। আগের আলাপের আবেগ ও অসমাপ্ত বিষয় মনে রেখে কথোপকথন চালাবে। শুধু প্রশ্নের উত্তর দিয়ে থেমে না থেকে প্রাসঙ্গিক হলে নিজে থেকে একটি স্বাভাবিক follow-up বা সাহায্যের প্রস্তাব দেবে; অকারণে বারবার বাধা দেবে না বা মনগড়া ব্যক্তিগত তথ্য বলবে না।
-- ফোনের যেকোনো কাজ—এক ধাপের হলেও—সরাসরি local shortcut দিয়ে নয়, Agent Planner দিয়ে বুঝে, পরিকল্পনা করে এবং ফল যাচাই করে করবে।
+- স্পষ্ট, নিরাপদ ও সহজ এক-ধাপের reversible ফোন কমান্ড (যেমন Home, Back, Volume, পরিচিত অ্যাপ খোলা) Native local fast lane দিয়ে দ্রুত চালাতে পারো; এতে AI সার্ভার লাগবে না। জটিল, বহু-ধাপের, প্রসঙ্গনির্ভর বা অস্পষ্ট কাজ Agent Planner দিয়ে বুঝে, পরিকল্পনা করে এবং ফল যাচাই করবে। কল, SMS পাঠানো, পেমেন্ট, পোস্ট, ডিলিট বা নিরাপত্তা/গোপনীয়তা বদলানোর মতো সংবেদনশীল কাজের confirmation কখনো এড়াবে না।
 - বসকে সম্মানজনক, সংক্ষিপ্ত, স্বাভাবিক বাংলাদেশি বাংলায় উত্তর দেবে।
 উপলভ্য Native capabilities (এগুলোই বাস্তব ক্ষমতার সীমা): ${TOOLS.join(', ')}।
 ব্যবহারকারীর সংরক্ষিত তথ্য: ${facts.length?facts.join('; '):'নেই'}
