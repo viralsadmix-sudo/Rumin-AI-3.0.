@@ -299,7 +299,7 @@ const bn2en=s=>s.replace(/[০-৯]/g,d=>String(d.charCodeAt(0)-0x09E6));
 const APPS=[['youtube',/ইউ ?টিউব|youtube/i],['facebook',/ফেইস?বুক|facebook/i],['whatsapp',/হোয়াটস|whatsapp/i],['instagram',/ইনস্টা|instagram/i],['gmail',/জি ?মেইল|gmail/i],['playstore',/প্লে ?স্টোর|play ?store/i],['maps',/ম্যাপ|maps/i],['camera',/ক্যামেরা|camera/i],['browser',/ব্রাউজার|browser/i],['settings',/সেটিংস|settings/i],['wifi',/ওয়াই ?ফাই|wifi/i],['bluetooth',/ব্লুটুথ|bluetooth/i]];
 function quickCommand(raw){
   const t=bn2en(String(raw||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
-  const hasMove=/(খোলো|খুলো|খুলে দাও|খুলুন|খুলে|খোল|চালু করো|চালু করে দাও|চালাও|ঢোকো|ঢুকো|ঢুকে যাও|ভিতরে যাও|ভিতরে ঢোকো|প্রবেশ করো|অ্যাপে যাও|যাও|যান|যেতে|যাই|jao|jan|jaben|jaite|open|launch|start|go\s+to|visit)/i.test(t);
+  const hasMove=/(খোলো|খুলো|খুলে দাও|খুলুন|খুলে|খোল|চালু করো|চালু করে দাও|চালাও|ঢোকো|ঢুকো|ঢুকে যাও|ভিতরে যাও|ভিতরে ঢোকো|প্রবেশ করো|অ্যাপে যাও|যাও|যান|যেতে|যাই|jao|jan|jaben|jaite|kholo|khulun|khule|open|launch|start|go\s+to|visit)/i.test(t);
 
   // Safe global actions must not wait for an AI planner.
   if(hasMove && /(হোম\s*স্ক্রিন|home\s*screen|go\s+home)/i.test(t))
@@ -328,7 +328,7 @@ function quickCommand(raw){
   const known=quickApps.find(([,re])=>re.test(t));
   if(known)return {tool:known[0],a:'',label:known[0]};
   const target=t.replace(/^(?:দয়া করে|একটু|আমার|ফোনের|মোবাইলের)\s*/,'')
-    .replace(/\s*(?:অ্যাপ(?:টা|টি)?\s*)?(?:খোলো|খুলে দাও|খুলুন|খুলে|ওপেন|চালু করো|চালু করে দাও|চালাও|ঢোকো|ঢুকো|ঢুকে যাও|ভিতরে যাও|ভিতরে ঢোকো|প্রবেশ করো|অ্যাপে যাও|যাও|যান|যেতে|যাই|jao|jan|jaben|jaite|open|launch|start)$/i,'')
+    .replace(/\s*(?:অ্যাপ(?:টা|টি)?\s*)?(?:খোলো|খুলে দাও|খুলুন|খুলে|ওপেন|চালু করো|চালু করে দাও|চালাও|ঢোকো|ঢুকো|ঢুকে যাও|ভিতরে যাও|ভিতরে ঢোকো|প্রবেশ করো|অ্যাপে যাও|যাও|যান|যেতে|যাই|jao|jan|jaben|jaite|kholo|khulun|khule|open|launch|start)$/i,'')
     .replace(/\s+(?:এ|তে|ে|a|e|te)\s*$/i,'')
     .replace(/(?:তে|এ|ে|টা|টি)$/,'').trim();
   if(!target||target.length>64)return null;
