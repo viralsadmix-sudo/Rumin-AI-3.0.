@@ -786,7 +786,7 @@ class MainActivity : ComponentActivity() {
                             val requested = first.trim()
                             if (requested.isBlank()) null else {
                                 val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                                val candidates = packageManager.queryIntentActivities(launcher, PackageManager.MATCH_DEFAULT_ONLY)
+                                val candidates = packageManager.queryIntentActivities(launcher, 0)
                                 val normalized = requested.lowercase(Locale.ROOT).replace(Regex("\\s+"), "")
                                 val match = candidates.firstOrNull {
                                     it.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
