@@ -49,6 +49,7 @@ class RuminGithubDeveloperEngine {
                 "write_file" -> {
                     val path = safePath(args.optString("path"))
                     val branch = safeBranch(args.optString("branch"))
+                    require(branch != "main") { "নিরাপত্তার জন্য main branch-এ সরাসরি commit করা যাবে না; আগে নতুন feature branch তৈরি করুন।" }
                     val content = args.optString("content")
                     if (content.length > 180000) return fail("একটি ফাইলে ১৮০ KB-এর বেশি পরিবর্তন একবারে পাঠানো যাবে না।")
                     val existing = try { request("GET", "/repos/$REPOSITORY/contents/$path?ref=${enc(branch)}", null, token) } catch (_: Exception) { JSONObject() }
