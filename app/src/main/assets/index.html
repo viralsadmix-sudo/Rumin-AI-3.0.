@@ -235,10 +235,10 @@ function callTool(tool,a='',b='',ms=9000){
   });
 }
 function resolveLiveQuickAction(raw){
-  const t=bn2en(String(raw||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\\s+/g,' ').trim();
-  const hasGo=/(যাও|যান|যেতে|যাই|jao|jan|jaben|jaite|খোলো|খুলে|খুলুন|চালু|চালাও|ওপেন|open|launch|start|go\\s+to)/i.test(t);
-  if(hasGo && /(হোম\\s*স্ক্রিন|home\\s*screen|go\\s+home)/i.test(t)) return {tool:'home'};
-  if(hasGo && /(ইউ\\s*টিউব|youtube)/i.test(t)) return {tool:'youtube'};
+  const t=bn2en(String(raw||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
+  const hasGo=/(যাও|যান|যেতে|যাই|jao|jan|jaben|jaite|খোলো|খুলে|খুলুন|চালু|চালাও|ওপেন|open|launch|start|go\s+to)/i.test(t);
+  if(hasGo && /(হোম\s*স্ক্রিন|home\s*screen|go\s+home)/i.test(t)) return {tool:'home'};
+  if(hasGo && /(ইউ\s*টিউব|youtube)/i.test(t)) return {tool:'youtube'};
   if(hasGo && /(ফেইস?বুক|facebook)/i.test(t)) return {tool:'facebook'};
   if(hasGo && /(হোয়াটস ?অ্যাপ|হোয়াটস|whatsapp)/i.test(t)) return {tool:'whatsapp'};
   if(hasGo && /(ইনস্টাগ্রাম|ইনস্টা|instagram)/i.test(t)) return {tool:'instagram'};
@@ -341,7 +341,7 @@ function local(raw){
     ['maps',/(গুগল ?ম্যাপ|ম্যাপ|maps)/i],['camera',/(ক্যামেরা|camera)/i],
     ['browser',/(ব্রাউজার|browser|ইন্টারনেট খোলো)/i],['settings',/(সেটিংস|settings)/i]
   ];
-  const launchIntent=/(খোলো|খুলে দাও|খুলুন|খুলে|ওপেন|চালু করো|চালু|চালাও|যাও|যান|যেতে|যাই|open|launch|start|go\\s+to|jao|jan|jaben|jaite)/i.test(t);
+  const launchIntent=/(খোলো|খুলে দাও|খুলুন|খুলে|ওপেন|চালু করো|চালু|চালাও|যাও|যান|যেতে|যাই|open|launch|start|go\s+to|jao|jan|jaben|jaite)/i.test(t);
   if(launchIntent){
     const match=quickApps.find(([tool,re])=>re.test(t));
     if(match){
@@ -357,7 +357,7 @@ function local(raw){
   const quickActions=[
     ['volumeup',/(ভলিউম|সাউন্ড).*(বাড়াও|বাড়িয়ে|up|increase)|volume up/i],
     ['volumedown',/(ভলিউম|সাউন্ড).*(কমাও|কমানো|down|decrease)|volume down/i],
-    ['home',/(হোম\\s*স্ক্রিন.*(যাও|যান|যেতে)|home\\s*screen.*(go|jao|jan)|go\\s+home)/i],
+    ['home',/(হোম\s*স্ক্রিন.*(যাও|যান|যেতে)|home\s*screen.*(go|jao|jan)|go\s+home)/i],
     ['back',/(এক ধাপ পিছনে|ব্যাক যাও|go back)/i]
   ];
   const quick=quickActions.find(([,re])=>re.test(t));
