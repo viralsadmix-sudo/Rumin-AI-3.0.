@@ -782,6 +782,28 @@ class MainActivity : ComponentActivity() {
                         "display" -> Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS)
                         "sound" -> Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)
                         "music" -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
+                        "open_app" -> {
+                            val requested = first.trim()
+                            if (requested.isBlank()) null else {
+                                val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                                val candidates = packageManager.queryIntentActivities(launcher, PackageManager.MATCH_DEFAULT_ONLY)
+                                val normalized = requested.lowercase(Locale.ROOT).replace(Regex("\\s+"), "")
+                                val match = candidates.firstOrNull {
+                                    it.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
+                                        .replace(Regex("\\s+"), "").contains(normalized)
+                                } ?: candidates.firstOrNull {
+                                    val label = it.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
+                                        .replace(Regex("\\s+"), "")
+                                    normalized.contains(label) && label.length >= 3
+                                }
+                                match?.let { packageManager.getLaunchIntentForPackage(it.activityInfo.packageName) }
+                            }
+                        }
+                        "chrome" -> {
+                            val url = if (first.isBlank()) "https://www.google.com"
+                                else "https://www.google.com/search?q=" + Uri.encode(first)
+                            Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage("com.android.chrome")
+                        }
                         "camera" -> Intent("android.media.action.IMAGE_CAPTURE")
                         "contacts" -> Intent(Intent.ACTION_VIEW, Uri.parse("content://contacts/people/"))
                         "browser" -> Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"))
@@ -796,10 +818,11 @@ class MainActivity : ComponentActivity() {
                         else -> null
                     }
                     if (intent == null) {
-                        deliverCommandResult(false, "এই কমান্ডটি সমর্থিত নয়", taskId)
+                        val reason = if (action == "open_app") "এই নামে কোনো ইনস্টল করা অ্যাপ খুঁজে পাইনি: $first" else "এই কমান্ডটি সমর্থিত নয়"
+                        deliverCommandResult(false, reason, taskId)
                         return@runOnUiThread
                     }
-                    try { startActivity(intent) } catch (first: Exception) { when (action) { "youtube" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com"))); "whatsapp" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/"))); "instagram" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.instagram.com"))); "gmail" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mail.google.com"))); "playstore" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store"))); "maps" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps"))); "chatgpt" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com"))); else -> throw first } }
+                    try { startActivity(intent) } catch (first: Exception) { when (action) { "chrome" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (first.isBlank()) "https://www.google.com" else "https://www.google.com/search?q=" + Uri.encode(first)))); "youtube" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com"))); "whatsapp" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/"))); "instagram" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.instagram.com"))); "gmail" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mail.google.com"))); "playstore" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store"))); "maps" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps"))); "chatgpt" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com"))); else -> throw first } }
                     val message = when (action) {
                         "alarm" -> "অ্যালার্ম অ্যাপে সময়টি সেট করার জন্য পাঠানো হয়েছে।"
                         "timer" -> "টাইমার অ্যাপে টাইমারটি সেট করার জন্য পাঠানো হয়েছে।"
