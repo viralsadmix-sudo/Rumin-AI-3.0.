@@ -867,6 +867,7 @@ async function agent(goal,firstAction=null){
     agentRun=false;busy=false;
     const message='বস, কাজ শুরুর আগে নির্ভরযোগ্য পরিকল্পনা তৈরি করতে পারিনি। তাই কোনো action চালাইনি। কারণ: '+planError;
     persistAgentTask(taskId,'failed',goal,null,log,message);
+    activeAgentTaskId='';
     reply(message,'sad');return {ok:false,message,planningFailed:true};
   }
   try{LS.set('rumin_last_task_plan',JSON.stringify(taskPlan));LS.set('rumin_last_task_plan_text',agentPlanText(taskPlan))}catch(e){}
@@ -941,6 +942,7 @@ async function agent(goal,firstAction=null){
       finished=true;busy=false;agentRun=false;
       const message='নিরাপত্তার জন্য Power action নিজে থেকে চালাইনি।';
       persistAgentTask(taskId,'failed',goal,taskPlan,log,message);
+      activeAgentTaskId='';
       reply(message,'calm');return {ok:false,message};
     }
     if(o.reply)add(o.reply,'s');
@@ -1043,16 +1045,23 @@ async function agent(goal,firstAction=null){
   return {ok:false,message:'Agent Planner কাজটি সম্পন্ন করতে পারেনি।'};
 }
 async function execConfirmed(p){
+  const finishApproval=(ok,message)=>{
+    const id=activeAgentTaskId,goal=LS.get('rumin_last_task_goal','');
+    if(id){persistAgentTask(id,ok?'running':'failed',goal,null,[],message);if(ok)persistAgentTask(id,'verification_incomplete',goal,null,[],message);activeAgentTaskId=''}
+  };
   if(p.tool==='type_text'){
     const r=await callTool('type_text',p.a||'');
+    finishApproval(r.ok,r.ok?'অনুমোদিত লেখা মেসেজের ঘরে বসানো হয়েছে; Send ব্যবহারকারী নিজে করবেন।':(r.message||'লেখা বসানো যায়নি'));
     if(r.ok)reply('বস, আপনার অনুমতি অনুযায়ী লেখাটি মেসেজের ঘরে বসিয়েছি। পাঠাতে চাইলে প্রাপক ও লেখাটি দেখে আপনি নিজে Send চাপুন।','calm');
     else reply('বস, লেখাটি বসানো যায়নি: '+(r.message||'অজানা সমস্যা'),'sad');
   }else if(p.tool==='sms'){
     const r=await callTool('sms',p.a||'',p.b||'');
+    finishApproval(r.ok,r.ok?'SMS Draft খোলা হয়েছে; Send ব্যবহারকারী নিজে করবেন।':(r.message||'SMS Draft খোলা যায়নি'));
     if(r.ok)reply('বস, SMS Draft খুলেছি। প্রাপক ও সম্পূর্ণ বার্তাটি আবার দেখে নিন; পাঠাতে চাইলে আপনি নিজে Send চাপুন। আমি নিজে থেকে SMS পাঠাব না।','calm');
     else reply('বস, SMS Draft খোলা যায়নি: '+(r.message||'অজানা সমস্যা'),'sad');
   }else{
     const r=await callTool('call',p.a||'');
+    finishApproval(r.ok,r.ok?'Dialer খোলা হয়েছে; Call ব্যবহারকারী নিজে শুরু করবেন।':(r.message||'ডায়ালার খোলা যায়নি'));
     if(r.ok)reply('বস, ডায়ালার খুলেছি। নম্বরটি যাচাই করে আপনি নিজে Call চাপুন।','calm');
     else reply('বস, ডায়ালার খোলা যায়নি: '+(r.message||'অজানা সমস্যা'),'sad');
   }
@@ -1065,7 +1074,7 @@ function handle(text){
   if(pendingConfirm){
     const p=pendingConfirm;pendingConfirm=null;const n=bn2en(text).toLowerCase();
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
-    if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, কল/SMS-এর অনুরোধ বাতিল করেছি।','calm');return}
+    if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){if(activeAgentTaskId){persistAgentTask(activeAgentTaskId,'cancelled',LS.get('rumin_last_task_goal',''),null,[],'ব্যবহারকারী অনুমতি দেননি; কাজ বাতিল।');activeAgentTaskId=''}reply('ঠিক আছে বস, কল/SMS-এর অনুরোধ বাতিল করেছি।','calm');return}
     // Do not keep an old call/SMS approval pending while processing a new request.
     add('আগের কল/SMS অনুমতির অনুরোধ বাতিল হয়েছে; নতুন নির্দেশটি নিচ্ছি।','s');
   }
