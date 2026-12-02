@@ -492,7 +492,7 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun performNativeAction(action: String, value: String) {
             runOnUiThread {
-                if (action == "click_text" && sensitiveTarget(value)) {
+                if ((action == "click_text" && sensitiveTarget(value)) || action == "power" || action == "writesettings") {
                     val token = approvalToken(action, value, "")
                     if (nativeApprovalTokens.remove(token) != true) {
                         confirmNativeAction(
@@ -515,7 +515,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun performCommand(action: String, first: String, second: String, taskId: String = "") {
             runOnUiThread {
                 try {
-                    if (action == "call" || action == "sms") {
+                    if (action == "call" || action == "sms" || action == "power" || action == "writesettings") {
                         val token = approvalToken(action, first, second)
                         if (nativeApprovalTokens.remove(token) != true) {
                             confirmNativeAction(
@@ -745,8 +745,15 @@ class MainActivity : ComponentActivity() {
         continuousListening = false
         continuousRecognizer?.destroy()
         continuousRecognizer = null
-        textToSpeech?.shutdown()
-        aiExecutor.shutdown()
+        // The foreground agent service deliberately keeps the WebView/bridge and
+        // its request executor alive while a user-started task is running.
+        // Once the service stops, normal Activity teardown releases these resources.
+        if (!AgentExecutionService.isRunning) {
+            textToSpeech?.shutdown()
+            aiExecutor.shutdown()
+        } else {
+            AgentWebViewRuntime.webView = webView
+        }
         super.onDestroy()
     }
 
