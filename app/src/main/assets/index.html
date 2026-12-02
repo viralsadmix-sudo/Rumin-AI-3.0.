@@ -140,6 +140,11 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
       <button class="dashCard" id="dashTools"><b>🧰 Tools Hub</b><small>ফোন, অ্যাপ, স্ক্রিন ও GitHub</small></button>
       <button class="dashCard" id="dashMemory"><b>🧠 Memory</b><small>আপনার সংরক্ষিত তথ্য ও শেখা Skills</small></button>
       <button class="dashCard" id="dashPrivacy"><b>🔒 Privacy Center</b><small>কী ডেটা কোথায় ব্যবহৃত হয়</small></button>
+      <button class="dashCard" id="dashBattery"><b>🔋 Energy / Battery</b><small>ফোনের চার্জের অবস্থা দেখুন</small></button>
+      <button class="dashCard" id="dashMood"><b>✨ Avatar Mood</b><small>রুমিনের প্রকাশভঙ্গি বেছে নিন</small></button>
+      <button class="dashCard" id="dashMusic"><b>🎵 Music</b><small>ফোনের মিউজিক অ্যাপ খুলুন</small></button>
+      <button class="dashCard" id="dashStudy"><b>📚 Study</b><small>কোনো বিষয় শিখুন বা কুইজ দিন</small></button>
+      <button class="dashCard" id="dashJournal"><b>📝 Journal</b><small>ব্যক্তিগত নোট ডিভাইসে রাখুন</small></button>
     </div>
     <div id="dashPrivacyNote">প্রাইভেসি: মাইক ও স্ক্রিন ব্যবহারের সময় আপনি নিয়ন্ত্রণে থাকবেন।</div>
   </div>
@@ -264,9 +269,42 @@ function openMemoryManager(){
 }
 function openPrivacyCenter(){
   sheet('Privacy Center',box=>{
-    const p=document.createElement('p');p.className='dashSheetText';p.textContent='আপনার ডেটা ব্যবহারের নিয়ম\n\n• মাইক্রোফোন: আপনি Voice/Live Voice চালু করলে তবেই অডিও সেশন শুরু হয়। Live Voice-এ অডিও Gemini Live-এ পাঠানো হয়।\n\n• AI অনুরোধ: Chat/Agent-এর লেখা ও প্রয়োজনীয় প্রসঙ্গ আপনার নির্বাচিত AI provider-এ পাঠানো হতে পারে।\n\n• Screen: Agent-এর কাজের জন্য প্রয়োজন হলে Accessibility/Screen তথ্য পড়ে; সারাক্ষণ স্ক্রিন রেকর্ড করে না।\n\n• Memory: সংরক্ষিত তথ্য ও শেখা Skills অ্যাপের local storage-এ থাকে; উত্তর তৈরির সময় প্রাসঙ্গিক Memory AI provider-এ পাঠানো হতে পারে।\n\n• GitHub: Token Android Keystore-এ এনক্রিপ্ট করে রাখা হয়। Token chat, prompt বা source code-এ দেবেন না। Repository access সীমিত রাখুন।\n\n• অনুমতি: Android-এর Microphone, Accessibility, Notification Access ও অন্যান্য অনুমতি আপনি Settings থেকে নিয়ন্ত্রণ করবেন। Rumin এগুলো বাইপাস করবে না।\n\n• সংবেদনশীল কাজ: কল, SMS পাঠানো, পোস্ট, কেনাকাটা, পেমেন্ট, মুছে ফেলা, merge বা release-এর আগে আপনার অনুমতি লাগবে।';box.appendChild(p);
+    const p=document.createElement('p');p.className='dashSheetText';p.textContent='আপনার ডেটা ব্যবহারের নিয়ম\n\n• মাইক্রোফোন: আপনি Voice/Live Voice চালু করলে তবেই অডিও সেশন শুরু হয়। Live Voice-এ অডিও Gemini Live-এ পাঠানো হয়।\n\n• AI অনুরোধ: Chat/Agent-এর লেখা ও প্রয়োজনীয় প্রসঙ্গ আপনার নির্বাচিত AI provider-এ পাঠানো হতে পারে।\n\n• Screen: Agent-এর কাজের জন্য প্রয়োজন হলে Accessibility/Screen তথ্য পড়ে; সারাক্ষণ স্ক্রিন রেকর্ড করে না।\n\n• Journal: নোট ও Favorites local storage-এ থাকে এবং স্বয়ংক্রিয়ভাবে AI provider-এ পাঠানো হয় না।\\n\\n• Memory: সংরক্ষিত তথ্য ও শেখা Skills অ্যাপের local storage-এ থাকে; উত্তর তৈরির সময় প্রাসঙ্গিক Memory AI provider-এ পাঠানো হতে পারে।\n\n• GitHub: Token Android Keystore-এ এনক্রিপ্ট করে রাখা হয়। Token chat, prompt বা source code-এ দেবেন না। Repository access সীমিত রাখুন।\n\n• অনুমতি: Android-এর Microphone, Accessibility, Notification Access ও অন্যান্য অনুমতি আপনি Settings থেকে নিয়ন্ত্রণ করবেন। Rumin এগুলো বাইপাস করবে না।\n\n• সংবেদনশীল কাজ: কল, SMS পাঠানো, পোস্ট, কেনাকাটা, পেমেন্ট, মুছে ফেলা, merge বা release-এর আগে আপনার অনুমতি লাগবে।';box.appendChild(p);
     opt(box,'Memory নিয়ন্ত্রণ করুন',openMemoryManager);
     opt(box,'Android App Permissions দেখুন',()=>{closeSheet();openSettings();});
+  });
+}
+
+function openJournal(favoritesOnly=false){
+  let notes=[];try{notes=JSON.parse(LS.get('rumin_journal_v1','[]'));if(!Array.isArray(notes))notes=[]}catch(e){}
+  const visible=notes.filter(n=>!favoritesOnly||n.favorite);
+  sheet(favoritesOnly?'Journal Favorites':'Rumin Journal',box=>{
+    const area=document.createElement('textarea');area.placeholder='আজকের ভাবনা, পরিকল্পনা বা নোট লিখুন…';area.rows=4;area.style.cssText='width:100%;min-height:105px;padding:12px;border-radius:12px;background:#151c3a;color:#fff;border:1px solid #6e67bd;margin:8px 0';box.appendChild(area);
+    const save=document.createElement('button');save.className='opt';save.textContent='নোট ডিভাইসে সেভ করুন';save.onclick=()=>{const value=area.value.trim();if(!value)return;notes.unshift({id:String(Date.now()),text:value,favorite:false,createdAt:Date.now()});LS.set('rumin_journal_v1',JSON.stringify(notes.slice(0,100)));openJournal(favoritesOnly)};box.appendChild(save);
+    const fav=document.createElement('button');fav.className='opt';fav.textContent='⭐ Favorites দেখুন';fav.onclick=()=>openJournal(true);box.appendChild(fav);
+    visible.slice(0,30).forEach(note=>{const p=document.createElement('p');p.className='dashSheetText';p.textContent=(note.favorite?'⭐ ':'')+String(note.text||'').slice(0,800);box.appendChild(p);const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px';const toggle=document.createElement('button');toggle.className='opt';toggle.textContent=note.favorite?'☆ Favorite থেকে সরান':'⭐ Favorite করুন';toggle.onclick=()=>{notes=notes.map(n=>n.id===note.id?{...n,favorite:!n.favorite}:n);LS.set('rumin_journal_v1',JSON.stringify(notes));openJournal(favoritesOnly)};const del=document.createElement('button');del.className='opt';del.textContent='নোট মুছুন';del.onclick=()=>{if(!confirm('এই Journal নোটটি মুছবেন?'))return;notes=notes.filter(n=>n.id!==note.id);LS.set('rumin_journal_v1',JSON.stringify(notes));openJournal(favoritesOnly)};actions.append(toggle,del);box.appendChild(actions)});
+    const info=document.createElement('p');info.className='dashSheetText';info.textContent='Journal নোট ও Favorites এই ডিভাইসের local storage-এ থাকে; এগুলো স্বয়ংক্রিয়ভাবে AI provider-এ পাঠানো হয় না।';box.appendChild(info);
+  });
+}
+function openStudy(){
+  sheet('Rumin Study',box=>{
+    const p=document.createElement('p');p.className='dashSheetText';p.textContent='যে বিষয়টি শিখতে চান লিখুন। Rumin সহজ ব্যাখ্যা, ধাপে ধাপে শেখানো বা কুইজ তৈরি করবে।';box.appendChild(p);
+    const area=document.createElement('textarea');area.placeholder='যেমন: ইংরেজি Grammar, গণিত, Android Development…';area.rows=3;area.style.cssText='width:100%;min-height:80px;padding:12px;border-radius:12px;background:#151c3a;color:#fff;border:1px solid #6e67bd;margin:8px 0';box.appendChild(area);
+    const send=(mode)=>{const topic=area.value.trim();if(!topic)return;closeSheet();go('chat');handle(mode+' বিষয়টি আমাকে বাংলায় শেখাও: '+topic)};
+    opt(box,'📖 সহজভাবে শেখাও',()=>send('ধাপে ধাপে সহজ উদাহরণ দিয়ে'));
+    opt(box,'🧠 কুইজ নাও',()=>send('এই বিষয়ের ওপর ৫টি প্রশ্নের কুইজ নাও; একবারে একটি প্রশ্ন করো'));
+    opt(box,'📝 সংক্ষিপ্ত নোট বানাও',()=>send('পরীক্ষার জন্য সংক্ষিপ্ত নোট তৈরি করো'));
+  });
+}
+function openBatteryCard(){
+  sheet('Energy / Battery',box=>{const p=document.createElement('p');p.className='dashSheetText';p.textContent='ফোনের ব্যাটারির অবস্থা পড়ছি…';box.appendChild(p);callTool('battery','','',7000).then(r=>{p.textContent=r.message||(r.ok?'ব্যাটারির তথ্য পাওয়া গেছে।':'ব্যাটারির তথ্য পাওয়া যায়নি।')})});
+}
+function openAvatarMood(){
+  sheet('Avatar Expression',box=>{
+    opt(box,'😌 শান্ত',()=>{mood('calm',false);LS.set('rumin_avatar_mood','calm');status('Avatar শান্ত অবস্থায় আছে')});
+    opt(box,'😊 আনন্দিত',()=>{mood('happy',false);LS.set('rumin_avatar_mood','happy');status('Avatar আনন্দিত অবস্থায় আছে')});
+    opt(box,'🤔 ভাবছে',()=>{mood('thinking',true);LS.set('rumin_avatar_mood','thinking');status('Avatar ভাবছে')});
+    opt(box,'🙂 স্বাভাবিক',()=>{mood('calm',false);LS.set('rumin_avatar_mood','calm');status('Avatar স্বাভাবিক অবস্থায় আছে')});
   });
 }
 function openToolsHub(){
@@ -899,7 +937,7 @@ on('bText',()=>{manualLiveVoiceStop=true;clearTimeout(listenTimer);afterSpeak=nu
 on('bSmart',()=>{smartMode=true;promptMode=false;go('chat');add('স্মার্ট মোড চালু। যেকোনো কাজ বলুন, ধাপে ধাপে করব। বন্ধ করতে “টেক্সট চ্যাট” চাপুন।','s')});
 on('bQuick',()=>sheet('দ্রুত কাজ',b=>QUICK.forEach(q=>opt(b,q,()=>{go('chat');handle(q)}))));
 on('bAct',()=>go('act'));on('bSet',openSettings);on('gear',openSettings);
-on('dashTask',openTaskCenter);on('dashTools',openToolsHub);on('dashMemory',openMemoryManager);on('dashPrivacy',openPrivacyCenter);
+on('dashTask',openTaskCenter);on('dashTools',openToolsHub);on('dashMemory',openMemoryManager);on('dashPrivacy',openPrivacyCenter);on('dashBattery',openBatteryCard);on('dashMood',openAvatarMood);on('dashMusic',()=>{closeSheet();runTool('music');status('মিউজিক অ্যাপ খোলার চেষ্টা করছি…')});on('dashStudy',openStudy);on('dashJournal',()=>openJournal(false));
 on('setLauncher',()=>{
   if(!N||typeof N.requestDefaultLauncher!=='function'){status('Default Launcher bridge পাওয়া যায়নি।');return}
   status('Android-এর Default Home নির্বাচন খুলছি…');
