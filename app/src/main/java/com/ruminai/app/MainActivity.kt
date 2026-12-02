@@ -385,20 +385,10 @@ class MainActivity : ComponentActivity() {
                 return
             }
             aiExecutor.execute {
-                var connection: HttpURLConnection? = null
                 try {
                     val p = provider.trim().lowercase()
                     val isGemini = p == "gemini"
-                    val baseUrl = when (p) {
-                        "grok" -> "https://api.x.ai/v1/chat/completions"
-                        "groq" -> "https://api.groq.com/openai/v1/chat/completions"
-                        "openai" -> "https://api.openai.com/v1/chat/completions"
-                        "muse" -> "https://api.meta.ai/v1/chat/completions"
-                        "gemini" -> "https://generativelanguage.googleapis.com/v1beta/interactions"
-                        else -> throw IllegalArgumentException("অসমর্থিত AI Provider: $provider")
-                    }
                     val history = JSONArray(historyJson)
-                    val body: JSONObject
                     if (isGemini) {
                         val lines = mutableListOf<String>()
                         lines.add("নির্দেশনা: তুমি রুমিন এআই, বসের ব্যক্তিগত বাংলা সহকারী। স্বাভাবিক বাংলাদেশি বাংলায় উত্তর দাও। ফোনের কাজ নিজে সম্পন্ন হয়েছে বলবে না; ফোনের কাজ Native Agent Engine করে এবং ফলাফল যাচাই করে.")
@@ -410,15 +400,64 @@ class MainActivity : ComponentActivity() {
                             lines.add(label + item.optString("content"))
                         }
                         lines.add("ব্যবহারকারী: " + currentText)
-                        // Task Agent uses Gemini 3.8 Flash; Gemini Live Voice remains on its separate live session.
-                        body = JSONObject().put("model", "gemini-3.8-flash").put("input", lines.joinToString("\n"))
+
+                        // Keep 3.8 as primary, but recover automatically from model-specific
+                        // overload/quota/availability failures using currently supported Flash models.
+                        val models = listOf("gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
+                        var lastFailure = "Gemini কোনো মডেল থেকে উত্তর দেয়নি"
+                        for ((index, model) in models.withIndex()) {
+                            val body = JSONObject().put("model", model).put("input", lines.joinToString("\n"))
+                            val connection = (URL("https://generativelanguage.googleapis.com/v1beta/interactions").openConnection() as HttpURLConnection).apply {
+                                requestMethod = "POST"
+                                connectTimeout = 12000
+                                readTimeout = 50000
+                                doOutput = true
+                                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                                setRequestProperty("x-goog-api-key", key)
+                            }
+                            try {
+                                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                                val status = connection.responseCode
+                                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                                val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                                val response = try { JSONObject(responseText) } catch (_: Exception) { JSONObject() }
+                                if (status in 200..299) {
+                                    val reply = extractGeminiText(response)
+                                    if (reply.isNotBlank()) {
+                                        deliverAiResult(requestId, true, reply)
+                                        return@execute
+                                    }
+                                    lastFailure = "$model থেকে ফাঁকা উত্তর এসেছে"
+                                } else {
+                                    val errorObj = response.optJSONObject("error")
+                                    val message = errorObj?.optString("message")?.takeIf { it.isNotBlank() }
+                                        ?: response.optString("message").takeIf { it.isNotBlank() }
+                                        ?: responseText.take(500).takeIf { it.isNotBlank() }
+                                        ?: "HTTP $status"
+                                    lastFailure = "HTTP $status — $message"
+                                    val retryable = status == 429 || status == 500 || status == 502 || status == 503 || status == 504 || status == 404
+                                    if (!retryable || index == models.lastIndex) {
+                                        throw IllegalStateException("Gemini $model: $lastFailure")
+                                    }
+                                }
+                            } finally {
+                                connection.disconnect()
+                            }
+                        }
+                        throw IllegalStateException("Gemini-এর সব fallback মডেল ব্যর্থ: $lastFailure")
                     } else {
+                        val baseUrl = when (p) {
+                            "grok" -> "https://api.x.ai/v1/chat/completions"
+                            "groq" -> "https://api.groq.com/openai/v1/chat/completions"
+                            "openai" -> "https://api.openai.com/v1/chat/completions"
+                            "muse" -> "https://api.meta.ai/v1/chat/completions"
+                            else -> throw IllegalArgumentException("অসমর্থিত AI Provider: $provider")
+                        }
                         val messages = JSONArray()
                         val memoryContext = recentMemoryContext()
                         val plannerPrompt = "তুমি Rumin AI-এর Task Agent Planner। ব্যবহারকারীর লক্ষ্য, স্ক্রিন ও আগের ধাপ দেখে পরবর্তী একটি নিরাপদ Android tool action বেছে নাও। শুধু বৈধ JSON দাও; ফোনে কাজ Native Android bridge করবে, তুমি নিজে ফোন নিয়ন্ত্রণ করো না। কাজ শেষ না হলে done:true দেবে না." +
                             if (memoryContext.isBlank()) "" else "\\nপ্রাসঙ্গিক সংরক্ষিত স্মৃতি: " + memoryContext
                         messages.put(JSONObject().put("role", "system").put("content", plannerPrompt))
-                        // Keep planner context compact so free-tier TPM limits are not exhausted by old chat history.
                         val historyLimit = if (p == "groq") 3 else 4
                         val startIndex = maxOf(0, history.length() - historyLimit)
                         for (i in startIndex until history.length()) {
@@ -435,39 +474,41 @@ class MainActivity : ComponentActivity() {
                             "muse" -> "muse-spark-1.3"
                             else -> ""
                         }
-                        body = JSONObject().put("model", model).put("messages", messages)
+                        val body = JSONObject().put("model", model).put("messages", messages)
                         if (p == "groq") {
                             body.put("max_completion_tokens", 512)
                             body.put("reasoning_effort", "low")
                             body.put("include_reasoning", false)
                         }
+                        val connection = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            connectTimeout = 12000
+                            readTimeout = 50000
+                            doOutput = true
+                            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                            setRequestProperty("Authorization", "Bearer $key")
+                        }
+                        try {
+                            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                            val status = connection.responseCode
+                            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                            val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                            val response = try { JSONObject(responseText) } catch (_: Exception) { JSONObject() }
+                            if (status !in 200..299) {
+                                val errorObj = response.optJSONObject("error")
+                                val message = errorObj?.optString("message")?.takeIf { it.isNotBlank() }
+                                    ?: response.optString("message").takeIf { it.isNotBlank() }
+                                    ?: responseText.take(500).takeIf { it.isNotBlank() }
+                                    ?: "HTTP $status"
+                                throw IllegalStateException("HTTP $status — $message")
+                            }
+                            val reply = response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+                            if (reply.isBlank()) throw IllegalStateException("AI থেকে ফাঁকা উত্তর এসেছে")
+                            deliverAiResult(requestId, true, reply)
+                        } finally {
+                            connection.disconnect()
+                        }
                     }
-                    connection = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
-                        requestMethod = "POST"
-                        connectTimeout = 12000
-                        readTimeout = 50000
-                        doOutput = true
-                        setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                        if (isGemini) setRequestProperty("x-goog-api-key", key)
-                        else setRequestProperty("Authorization", "Bearer $key")
-                    }
-                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                    val status = connection.responseCode
-                    val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-                    val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                    val response = try { JSONObject(responseText) } catch (_: Exception) { JSONObject() }
-                    if (status !in 200..299) {
-                        val errorObj = response.optJSONObject("error")
-                        val message = errorObj?.optString("message")?.takeIf { it.isNotBlank() }
-                            ?: response.optString("message").takeIf { it.isNotBlank() }
-                            ?: responseText.take(500).takeIf { it.isNotBlank() }
-                            ?: "HTTP $status"
-                        throw IllegalStateException("HTTP $status — $message")
-                    }
-                    val reply = if (isGemini) extractGeminiText(response)
-                        else response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
-                    if (reply.isBlank()) throw IllegalStateException("AI থেকে ফাঁকা উত্তর এসেছে")
-                    deliverAiResult(requestId, true, reply)
                 } catch (e: Exception) {
                     val detail = when (e) {
                         is java.net.UnknownHostException -> "ইন্টারনেট/DNS সংযোগ নেই: ${e.message ?: "হোস্ট খুঁজে পাওয়া যায়নি"}"
@@ -476,8 +517,6 @@ class MainActivity : ComponentActivity() {
                         else -> "${e.javaClass.simpleName}: ${e.message ?: "অজানা সমস্যা"}"
                     }
                     deliverAiResult(requestId, false, detail)
-                } finally {
-                    connection?.disconnect()
                 }
             }
         }
