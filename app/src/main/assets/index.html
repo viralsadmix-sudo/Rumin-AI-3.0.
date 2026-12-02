@@ -813,7 +813,7 @@ GitHub actions: list_repositories, repo_info, list_files, read_file, create_bran
 Chrome-এ GitHub-এর UI click করে কাজ করা বাধ্যতামূলক নয়: অনুমোদিত GitHub API দিয়ে কাজ করাই প্রথম পছন্দ, কারণ এতে file read/write, branch, PR, workflow status নির্ভরযোগ্যভাবে যাচাই করা যায়। ব্যবহারকারী স্পষ্টভাবে Chrome UI চাইলে তখন browser-এ দৃশ্যমান UI-তে কাজের চেষ্টা করবে, তবে API-র ফলাফলকে অগ্রাধিকার দেবে।
 ফোনের কাজের জন্য বর্তমান স্ক্রিন পড়ে বাস্তব উপাদান ব্যবহার করবে। ব্যবহারকারীর উদ্দেশ্য থেকে tool বেছে নেবে; fixed phrase বা keyword matching করবে না। কাজ শেষ হলে শুধু যাচাইকৃত ফলাফল জানাবে। কল বা SMS tool বেছে নিলে সঙ্গে সঙ্গে থামবে এবং প্রাপক/সম্পূর্ণ বার্তা দেখিয়ে ব্যবহারকারীর স্পষ্ট “হ্যাঁ” নেবে। অনুমতি পেলে শুধু ডায়ালার বা SMS Draft খুলবে; কখনো নিজে Call বা Send চাপবে না। payment, publish, delete, security changes এবং power actions-এর মতো ঝুঁকিপূর্ণ কাজেও আগে অনুমতি নেবে। সর্বোচ্চ ৩০টি ধাপ; অসম্ভব হলে কারণ জানিয়ে থামবে.`;
 function cancelAgentTask(reason='ব্যবহারকারীর নির্দেশে কাজ বাতিল'){
-  if(activeAgentTaskId)persistAgentTask(activeAgentTaskId,'cancelled',LS.get('rumin_last_task_goal',''),null,[],reason);
+  if(activeAgentTaskId){persistAgentTask(activeAgentTaskId,'cancelled',LS.get('rumin_last_task_goal',''),null,[],reason);activeAgentTaskId=''}
   try{LS.set('rumin_last_task_state','বাতিল');LS.set('rumin_last_task_result',String(reason));LS.set('rumin_last_task_updated',String(Date.now()))}catch(e){}
   agentGeneration++;
   agentRun=false;
@@ -840,6 +840,7 @@ async function agent(goal,firstAction=null){
   if(agentRun)return {ok:false,message:'আরেকটি Agent কাজ চলছে।'};
   const runId=++agentGeneration;
   const taskId='rumin-task-'+Date.now()+'-'+runId;
+  if(activeAgentTaskId)persistAgentTask(activeAgentTaskId,'cancelled',LS.get('rumin_last_task_goal',''),'{}',[], 'নতুন নির্দেশ শুরু হওয়ায় আগের অপেক্ষমাণ কাজটি বন্ধ করা হয়েছে।');
   activeAgentTaskId=taskId;
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
@@ -1079,6 +1080,7 @@ function handle(text){
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
     if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){if(activeAgentTaskId){persistAgentTask(activeAgentTaskId,'cancelled',LS.get('rumin_last_task_goal',''),null,[],'ব্যবহারকারী অনুমতি দেননি; কাজ বাতিল।');activeAgentTaskId=''}reply('ঠিক আছে বস, কল/SMS-এর অনুরোধ বাতিল করেছি।','calm');return}
     // Do not keep an old call/SMS approval pending while processing a new request.
+    if(activeAgentTaskId){persistAgentTask(activeAgentTaskId,'cancelled',LS.get('rumin_last_task_goal',''),null,[],'নতুন নির্দেশের কারণে আগের অনুমতির অপেক্ষা বাতিল।');activeAgentTaskId=''}
     add('আগের কল/SMS অনুমতির অনুরোধ বাতিল হয়েছে; নতুন নির্দেশটি নিচ্ছি।','s');
   }
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
