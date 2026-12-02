@@ -1179,6 +1179,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // Do not leave an Agent task targeting a WebView that is being destroyed.
+        AgentJobManager.stopCurrentTask()
         liveVoiceEnabled = false
         pendingLiveKey = null
         if (RuminLiveVoiceService.listener === liveUiListener) RuminLiveVoiceService.listener = null
