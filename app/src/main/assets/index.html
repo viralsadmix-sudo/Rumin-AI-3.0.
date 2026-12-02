@@ -886,7 +886,8 @@ async function agent(goal,firstAction=null){
       const confirmation=x.tool==='call'
         ? 'বস, এই নম্বরে কল করার জন্য ডায়ালার খুলব: '+String(x.a||'নম্বর দেওয়া হয়নি')+'। নিশ্চিত হলে “হ্যাঁ” বলুন। কলটি আপনি নিজে শুরু করবেন।'
         : 'বস, এই নম্বরে SMS Draft তৈরি করব: '+String(x.a||'নম্বর দেওয়া হয়নি')+'\\nসম্পূর্ণ বার্তা: '+String(x.b||'(বার্তা ফাঁকা)')+'\\nDraft খোলার অনুমতি দেবেন? Send বোতাম আপনি নিজে চাপবেন। “হ্যাঁ” বা “না” বলুন।';
-      try{LS.set('rumin_last_task_state','অনুমতির অপেক্ষায়');LS.set('rumin_last_task_result',confirmation);LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps',JSON.stringify(log.slice(-12)))}catch(e){}
+      const auditNote=x.tool==='sms'?'SMS Draft-এর অনুমতি অপেক্ষমাণ; প্রাপক ও বার্তা শুধু সক্রিয় চ্যাটে দেখানো হয়েছে।':'কলের অনুমতি অপেক্ষমাণ; ডায়ালার এখনো খোলা হয়নি।';
+      try{LS.set('rumin_last_task_state','অনুমতির অপেক্ষায়');LS.set('rumin_last_task_result',auditNote);LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps',JSON.stringify(log.slice(-12)))}catch(e){}
       reply(confirmation,'calm');status('আপনার অনুমতির অপেক্ষায়…');
       return {ok:false,confirmationRequired:true,message:confirmation};
     }
