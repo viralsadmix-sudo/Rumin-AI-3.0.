@@ -444,8 +444,8 @@ class MainActivity : ComponentActivity() {
                     }
                     connection = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
-                        connectTimeout = 20000
-                        readTimeout = 60000
+                        connectTimeout = 12000
+                        readTimeout = 50000
                         doOutput = true
                         setRequestProperty("Content-Type", "application/json; charset=utf-8")
                         if (isGemini) setRequestProperty("x-goog-api-key", key)
