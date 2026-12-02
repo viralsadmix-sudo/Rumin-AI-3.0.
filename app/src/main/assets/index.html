@@ -735,7 +735,7 @@ async function agent(goal,firstAction=null){
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
   try{LS.set('rumin_last_task_goal',String(goal).slice(0,500));LS.set('rumin_last_task_state','কাজ চলছে');LS.set('rumin_last_task_result','');LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps','[]')}catch(e){}
-  const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',finished=false,lastError='',invalidPlanCount=0;
+  const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',finished=false,lastError='',invalidPlanCount=0,screenVerifiedForAction=false,pendingScreenVerification=false;
   // Execute a model-selected first tool only when it is registered and safe.
   // Screen reading is reserved for UI-dependent work, not forced before every command.
   if(firstAction&&firstAction.tool&&TOOLS.includes(firstAction.tool)&&!['call','sms','power'].includes(firstAction.tool)){
@@ -748,11 +748,12 @@ async function agent(goal,firstAction=null){
     if(OPENERS.includes(tool))executedActions.add([tool,a,b].join('|'));
     if(!initial.ok)lastError=initial.message||'প্রথম পদক্ষেপ ব্যর্থ হয়েছে';
     if(tool==='inspect_screen'){
-      screen=initial.ok?Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
+      screen=initial.ok?('Foreground app: '+(initial.packageName||'unknown')+'\\n'+Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
     }else if(SCREEN_REQUIRED.has(tool)){
       const sc=await callTool('inspect_screen','','',12000);
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-      screen=sc.ok?Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
+      screen=sc.ok?('Foreground app: '+(sc.packageName||'unknown')+'\\n'+Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
+      screenVerifiedForAction=!!sc.ok;pendingScreenVerification=false;
     }else{
       screen='Native tool result: '+(initial.message|| (initial.ok?'সফল':'ব্যর্থ'));
     }
@@ -780,10 +781,12 @@ async function agent(goal,firstAction=null){
       // Only count failed task actions; otherwise Home can execute correctly but be reported as failed
       // merely because the accessibility screen snapshot was unavailable.
       const failedSteps=log.filter(x=>!x.startsWith('inspect_screen(')&&x.includes('→ ব্যর্থ'));
-      const successfulGlobalAction=log.some(x=>/^(home|back|recents|notifications|quicksettings)\(.*→ সফল$/.test(x));
-      const screenVerified=!!(screen&&screen.trim())&&!screen.startsWith('(স্ক্রিন পড়া যায়নি:')&&!screen.startsWith('স্ক্রিন পড়া যায়নি:');
-      const nativeActionVerified=log.some(x=>{const tool=x.slice(0,x.indexOf('('));return VERIFIED_NATIVE_ACTIONS.has(tool)&&x.includes('→ সফল')});
-      const verified=(o.verified===true&&(screenVerified||nativeActionVerified))||successfulGlobalAction||nativeActionVerified;
+      const lastActionLine=[...log].reverse().find(x=>x.includes(' → '))||'';
+      const lastActionTool=lastActionLine.slice(0,lastActionLine.indexOf('('));
+      const successfulGlobalAction=['home','back','recents','notifications','quicksettings'].includes(lastActionTool)&&lastActionLine.includes('→ সফল');
+      const nativeActionVerified=VERIFIED_NATIVE_ACTIONS.has(lastActionTool)&&lastActionLine.includes('→ সফল');
+      // A screen snapshot only verifies a task when it was captured after an action in this run.
+      const verified=(o.verified===true&&screenVerifiedForAction)||successfulGlobalAction||nativeActionVerified;
       const ok=verified&&failedSteps.length===0;
       if(ok)lastAgentRecipe=recipe.slice(0,12);
       const resultContext='ব্যবহারকারীর মূল অনুরোধ: '+goal+'\\nAgent-এর ধাপ ও ফলাফল: '+log.join(' ; ')+'\\nশেষ স্ক্রিনের প্রমাণ: '+(screen||'পাওয়া যায়নি')+'\\nPlanner-এর নোট: '+message;
@@ -822,6 +825,8 @@ async function agent(goal,firstAction=null){
       reply(message,'calm');return {ok:false,message};
     }
     if(o.reply)add(o.reply,'s');
+    screenVerifiedForAction=false;
+    if(x.tool!=='inspect_screen')pendingScreenVerification=true;
     const r=await callTool(x.tool,x.a||'',x.b||'',20000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     log.push(x.tool+'('+(x.a||'')+(x.b?', '+x.b:'')+') → '+(r.ok?'সফল':'ব্যর্থ: '+(r.message||'')));
@@ -831,14 +836,16 @@ async function agent(goal,firstAction=null){
     await sleep(OPENERS.includes(x.tool)?650:180);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     if(x.tool==='inspect_screen'){
-      screen=Array.from(r.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(r.elements||[]).slice(0,100));
+      screen='Foreground app: '+(r.packageName||'unknown')+'\\n'+Array.from(r.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(r.elements||[]).slice(0,100));
       if(!r.ok)screen='স্ক্রিন পড়া যায়নি: '+(r.message||'অজানা');
+      screenVerifiedForAction=!!(r.ok&&pendingScreenVerification);pendingScreenVerification=false;
       continue;
     }
     if(SCREEN_REQUIRED.has(x.tool)){
       const sc=await callTool('inspect_screen','','',12000);
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-      screen=sc.ok?Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
+      screen=sc.ok?('Foreground app: '+(sc.packageName||'unknown')+'\\n'+Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
+      screenVerifiedForAction=!!(sc.ok&&pendingScreenVerification);pendingScreenVerification=false;
       if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
     }else{
       screen='Native tool result: '+(r.message|| (r.ok?'সফল':'ব্যর্থ'));
