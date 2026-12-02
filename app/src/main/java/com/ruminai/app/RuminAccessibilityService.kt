@@ -118,6 +118,8 @@ class RuminAccessibilityService : AccessibilityService() {
                             JSONObject().put("ok", false).put("cancelled", true).put("message", "স্ক্রিন পড়ার কাজ বাতিল করা হয়েছে।")
                         } else {
                             JSONObject().put("ok", true).put("items", rows).put("elements", elements)
+                                .put("packageName", root.packageName?.toString().orEmpty())
+                                .put("windowClass", root.className?.toString().orEmpty())
                                 .put("message", if (elements.length() == 0) "স্ক্রিনে শনাক্তযোগ্য উপাদান পাওয়া যায়নি।" else "স্ক্রিনের উপাদান পড়েছি।")
                         }
                     }
