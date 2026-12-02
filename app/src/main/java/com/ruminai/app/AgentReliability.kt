@@ -9,8 +9,14 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.webkit.WebView
 import androidx.core.app.NotificationCompat
 import org.json.JSONObject
+
+/** Retains the active WebView while the foreground agent service is running. */
+internal object AgentWebViewRuntime {
+    @Volatile var webView: WebView? = null
+}
 
 /** Durable checkpoint shared by the WebView agent and the native recovery layer. */
 internal object AgentTaskStore {
@@ -103,6 +109,7 @@ class AgentExecutionService : Service() {
     override fun onDestroy() {
         try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
         wakeLock = null
+        AgentWebViewRuntime.webView = null
         super.onDestroy()
     }
 
