@@ -340,9 +340,13 @@ class MainActivity : ComponentActivity() {
                 val html = result.optString("html")
                 runOnUiThread { showDeveloperPreview(html, taskId) }
             } else {
-                val message = result.optString("message", "Project Workspace action সম্পন্ন হয়েছে।") +
-                    " Project: " + result.optString("project")
-                runOnUiThread { deliverCommandResult(true, message, taskId) }
+                val payload = JSONObject(result.toString())
+                runOnUiThread {
+                    webView.evaluateJavascript(
+                        "window.onNativeProjectWorkspaceResult && window.onNativeProjectWorkspaceResult(${JSONObject.quote(payload.toString())}, ${JSONObject.quote(taskId)})",
+                        null
+                    )
+                }
             }
         }
     }
