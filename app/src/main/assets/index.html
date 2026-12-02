@@ -35,6 +35,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .r1{animation:s1 7s linear infinite}.r2{animation:s2 9s linear infinite}.r3{width:116px;height:116px;top:17px;left:17px;animation:s3 11s linear infinite}
 #orb{position:absolute;top:35px;left:35px;width:80px;height:80px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fffb,var(--c) 55%,#000b);box-shadow:0 0 40px var(--c),0 0 90px var(--c);transition:background .5s,box-shadow .5s}
 #orb.on{animation:br 1.1s ease-in-out infinite}
+#hero.speaking #orb{animation:talkPulse .24s ease-in-out infinite alternate;box-shadow:0 0 48px var(--c),0 0 100px var(--c)}
+#hero.speaking #me{filter:drop-shadow(0 0 12px var(--c))}
+#hero.speaking #meVideo{filter:brightness(.82) saturate(1.02);transition:filter .15s ease}
+@keyframes talkPulse{from{transform:scale(1)}to{transform:scale(1.16)}}
 @keyframes br{50%{transform:scale(1.15)}}@keyframes fl{50%{transform:translateY(-6px)}}
 @keyframes s1{from{transform:rotateX(68deg) rotateZ(0)}to{transform:rotateX(68deg) rotateZ(360deg)}}
 @keyframes s2{from{transform:rotateY(68deg) rotateZ(0)}to{transform:rotateY(68deg) rotateZ(-360deg)}}
@@ -227,6 +231,7 @@ let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRu
 function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9;if(cls==='b'){const bb=$('bubble');if(bb)bb.textContent=text.length>90?text.slice(0,88)+'…':text}return d}
 function status(t){$('status').textContent=t;try{LS.set('rumin_last_status',String(t||''));if(typeof dashboardRefresh==='function')dashboardRefresh()}catch(e){}}
 function mood(m,on){$('hero').style.setProperty('--c',MOODS[m]||MOODS.calm);$('orb').classList.toggle('on',!!on);$('pill').classList.toggle('on',!!on)}
+window.setAvatarSpeaking=function(speaking){const hero=$('hero');if(hero)hero.classList.toggle('speaking',!!speaking)};
 
 
 function showDeveloperPreview(html){
