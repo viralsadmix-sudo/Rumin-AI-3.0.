@@ -748,11 +748,11 @@ async function agent(goal,firstAction=null){
     if(OPENERS.includes(tool))executedActions.add([tool,a,b].join('|'));
     if(!initial.ok)lastError=initial.message||'প্রথম পদক্ষেপ ব্যর্থ হয়েছে';
     if(tool==='inspect_screen'){
-      screen=initial.ok?('Foreground app: '+(initial.packageName||'unknown')+'\\n'+Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
+      screen=initial.ok?('Foreground app: '+(initial.packageName||'unknown')+'\\nGesture callback: '+(initial.lastGestureStatus||'none')+'\\n'+Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
     }else if(SCREEN_REQUIRED.has(tool)){
       const sc=await callTool('inspect_screen','','',12000);
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-      screen=sc.ok?('Foreground app: '+(sc.packageName||'unknown')+'\\n'+Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
+      screen=sc.ok?('Foreground app: '+(sc.packageName||'unknown')+'\\nGesture callback: '+(sc.lastGestureStatus||'none')+'\\n'+Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
       screenVerifiedForAction=!!sc.ok;pendingScreenVerification=false;
     }else{
       screen='Native tool result: '+(initial.message|| (initial.ok?'সফল':'ব্যর্থ'));
@@ -836,7 +836,7 @@ async function agent(goal,firstAction=null){
     await sleep(OPENERS.includes(x.tool)?650:180);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     if(x.tool==='inspect_screen'){
-      screen='Foreground app: '+(r.packageName||'unknown')+'\\n'+Array.from(r.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(r.elements||[]).slice(0,100));
+      screen='Foreground app: '+(r.packageName||'unknown')+'\\nGesture callback: '+(r.lastGestureStatus||'none')+'\\n'+Array.from(r.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(r.elements||[]).slice(0,100));
       if(!r.ok)screen='স্ক্রিন পড়া যায়নি: '+(r.message||'অজানা');
       screenVerifiedForAction=!!(r.ok&&pendingScreenVerification);pendingScreenVerification=false;
       continue;
@@ -844,7 +844,7 @@ async function agent(goal,firstAction=null){
     if(SCREEN_REQUIRED.has(x.tool)){
       const sc=await callTool('inspect_screen','','',12000);
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-      screen=sc.ok?('Foreground app: '+(sc.packageName||'unknown')+'\\n'+Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
+      screen=sc.ok?('Foreground app: '+(sc.packageName||'unknown')+'\\nGesture callback: '+(sc.lastGestureStatus||'none')+'\\n'+Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
       screenVerifiedForAction=!!(sc.ok&&pendingScreenVerification);pendingScreenVerification=false;
       if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
     }else{
