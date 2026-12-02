@@ -3,7 +3,7 @@ name: Build Rumin AI 3.0 APK
 on:
   workflow_dispatch:
   push:
-    branches: ["main"]
+    branches: ["main", "feature/agent-reliability-four-core"]
   pull_request:
     branches: ["main"]
 
@@ -98,7 +98,7 @@ jobs:
           echo "APK signature verification passed."
 
       - name: Publish APK as GitHub Release
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v3.0.${{ github.run_number }}
