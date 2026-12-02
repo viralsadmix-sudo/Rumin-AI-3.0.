@@ -237,7 +237,10 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun startAgentExecution(goal: String) {
             runOnUiThread {
-                try { AgentExecutionService.start(this@MainActivity, goal) }
+                try {
+                    AgentWebViewRuntime.webView = webView
+                    AgentExecutionService.start(this@MainActivity, goal)
+                }
                 catch (e: Exception) { reportLiveVoice("Agent foreground service চালু হয়নি: ${e.message ?: "Android সীমাবদ্ধতা"}", "stopped") }
             }
         }
