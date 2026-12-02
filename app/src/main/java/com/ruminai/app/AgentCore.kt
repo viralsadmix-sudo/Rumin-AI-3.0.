@@ -1,5 +1,6 @@
 package com.ruminai.app
 
+import android.content.Context
 import org.json.JSONObject
 import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
@@ -35,10 +36,12 @@ internal class AgentToolRegistry {
         "accessibility", "notificationaccess", "apppermissions", "ttssettings",
         "settings", "wifi", "bluetooth", "display", "sound", "camera", "contacts",
         "browser", "youtube", "facebook", "whatsapp", "instagram", "gmail",
-        "playstore", "maps", "chatgpt"
+        "playstore", "maps", "chatgpt", "open_app", "chrome", "battery", "readnotifications", "briefing",
+        "flashlighton", "flashlightoff", "media_play_pause", "media_next", "media_previous", "music",
+        "project_create", "project_write", "project_read", "project_list", "project_preview"
     )
     private val accessibilityTools = setOf(
-        "inspect_screen", "click_text", "type_text", "scroll_down", "scroll_up",
+        "inspect_screen", "click_text", "type_text", "scroll_down", "scroll_up", "tap", "swipe", "long_press",
         "back", "home", "recents", "notifications", "quicksettings", "power"
     )
 
@@ -101,11 +104,17 @@ internal class AgentExecutor(private val logger: AgentLogger) {
 }
 
 /**
- * Foundation v1: typed tool registry, one-action planning, execution lifecycle,
- * callback verification, and bounded in-memory audit events. Persistent logs,
- * multi-step model planning, and recovery are separate later modules.
+ * Central native Agent Core: typed tool validation, native execution lifecycle,
+ * callback verification, bounded audit events, and durable task journal access.
+ * Multi-step reasoning remains in the planner lane; device execution is native.
  */
-class AgentCore {
+class AgentCore(context: Context) {
+    private val taskStore = AgentTaskStore(context.applicationContext)
+    fun saveTaskSnapshot(taskId: String, goal: String, state: String, planJson: String, stepsJson: String, result: String): Boolean =
+        taskStore.save(taskId, goal, state, planJson, stepsJson, result)
+    fun recoverableTasks(): String = taskStore.recoverable().toString()
+    fun taskHistory(): String = taskStore.all().toString()
+    fun markInterruptedTasks() = taskStore.markRunningAsInterrupted()
     private val logger = AgentLogger()
     private val registry = AgentToolRegistry()
     private val planner = AgentPlanner(registry)

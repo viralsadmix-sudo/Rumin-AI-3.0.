@@ -3,6 +3,8 @@ package com.ruminai.app
 import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
@@ -30,7 +32,12 @@ class GeminiLiveVoice(
 ) {
     private val appContext = context.applicationContext
     private val active = AtomicBoolean(true)
-    private val client = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+    // Keep OkHttp WebSocket client ping disabled; Gemini Live controls session liveness.
+    // A short client ping cadence previously caused false pong timeouts on mobile networks.
+    private val client = OkHttpClient.Builder()
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .build()
     private var socket: WebSocket? = null
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var echoCanceler: AcousticEchoCanceler? = null
@@ -44,6 +51,25 @@ class GeminiLiveVoice(
     @Volatile private var lastServerEvent = "সার্ভার থেকে কোনো বার্তা আসেনি"
     @Volatile private var turnHadAudio = false
     @Volatile private var assistantSpeaking = false
+    @Volatile private var audioFocusPaused = false
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                audioFocusPaused = false
+                try { player?.play() } catch (_: Exception) {}
+                onStatus("ফোনের কল/অন্য অডিও শেষ হয়েছে—রুমিনের Live Voice আবার চালু।", "listening")
+            }
+            AudioManager.AUDIOFOCUS_LOSS,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                audioFocusPaused = true
+                playbackQueue.clear()
+                try { player?.pause(); player?.flush() } catch (_: Exception) {}
+                onStatus("ফোনে কল বা অন্য অডিও চলছে—রুমিন সাময়িকভাবে স্পিকার থামিয়েছে। কল শেষ হলে আবার চালু হবে।", "listening")
+            }
+        }
+    }
 
     fun start(apiKey: String) {
         try {
@@ -55,16 +81,17 @@ class GeminiLiveVoice(
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     onStatus("Gemini Live সার্ভারে সংযোগ হয়েছে; সেশন প্রস্তুত হচ্ছে…", "connecting")
                     Thread {
-                        try { Thread.sleep(12000) } catch (_: InterruptedException) { return@Thread }
+                        try { Thread.sleep(20000) } catch (_: InterruptedException) { return@Thread }
                         if (active.get() && !setupDone) {
                             val serverName = response.header("server") ?: "অজানা"
                             val requestId = response.header("x-goog-request-id")
                                 ?: response.header("x-request-id")
                                 ?: "পাওয়া যায়নি"
                             onStatus(
-                                "Live setup-এর উত্তর ১২ সেকেন্ডেও আসেনি। WebSocket HTTP ${response.code}; setup পাঠানো হয়েছে; server=$serverName; requestId=$requestId; শেষ বার্তা: $lastServerEvent। সংযোগটি ডায়াগনস্টিকের জন্য খোলা রাখা হয়েছে।",
-                                "connecting"
+                                "Live setup ২০ সেকেন্ডেও সম্পন্ন হয়নি (HTTP ${response.code}; server=$serverName; requestId=$requestId; শেষ বার্তা: $lastServerEvent)। এখন Text Voice fallback চালু হবে।",
+                                "error"
                             )
+                            stop()
                         }
                     }.start()
                     val setup = JSONObject()
@@ -114,7 +141,7 @@ class GeminiLiveVoice(
                             val message = error?.optString("message")?.takeIf { it.isNotBlank() }
                                 ?: root.optString("message").takeIf { it.isNotBlank() }
                                 ?: text.take(500)
-                            onStatus("Gemini Live API ত্রুটি: $message", "stopped")
+                            onStatus("Gemini Live API ত্রুটি: $message", "error")
                             stop()
                             return
                         }
@@ -185,8 +212,14 @@ class GeminiLiveVoice(
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     if (active.get()) {
-                        val http = response?.code?.let { " (HTTP $it)" }.orEmpty()
-                        onStatus("লাইভ WebSocket সংযোগ ব্যর্থ$http: " + (t.message ?: "নেটওয়ার্ক/API সংযোগ ত্রুটি"), "stopped")
+                        val http = response?.let {
+                            val body = runCatching { it.peekBody(2048).string() }.getOrDefault("")
+                            " (HTTP ${it.code}${if (body.isNotBlank()) ": " + body.take(700) else ""})"
+                        }.orEmpty()
+                        val cause = generateSequence(t as Throwable?) { it.cause }
+                            .take(4)
+                            .joinToString(" → ") { err -> "${err.javaClass.simpleName}: ${err.message}" }
+                        onStatus("লাইভ WebSocket সংযোগ ব্যর্থ$http: " + cause, "error")
                         stop()
                     }
                 }
@@ -217,6 +250,24 @@ class GeminiLiveVoice(
     private fun startAudio() {
         if (!active.get() || !setupDone) return
         try {
+            val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val focusResult = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build())
+                    .setOnAudioFocusChangeListener(audioFocusListener)
+                    .setWillPauseWhenDucked(true)
+                    .build()
+                audioFocusRequest = request
+                audioManager.requestAudioFocus(request)
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.requestAudioFocus(audioFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+            }
+            audioFocusPaused = focusResult != AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            if (audioFocusPaused) onStatus("অন্য অডিও ফোকাস ব্যবহার করছে; অনুমতি ফিরলে রুমিনের ভয়েস চালু হবে।", "connecting")
             val outMin = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(4096)
             player = AudioTrack(AudioManager.STREAM_MUSIC, 24000, AudioFormat.CHANNEL_OUT_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, outMin * 2, AudioTrack.MODE_STREAM)
@@ -304,7 +355,7 @@ class GeminiLiveVoice(
                         // interruptions and repeated partial responses with apparent voice changes.
                         // Prevent speaker echo from being re-submitted as a new user turn while Rumin is speaking.
                         // Keep sending same-duration silence so the Live input stream stays continuous.
-                        val sourceBytes = if (assistantSpeaking) ByteArray(count) else buffer.copyOf(count)
+                        val sourceBytes = if (assistantSpeaking || audioFocusPaused) ByteArray(count) else buffer.copyOf(count)
                         val blob = JSONObject().put("mimeType", "audio/pcm;rate=16000")
                             .put("data", Base64.encodeToString(sourceBytes, Base64.NO_WRAP))
                         val ws = socket
@@ -344,13 +395,17 @@ class GeminiLiveVoice(
                         }
                         try { Thread.sleep(10) } catch (_: InterruptedException) { break }
                     } else if (count < 0) {
-                        if (active.get()) onStatus("মাইক্রোফোন থেকে অডিও পড়া বন্ধ হয়েছে (read=$count)।", "stopped")
+                        if (audioFocusPaused) {
+                            try { Thread.sleep(200) } catch (_: InterruptedException) { break }
+                            continue
+                        }
+                        if (active.get()) onStatus("মাইক্রোফোন থেকে অডিও পড়া বন্ধ হয়েছে (read=$count)।", "error")
                         break
                     }
                 }
             }.start()
         } catch (e: Exception) {
-            onStatus("মাইক্রোফোন চালু হয়নি: " + (e.message ?: "অনুমতি/ডিভাইস পরীক্ষা করুন"), "stopped")
+            onStatus("মাইক্রোফোন চালু হয়নি: " + (e.message ?: "অনুমতি/ডিভাইস পরীক্ষা করুন"), "error")
             stop()
         }
     }
@@ -365,6 +420,10 @@ class GeminiLiveVoice(
         socket = null
         try { ws?.cancel() } catch (_: Exception) {}
 
+        // Mute/flush any already-buffered assistant audio immediately when the
+        // user presses Stop; release the hardware asynchronously below.
+        try { player?.pause(); player?.flush() } catch (_: Exception) {}
+        assistantSpeaking = false
         playbackQueue.clear()
         playbackQueue.offer(stopMarker)
 
@@ -382,6 +441,16 @@ class GeminiLiveVoice(
             try { client.dispatcher.cancelAll() } catch (_: Exception) {}
             try { client.dispatcher.executorService.shutdown() } catch (_: Exception) {}
             try { client.connectionPool.evictAll() } catch (_: Exception) {}
+            try {
+                val am = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    audioFocusRequest?.let { am.abandonAudioFocusRequest(it) }
+                } else {
+                    @Suppress("DEPRECATION")
+                    am.abandonAudioFocus(audioFocusListener)
+                }
+            } catch (_: Exception) {}
+            audioFocusRequest = null
         }, "Rumin-LiveVoice-Stop").start()
     }
 }
