@@ -48,8 +48,7 @@ class MainActivity : ComponentActivity() {
     private val aiExecutor = Executors.newFixedThreadPool(3)
     private val activeAiConnections = ConcurrentHashMap<String, HttpURLConnection>()
     private val cancelledAiRequests = ConcurrentHashMap.newKeySet<String>()
-    private val agentCore = AgentCore()
-    private val agentTaskStore by lazy { AgentTaskStore(applicationContext) }
+    private val agentCore by lazy { AgentCore(applicationContext).also { it.markInterruptedTasks() } }
     private val fastIntentRouter by lazy { FastIntentRouter(applicationContext) }
     private val projectWorkspace by lazy { ProjectWorkspace(applicationContext) }
     private val safeCommunicationDispatcher by lazy { SafeCommunicationDispatcher(applicationContext) }
@@ -160,7 +159,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        agentTaskStore.markRunningAsInterrupted()
         textToSpeech = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
@@ -463,13 +461,13 @@ class MainActivity : ComponentActivity() {
             planJson: String,
             stepsJson: String,
             result: String
-        ): Boolean = agentTaskStore.save(taskId, goal, state, planJson, stepsJson, result)
+        ): Boolean = agentCore.saveTaskSnapshot(taskId, goal, state, planJson, stepsJson, result)
 
         @JavascriptInterface fun getRecoverableAgentTasks(): String =
-            agentTaskStore.recoverable().toString()
+            agentCore.recoverableTasks()
 
         @JavascriptInterface fun getAgentTaskHistory(): String =
-            agentTaskStore.all().toString()
+            agentCore.taskHistory()
 
         @JavascriptInterface fun requestDefaultLauncher() {
             runOnUiThread {
