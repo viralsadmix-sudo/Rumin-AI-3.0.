@@ -189,8 +189,7 @@ class MainActivity : ComponentActivity() {
     private fun approvalToken(action: String, first: String, second: String): String =
         listOf(action.lowercase(), first.trim(), second.trim()).joinToString("|")
 
-    private fun sensitiveTarget(value: String): Boolean =
-        Regex("(?i)(send|পাঠান|সেন্ড|call|কল|ডায়াল|pay|payment|পেমেন্ট|purchase|buy|কিনুন|delete|মুছুন|ডিলিট|post|publish|শেয়ার|share|submit|confirm|approve|অনুমোদন|প্রকাশ)").containsMatchIn(value)
+    private fun sensitiveTarget(value: String): Boolean = NativeSafetyPolicy.isSensitiveTarget(value)
 
     private fun confirmNativeAction(
         action: String, first: String, second: String,
@@ -492,7 +491,7 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun performNativeAction(action: String, value: String) {
             runOnUiThread {
-                if ((action == "click_text" && sensitiveTarget(value)) || action == "power" || action == "writesettings") {
+                if (NativeSafetyPolicy.requiresApproval(action, value)) {
                     val token = approvalToken(action, value, "")
                     if (nativeApprovalTokens.remove(token) != true) {
                         confirmNativeAction(
@@ -515,7 +514,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun performCommand(action: String, first: String, second: String, taskId: String = "") {
             runOnUiThread {
                 try {
-                    if (action == "call" || action == "sms" || action == "power" || action == "writesettings") {
+                    if (NativeSafetyPolicy.requiresApproval(action, first)) {
                         val token = approvalToken(action, first, second)
                         if (nativeApprovalTokens.remove(token) != true) {
                             confirmNativeAction(
