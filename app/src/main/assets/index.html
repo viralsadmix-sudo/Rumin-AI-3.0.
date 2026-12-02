@@ -418,8 +418,10 @@ function callTool(tool,a='',b='',ms=9000){
 }
 async function inspectSettledScreen(isCurrent=()=>true){
   let result=await callTool('inspect_screen','','',12000);
-  for(let attempt=0;result.ok&&result.lastGestureStatus==='pending'&&attempt<3;attempt++){
-    await sleep(350+attempt*150);
+  // Long-press gestures may remain active for up to two seconds.
+  // Retry only while the native callback is pending; normal actions stay fast.
+  for(let attempt=0;result.ok&&result.lastGestureStatus==='pending'&&attempt<5;attempt++){
+    await sleep(250+attempt*250);
     if(!isCurrent())return {ok:false,cancelled:true,settled:false,message:'কাজ বাতিল করা হয়েছে।'};
     result=await callTool('inspect_screen','','',12000);
   }
