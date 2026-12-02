@@ -847,7 +847,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
             if (accessibility) {
-                AgentJobManager.startNewTask(taskId) {
+                val job = AgentJobManager.startNewTask(taskId) {
                     withContext(Dispatchers.Main.immediate) {
                         if (!AgentJobManager.isTaskAlive()) return@withContext
                         val result = RuminAccessibilityService.nativeAction(actualAction, first, taskAware = true)
@@ -858,6 +858,13 @@ class MainActivity : ComponentActivity() {
                             "window.onNativeActionResult && window.onNativeActionResult(${JSONObject.quote(raw)}, ${JSONObject.quote(taskId)})",
                             null
                         )
+                    }
+                }
+                // A cancelled coroutine may never enter its action block; always close
+                // the matching AgentCore record so cancelled tasks cannot leak as running.
+                job.invokeOnCompletion { cause ->
+                    if (cause is java.util.concurrent.CancellationException) {
+                        agentCore.complete(taskId, false, "Agent task cancelled")
                     }
                 }
             } else {
