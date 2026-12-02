@@ -410,6 +410,7 @@ class MainActivity : ComponentActivity() {
                             lines.add(label + item.optString("content"))
                         }
                         lines.add("ব্যবহারকারী: " + currentText)
+                        // Task Agent uses Gemini 3.8 Flash; Gemini Live Voice remains on its separate live session.
                         body = JSONObject().put("model", "gemini-3.8-flash").put("input", lines.joinToString("\n"))
                     } else {
                         val messages = JSONArray()
