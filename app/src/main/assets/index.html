@@ -869,6 +869,17 @@ function handle(text){
     if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, বাতিল করলাম।','calm');return}
   }
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
+  // Explicit build/create requests go straight to the multi-step Agent.
+  // Do not spend a separate AI intent-classification request before the task planner.
+  const buildIntent=/(ওয়েবসাইট|ওয়েবসাইট|website|web ?page|webpage|home ?page|homepage|landing ?page|লগইন পেজ|লগইন পেইজ|login page|login form|ওয়েব অ্যাপ|ওয়েব অ্যাপ|web ?app|html|css|javascript|জাভাস্ক্রিপ্ট|পোর্টফোলিও|portfolio|ড্যাশবোর্ড|dashboard)/i.test(text);
+  const createVerb=/(বানাও|বানিয়ে দাও|তৈরি করো|তৈরি করে দাও|ডিজাইন করো|ডিজাইন করে দাও|কোড করো|কোড লিখে দাও|লিখে দাও|build|create|make|design|develop|generate|code)/i.test(text);
+  if(buildIntent&&createVerb){
+    reply('ঠিক আছে বস, কাজটি সরাসরি Developer Agent-এ পাঠাচ্ছি।', 'thinking');
+    agent(text);
+    if(live)setTimeout(()=>{if(!busy)startListening()},1800);
+    else idle();
+    return;
+  }
   think(text);
 }
 
