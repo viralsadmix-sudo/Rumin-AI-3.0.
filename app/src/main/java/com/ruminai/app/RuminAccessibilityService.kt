@@ -159,8 +159,13 @@ class RuminAccessibilityService : AccessibilityService() {
                     }
                 }
                 "click_text" -> {
-                    val root = rootInActiveWindow
                     val wanted = value.trim().lowercase()
+                    val sensitiveAction = Regex("(?i)\\b(send|submit|call|delete|remove|pay|purchase|buy|publish|post|merge|confirm)\\b|পাঠাও|পাঠান|প্রেরণ|কল কর|মুছে ফেল|ডিলিট|পেমেন্ট|কিনুন|প্রকাশ|পোস্ট|নিশ্চিত করুন")
+                    if (sensitiveAction.containsMatchIn(wanted)) {
+                        JSONObject().put("ok", false).put("blocked", true)
+                            .put("message", "নিরাপত্তার জন্য Send/Call/Pay/Delete/Publish-এর মতো চূড়ান্ত বোতাম Rumin নিজে চাপবে না। আপনি নিজে যাচাই করে বোতাম চাপুন।")
+                    } else {
+                    val root = rootInActiveWindow
                     // Prefer an exact, visible, enabled match over a broad substring match.
                     // This avoids tapping a similarly named control elsewhere on the screen.
                     var matched: AccessibilityNodeInfo? = null
@@ -201,6 +206,7 @@ class RuminAccessibilityService : AccessibilityService() {
                         matched == null -> "‘$value’ নামে লেখা বা উপাদান স্ক্রিনে পাওয়া যায়নি।"
                         else -> "উপাদানটি পাওয়া গেছে, কিন্তু ট্যাপ করা যায়নি।"
                     })
+                    }
                 }
                 "type_text" -> {
                     val root = rootInActiveWindow
