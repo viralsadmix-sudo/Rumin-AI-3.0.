@@ -727,7 +727,7 @@ function agentPlanText(plan){
 }
 function persistAgentTask(taskId,state,goal,plan,steps,result){
   const safeGoal=String(goal||'').slice(0,1000),safeResult=String(result||'').slice(0,2000);
-  const safeSteps=Array.isArray(steps)?steps.slice(-30):[];
+  const safeSteps=Array.isArray(steps)?steps.slice(-60):[];
   try{
     LS.set('rumin_last_task_goal',safeGoal);
     LS.set('rumin_last_task_state',String(state||'').slice(0,80));
@@ -1041,7 +1041,7 @@ async function agent(goal,firstAction=null,resumeRecord=null){
       screen='Foreground app: '+(r.packageName||'unknown')+'\\nGesture callback: '+(r.lastGestureStatus||'none')+'\\n'+Array.from(r.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(r.elements||[]).slice(0,100));
       if(!r.ok)screen='স্ক্রিন পড়া যায়নি: '+(r.message||'অজানা');
       screenVerifiedForAction=!!(r.ok&&pendingScreenVerification);pendingScreenVerification=false;
-      if(o.step_done===true&&r.ok&&r.settled&&currentPlanStep){completedPlanSteps.add(currentPlanStep.id);log.push('পরিকল্পনার ধাপ সম্পন্ন: '+currentPlanStep.id)}
+      if(o.step_done===true&&r.ok&&r.settled&&currentPlanStep){completedPlanSteps.add(currentPlanStep.id);log.push('পরিকল্পনার ধাপ সম্পন্ন: '+currentPlanStep.id);persistAgentTask(taskId,'running',goal,taskPlan,log,'পরিকল্পনার ধাপ সম্পন্ন: '+currentPlanStep.id);}
       continue;
     }
     if(SCREEN_REQUIRED.has(x.tool)){
@@ -1051,10 +1051,10 @@ async function agent(goal,firstAction=null,resumeRecord=null){
       screenSnapshot=sc.ok&&sc.settled?sc:null;
       screenVerifiedForAction=!!(sc.ok&&sc.settled&&pendingScreenVerification&&((screenBeforeAction&&screen!==screenBeforeAction)||OPENERS.includes(x.tool)));pendingScreenVerification=false;
       if(!sc.ok||!sc.settled)lastError=sc.message||'Gesture সম্পন্ন হওয়ার পর স্ক্রিন যাচাই করা যায়নি';
-      if(o.step_done===true&&r.ok&&screenVerifiedForAction&&currentPlanStep){completedPlanSteps.add(currentPlanStep.id);log.push('পরিকল্পনার ধাপ সম্পন্ন: '+currentPlanStep.id)}
+      if(o.step_done===true&&r.ok&&screenVerifiedForAction&&currentPlanStep){completedPlanSteps.add(currentPlanStep.id);log.push('পরিকল্পনার ধাপ সম্পন্ন: '+currentPlanStep.id);persistAgentTask(taskId,'running',goal,taskPlan,log,'পরিকল্পনার ধাপ সম্পন্ন: '+currentPlanStep.id);}
     }else{
       screen='Native tool result: '+(r.message|| (r.ok?'সফল':'ব্যর্থ'));
-      if(o.step_done===true&&r.ok&&currentPlanStep){completedPlanSteps.add(currentPlanStep.id);log.push('পরিকল্পনার ধাপ সম্পন্ন: '+currentPlanStep.id)}
+      if(o.step_done===true&&r.ok&&currentPlanStep){completedPlanSteps.add(currentPlanStep.id);log.push('পরিকল্পনার ধাপ সম্পন্ন: '+currentPlanStep.id);persistAgentTask(taskId,'running',goal,taskPlan,log,'পরিকল্পনার ধাপ সম্পন্ন: '+currentPlanStep.id);}
     }
   }
   if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
