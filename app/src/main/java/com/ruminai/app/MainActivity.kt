@@ -191,7 +191,10 @@ class MainActivity : ComponentActivity() {
     private fun sensitiveTarget(value: String): Boolean =
         Regex("(?i)(\\\\bsend\\\\b|পাঠান|সেন্ড|\\\\bcall\\\\b|কল|ডায়াল|\\\\bpay\\\\b|payment|পেমেন্ট|purchase|buy|কিনুন|delete|মুছুন|ডিলিট|post|publish|শেয়ার|share)").containsMatchIn(value)
 
-    private fun confirmNativeAction(action: String, first: String, second: String, onApprove: () -> Unit) {
+    private fun confirmNativeAction(
+        action: String, first: String, second: String,
+        onApprove: () -> Unit, onCancel: () -> Unit = {}
+    ) {
         val detail = when (action) {
             "sms" -> "প্রাপক: $first\\nবার্তা: $second\\n\\nঅনুমতি দিলে শুধু মেসেজ compose screen খুলবে। Send বোতাম তোমাকেই চাপতে হবে।"
             "call" -> "নম্বর: $first\\n\\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
@@ -200,10 +203,20 @@ class MainActivity : ComponentActivity() {
         AlertDialog.Builder(this)
             .setTitle("Rumin AI — অনুমতি নিশ্চিত করুন")
             .setMessage(detail)
-            .setNegativeButton("বাতিল", null)
+            .setNegativeButton("বাতিল") { _, _ -> onCancel() }
             .setPositiveButton("অনুমতি দিচ্ছি") { _, _ -> onApprove() }
             .setCancelable(false)
             .show()
+    }
+
+    private fun deliverNativeActionResult(ok: Boolean, message: String, taskId: String = "") {
+        val raw = JSONObject().put("ok", ok).put("message", message).toString()
+        val rawJson = JSONObject.quote(raw)
+        val idJson = JSONObject.quote(taskId)
+        runOnUiThread {
+            val suffix = if (taskId.isBlank()) "" else ", $idJson"
+            webView.evaluateJavascript("window.onNativeActionResult && window.onNativeActionResult($rawJson$suffix)", null)
+        }
     }
 
     inner class NativeBridge {
@@ -423,10 +436,16 @@ class MainActivity : ComponentActivity() {
             if (accessibility && actualAction == "click_text" && sensitiveTarget(first)) {
                 val token = approvalToken(actualAction, first, second)
                 if (nativeApprovalTokens.remove(token) != true) {
-                    runOnUiThread { confirmNativeAction(actualAction, first, second) {
-                        nativeApprovalTokens[token] = true
-                        executeAgentTool(action, first, second, taskId)
-                    } }
+                    runOnUiThread {
+                        confirmNativeAction(
+                            actualAction, first, second,
+                            onApprove = {
+                                nativeApprovalTokens[token] = true
+                                executeAgentTool(action, first, second, taskId)
+                            },
+                            onCancel = { deliverNativeActionResult(false, "বস অনুমতি দেননি; সংবেদনশীল বোতাম চাপা হয়নি।", taskId) }
+                        )
+                    }
                     return
                 }
             }
@@ -467,10 +486,14 @@ class MainActivity : ComponentActivity() {
                 if (action == "click_text" && sensitiveTarget(value)) {
                     val token = approvalToken(action, value, "")
                     if (nativeApprovalTokens.remove(token) != true) {
-                        confirmNativeAction(action, value, "") {
-                            nativeApprovalTokens[token] = true
-                            performNativeAction(action, value)
-                        }
+                        confirmNativeAction(
+                            action, value, "",
+                            onApprove = {
+                                nativeApprovalTokens[token] = true
+                                performNativeAction(action, value)
+                            },
+                            onCancel = { deliverNativeActionResult(false, "অনুমতি দেওয়া হয়নি; বোতাম চাপা হয়নি।") }
+                        )
                         return@runOnUiThread
                     }
                 }
@@ -486,10 +509,14 @@ class MainActivity : ComponentActivity() {
                     if (action == "call" || action == "sms") {
                         val token = approvalToken(action, first, second)
                         if (nativeApprovalTokens.remove(token) != true) {
-                            confirmNativeAction(action, first, second) {
-                                nativeApprovalTokens[token] = true
-                                performCommand(action, first, second, taskId)
-                            }
+                            confirmNativeAction(
+                                action, first, second,
+                                onApprove = {
+                                    nativeApprovalTokens[token] = true
+                                    performCommand(action, first, second, taskId)
+                                },
+                                onCancel = { deliverCommandResult(false, "বস অনুমতি দেননি; কোনো কল বা SMS শুরু করা হয়নি।", taskId) }
+                            )
                             return@runOnUiThread
                         }
                     }
