@@ -650,7 +650,19 @@ async function execConfirmed(p){
 function handle(text){
   text=text.trim();if(!text)return;
   add(text,'u');if(!live){const th=JSON.parse(LS.get('rumin_text_history','[]'));th.push({r:'u',t:text});LS.set('rumin_text_history',JSON.stringify(th.slice(-80)))}$('txt').value='';stopSpeaking();
-  const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim());
+  const normalizedCommand=bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
+  // Allow a single utterance to cancel a stuck task and immediately start the next one.
+  const chainedCancel=normalizedCommand.match(/^(?:আগের|পেছনের|চলমান|আগরগাছ থেকে)\s*(?:কাজ(?:টা|টি)?\s*)?(?:বাতিল|ক্যানসেল|cancel|বন্ধ)\s*(?:করে|দিয়ে|তারপর|and then)\s+(.+)$/i)
+    || normalizedCommand.match(/^(?:cancel|stop)\s+(?:the\s+)?(?:previous|current|last)\s+task\s+(?:and\s+)?(.+)$/i);
+  const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(normalizedCommand);
+  if(chainedCancel&&chainedCancel[1]){
+    pendingConfirm=null;
+    cancelAgentTask();
+    const nextCommand=chainedCancel[1].trim();
+    reply('ঠিক আছে বস, আগের কাজটি থামিয়ে এখন নতুন নির্দেশটি শুরু করছি।','calm');
+    handle(nextCommand);
+    return;
+  }
   if(cancelText){pendingConfirm=null;cancelAgentTask();reply('ঠিক আছে বস, আগের কাজটি বাতিল করেছি। এখন নতুন নির্দেশ দিতে পারেন।','calm');return}
   if(pendingConfirm){
     const p=pendingConfirm;pendingConfirm=null;const n=bn2en(text).toLowerCase();
