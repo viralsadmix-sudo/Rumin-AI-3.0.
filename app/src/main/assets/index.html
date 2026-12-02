@@ -80,6 +80,19 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
 #set input,#set select{width:100%;background:#1a2133;border-radius:10px;height:44px;padding:0 12px}
 #set .row{display:flex;gap:10px;margin-top:18px}#set .row button{flex:1;height:46px;border-radius:12px;background:#3b5bdb}#set .row .g{background:#1a2133}
 #set p{font-size:12px;color:#7d8aa6;margin-top:14px;line-height:1.6}
+
+/* Smart Dashboard, Task Center and privacy-first tools hub */
+#smartDash{margin:8px 12px 18px;padding:13px;border:1px solid #7164ff55;border-radius:18px;background:linear-gradient(145deg,#17183aee,#10152de8);box-shadow:0 8px 24px #0004}
+#dashTop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px}
+#dashDate{font-size:12px;color:#aeb8e7}#dashGreeting{font-size:15px;font-weight:800;color:#fff}
+#dashLiveState{font-size:11px;color:#a9b7dc;padding:6px 9px;border-radius:20px;background:#ffffff0d;border:1px solid #ffffff18;white-space:nowrap}
+#dashCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dashCard{min-height:70px;text-align:left;padding:10px;border-radius:13px;border:1px solid #7772ff44;background:#ffffff0a;display:flex;flex-direction:column;gap:5px}
+.dashCard b{font-size:13px;color:#f4f2ff}.dashCard small{font-size:10px;color:#aab4d7;line-height:1.35}
+.dashCard:active{transform:scale(.98);background:#ffffff18}
+#dashPrivacyNote{font-size:10px;color:#8f9bc2;line-height:1.5;margin-top:10px}
+.dashSheetText{font-size:13px;line-height:1.65;color:#dce3ff;white-space:pre-wrap;margin:8px 0}
+.dashTag{display:inline-block;border:1px solid #7c6cff55;border-radius:20px;padding:3px 8px;color:#c7c4ff;font-size:10px;margin:2px}
 </style>
 <script>window.addEventListener('error',function(e){var d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99;background:#c92a2a;color:#fff;font:12px/1.4 sans-serif;padding:6px 10px';(document.body||document.documentElement).appendChild(d)}d.textContent='JS ত্রুটি: '+e.message+' (লাইন '+e.lineno+')'});</script>
 </head>
@@ -119,6 +132,16 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
     <button class="lk" data-k="web"><span>🔗</span>Web Link<small>ওয়েব সাইট</small></button>
     <button class="lk" data-k="remini"><span>🖼</span>Remini<small>ছবি উন্নত করুন</small></button>
     <button class="lk" data-k="apps"><span>📱</span>সব অ্যাপ<small>ফোনের অ্যাপ খুলুন</small></button>
+  </div>
+  <div id="smartDash">
+    <div id="dashTop"><div><div id="dashDate">আজকের দিন</div><div id="dashGreeting">আপনার Rumin Dashboard</div></div><span id="dashLiveState">● প্রস্তুত</span></div>
+    <div id="dashCards">
+      <button class="dashCard" id="dashTask"><b>🧭 Task Center</b><small id="dashTaskInfo">চলমান কাজ ও সর্বশেষ ফলাফল</small></button>
+      <button class="dashCard" id="dashTools"><b>🧰 Tools Hub</b><small>ফোন, অ্যাপ, স্ক্রিন ও GitHub</small></button>
+      <button class="dashCard" id="dashMemory"><b>🧠 Memory</b><small>আপনার সংরক্ষিত তথ্য ও শেখা Skills</small></button>
+      <button class="dashCard" id="dashPrivacy"><b>🔒 Privacy Center</b><small>কী ডেটা কোথায় ব্যবহৃত হয়</small></button>
+    </div>
+    <div id="dashPrivacyNote">প্রাইভেসি: মাইক ও স্ক্রিন ব্যবহারের সময় আপনি নিয়ন্ত্রণে থাকবেন।</div>
   </div>
  </section>
  <section class="view" id="v-chat"><div id="log"></div></section>
@@ -197,7 +220,7 @@ let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRu
 
 /* ---------- UI helpers ---------- */
 function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9;if(cls==='b'){const bb=$('bubble');if(bb)bb.textContent=text.length>90?text.slice(0,88)+'…':text}return d}
-function status(t){$('status').textContent=t}
+function status(t){$('status').textContent=t;try{LS.set('rumin_last_status',String(t||''));if(typeof dashboardRefresh==='function')dashboardRefresh()}catch(e){}}
 function mood(m,on){$('hero').style.setProperty('--c',MOODS[m]||MOODS.calm);$('orb').classList.toggle('on',!!on);$('pill').classList.toggle('on',!!on)}
 
 
@@ -211,6 +234,50 @@ function showDeveloperPreview(html){
   close.onclick=()=>wrap.remove();top.append(label,close);
   const frame=document.createElement('iframe');frame.setAttribute('sandbox','allow-forms allow-scripts');frame.style.cssText='width:100%;height:100%;background:#fff;border:0;border-radius:12px';
   frame.srcdoc=String(html||'');wrap.append(top,frame);document.body.appendChild(wrap);
+}
+
+
+/* ---------- Smart Dashboard: local task, memory and privacy views ---------- */
+function dashboardRefresh(){
+  const date=$('dashDate');if(date){try{date.textContent=new Date().toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',month:'long'})}catch(e){date.textContent='আজকের দিন'}}
+  const liveState=$('dashLiveState');if(liveState)liveState.textContent=live?'● Live Voice':(agentRun?'● কাজ চলছে':(busy?'● ভাবছি':'● প্রস্তুত'));
+  const info=$('dashTaskInfo');if(info){const state=agentRun?'কাজ চলছে':LS.get('rumin_last_task_state','এখনো কোনো কাজ নেই');const goal=LS.get('rumin_last_task_goal','');info.textContent=(goal?goal.slice(0,48)+' · ':'')+state}
+}
+function openTaskCenter(){
+  const goal=LS.get('rumin_last_task_goal','এখনো কোনো কাজ শুরু হয়নি।');
+  const state=agentRun?'কাজ চলছে':LS.get('rumin_last_task_state','কোনো পূর্বের ফলাফল নেই');
+  const result=LS.get('rumin_last_task_result','');let steps=[];try{steps=JSON.parse(LS.get('rumin_last_task_steps','[]'))}catch(e){}
+  sheet('Rumin Task Center',box=>{
+    const p=document.createElement('p');p.className='dashSheetText';p.textContent='সর্বশেষ কাজ: '+goal+'\\nঅবস্থা: '+state+'\\nফলাফল: '+(result||'এখনো কোনো ফলাফল নেই')+'\\n\\nসর্বশেষ ধাপ:\\n'+(Array.isArray(steps)&&steps.length?steps.join('\\n'):'কোনো ধাপ সংরক্ষিত নেই');box.appendChild(p);
+    if(agentRun)opt(box,'⏹ চলমান কাজ থামাও',()=>{cancelAgentTask();dashboardRefresh()});
+    opt(box,'Chat-এ কাজের বিস্তারিত দেখুন',()=>go('chat'));
+  });
+}
+function openMemoryManager(){
+  let facts=[],skills=[];try{facts=JSON.parse(LS.get('rumin_saved_facts','[]'));if(!Array.isArray(facts))facts=[]}catch(e){}
+  try{skills=SkillVault.list()}catch(e){}
+  sheet('Rumin Memory',box=>{
+    const p=document.createElement('p');p.className='dashSheetText';p.textContent='সংরক্ষিত তথ্য ('+facts.length+')\\n'+(facts.length?facts.map((x,i)=>(i+1)+'. '+String(x).slice(0,240)).join('\\n'):'এখনো কোনো ব্যক্তিগত তথ্য সংরক্ষিত নেই।')+'\\n\\nশেখা Skill ('+skills.length+')\\n'+(skills.length?skills.map(x=>'• '+String(x.name||'Unnamed')).join('\\n'):'এখনো কোনো Skill সংরক্ষিত নেই।');box.appendChild(p);
+    const note=document.createElement('p');note.className='dashSheetText';note.textContent='এই Memory ও Skill তালিকা এই অ্যাপের local storage-এ থাকে। AI-কে প্রাসঙ্গিক উত্তর দিতে কিছু সংরক্ষিত তথ্য নির্বাচিত AI provider-এর অনুরোধে যোগ হতে পারে।';box.appendChild(note);
+    opt(box,'সব সংরক্ষিত Memory ও Skills মুছুন',()=>{if(!confirm('সংরক্ষিত Memory এবং শেখা Skills মুছে ফেলবেন?'))return;LS.set('rumin_saved_facts','[]');LS.set(SkillVault.key,'[]');openMemoryManager();dashboardRefresh()});
+  });
+}
+function openPrivacyCenter(){
+  sheet('Privacy Center',box=>{
+    const p=document.createElement('p');p.className='dashSheetText';p.textContent='আপনার ডেটা ব্যবহারের নিয়ম\\n\\n• মাইক্রোফোন: আপনি Voice/Live Voice চালু করলে তবেই অডিও সেশন শুরু হয়। Live Voice-এ অডিও Gemini Live-এ পাঠানো হয়।\\n\\n• AI অনুরোধ: Chat/Agent-এর লেখা ও প্রয়োজনীয় প্রসঙ্গ আপনার নির্বাচিত AI provider-এ পাঠানো হতে পারে।\\n\\n• Screen: Agent-এর কাজের জন্য প্রয়োজন হলে Accessibility/Screen তথ্য পড়ে; সারাক্ষণ স্ক্রিন রেকর্ড করে না।\\n\\n• Memory: সংরক্ষিত তথ্য ও শেখা Skills অ্যাপের local storage-এ থাকে; উত্তর তৈরির সময় প্রাসঙ্গিক Memory AI provider-এ পাঠানো হতে পারে।\\n\\n• GitHub: Token Android Keystore-এ এনক্রিপ্ট করে রাখা হয়। Token chat, prompt বা source code-এ দেবেন না। Repository access সীমিত রাখুন।\\n\\n• অনুমতি: Android-এর Microphone, Accessibility, Notification Access ও অন্যান্য অনুমতি আপনি Settings থেকে নিয়ন্ত্রণ করবেন। Rumin এগুলো বাইপাস করবে না।\\n\\n• সংবেদনশীল কাজ: কল, SMS পাঠানো, পোস্ট, কেনাকাটা, পেমেন্ট, মুছে ফেলা, merge বা release-এর আগে আপনার অনুমতি লাগবে।';box.appendChild(p);
+    opt(box,'Memory নিয়ন্ত্রণ করুন',openMemoryManager);
+    opt(box,'Android App Permissions দেখুন',()=>{closeSheet();openSettings();});
+  });
+}
+function openToolsHub(){
+  sheet('Rumin Tools Hub',box=>{
+    opt(box,'📱 ফোনের সব অ্যাপ',openAppDrawer);
+    opt(box,'▦ ফোনের Actions',()=>go('act'));
+    opt(box,'🎙 Live Voice চালু',startVoice);
+    opt(box,'🧠 Smart Agent-কে কাজ দিন',()=>{go('chat');$('txt').focus()});
+    opt(box,'💻 GitHub Developer Agent',()=>{go('chat');handle('আমার GitHub repository পরীক্ষা করো এবং সর্বশেষ workflow status দেখাও।')});
+    opt(box,'👁 বর্তমান স্ক্রিন পড়ুন',()=>{go('chat');agent('বর্তমান স্ক্রিনে কী দেখা যাচ্ছে পড়ে সংক্ষেপে বলো',{tool:'inspect_screen',a:'',b:''})});
+  });
 }
 
 /* ---------- Speech output ---------- */
@@ -306,6 +373,7 @@ window.onNativeActionResult=(raw,id)=>{
   const m=r.message||'কাজ শেষ।';add(m,r.ok?'s':'b');if(!r.ok)speak(m);
 };
 
+dashboardRefresh();setInterval(dashboardRefresh,30000);
 /* ---------- Fast local commands (work without internet) ---------- */
 const bn2en=s=>s.replace(/[০-৯]/g,d=>String(d.charCodeAt(0)-0x09E6));
 const APPS=[['youtube',/ইউ ?টিউব|youtube/i],['facebook',/ফেইস?বুক|facebook/i],['whatsapp',/হোয়াটস|whatsapp/i],['instagram',/ইনস্টা|instagram/i],['gmail',/জি ?মেইল|gmail/i],['playstore',/প্লে ?স্টোর|play ?store/i],['maps',/ম্যাপ|maps/i],['camera',/ক্যামেরা|camera/i],['browser',/ব্রাউজার|browser/i],['settings',/সেটিংস|settings/i],['wifi',/ওয়াই ?ফাই|wifi/i],['bluetooth',/ব্লুটুথ|bluetooth/i]];
@@ -577,10 +645,12 @@ const AGENT_RULES=`তুমি Rumin-এর স্বয়ংক্রিয�
 GitHub actions: list_repositories, repo_info, list_files, read_file, create_branch, write_file, create_pr, list_workflows, get_jobs, rerun_failed, cancel_run, preview_html। সব GitHub action-এর JSON arguments-এ repository:"owner/name" দেবে; প্রথমে list_repositories দিয়ে Token-এ অনুমোদিত repository দেখো এবং কাজের সঙ্গে সবচেয়ে প্রাসঙ্গিক repository বেছে নাও। Token যেসব repository-তে অনুমতি পেয়েছে শুধু সেগুলোতেই কাজ করবে। কোনো উপযুক্ত repository না থাকলে ব্যবহারকারীকে স্পষ্ট করে বলবে; অনুমতি ছাড়া অন্য repository তৈরি বা ব্যবহার করবে না।
 যে কোনো নতুন Website/Web App বানাতে হলে: (১) repository-র ফাইল ও structure পড়ো। (২) feature branch তৈরি করো। (৩) সম্পূর্ণ responsive HTML/CSS/JavaScript ফাইল লিখে দাও, প্রয়োজনে assets ও README-ও তৈরি করো। (৪) preview_html action-এ {"html":"সম্পূর্ণ self-contained HTML"} পাঠিয়ে Rumin অ্যাপের ভেতরেই iframe preview দেখাও। (৫) preview ও source code মিলিয়ে যাচাই করো। (৬) feature branch-এ ফাইলগুলো commit করো, তারপর Draft Pull Request তৈরি করো। (৭) প্রযোজ্য হলে Actions workflow চালু/পরীক্ষা করো এবং ফলাফল জানাও। Login page-এ password কখনো সংগ্রহ বা কোথাও পাঠাবে না; এটি শুধু UI mockup হলে স্পষ্ট করে বলবে, আসল authentication backend আলাদা কাজ।
 বিদ্যমান কোড পরিবর্তনের আগে সংশ্লিষ্ট ফাইল পড়বে; একবারে ছোট ও যাচাইযোগ্য পরিবর্তন করবে; পরিবর্তনের পরে আবার পড়ে নিশ্চিত হবে। Build ব্যর্থ হলে log/job পড়ে সর্বোচ্চ ৩ বার সংশোধন করবে। একই ভুল অন্ধভাবে পুনরাবৃত্তি করবে না। main branch-এ সরাসরি লিখবে না। PR Draft হবে।
+গোপনীয়তা: microphone কেবল ব্যবহারকারী Voice/Live Voice চালু করলে ব্যবহার করবে; screen/accessibility data কেবল কাজের জন্য প্রয়োজন হলে পড়বে, continuous screen capture করবে না। Memory local storage-এ রাখবে, কিন্তু প্রাসঙ্গিক Memory AI provider-এ পাঠানো হতে পারে—ব্যবহারকারীকে এটি স্পষ্ট করে বলবে। কোনো secret, token, password, OTP বা private file chat/log/commit-এ লিখবে না; GitHub token শুধু native encrypted storage-এ থাকবে। notification, screen, contacts বা files-এর তথ্য প্রয়োজনের অতিরিক্ত পড়বে না এবং অনুরোধের বাইরে upload করবে না।
 কখনো Secret, API token, password, signing key, OTP, repository permission, merge, release বা delete operation নিজে করবে না। অর্থ, প্রকাশনা, বার্তা পাঠানো বা irreversible কাজের আগে অনুমতি নেবে। GitHub Token Settings থেকে একবার নিরাপদে যোগ করতে হবে; Token কখনো chat বা source code-এ চাইবে না।
 Chrome-এ GitHub-এর UI click করে কাজ করা বাধ্যতামূলক নয়: অনুমোদিত GitHub API দিয়ে কাজ করাই প্রথম পছন্দ, কারণ এতে file read/write, branch, PR, workflow status নির্ভরযোগ্যভাবে যাচাই করা যায়। ব্যবহারকারী স্পষ্টভাবে Chrome UI চাইলে তখন browser-এ দৃশ্যমান UI-তে কাজের চেষ্টা করবে, তবে API-র ফলাফলকে অগ্রাধিকার দেবে।
 ফোনের কাজের জন্য বর্তমান স্ক্রিন পড়ে বাস্তব উপাদান ব্যবহার করবে। ব্যবহারকারীর উদ্দেশ্য থেকে tool বেছে নেবে; fixed phrase বা keyword matching করবে না। কাজ শেষ হলে শুধু যাচাইকৃত ফলাফল জানাবে। কল/SMS, payment, publish, delete, security changes এবং power actions-এর মতো ঝুঁকিপূর্ণ কাজে থামবে বা অনুমতি নেবে। সর্বোচ্চ ৩০টি ধাপ; অসম্ভব হলে কারণ জানিয়ে থামবে.`;
 function cancelAgentTask(reason='ব্যবহারকারীর নির্দেশে কাজ বাতিল'){
+  try{LS.set('rumin_last_task_state','বাতিল');LS.set('rumin_last_task_result',String(reason));LS.set('rumin_last_task_updated',String(Date.now()))}catch(e){}
   agentGeneration++;
   agentRun=false;
   busy=false;
@@ -600,6 +670,7 @@ async function agent(goal,firstAction=null){
   const runId=++agentGeneration;
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
+  try{LS.set('rumin_last_task_goal',String(goal).slice(0,500));LS.set('rumin_last_task_state','কাজ চলছে');LS.set('rumin_last_task_result','');LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps','[]')}catch(e){}
   const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',finished=false,lastError='',invalidPlanCount=0;
   // Execute a model-selected first tool only when it is registered and safe.
   // Screen reading is reserved for UI-dependent work, not forced before every command.
@@ -662,6 +733,7 @@ async function agent(goal,firstAction=null){
         if(!ok&&verified===false)message='বস, কাজটি সম্পন্ন হয়েছে বলে নিশ্চিত হতে পারছি না। '+message;
         reply(message,o.emotion||'happy');
       }
+      try{LS.set('rumin_last_task_state',ok?'যাচাই করা সম্পন্ন':'যাচাই অসম্পূর্ণ');LS.set('rumin_last_task_result',String(message).slice(0,1000));LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps',JSON.stringify(log.slice(-12)))}catch(e){}
       return {ok,message,verified,goal,steps:log.length,action_log:log.slice(-12),screen_evidence:(screen||'').slice(0,2500),failure:failedSteps.slice(-4)};
     }
     const x=o.action;
@@ -715,6 +787,7 @@ async function agent(goal,firstAction=null){
     const message=was
       ? (lastError?'বস, কাজটি শেষ করতে পারিনি। শেষ সমস্যাটি হলো: '+lastError:'বস, ২০টি ধাপের মধ্যেও কাজটি যাচাই করে শেষ করা যায়নি।')
       : 'ঠিক আছে বস, কাজ থামালাম।';
+    try{LS.set('rumin_last_task_state','ব্যর্থ / অসম্পূর্ণ');LS.set('rumin_last_task_result',String(message).slice(0,1000));LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps',JSON.stringify(log.slice(-12)))}catch(e){}
     reply(message,was?'sad':'calm');
     return {ok:false,message,steps:log.length,details:log.slice(-5)};
   }
@@ -825,6 +898,7 @@ on('bText',()=>{manualLiveVoiceStop=true;clearTimeout(listenTimer);afterSpeak=nu
 on('bSmart',()=>{smartMode=true;promptMode=false;go('chat');add('স্মার্ট মোড চালু। যেকোনো কাজ বলুন, ধাপে ধাপে করব। বন্ধ করতে “টেক্সট চ্যাট” চাপুন।','s')});
 on('bQuick',()=>sheet('দ্রুত কাজ',b=>QUICK.forEach(q=>opt(b,q,()=>{go('chat');handle(q)}))));
 on('bAct',()=>go('act'));on('bSet',openSettings);on('gear',openSettings);
+on('dashTask',openTaskCenter);on('dashTools',openToolsHub);on('dashMemory',openMemoryManager);on('dashPrivacy',openPrivacyCenter);
 on('setLauncher',()=>{
   if(!N||typeof N.requestDefaultLauncher!=='function'){status('Default Launcher bridge পাওয়া যায়নি।');return}
   status('Android-এর Default Home নির্বাচন খুলছি…');
