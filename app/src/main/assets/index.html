@@ -722,6 +722,29 @@ function normalizeAgentPlan(raw,goal){
 function agentPlanText(plan){
   return plan.steps.map((s,i)=>(i+1)+'. ['+s.id+'] '+s.task+(s.depends_on.length?' (নির্ভরশীল: '+s.depends_on.join(', ')+')':'')+(s.required_context?' | আগে তথ্য: '+s.required_context:'')+(s.action_hint?' | সম্ভাব্য টুল: '+s.action_hint:'')+(s.success_criteria?' | সফলতার প্রমাণ: '+s.success_criteria:'')+(s.fallback?' | বিকল্প: '+s.fallback:'')).join('\\n');
 }
+function persistAgentTask(taskId,state,goal,plan,steps,result){
+  const safeGoal=String(goal||'').slice(0,1000),safeResult=String(result||'').slice(0,2000);
+  const safeSteps=Array.isArray(steps)?steps.slice(-30):[];
+  try{
+    LS.set('rumin_last_task_goal',safeGoal);
+    LS.set('rumin_last_task_state',String(state||'').slice(0,80));
+    LS.set('rumin_last_task_result',safeResult);
+    LS.set('rumin_last_task_updated',String(Date.now()));
+    LS.set('rumin_last_task_steps',JSON.stringify(safeSteps.slice(-12)));
+    if(N&&typeof N.saveAgentTaskSnapshot==='function'){
+      N.saveAgentTaskSnapshot(String(taskId||''),safeGoal,String(state||''),JSON.stringify(plan||{}),JSON.stringify(safeSteps),safeResult);
+    }
+  }catch(e){}
+}
+function recoverableAgentTasks(){
+  try{
+    if(N&&typeof N.getRecoverableAgentTasks==='function'){
+      const value=JSON.parse(N.getRecoverableAgentTasks()||'[]');
+      return Array.isArray(value)?value:[];
+    }
+  }catch(e){}
+  return [];
+}
 /* ---------- Main flow ---------- */
 function reply(text,emotion){
   add(text,'b');hist.push({r:'b',t:text});if(!live){const th=JSON.parse(LS.get('rumin_text_history','[]'));th.push({r:'b',t:text});LS.set('rumin_text_history',JSON.stringify(th.slice(-80)))}mood(emotion||'calm',true);
@@ -813,9 +836,10 @@ function isMessagingComposeContext(screenText){
 async function agent(goal,firstAction=null){
   if(agentRun)return {ok:false,message:'আরেকটি Agent কাজ চলছে।'};
   const runId=++agentGeneration;
+  const taskId='rumin-task-'+Date.now()+'-'+runId;
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
-  try{LS.set('rumin_last_task_goal',String(goal).slice(0,500));LS.set('rumin_last_task_state','কাজ চলছে');LS.set('rumin_last_task_result','');LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps','[]')}catch(e){}
+  persistAgentTask(taskId,'running',goal,null,[],'');
   const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',screenSnapshot=null,screenBeforeAction='',finished=false,lastError='',invalidPlanCount=0,screenVerifiedForAction=false,pendingScreenVerification=false;
   // Intent Router first_action is a hint only; never execute it before planning.
   const firstActionHint=firstAction&&TOOLS.includes(firstAction.tool)?{tool:firstAction.tool,a:String(firstAction.a||''),b:String(firstAction.b||'')}:null;
@@ -828,7 +852,7 @@ async function agent(goal,firstAction=null){
       if(planned&&planned.needs_clarification===true){
         const question=String(planned.question||'কাজটি সঠিকভাবে পরিকল্পনা করতে আরও একটি তথ্য দরকার।').slice(0,500);
         agentRun=false;busy=false;
-        try{LS.set('rumin_last_task_state','তথ্যের অপেক্ষায়');LS.set('rumin_last_task_result',question);LS.set('rumin_last_task_updated',String(Date.now()))}catch(e){}
+        persistAgentTask(taskId,'waiting_input',goal,null,log,question);
         reply(question,'calm');return {ok:false,needsClarification:true,message:question};
       }
       taskPlan=normalizeAgentPlan(planned,goal);
@@ -842,8 +866,10 @@ async function agent(goal,firstAction=null){
     reply(message,'sad');return {ok:false,message,planningFailed:true};
   }
   try{LS.set('rumin_last_task_plan',JSON.stringify(taskPlan));LS.set('rumin_last_task_plan_text',agentPlanText(taskPlan))}catch(e){}
+  persistAgentTask(taskId,'running',goal,taskPlan,log,'পরিকল্পনা তৈরি হয়েছে; কাজ চলছে।');
   log.push('পরিকল্পনা তৈরি ও dependency যাচাই সম্পন্ন: '+taskPlan.steps.length+'টি ধাপ');
   for(let n=1;n<=30&&isCurrent();n++){
+    persistAgentTask(taskId,'running',goal,taskPlan,log,'ধাপ '+n+' চলছে');
     status('কাজ চলছে… ধাপ '+n);mood('thinking',true);
     let o=null;
     for(let attempt=0;attempt<2&&!o;attempt++){
@@ -886,7 +912,7 @@ async function agent(goal,firstAction=null){
         if(!ok&&verified===false)message='বস, কাজটি সম্পন্ন হয়েছে বলে নিশ্চিত হতে পারছি না। '+message;
         reply(message,o.emotion||'happy');
       }
-      try{LS.set('rumin_last_task_state',ok?'যাচাই করা সম্পন্ন':'যাচাই অসম্পূর্ণ');LS.set('rumin_last_task_result',String(message).slice(0,1000));LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps',JSON.stringify(log.slice(-12)))}catch(e){}
+      persistAgentTask(taskId,ok?'completed':'verification_incomplete',goal,taskPlan,log,message);
       return {ok,message,verified,goal,steps:log.length,action_log:log.slice(-12),screen_evidence:(screen||'').slice(0,2500),failure:failedSteps.slice(-4)};
     }
     const x=o.action;
@@ -920,7 +946,7 @@ async function agent(goal,firstAction=null){
       agentRun=false;busy=false;
       const appName=String(screen).split(String.fromCharCode(10))[0].replace('Foreground app: ','')||'মেসেজ অ্যাপ';
       const confirmation='বস, '+appName+'-এ এই লেখা টাইপ করব: '+String(x.a||'')+'। আপনার কাজের লক্ষ্য: '+String(goal||'')+'। টাইপ করার অনুমতি দেবেন? আমি নিজে Send চাপব না। “হ্যাঁ” বা “না” বলুন।';
-      try{LS.set('rumin_last_task_state','অনুমতির অপেক্ষায়');LS.set('rumin_last_task_result','মেসেজ অ্যাপে লেখা টাইপ করার অনুমতি অপেক্ষমাণ; বার্তার লেখা Task History-তে রাখা হয়নি।');LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps',JSON.stringify(log.slice(-12)))}catch(e){}
+      persistAgentTask(taskId,'waiting_permission',goal,taskPlan,log,'মেসেজ অ্যাপে লেখা টাইপ করার অনুমতি অপেক্ষমাণ; বার্তার লেখা Task History-তে রাখা হয়নি।');
       reply(confirmation,'calm');status('আপনার অনুমতির অপেক্ষায়…');
       return {ok:false,confirmationRequired:true,message:confirmation};
     }
@@ -931,7 +957,7 @@ async function agent(goal,firstAction=null){
         ? 'বস, এই নম্বরে কল করার জন্য ডায়ালার খুলব: '+String(x.a||'নম্বর দেওয়া হয়নি')+'। নিশ্চিত হলে “হ্যাঁ” বলুন। কলটি আপনি নিজে শুরু করবেন।'
         : 'বস, এই নম্বরে SMS Draft তৈরি করব: '+String(x.a||'নম্বর দেওয়া হয়নি')+'\\nসম্পূর্ণ বার্তা: '+String(x.b||'(বার্তা ফাঁকা)')+'\\nDraft খোলার অনুমতি দেবেন? Send বোতাম আপনি নিজে চাপবেন। “হ্যাঁ” বা “না” বলুন।';
       const auditNote=x.tool==='sms'?'SMS Draft-এর অনুমতি অপেক্ষমাণ; প্রাপক ও বার্তা শুধু সক্রিয় চ্যাটে দেখানো হয়েছে।':'কলের অনুমতি অপেক্ষমাণ; ডায়ালার এখনো খোলা হয়নি।';
-      try{LS.set('rumin_last_task_state','অনুমতির অপেক্ষায়');LS.set('rumin_last_task_result',auditNote);LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps',JSON.stringify(log.slice(-12)))}catch(e){}
+      persistAgentTask(taskId,'waiting_permission',goal,taskPlan,log,auditNote);
       reply(confirmation,'calm');status('আপনার অনুমতির অপেক্ষায়…');
       return {ok:false,confirmationRequired:true,message:confirmation};
     }
@@ -1005,7 +1031,7 @@ async function agent(goal,firstAction=null){
     const message=was
       ? (lastError?'বস, কাজটি শেষ করতে পারিনি। শেষ সমস্যাটি হলো: '+lastError:'বস, ৩০টি ধাপের মধ্যেও কাজটি যাচাই করে শেষ করা যায়নি।')
       : 'ঠিক আছে বস, কাজ থামালাম।';
-    try{LS.set('rumin_last_task_state','ব্যর্থ / অসম্পূর্ণ');LS.set('rumin_last_task_result',String(message).slice(0,1000));LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps',JSON.stringify(log.slice(-12)))}catch(e){}
+    persistAgentTask(taskId,'failed',goal,taskPlan,log,message);
     reply(message,was?'sad':'calm');
     return {ok:false,message,steps:log.length,details:log.slice(-5)};
   }
