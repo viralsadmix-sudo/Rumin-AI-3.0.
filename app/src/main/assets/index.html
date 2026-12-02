@@ -502,6 +502,12 @@ function local(raw){
     }
   }catch(e){}
   const t=bn2en(raw).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
+  // Last-resort native Home action: a simple Home request must never depend on an AI planner.
+  const homeRequest=/(হোম\s*(স্ক্রিন|স্ক্রীন|পেজ|পেইজ)?|হোমে|মূল\s*স্ক্রিন|প্রথম\s*স্ক্রিন|home(\s*(screen|page))?)/i.test(t) &&
+    /(যাও|যেতে|চলো|ফিরে|নিয়ে যাও|নিয়ে যাও|go|return|take me|open)/i.test(t);
+  if(homeRequest){
+    try{if(N&&typeof N.performCommand==='function'){N.performCommand('home','','','');return true;}}catch(e){}
+  }
   if(/^(থামো|থাম|চুপ করো?|চুপ|কথা বন্ধ করো?|stop|be quiet)$/.test(t)){cancelAgentTask('কাজ থামানো হয়েছে');stopSpeaking();stopListening();status('ঠিক আছে বস, থামলাম।');return true}
   if(/(কে|কারা).*(বানিয়েছে|তৈরি করেছে|বানিয়েছ)|নির্মাতা|স্রষ্টা|ডেভেলপার|who (made|created) you|your (developer|creator)/.test(t)){reply(DEV,'happy');return true}
   const skillSave=raw.trim().match(/^(এই কাজটা|কাজটা) (স্কিল হিসেবে )?(শিখে রাখো|মনে রাখো)(?: নাম (.+))?$/i);
