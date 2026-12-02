@@ -212,6 +212,18 @@ function onHeard(t){$('mic').classList.remove('on');t=(t||'').trim();if(t)handle
 
 /* ---------- Phone tools ---------- */
 const waiters={};const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function persistAgentCheckpoint(data){
+  try{if(N&&typeof N.saveAgentCheckpoint==='function')N.saveAgentCheckpoint(JSON.stringify({...data,status:'running'}))}catch(e){}
+}
+window.onNativeAgentCheckpoint=raw=>{
+  try{
+    const cp=JSON.parse(raw||'{}');
+    if(cp.goal&&cp.status!=='completed'){
+      window.__ruminPendingCheckpoint=cp;
+      add('বস, আগের একটি কাজ অসমাপ্ত আছে: '+cp.goal+'। আবার চালাতে বলুন “আগের কাজ চালাও”।','s');
+    }
+  }catch(e){}
+};
 function sendNative(tool,a,b,id){
   if(!N){add('ফোন কন্ট্রোল শুধু অ্যাপের ভেতরে কাজ করে।','s');return false}
   try{
@@ -413,7 +425,18 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     try{
       status('Task Agent: '+({gemini:'Gemini',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
       return await nativeAiRequest(provider,key,msgs,extra);
-    }catch(e){last=(provider+': '+(e.message||'সংযোগ ব্যর্থ'));add(last+' — পরের Agent চেষ্টা করছি।','s')}
+    }catch(e){
+      last=(provider+': '+(e.message||'সংযোগ ব্যর্থ'));
+      const transient=/HTTP (429|500|502|503|504)|timeout|সময় নিয়েছে|network|DNS|সংযোগ নেই/i.test(last);
+      if(transient){
+        await sleep(700);
+        try{
+          status('Provider পুনরায় চেষ্টা: '+({gemini:'Gemini',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+'…');
+          return await nativeAiRequest(provider,key,msgs,extra);
+        }catch(retryError){last += ' | Retry: '+(retryError.message||'ব্যর্থ')}
+      }
+      add(last+' — পরের Agent চেষ্টা করছি।','s');
+    }
   }
   throw new Error('সব Task Agent ব্যর্থ হয়েছে। '+last);
 }
@@ -477,6 +500,8 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   agentGeneration++;
   agentRun=false;
   busy=false;
+  try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(true)}catch(e){}
+  window.__ruminPendingCheckpoint=null;
   for(const id of Object.keys(waiters)){
     const done=waiters[id];
     if(done)done({ok:false,cancelled:true,message:reason});
@@ -485,14 +510,19 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   mood('calm',false);
   return true;
 }
-async function agent(goal,firstAction=null){
+async function agent(goal,firstAction=null,resume=null){
   if(agentRun)return {ok:false,message:'আরেকটি Agent কাজ চলছে।'};
   const runId=++agentGeneration;
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
-  const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',finished=false,lastError='';
-  // The intent-classification response already selected a safe first step.
-  // Read the screen immediately instead of making a second AI round-trip just to request it.
+  const log=Array.isArray(resume?.log)?resume.log.slice(-30):[];
+  const recipe=Array.isArray(resume?.recipe)?resume.recipe.slice(-12):[];
+  const executedActions=new Set(),failedActions=new Set();
+  let screen=String(resume?.screen||''),finished=false,lastError='';
+  try{if(N&&typeof N.startAgentExecution==='function')N.startAgentExecution(goal)}catch(e){}
+  if(resume?.inFlight)firstAction={tool:'inspect_screen'};
+  persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:!!resume?.inFlight,screen,log,recipe});
+  // The first screen read also recovers an action whose completion was interrupted.
   if(firstAction&&firstAction.tool==='inspect_screen'){
     status('ফোনের স্ক্রিন দেখছি…');
     const initial=await callTool('inspect_screen','','',15000);
@@ -500,7 +530,7 @@ async function agent(goal,firstAction=null){
     screen=initial.ok?Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
     log.push('inspect_screen → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
   }
-  for(let n=1;n<=20&&isCurrent();n++){
+  for(let n=(Number(resume?.step||0)+1);n<=20&&isCurrent();n++){
     status('কাজ চলছে… ধাপ '+n);mood('thinking',true);
     let o=null;
     for(let attempt=0;attempt<2&&!o;attempt++){
@@ -518,6 +548,8 @@ async function agent(goal,firstAction=null){
     if(o.done===true){
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
       finished=true;busy=false;agentRun=false;
+      try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(true)}catch(e){}
+      window.__ruminPendingCheckpoint=null;
       let message=o.reply||'কাজটি শেষ হয়েছে, তবে ফলাফল যাচাই করা দরকার।';
       // A screen-inspection failure is a diagnostic limitation, not proof that the phone action failed.
       // Only count failed task actions; otherwise Home can execute correctly but be reported as failed
@@ -560,28 +592,34 @@ async function agent(goal,firstAction=null){
       reply(message,'calm');return {ok:false,message};
     }
     if(o.reply)add(o.reply,'s');
+    persistAgentCheckpoint({goal,step:n-1,inFlight:true,action:x.tool,first:String(x.a||''),second:String(x.b||''),screen,log,recipe});
     const r=await callTool(x.tool,x.a||'',x.b||'',20000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     log.push(x.tool+'('+(x.a||'')+(x.b?', '+x.b:'')+') → '+(r.ok?'সফল':'ব্যর্থ: '+(r.message||'')));
     if(r.ok&&!['call','sms','power'].includes(x.tool))recipe.push({tool:x.tool,a:x.a||'',b:x.b||''});
     if(!r.ok){lastError=r.message||'ফোনের action ব্যর্থ হয়েছে';failedActions.add(actionKey);}
+    persistAgentCheckpoint({goal,step:n,inFlight:false,screen,log,recipe});
     // Give Android a short settle window; long fixed waits made every Agent step sluggish.
     await sleep(OPENERS.includes(x.tool)?650:180);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     if(x.tool==='inspect_screen'){
       screen=Array.from(r.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(r.elements||[]).slice(0,100));
       if(!r.ok)screen='স্ক্রিন পড়া যায়নি: '+(r.message||'অজানা');
+      persistAgentCheckpoint({goal,step:n,inFlight:false,screen,log,recipe});
       continue;
     }
     const sc=await callTool('inspect_screen','','',15000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=sc.ok?Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
     if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
+    persistAgentCheckpoint({goal,step:n,inFlight:false,screen,log,recipe});
   }
   if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
   busy=false;
   if(!finished){
     const was=agentRun;agentRun=false;
+    try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
+    persistAgentCheckpoint({goal,step:Math.min(20,Number(resume?.step||0)+log.length),inFlight:false,screen,log,recipe,status:'paused'});
     const message=was
       ? (lastError?'বস, কাজটি শেষ করতে পারিনি। শেষ সমস্যাটি হলো: '+lastError:'বস, ২০টি ধাপের মধ্যেও কাজটি যাচাই করে শেষ করা যায়নি।')
       : 'ঠিক আছে বস, কাজ থামালাম।';
@@ -602,6 +640,10 @@ function handle(text){
   add(text,'u');if(!live){const th=JSON.parse(LS.get('rumin_text_history','[]'));th.push({r:'u',t:text});LS.set('rumin_text_history',JSON.stringify(th.slice(-80)))}$('txt').value='';stopSpeaking();
   const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim());
   if(cancelText){pendingConfirm=null;cancelAgentTask();reply('ঠিক আছে বস, আগের কাজটি বাতিল করেছি। এখন নতুন নির্দেশ দিতে পারেন।','calm');return}
+  if(window.__ruminPendingCheckpoint&&/আগের কাজ(টা)? (চালাও|আবার চালাও|শুরু করো)|resume (previous|last) task/i.test(text)){
+    const cp=window.__ruminPendingCheckpoint;window.__ruminPendingCheckpoint=null;
+    agent(cp.goal,null,cp);return;
+  }
   if(pendingConfirm){
     const p=pendingConfirm;pendingConfirm=null;const n=bn2en(text).toLowerCase();
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
