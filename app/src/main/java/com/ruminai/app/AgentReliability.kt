@@ -52,6 +52,8 @@ internal object AgentTaskStore {
 class AgentExecutionService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     companion object {
+        @Volatile var isRunning: Boolean = false
+            private set
         const val ACTION_START = "com.ruminai.app.action.START_AGENT"
         const val ACTION_STOP = "com.ruminai.app.action.STOP_AGENT"
         const val EXTRA_GOAL = "agent_goal"
@@ -72,6 +74,7 @@ class AgentExecutionService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(
@@ -109,6 +112,7 @@ class AgentExecutionService : Service() {
     override fun onDestroy() {
         try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
         wakeLock = null
+        isRunning = false
         AgentWebViewRuntime.webView = null
         super.onDestroy()
     }
