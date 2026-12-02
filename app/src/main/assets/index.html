@@ -371,7 +371,7 @@ function nativeAiRequest(provider,key,msgs,extra){
     const conversation=msgs.slice(0,-1).map(m=>({role:m.r==='b'?'assistant':'user',content:m.t}));
     conversation.unshift({role:'user',content:system(extra)});
     const current=msgs.length?msgs[msgs.length-1].t:'';
-    const timeout=setTimeout(()=>{delete aiWaiters[id];reject(new Error('AI উত্তর দিতে সময় নিয়েছে; আবার চেষ্টা করুন'))},35000);
+    const timeout=setTimeout(()=>{delete aiWaiters[id];reject(new Error('AI উত্তর দিতে সময় নিয়েছে; আবার চেষ্টা করুন'))},65000);
     aiWaiters[id]={resolve:value=>{clearTimeout(timeout);resolve(value)},reject:error=>{clearTimeout(timeout);reject(error)}};
     try{N.requestAi(provider,key,JSON.stringify(conversation),current,id)}
     catch(e){clearTimeout(timeout);delete aiWaiters[id];reject(e)}
@@ -402,13 +402,18 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
       return await nativeAiRequest(provider,key,msgs,extra);
     }catch(firstError){
       let error=firstError;
-      // A 503 is a temporary provider outage. Retry this provider only once,
-      // then move on instead of looping through repeated Agent attempts.
+      // Retry transient Gemini overloads twice with bounded backoff, then fail over.
       if(provider==='gemini' && isTemporaryOverload(firstError)){
-        status('Gemini সার্ভার ব্যস্ত—একবার বিরতি দিয়ে পুনরায় চেষ্টা করছি…');
-        await wait(900);
-        try{return await nativeAiRequest(provider,key,msgs,extra)}
-        catch(retryError){error=retryError}
+        const delays=[1000,2200];
+        for(let attempt=0;attempt<delays.length;attempt++){
+          status('Gemini সার্ভার ব্যস্ত—'+(attempt+1)+' / '+delays.length+' পুনঃচেষ্টা করছি…');
+          await wait(delays[attempt]);
+          try{return await nativeAiRequest(provider,key,msgs,extra)}
+          catch(retryError){
+            error=retryError;
+            if(!isTemporaryOverload(retryError))break;
+          }
+        }
       }
       const detail=String(error&&error.message||'সংযোগ ব্যর্থ').slice(0,240);
       failures.push(names[provider]+': '+detail);
