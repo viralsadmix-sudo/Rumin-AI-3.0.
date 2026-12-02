@@ -165,6 +165,30 @@ class RuminAccessibilityService : AccessibilityService() {
                     }
                     JSONObject().put("ok", ok).put("message", if (ok) "ইনপুট ঘরে লেখা বসানো হয়েছে।" else if (field == null) "স্ক্রিনে কোনো দৃশ্যমান লেখার ঘর পাওয়া যায়নি।" else "লেখার ঘর নির্বাচন হয়েছে, কিন্তু লেখা বসানো যায়নি।")
                 }
+                "tap", "long_press" -> {
+                    val args = try { JSONObject(value) } catch (_: Exception) { JSONObject() }
+                    val x = args.optDouble("x", Double.NaN).toFloat()
+                    val y = args.optDouble("y", Double.NaN).toFloat()
+                    val bounds = android.graphics.Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+                    val valid = x.isFinite() && y.isFinite() && x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom
+                    val duration = if (name == "long_press") args.optLong("duration", 900L).coerceIn(500L, 2000L) else 90L
+                    val ok = valid && gesture(listOf(x to y), duration)
+                    JSONObject().put("ok", ok).put("message", if (ok) "টাচ ইঙ্গিত পাঠানো হয়েছে; পরের স্ক্রিন পড়ে ফল যাচাই করতে হবে।" else "স্থানাঙ্ক অবৈধ অথবা টাচ ইঙ্গিত পাঠানো যায়নি।")
+                }
+                "swipe" -> {
+                    val args = try { JSONObject(value) } catch (_: Exception) { JSONObject() }
+                    val x1 = args.optDouble("x1", Double.NaN).toFloat()
+                    val y1 = args.optDouble("y1", Double.NaN).toFloat()
+                    val x2 = args.optDouble("x2", Double.NaN).toFloat()
+                    val y2 = args.optDouble("y2", Double.NaN).toFloat()
+                    val bounds = android.graphics.Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+                    val valid = listOf(x1, y1, x2, y2).all { it.isFinite() } &&
+                        x1 >= bounds.left && x1 < bounds.right && x2 >= bounds.left && x2 < bounds.right &&
+                        y1 >= bounds.top && y1 < bounds.bottom && y2 >= bounds.top && y2 < bounds.bottom
+                    val duration = args.optLong("duration", 450L).coerceIn(150L, 1500L)
+                    val ok = valid && gesture(listOf(x1 to y1, x2 to y2), duration)
+                    JSONObject().put("ok", ok).put("message", if (ok) "Swipe পাঠানো হয়েছে; পরের স্ক্রিন পড়ে ফল যাচাই করতে হবে।" else "স্থানাঙ্ক অবৈধ অথবা swipe পাঠানো যায়নি।")
+                }
                 "scroll_down", "scroll_up" -> {
                     val root = rootInActiveWindow
                     val target = walk(root, shouldContinue) { it.isScrollable }
