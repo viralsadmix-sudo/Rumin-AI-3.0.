@@ -403,8 +403,13 @@ async function askAI(msgs=hist,extra='',role='answer'){
       return await nativeAiRequest(provider,key,msgs,extra);
     }catch(e){
       const detail=e&&e.message?e.message:'সংযোগ ব্যর্থ';
-      failures.push(provider+': '+detail);
-      // Continue to the next configured provider; each provider may use a different endpoint.
+      const transient=/HTTP (429|500|502|503|504)|timeout|সময় নিয়েছে|network|DNS|সংযোগ নেই/i.test(detail);
+      if(transient){
+        await sleep(700);
+        try{return await nativeAiRequest(provider,key,msgs,extra)}
+        catch(retryError){failures.push(provider+': '+detail+' | Retry: '+(retryError.message||'ব্যর্থ'))}
+      }else failures.push(provider+': '+detail);
+      // Move to the next configured provider after a transient retry or a permanent failure.
     }
   }
   throw new Error('কোনো AI Provider-এ সংযোগ করা যায়নি। '+failures.join(' | '));
