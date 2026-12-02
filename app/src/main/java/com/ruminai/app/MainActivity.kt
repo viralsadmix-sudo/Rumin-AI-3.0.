@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private val cancelledAiRequests = ConcurrentHashMap.newKeySet<String>()
     private val agentCore = AgentCore()
     private val fastIntentRouter by lazy { FastIntentRouter(applicationContext) }
+    private val projectWorkspace by lazy { ProjectWorkspace(applicationContext) }
     private val safeCommunicationDispatcher by lazy { SafeCommunicationDispatcher(applicationContext) }
     private lateinit var webView: WebView
     private var textToSpeech: TextToSpeech? = null
@@ -319,6 +320,29 @@ class MainActivity : ComponentActivity() {
                 "window.showDeveloperPreview && window.showDeveloperPreview(${JSONObject.quote(html)})"
             ) {
                 deliverJsCommandResult(true, "তৈরি করা Web Page-এর Preview দেখানো হয়েছে।", taskId)
+            }
+        }
+    }
+
+    private fun performProjectWorkspaceAction(action: String, argsJson: String, taskId: String) {
+        aiExecutor.execute {
+            val result = try {
+                projectWorkspace.execute(action, JSONObject(argsJson.ifBlank { "{}" }))
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("message", e.message ?: "Project Workspace ব্যর্থ হয়েছে।")
+            }
+            val ok = result.optBoolean("ok", false)
+            if (!ok) {
+                runOnUiThread { deliverCommandResult(false, result.optString("message", "Project Workspace ব্যর্থ হয়েছে।"), taskId) }
+                return@execute
+            }
+            if (action == "project_preview") {
+                val html = result.optString("html")
+                runOnUiThread { showDeveloperPreview(html, taskId) }
+            } else {
+                val message = result.optString("message", "Project Workspace action সম্পন্ন হয়েছে।") +
+                    " Project: " + result.optString("project")
+                runOnUiThread { deliverCommandResult(true, message, taskId) }
             }
         }
     }
@@ -808,6 +832,10 @@ class MainActivity : ComponentActivity() {
             }
             if (actualAction == "github") {
                 performGithubAction(first, second, taskId)
+                return
+            }
+            if (actualAction.startsWith("project_")) {
+                performProjectWorkspaceAction(actualAction, first, taskId)
                 return
             }
             if (!agentCore.begin(actualAction, first, second, category, taskId)) {
