@@ -60,7 +60,7 @@ class AgentExecutionService : Service() {
         }
 
         fun stop(context: Context) {
-            context.startService(Intent(context, AgentExecutionService::class.java).setAction(ACTION_STOP))
+            context.stopService(Intent(context, AgentExecutionService::class.java))
         }
     }
 
