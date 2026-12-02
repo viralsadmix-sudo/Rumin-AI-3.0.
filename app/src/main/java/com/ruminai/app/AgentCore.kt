@@ -1,5 +1,6 @@
 package com.ruminai.app
 
+import android.content.Context
 import org.json.JSONObject
 import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
@@ -107,7 +108,13 @@ internal class AgentExecutor(private val logger: AgentLogger) {
  * callback verification, and bounded in-memory audit events. Persistent logs,
  * multi-step model planning, and recovery are separate later modules.
  */
-class AgentCore {
+class AgentCore(context: Context) {
+    private val taskStore = AgentTaskStore(context.applicationContext)
+    fun saveTaskSnapshot(taskId: String, goal: String, state: String, planJson: String, stepsJson: String, result: String): Boolean =
+        taskStore.save(taskId, goal, state, planJson, stepsJson, result)
+    fun recoverableTasks(): String = taskStore.recoverable().toString()
+    fun taskHistory(): String = taskStore.all().toString()
+    fun markInterruptedTasks() = taskStore.markRunningAsInterrupted()
     private val logger = AgentLogger()
     private val registry = AgentToolRegistry()
     private val planner = AgentPlanner(registry)
