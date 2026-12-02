@@ -418,6 +418,12 @@ window.onNativeCommandResult=(ok,msg,id)=>{
   if(id&&waiters[id]){waiters[id]({ok,message:msg});return}
   if(msg)add(msg,ok?'s':'b');if(!ok&&msg)speak(msg)
 };
+window.onNativeProjectWorkspaceResult=(raw,id)=>{
+  let result;try{result=JSON.parse(raw||'{}')}catch(e){result={ok:false,message:'Project Workspace-এর ফলাফল পড়া যায়নি।'}}
+  if(id&&waiters[id]){waiters[id](result);return}
+  const message=result.message||'Project Workspace action সম্পন্ন হয়েছে।';
+  add(message,result.ok?'s':'b');
+};
 window.onNativeActionResult=(raw,id)=>{
   let r;try{r=JSON.parse(raw)}catch(e){r={ok:false,message:'ফলাফল পড়া যায়নি।'}}
   if(id&&waiters[id]){waiters[id](r);return}
