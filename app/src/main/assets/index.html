@@ -818,7 +818,7 @@ async function agent(goal,firstAction=null){
     try{
       const repair=planAttempt?'\\nআগের পরিকল্পনাটি বৈধ ছিল না। এবার ১-১২টি ধাপসহ সঠিক JSON দাও।':'';
       const planPrompt='ব্যবহারকারীর লক্ষ্য: '+goal+'\\nসম্ভাব্য প্রথম টুল (শুধু ইঙ্গিত, যাচাই ছাড়া চালাবে না): '+JSON.stringify(firstActionHint)+'\\nকাজ শুরুর আগে সম্পূর্ণ পরিকল্পনা তৈরি করো। প্রতিটি ধাপে id, task, depends_on (আগের ধাপের id-এর array), required_context, action_hint, success_criteria এবং fallback দাও। ধাপগুলো বাস্তবসম্মত ক্রমে সাজাও; প্রয়োজনীয় তথ্য না থাকলে আগে কোন tool দিয়ে সংগ্রহ করবে তা বলো। নির্ভরশীল ধাপগুলো depends_on-এ উল্লেখ করো। অপরিহার্য তথ্য না থাকলে needs_clarification:true এবং question দাও। শুধু JSON: {"needs_clarification":false,"question":"","goal":"...","assumptions":"...","steps":[{"id":"step-1","task":"...","depends_on":[],"required_context":"...","action_hint":"...","success_criteria":"...","fallback":"..."}]}' + repair;
-      const planned=parse(await askAgentAI([{r:'u',t:planPrompt}],AGENT_RULES+'\\nতুমি এখন শুধু পরিকল্পনাকারী। কোনো tool execute করবে না। JSON ছাড়া কিছু লিখবে না.','planner'));
+      const planned=parse(await askAgentAI([{r:'u',t:planPrompt}],AGENT_RULES.replace('শুধু নির্ধারিত JSON ফরম্যাটে একবারে একটি পরবর্তী কাজ দেবে।','শুধু সম্পূর্ণ dependency-ordered plan-এর JSON দেবে; কোনো tool execute করবে না।')+'\\nতুমি এখন শুধু পরিকল্পনাকারী। কোনো tool execute করবে না। JSON ছাড়া কিছু লিখবে না.','planner'));
       if(planned&&planned.needs_clarification===true){
         const question=String(planned.question||'কাজটি সঠিকভাবে পরিকল্পনা করতে আরও একটি তথ্য দরকার।').slice(0,500);
         agentRun=false;busy=false;
