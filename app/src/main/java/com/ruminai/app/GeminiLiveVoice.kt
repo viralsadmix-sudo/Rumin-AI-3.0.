@@ -32,8 +32,8 @@ class GeminiLiveVoice(
 ) {
     private val appContext = context.applicationContext
     private val active = AtomicBoolean(true)
-    // Do not send client pings on a 20s cadence: Gemini Live sessions can be closed by
-    // intermediaries that do not return timely pong frames. The server still controls session liveness.
+    // Keep OkHttp WebSocket client ping disabled; Gemini Live controls session liveness.
+    // A short client ping cadence previously caused false pong timeouts on mobile networks.
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -95,7 +95,7 @@ class GeminiLiveVoice(
                         }
                     }.start()
                     val setup = JSONObject()
-                        .put("model", "models/gemini-3.1-flash-live-preview")
+                        .put("model", "models/gemini-3.8-live")
                         .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", JSONArray().put(
                             JSONObject()
                                 .put("name", "start_agent_task")
