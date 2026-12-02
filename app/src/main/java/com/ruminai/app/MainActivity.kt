@@ -1,6 +1,7 @@
 package com.ruminai.app
 
 import android.Manifest
+import androidx.appcompat.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -35,6 +36,7 @@ class MainActivity : ComponentActivity() {
     private var continuousRecognizer: SpeechRecognizer? = null
     private var continuousListening = false
     private var pendingLiveKey: String? = null
+    private val nativeApprovalTokens = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
     private val phonePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         val granted = results.filterValues { it }.keys
@@ -102,7 +104,15 @@ class MainActivity : ComponentActivity() {
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.addJavascriptInterface(NativeBridge(), "RuminNative")
-        webView.webViewClient = WebViewClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                val checkpoint = AgentTaskStore.load(this@MainActivity)
+                if (checkpoint.isNotBlank()) {
+                    webView.evaluateJavascript("window.onNativeAgentCheckpoint && window.onNativeAgentCheckpoint(${JSONObject.quote(checkpoint)})", null)
+                }
+            }
+        }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
@@ -175,7 +185,50 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun approvalToken(action: String, first: String, second: String): String =
+        listOf(action.lowercase(), first.trim(), second.trim()).joinToString("|")
+
+    private fun sensitiveTarget(value: String): Boolean =
+        Regex("(?i)(send|পাঠান|সেন্ড|কল করুন|call now|place order|pay now|পেমেন্ট|কিনুন|delete|মুছুন|ডিলিট|post|publish|শেয়ার|share)").containsMatchIn(value)
+
+    private fun confirmNativeAction(action: String, first: String, second: String, onApprove: () -> Unit) {
+        val detail = when (action) {
+            "sms" -> "প্রাপক: $first\\nবার্তা: $second\\n\\nঅনুমতি দিলে শুধু মেসেজ compose screen খুলবে। Send বোতাম তোমাকেই চাপতে হবে।"
+            "call" -> "নম্বর: $first\\n\\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
+            else -> "স্ক্রিনের সংবেদনশীল বোতাম: $first\\n\\nএই কাজটি চালাতে তুমি কি স্পষ্ট অনুমতি দিচ্ছ?"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Rumin AI — অনুমতি নিশ্চিত করুন")
+            .setMessage(detail)
+            .setNegativeButton("বাতিল", null)
+            .setPositiveButton("অনুমতি দিচ্ছি") { _, _ -> onApprove() }
+            .setCancelable(false)
+            .show()
+    }
+
     inner class NativeBridge {
+        @JavascriptInterface fun saveAgentCheckpoint(checkpointJson: String): Boolean =
+            AgentTaskStore.save(this@MainActivity, checkpointJson)
+
+        @JavascriptInterface fun loadAgentCheckpoint(): String = AgentTaskStore.load(this@MainActivity)
+
+        @JavascriptInterface fun clearAgentCheckpoint() {
+            AgentTaskStore.clear(this@MainActivity)
+        }
+
+        @JavascriptInterface fun startAgentExecution(goal: String) {
+            runOnUiThread {
+                try { AgentExecutionService.start(this@MainActivity, goal) }
+                catch (e: Exception) { reportLiveVoice("Agent foreground service চালু হয়নি: ${e.message ?: "Android সীমাবদ্ধতা"}", "stopped") }
+            }
+        }
+
+        @JavascriptInterface fun stopAgentExecution(clearCheckpoint: Boolean) {
+            runOnUiThread {
+                try { AgentExecutionService.stop(this@MainActivity) } catch (_: Exception) {}
+                if (clearCheckpoint) AgentTaskStore.clear(this@MainActivity)
+            }
+        }
         @JavascriptInterface fun startLiveVoice(key: String) {
             runOnUiThread {
                 if (key.isBlank()) {
@@ -367,6 +420,16 @@ class MainActivity : ComponentActivity() {
             val accessibility = action.startsWith("accessibility:")
             val actualAction = if (accessibility) action.removePrefix("accessibility:") else action
             val category = if (accessibility) "accessibility" else "command"
+            if (accessibility && actualAction == "click_text" && sensitiveTarget(first)) {
+                val token = approvalToken(actualAction, first, second)
+                if (nativeApprovalTokens.remove(token) != true) {
+                    runOnUiThread { confirmNativeAction(actualAction, first, second) {
+                        nativeApprovalTokens[token] = true
+                        executeAgentTool(action, first, second, taskId)
+                    } }
+                    return
+                }
+            }
             if (!accessibility && actualAction == "requestpermissions") {
                 performCommand(actualAction, first, second, "")
                 return
@@ -401,6 +464,16 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun performNativeAction(action: String, value: String) {
             runOnUiThread {
+                if (action == "click_text" && sensitiveTarget(value)) {
+                    val token = approvalToken(action, value, "")
+                    if (nativeApprovalTokens.remove(token) != true) {
+                        confirmNativeAction(action, value, "") {
+                            nativeApprovalTokens[token] = true
+                            performNativeAction(action, value)
+                        }
+                        return@runOnUiThread
+                    }
+                }
                 val result = RuminAccessibilityService.nativeAction(action, value)
                 val safe = JSONObject.quote(result.toString())
                 webView.evaluateJavascript("window.onNativeActionResult && window.onNativeActionResult($safe)", null)
@@ -410,6 +483,16 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun performCommand(action: String, first: String, second: String, taskId: String = "") {
             runOnUiThread {
                 try {
+                    if (action == "call" || action == "sms") {
+                        val token = approvalToken(action, first, second)
+                        if (nativeApprovalTokens.remove(token) != true) {
+                            confirmNativeAction(action, first, second) {
+                                nativeApprovalTokens[token] = true
+                                performCommand(action, first, second, taskId)
+                            }
+                            return@runOnUiThread
+                        }
+                    }
                     if (action == "requestpermissions") {
                         // Request only runtime permissions supported by this Android version.
                         // Microphone was missing from the original bulk permission flow.
