@@ -3,7 +3,7 @@ name: Build Rumin AI 3.0 APK
 on:
   workflow_dispatch:
   push:
-    branches: ["main", "feature/agent-reliability-four-core"]
+    branches: ["main"]
   pull_request:
     branches: ["main"]
 
