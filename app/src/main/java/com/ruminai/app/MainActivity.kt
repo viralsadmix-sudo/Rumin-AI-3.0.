@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         webView = WebView(this)
+        AgentWebViewRuntime.webView = webView
         setContentView(webView)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
