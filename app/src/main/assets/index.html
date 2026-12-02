@@ -931,7 +931,8 @@ async function agent(goal,firstAction=null){
       return {ok,message,verified,goal,steps:log.length,action_log:log.slice(-12),screen_evidence:(screen||'').slice(0,2500),failure:failedSteps.slice(-4)};
     }
     const x=o.action;
-    if(currentPlanStep&&String(o.step_id||'')!==currentPlanStep.id){
+    if(!currentPlanStep){lastError='পরিকল্পনার সব ধাপ সম্পন্ন; অতিরিক্ত action চালানো বন্ধ করা হয়েছে।';break;}
+    if(String(o.step_id||'')!==currentPlanStep.id){
       invalidPlanCount++;lastError='Planner ভুল বা অন্য ধাপের id দিয়েছে; প্রত্যাশিত ধাপ '+currentPlanStep.id+'।';log.push(lastError+' ('+invalidPlanCount+'/2)');
       if(invalidPlanCount>=2)break;
       continue;
