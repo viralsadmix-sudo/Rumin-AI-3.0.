@@ -333,7 +333,7 @@ class MainActivity : ComponentActivity() {
             }
             val ok = result.optBoolean("ok", false)
             if (!ok) {
-                runOnUiThread { deliverCommandResult(false, result.optString("message", "Project Workspace ব্যর্থ হয়েছে।"), taskId) }
+                runOnUiThread { deliverJsCommandResult(false, result.optString("message", "Project Workspace ব্যর্থ হয়েছে।"), taskId) }
                 return@execute
             }
             if (action == "project_preview") {
