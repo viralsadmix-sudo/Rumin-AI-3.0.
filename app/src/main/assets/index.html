@@ -395,9 +395,11 @@ function callTool(tool,a='',b='',ms=9000){
     const id='ui-'+Date.now()+'-'+(++counter);
     const t=setTimeout(()=>{
       delete waiters[id];
-      // Stop a stalled native action before the Agent planner advances to another step.
-      if(agentRun){try{if(N&&typeof N.cancelAgentExecution==='function')N.cancelAgentExecution()}catch(e){}}
-      res({ok:false,timedOut:true,message:'সময়সীমা শেষ; চলমান Native action থামানোর অনুরোধ পাঠানো হয়েছে।'});
+      // A timed-out native action invalidates the whole plan; never let the planner continue from an unknown device state.
+      const wasAgent=agentRun;
+      if(wasAgent)cancelAgentTask('Native action সময়সীমা শেষ; নিরাপত্তার জন্য পুরো Agent কাজ থামানো হয়েছে।');
+      else{try{if(N&&typeof N.cancelAgentExecution==='function')N.cancelAgentExecution()}catch(e){}}
+      res({ok:false,timedOut:true,cancelled:wasAgent,message:wasAgent?'Native action সময়সীমা শেষ; পুরো Agent কাজ থামানো হয়েছে।':'সময়সীমা শেষ; চলমান Native action থামানোর অনুরোধ পাঠানো হয়েছে।'});
     },ms);
     waiters[id]=r=>{clearTimeout(t);delete waiters[id];res(r)};
     if(!sendNative(tool,a,b,id)){clearTimeout(t);delete waiters[id];res({ok:false,message:'কমান্ড পাঠানো যায়নি'})}
