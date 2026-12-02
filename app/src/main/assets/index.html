@@ -159,7 +159,7 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
   <label>Grok API Key (Task Agent)</label><input id="kx" type="password" autocomplete="off" placeholder="xAI Grok API Key">
   <label>ChatGPT API Key (Task Agent)</label><input id="ko" type="password" autocomplete="off" placeholder="OpenAI API Key">
   <label>Groq API Key (Free Task Agent)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
-  <label>Meta Muse Spark (Groq API দিয়ে; আলাদা Key লাগবে না)</label><input id="km" type="text" autocomplete="off" value="" placeholder="Groq API Key-ই ব্যবহার হবে" disabled>
+  <label>Meta Muse Spark (Groq API দিয়ে; আলাদা Key লাগবে না)</label><input id="km" type="text" autocomplete="off" value="Groq API Key-ই ব্যবহার হবে" disabled>
   <div class="row"><button class="g" id="verifyGemini">Gemini Key যাচাই</button><button class="g" id="testProviders">সব Provider পরীক্ষা</button></div>
   <div class="divider"></div>
   <h3>GitHub Developer Engine</h3>
@@ -415,18 +415,27 @@ async function inspectSettledScreen(isCurrent=()=>true){
 }
 window.onLiveToolCall=(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
+  const sendResult=payload=>{
+    const ok=payload&&payload.ok===true&&payload.verified===true;
+    const response={
+      status:ok?'ok':'error',
+      retryable:!!(payload&&payload.retryable),
+      message:String((payload&&payload.message)||(ok?'কাজ সম্পন্ন ও যাচাই হয়েছে':'কাজ সম্পন্ন হয়নি')),
+      result:payload||{ok:false}
+    };
+    if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify(response));
+  };
   if(functionName!=='start_agent_task'){
-    N&&N.sendLiveToolResponse&&N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:'এই Live tool সমর্থিত নয়।'}));return;
+    sendResult({ok:false,message:'এই Live tool সমর্থিত নয়।'});return;
   }
   const goal=String(args.goal||'').trim();
   if(!goal){
-    N&&N.sendLiveToolResponse&&N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:'কাজের নির্দেশ পাওয়া যায়নি।'}));return;
+    sendResult({ok:false,message:'কাজের নির্দেশ পাওয়া যায়নি।'});return;
   }
   agent(goal).then(result=>{
-    const payload=result&&typeof result==='object'?result:{ok:false,message:'Agent Planner কোনো ফল ফেরত দেয়নি।'};
-    if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify(payload));
+    sendResult(result&&typeof result==='object'?result:{ok:false,message:'Agent Planner কোনো ফল ফেরত দেয়নি।'});
   }).catch(e=>{
-    if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:e.message||'Agent Planner ব্যর্থ হয়েছে।'}));
+    sendResult({ok:false,retryable:true,message:e.message||'Agent Planner ব্যর্থ হয়েছে।'});
   });
 };
 window.onNativeCommandResult=(ok,msg,id)=>{
@@ -927,7 +936,7 @@ function openSettings(){
   $('kg').value=apiKey('gemini');
   $('kx').value=apiKey('grok');
   $('ko').value=apiKey('openai');
-  $('km').value='';
+  $('km').value='Groq API Key-ই ব্যবহার হবে';
   $('kq').value=apiKey('groqcloud');
   if($('githubStatus')) $('githubStatus').textContent=(N&&N.githubConnected&&N.githubConnected())?'GitHub token সংরক্ষিত আছে।':'GitHub token সংরক্ষিত নেই।';
   $('set').classList.add('open')
@@ -1033,13 +1042,21 @@ on('save',()=>{
 async function verifyGeminiKey(){
   const key=$('kg').value.trim();
   if(!key){status('আগে Gemini API Key লিখুন');return}
-  status('Gemini API Key যাচাই হচ্ছে…');
+  const previous=apiKey('gemini');
+  status('Gemini 3.8 Flash API Key ও মডেল অ্যাক্সেস যাচাই হচ্ছে…');
+  // Save temporarily so the native request uses the exact key currently entered,
+  // not a previously stored key. Restore the previous key if the live API test fails.
+  if(!saveApiKey('gemini',key)){status('Gemini API Key নিরাপদ storage-এ সেভ করা যায়নি');return}
   try{
-    const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models',{headers:{'x-goog-api-key':key}});
-    if(!response.ok){let detail='HTTP '+response.status;try{const j=await response.json();detail=j.error?.message||detail}catch(e){}throw new Error(detail)}
-    saveApiKey('gemini',key);LS.set('rumin_provider','gemini');
-    status('Gemini API Key যাচাই সফল ✓ এবং সেভ হয়েছে');
-  }catch(e){status('Gemini Key যাচাই হয়নি: '+(e.message||'নেটওয়ার্ক সমস্যা'))}
+    const answer=await nativeAiRequest('gemini',key,[{r:'u',t:'Reply with exactly OK.'}],'');
+    if(!answer||!answer.trim())throw new Error('Gemini থেকে ফাঁকা উত্তর এসেছে');
+    LS.set('rumin_provider','gemini');
+    providerCooldownUntil.gemini=0;
+    status('Gemini 3.8 Flash সংযোগ ও উত্তর পরীক্ষা সফল ✓ API Key সেভ হয়েছে');
+  }catch(e){
+    saveApiKey('gemini',previous);
+    status('Gemini API/মডেল পরীক্ষা ব্যর্থ: '+(e.message||'নেটওয়ার্ক সমস্যা')+'। আগের সংরক্ষিত Key রাখা হয়েছে।');
+  }
 }
 on('verifyGemini',verifyGeminiKey);
 async function testAllProviders(){
@@ -1066,8 +1083,8 @@ async function testAllProviders(){
       results.push(labels[provider]+': ব্যর্থ — '+String(e&&e.message||e).slice(0,180));
     }
   }
-  const report=results.join('\n');
-  add('AI Provider Test\n'+report,'s');
+  const report=results.join('\\n');
+  add('AI Provider Test\\n'+report,'s');
   status(results.every(x=>x.includes('সফল'))?'সব Provider পরীক্ষা সফল':'Provider পরীক্ষার ফল Chat-এ দেখুন');
 }
 on('testProviders',testAllProviders);
