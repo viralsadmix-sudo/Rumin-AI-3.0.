@@ -6,7 +6,7 @@ package com.ruminai.app
  */
 internal object NativeSafetyPolicy {
     private val sensitiveText = Regex(
-        "(?i)(send|পাঠান|সেন্ড|call|কল|ডায়াল|pay|payment|পেমেন্ট|purchase|buy|কিনুন|delete|মুছুন|ডিলিট|post|publish|শেয়ার|share|submit|confirm|approve|অনুমোদন|প্রকাশ)"
+        "(?i)(send|পাঠান|সেন্ড|call|কল|ডায়াল|pay|payment|পেমেন্ট|purchase|buy|কিনুন|delete|মুছ|ডিলিট|post|publish|শেয়ার|share|submit|confirm|approve|অনুমোদন|প্রকাশ)"
     )
 
     fun isSensitiveTarget(value: String): Boolean =
