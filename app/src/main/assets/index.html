@@ -811,7 +811,7 @@ GitHub actions: list_repositories, repo_info, list_files, read_file, create_bran
 গোপনীয়তা: microphone কেবল ব্যবহারকারী Voice/Live Voice চালু করলে ব্যবহার করবে; screen/accessibility data কেবল কাজের জন্য প্রয়োজন হলে পড়বে, continuous screen capture করবে না। Memory local storage-এ রাখবে, কিন্তু প্রাসঙ্গিক Memory AI provider-এ পাঠানো হতে পারে—ব্যবহারকারীকে এটি স্পষ্ট করে বলবে। কোনো secret, token, password, OTP বা private file chat/log/commit-এ লিখবে না; GitHub token শুধু native encrypted storage-এ থাকবে। notification, screen, contacts বা files-এর তথ্য প্রয়োজনের অতিরিক্ত পড়বে না এবং অনুরোধের বাইরে upload করবে না।
 কখনো Secret, API token, password, signing key, OTP, repository permission, merge, release বা delete operation নিজে করবে না। অর্থ, প্রকাশনা, বার্তা পাঠানো বা irreversible কাজের আগে অনুমতি নেবে। GitHub Token Settings থেকে একবার নিরাপদে যোগ করতে হবে; Token কখনো chat বা source code-এ চাইবে না।
 Chrome-এ GitHub-এর UI click করে কাজ করা বাধ্যতামূলক নয়: অনুমোদিত GitHub API দিয়ে কাজ করাই প্রথম পছন্দ, কারণ এতে file read/write, branch, PR, workflow status নির্ভরযোগ্যভাবে যাচাই করা যায়। ব্যবহারকারী স্পষ্টভাবে Chrome UI চাইলে তখন browser-এ দৃশ্যমান UI-তে কাজের চেষ্টা করবে, তবে API-র ফলাফলকে অগ্রাধিকার দেবে।
-ফোনের কাজের জন্য বর্তমান স্ক্রিন পড়ে বাস্তব উপাদান ব্যবহার করবে। ব্যবহারকারীর উদ্দেশ্য থেকে tool বেছে নেবে; fixed phrase বা keyword matching করবে না। কাজ শেষ হলে শুধু যাচাইকৃত ফলাফল জানাবে। কল বা SMS tool বেছে নিলে সঙ্গে সঙ্গে থামবে এবং প্রাপক/সম্পূর্ণ বার্তা দেখিয়ে ব্যবহারকারীর স্পষ্ট “হ্যাঁ” নেবে। অনুমতি পেলে শুধু ডায়ালার বা SMS Draft খুলবে; কখনো নিজে Call বা Send চাপবে না। payment, publish, delete, security changes এবং power actions-এর মতো ঝুঁকিপূর্ণ কাজেও আগে অনুমতি নেবে। সর্বোচ্চ ৩০টি ধাপ; অসম্ভব হলে কারণ জানিয়ে থামবে.`;
+ফোনের কাজের জন্য বর্তমান স্ক্রিন পড়ে বাস্তব উপাদান ব্যবহার করবে। ব্যবহারকারীর উদ্দেশ্য থেকে tool বেছে নেবে; fixed phrase বা keyword matching করবে না। কাজ শেষ হলে শুধু যাচাইকৃত ফলাফল জানাবে। কল বা SMS tool বেছে নিলে সঙ্গে সঙ্গে থামবে এবং প্রাপক/সম্পূর্ণ বার্তা দেখিয়ে ব্যবহারকারীর স্পষ্ট “হ্যাঁ” নেবে। অনুমতি পেলে শুধু ডায়ালার বা SMS Draft খুলবে; কখনো নিজে Call বা Send চাপবে না। payment, publish, delete, security changes এবং power actions-এর মতো ঝুঁকিপূর্ণ কাজেও আগে অনুমতি নেবে। সর্বোচ্চ ৩০টি ধাপ; অসম্ভব হলে কারণ জানিয়ে থামবে।\nআউটপুটের বাধ্যতামূলক JSON schema: কাজ চললে {"done":false,"step_id":"বর্তমান পরিকল্পনা ধাপের id","step_done":false,"action":{"tool":"উপলভ্য tool","a":"প্রথম argument","b":"দ্বিতীয় argument"},"reply":"ঐচ্ছিক সংক্ষিপ্ত নোট"}। কোনো ধাপ সম্পূর্ণ হলে একই step_id দিয়ে step_done:true দেবে; একটি ধাপে একাধিক action লাগলে শেষ action-এর আগে step_done:false থাকবে। সব পরিকল্পিত ধাপ সফলভাবে সম্পন্ন ও লক্ষ্য যাচাই হলেই {"done":true,"verified":true,"reply":"..."} দেবে। অন্য ধাপের id ব্যবহার, dependency এড়িয়ে যাওয়া বা অসম্পূর্ণ ধাপে done:true দেওয়া নিষিদ্ধ.`;
 function cancelAgentTask(reason='ব্যবহারকারীর নির্দেশে কাজ বাতিল'){
   if(activeAgentTaskId){persistAgentTask(activeAgentTaskId,'cancelled',LS.get('rumin_last_task_goal',''),null,[],reason);activeAgentTaskId=''}
   try{LS.set('rumin_last_task_state','বাতিল');LS.set('rumin_last_task_result',String(reason));LS.set('rumin_last_task_updated',String(Date.now()))}catch(e){}
@@ -874,14 +874,17 @@ async function agent(goal,firstAction=null){
   try{LS.set('rumin_last_task_plan',JSON.stringify(taskPlan));LS.set('rumin_last_task_plan_text',agentPlanText(taskPlan))}catch(e){}
   persistAgentTask(taskId,'running',goal,taskPlan,log,'পরিকল্পনা তৈরি হয়েছে; কাজ চলছে।');
   log.push('পরিকল্পনা তৈরি ও dependency যাচাই সম্পন্ন: '+taskPlan.steps.length+'টি ধাপ');
+  const completedPlanSteps=new Set();
   for(let n=1;n<=30&&isCurrent();n++){
+    const currentPlanStep=taskPlan.steps.find(s=>!completedPlanSteps.has(s.id)&&s.depends_on.every(id=>completedPlanSteps.has(id)));
+    if(!currentPlanStep&&completedPlanSteps.size<taskPlan.steps.length){lastError='পরিকল্পনার dependency graph-এ পরবর্তী চালানোর মতো বৈধ ধাপ নেই।';break;}
     persistAgentTask(taskId,'running',goal,taskPlan,log,'ধাপ '+n+' চলছে');
     status('কাজ চলছে… ধাপ '+n);mood('thinking',true);
     let o=null;
     for(let attempt=0;attempt<2&&!o;attempt++){
       try{
         const retryNote=attempt?'\\nআগের উত্তরে সমস্যা হয়েছিল। এবার বৈধ JSON দাও; action না থাকলে done:true শুধু লক্ষ্য সত্যিই পূরণ হলে দেবে.':'';
-        const planContext='\\nসম্পূর্ণ Task Plan (ক্রম ও dependency অনুসরণ করো):\\n'+agentPlanText(taskPlan)+'\\nএ পর্যন্ত করা ধাপ: '+log.join(' ; ')+'\\nনির্দেশ: প্রথম অসম্পন্ন ধাপ বেছে নাও যার সব নির্ভরশীল ধাপ সফল। প্রতিটি ধাপের required_context আগে সংগ্রহ/যাচাই করো। ব্যর্থ হলে fallback ব্যবহার করো; একই ব্যর্থ action পুনরাবৃত্তি করবে না। পূর্ববর্তী ধাপ ব্যর্থ হলে তার উপর নির্ভরশীল ধাপে এগোবে না।\\n';
+        const planContext='\\nসম্পূর্ণ Task Plan (ক্রম ও dependency অনুসরণ করো):\\n'+agentPlanText(taskPlan)+'\\nইতোমধ্যে সম্পন্ন ধাপের id: '+Array.from(completedPlanSteps).join(', ')+'\\nএখন শুধু এই ধাপটি সম্পন্ন করো: '+JSON.stringify(currentPlanStep)+'\\nএ পর্যন্ত action log: '+log.join(' ; ')+'\\nনির্দেশ: অন্য ধাপের action চালাবে না। required_context আগে সংগ্রহ/যাচাই করো। ব্যর্থ হলে fallback ব্যবহার করো; একই ব্যর্থ action পুনরাবৃত্তি করবে না। ধাপ সম্পূর্ণ হলে step_done:true দাও, নইলে false।\\n';
         o=parse(await askAgentAI([{r:'u',t:'লক্ষ্য: '+goal+planContext+'\\nবর্তমান স্ক্রিনের লেখা ও UI bounds: '+(screen||'(এখনো দেখা হয়নি)')+'। tap/swipe/long_press-এর স্থানাঙ্ক কেবল বর্তমান inspect_screen evidence থেকে নেবে; অনুমান করবে না। Gesture pending হলে অপেক্ষা করে আবার inspect_screen করো; cancelled/rejected হলে সফল বলবে না এবং নতুন স্ক্রিন ছাড়া একই gesture পুনরাবৃত্তি করবে না। Foreground app packageName যাচাই করো।'+retryNote}],AGENT_RULES,'planner'));
       }catch(e){
         lastError=e.message||'AI Planner-এ সংযোগ ব্যর্থ';
@@ -892,6 +895,11 @@ async function agent(goal,firstAction=null){
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     if(!o)break;
     if(o.done===true){
+      if(completedPlanSteps.size!==taskPlan.steps.length){
+        lastError='পরিকল্পনার সব ধাপ শেষ হওয়ার আগে Planner done:true দিয়েছে; অসম্পূর্ণ ধাপগুলো চালানো হবে।';
+        log.push(lastError);
+        continue;
+      }
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
       finished=true;busy=false;agentRun=false;
       let message=o.reply||'কাজটি শেষ হয়েছে, তবে ফলাফল যাচাই করা দরকার।';
@@ -923,6 +931,11 @@ async function agent(goal,firstAction=null){
       return {ok,message,verified,goal,steps:log.length,action_log:log.slice(-12),screen_evidence:(screen||'').slice(0,2500),failure:failedSteps.slice(-4)};
     }
     const x=o.action;
+    if(currentPlanStep&&String(o.step_id||'')!==currentPlanStep.id){
+      invalidPlanCount++;lastError='Planner ভুল বা অন্য ধাপের id দিয়েছে; প্রত্যাশিত ধাপ '+currentPlanStep.id+'।';log.push(lastError+' ('+invalidPlanCount+'/2)');
+      if(invalidPlanCount>=2)break;
+      continue;
+    }
     if(!x||!TOOLS.includes(x.tool)){
       invalidPlanCount++;
       lastError='Planner বৈধ পরবর্তী action দেয়নি';
@@ -1022,6 +1035,7 @@ async function agent(goal,firstAction=null){
       screen='Foreground app: '+(r.packageName||'unknown')+'\\nGesture callback: '+(r.lastGestureStatus||'none')+'\\n'+Array.from(r.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(r.elements||[]).slice(0,100));
       if(!r.ok)screen='স্ক্রিন পড়া যায়নি: '+(r.message||'অজানা');
       screenVerifiedForAction=!!(r.ok&&pendingScreenVerification);pendingScreenVerification=false;
+      if(o.step_done===true&&r.ok&&r.settled&&currentPlanStep){completedPlanSteps.add(currentPlanStep.id);log.push('পরিকল্পনার ধাপ সম্পন্ন: '+currentPlanStep.id)}
       continue;
     }
     if(SCREEN_REQUIRED.has(x.tool)){
@@ -1029,10 +1043,12 @@ async function agent(goal,firstAction=null){
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
       screen=sc.ok?('Foreground app: '+(sc.packageName||'unknown')+'\\nGesture callback: '+(sc.lastGestureStatus||'none')+'\\n'+Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
       screenSnapshot=sc.ok&&sc.settled?sc:null;
-      screenVerifiedForAction=!!(sc.ok&&sc.settled&&pendingScreenVerification&&screenBeforeAction&&screen!==screenBeforeAction);pendingScreenVerification=false;
+      screenVerifiedForAction=!!(sc.ok&&sc.settled&&pendingScreenVerification&&((screenBeforeAction&&screen!==screenBeforeAction)||OPENERS.includes(x.tool)));pendingScreenVerification=false;
       if(!sc.ok||!sc.settled)lastError=sc.message||'Gesture সম্পন্ন হওয়ার পর স্ক্রিন যাচাই করা যায়নি';
+      if(o.step_done===true&&r.ok&&screenVerifiedForAction&&currentPlanStep){completedPlanSteps.add(currentPlanStep.id);log.push('পরিকল্পনার ধাপ সম্পন্ন: '+currentPlanStep.id)}
     }else{
       screen='Native tool result: '+(r.message|| (r.ok?'সফল':'ব্যর্থ'));
+      if(o.step_done===true&&r.ok&&currentPlanStep){completedPlanSteps.add(currentPlanStep.id);log.push('পরিকল্পনার ধাপ সম্পন্ন: '+currentPlanStep.id)}
     }
   }
   if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
