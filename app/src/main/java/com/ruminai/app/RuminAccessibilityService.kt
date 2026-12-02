@@ -96,8 +96,10 @@ class RuminAccessibilityService : AccessibilityService() {
     private fun nodeJson(node: AccessibilityNodeInfo, index: Int): JSONObject {
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
+        bounds.intersect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
         return JSONObject()
             .put("index", index)
+            .put("visibleToUser", node.isVisibleToUser)
             .put("text", node.text?.toString().orEmpty().take(160))
             .put("description", node.contentDescription?.toString().orEmpty().take(160))
             .put("viewId", node.viewIdResourceName.orEmpty().take(160))
@@ -129,10 +131,12 @@ class RuminAccessibilityService : AccessibilityService() {
                         val elements = JSONArray()
                         fun visit(node: AccessibilityNodeInfo?, depth: Int) {
                             if (node == null || !shouldContinue() || depth > 22 || elements.length() >= 180) return
-                            val label = nodeLabel(node)
-                            if (label.isNotBlank()) rows.put(label.take(180))
+                            val visible = node.isVisibleToUser
+                            val label = if (visible) nodeLabel(node) else ""
+                            if (label.isNotBlank() && rows.length() < 180) rows.put(label.take(180))
                             val bounds = Rect(); node.getBoundsInScreen(bounds)
-                            if (bounds.width() > 0 && bounds.height() > 0 &&
+                            val intersectsScreen = bounds.intersect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+                            if (visible && intersectsScreen && bounds.width() > 0 && bounds.height() > 0 &&
                                 (label.isNotBlank() || node.isClickable || node.isEditable || node.isScrollable)) {
                                 elements.put(nodeJson(node, elements.length()))
                             }
