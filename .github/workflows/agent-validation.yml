@@ -20,11 +20,13 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Validate embedded JavaScript syntax
+        shell: bash
         run: |
+          set -euo pipefail
           node <<'NODE'
           const fs = require('fs');
           const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];
+          const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
           if (!scripts.length) throw new Error('No inline JavaScript block found');
           scripts.forEach((match, index) => {
             new Function(match[1]);
