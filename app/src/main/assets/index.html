@@ -845,6 +845,7 @@ async function agent(goal,firstAction=null){
         const retryNote=attempt?'\\nআগের উত্তরে সমস্যা হয়েছিল। এবার বৈধ JSON দাও; action না থাকলে done:true শুধু লক্ষ্য সত্যিই পূরণ হলে দেবে.':'';
         const planContext='\\nসম্পূর্ণ Task Plan (ক্রম ও dependency অনুসরণ করো):\\n'+agentPlanText(taskPlan)+'\\nএ পর্যন্ত করা ধাপ: '+log.join(' ; ')+'\\nনির্দেশ: প্রথম অসম্পন্ন ধাপ বেছে নাও যার সব নির্ভরশীল ধাপ সফল। প্রতিটি ধাপের required_context আগে সংগ্রহ/যাচাই করো। ব্যর্থ হলে fallback ব্যবহার করো; একই ব্যর্থ action পুনরাবৃত্তি করবে না। পূর্ববর্তী ধাপ ব্যর্থ হলে তার উপর নির্ভরশীল ধাপে এগোবে না।\\n';
         o=parse(await askAgentAI([{r:'u',t:'লক্ষ্য: '+goal+planContext+'\\nবর্তমান স্ক্রিনের লেখা ও UI bounds: '+(screen||'(এখনো দেখা হয়নি)')+'। tap/swipe/long_press-এর স্থানাঙ্ক কেবল বর্তমান inspect_screen evidence থেকে নেবে; অনুমান করবে না। Gesture pending হলে অপেক্ষা করে আবার inspect_screen করো; cancelled/rejected হলে সফল বলবে না এবং নতুন স্ক্রিন ছাড়া একই gesture পুনরাবৃত্তি করবে না। Foreground app packageName যাচাই করো।'+retryNote}],AGENT_RULES,'planner'));
+      }catch(e){
         lastError=e.message||'AI Planner-এ সংযোগ ব্যর্থ';
         if(attempt===0){await sleep(250);continue}
         log.push('Planner error: '+lastError);
