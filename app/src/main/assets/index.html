@@ -213,7 +213,7 @@ function onHeard(t){$('mic').classList.remove('on');t=(t||'').trim();if(t)handle
 /* ---------- Phone tools ---------- */
 const waiters={};const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function persistAgentCheckpoint(data){
-  try{if(N&&typeof N.saveAgentCheckpoint==='function')N.saveAgentCheckpoint(JSON.stringify({...data,status:'running'}))}catch(e){}
+  try{if(N&&typeof N.saveAgentCheckpoint==='function')N.saveAgentCheckpoint(JSON.stringify({...data,status:data.status||'running'}))}catch(e){}
 }
 window.onNativeAgentCheckpoint=raw=>{
   try{
@@ -519,6 +519,7 @@ async function agent(goal,firstAction=null,resume=null){
   const recipe=Array.isArray(resume?.recipe)?resume.recipe.slice(-12):[];
   const executedActions=new Set(),failedActions=new Set();
   let screen=String(resume?.screen||''),finished=false,lastError='';
+  let checkpointStep=Number(resume?.step||0);
   try{if(N&&typeof N.startAgentExecution==='function')N.startAgentExecution(goal)}catch(e){}
   if(resume?.inFlight)firstAction={tool:'inspect_screen'};
   persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:!!resume?.inFlight,screen,log,recipe});
@@ -598,28 +599,31 @@ async function agent(goal,firstAction=null,resume=null){
     log.push(x.tool+'('+(x.a||'')+(x.b?', '+x.b:'')+') → '+(r.ok?'সফল':'ব্যর্থ: '+(r.message||'')));
     if(r.ok&&!['call','sms','power'].includes(x.tool))recipe.push({tool:x.tool,a:x.a||'',b:x.b||''});
     if(!r.ok){lastError=r.message||'ফোনের action ব্যর্থ হয়েছে';failedActions.add(actionKey);}
-    persistAgentCheckpoint({goal,step:n,inFlight:false,screen,log,recipe});
+    checkpointStep=n;
+    persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
     // Give Android a short settle window; long fixed waits made every Agent step sluggish.
     await sleep(OPENERS.includes(x.tool)?650:180);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     if(x.tool==='inspect_screen'){
       screen=Array.from(r.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(r.elements||[]).slice(0,100));
       if(!r.ok)screen='স্ক্রিন পড়া যায়নি: '+(r.message||'অজানা');
-      persistAgentCheckpoint({goal,step:n,inFlight:false,screen,log,recipe});
+      checkpointStep=n;
+      persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
       continue;
     }
     const sc=await callTool('inspect_screen','','',15000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=sc.ok?Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
     if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
-    persistAgentCheckpoint({goal,step:n,inFlight:false,screen,log,recipe});
+    checkpointStep=n;
+    persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
   }
   if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
   busy=false;
   if(!finished){
     const was=agentRun;agentRun=false;
     try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
-    persistAgentCheckpoint({goal,step:Math.min(20,Number(resume?.step||0)+log.length),inFlight:false,screen,log,recipe,status:'paused'});
+    persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'paused'});
     const message=was
       ? (lastError?'বস, কাজটি শেষ করতে পারিনি। শেষ সমস্যাটি হলো: '+lastError:'বস, ২০টি ধাপের মধ্যেও কাজটি যাচাই করে শেষ করা যায়নি।')
       : 'ঠিক আছে বস, কাজ থামালাম।';
