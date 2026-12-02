@@ -11,6 +11,10 @@ on:
   push:
     branches: ["feature/agent-reliability-four-core"]
 
+concurrency:
+  group: rumin-agent-apk-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
