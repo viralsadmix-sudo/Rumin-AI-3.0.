@@ -250,6 +250,7 @@ function openTaskCenter(){
   sheet('Rumin Task Center',box=>{
     const p=document.createElement('p');p.className='dashSheetText';p.textContent='সর্বশেষ কাজ: '+goal+'\nঅবস্থা: '+state+'\nফলাফল: '+(result||'এখনো কোনো ফলাফল নেই')+'\n\nসর্বশেষ ধাপ:\n'+(Array.isArray(steps)&&steps.length?steps.join('\n'):'কোনো ধাপ সংরক্ষিত নেই');box.appendChild(p);
     if(recoverable.length){const h=document.createElement('p');h.className='dashSheetText';h.textContent='\nপুনরুদ্ধারের জন্য সংরক্ষিত কাজ ('+recoverable.length+'):\n'+recoverable.map(x=>'• '+String(x.goal||'নামহীন কাজ').slice(0,100)+' — '+String(x.state||'অজানা')+' ('+new Date(Number(x.updatedAt)||Date.now()).toLocaleString()+')').join('\n')+'\n\nএই কাজগুলো ডিভাইসে সংরক্ষিত আছে; অ্যাপ এখনো এগুলো নিজে থেকে ব্যাকগ্রাউন্ডে চালায় না।';box.appendChild(h)}
+    recoverable.filter(x=>['interrupted','running','waiting_retry'].includes(String(x.state))&&x.plan&&Array.isArray(x.plan.steps)).forEach(x=>opt(box,'▶ আগের কাজ চালিয়ে যান: '+String(x.goal||'কাজ').slice(0,48),()=>{go('chat');agent(String(x.goal||''),null,x)}));
     if(agentRun)opt(box,'⏹ চলমান কাজ থামাও',()=>{cancelAgentTask();dashboardRefresh()});
     opt(box,'Chat-এ কাজের বিস্তারিত দেখুন',()=>go('chat'));
   });
@@ -836,19 +837,22 @@ function isMessagingComposeContext(screenText){
   const composeContext=/(message|মেসেজ|বার্তা|compose|email|ইমেইল)/i.test(s);
   return messagingApp&&composeContext;
 }
-async function agent(goal,firstAction=null){
+async function agent(goal,firstAction=null,resumeRecord=null){
   if(agentRun)return {ok:false,message:'আরেকটি Agent কাজ চলছে।'};
   const runId=++agentGeneration;
-  const taskId='rumin-task-'+Date.now()+'-'+runId;
-  if(activeAgentTaskId)persistAgentTask(activeAgentTaskId,'cancelled',LS.get('rumin_last_task_goal',''),'{}',[], 'নতুন নির্দেশ শুরু হওয়ায় আগের অপেক্ষমাণ কাজটি বন্ধ করা হয়েছে।');
+  const taskId=resumeRecord&&resumeRecord.taskId?String(resumeRecord.taskId):'rumin-task-'+Date.now()+'-'+runId;
+  if(activeAgentTaskId&&activeAgentTaskId!==taskId)persistAgentTask(activeAgentTaskId,'cancelled',LS.get('rumin_last_task_goal',''),'{}',[], 'নতুন নির্দেশ শুরু হওয়ায় আগের অপেক্ষমাণ কাজটি বন্ধ করা হয়েছে।');
   activeAgentTaskId=taskId;
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
-  persistAgentTask(taskId,'running',goal,null,[],'');
-  const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',screenSnapshot=null,screenBeforeAction='',finished=false,lastError='',invalidPlanCount=0,screenVerifiedForAction=false,pendingScreenVerification=false;
+  const restoredSteps=resumeRecord&&Array.isArray(resumeRecord.steps)?resumeRecord.steps.map(x=>String(x).slice(0,500)): [];
+  const log=restoredSteps.slice(-30);
+  persistAgentTask(taskId,'running',goal,resumeRecord&&resumeRecord.plan?resumeRecord.plan:null,log,resumeRecord?'সংরক্ষিত পরিকল্পনা থেকে কাজ পুনরায় শুরু হয়েছে।':'');
+  const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',screenSnapshot=null,screenBeforeAction='',finished=false,lastError='',invalidPlanCount=0,screenVerifiedForAction=false,pendingScreenVerification=false;
   // Intent Router first_action is a hint only; never execute it before planning.
   const firstActionHint=firstAction&&TOOLS.includes(firstAction.tool)?{tool:firstAction.tool,a:String(firstAction.a||''),b:String(firstAction.b||'')}:null;
-  let taskPlan=null,planError='';
+  let taskPlan=resumeRecord&&resumeRecord.plan?normalizeAgentPlan(resumeRecord.plan,goal):null,planError='';
+  if(resumeRecord&&!taskPlan){agentRun=false;busy=false;const message='সংরক্ষিত কাজের পরিকল্পনাটি পড়া যাচ্ছে না; নিরাপত্তার জন্য নতুন করে action চালাইনি।';persistAgentTask(taskId,'failed',goal,null,log,message);activeAgentTaskId='';reply(message,'sad');return {ok:false,message};}
   for(let planAttempt=0;planAttempt<2&&!taskPlan;planAttempt++){
     try{
       const repair=planAttempt?'\\nআগের পরিকল্পনাটি বৈধ ছিল না। এবার ১-১২টি ধাপসহ সঠিক JSON দাও।':'';
@@ -872,9 +876,10 @@ async function agent(goal,firstAction=null){
     reply(message,'sad');return {ok:false,message,planningFailed:true};
   }
   try{LS.set('rumin_last_task_plan',JSON.stringify(taskPlan));LS.set('rumin_last_task_plan_text',agentPlanText(taskPlan))}catch(e){}
-  persistAgentTask(taskId,'running',goal,taskPlan,log,'পরিকল্পনা তৈরি হয়েছে; কাজ চলছে।');
+  persistAgentTask(taskId,'running',goal,taskPlan,log,resumeRecord?'সংরক্ষিত পরিকল্পনা ও সম্পন্ন ধাপ পুনরুদ্ধার হয়েছে।':'পরিকল্পনা তৈরি হয়েছে; কাজ চলছে।');
   log.push('পরিকল্পনা তৈরি ও dependency যাচাই সম্পন্ন: '+taskPlan.steps.length+'টি ধাপ');
   const completedPlanSteps=new Set();
+  for(const entry of log){const match=String(entry).match(/পরিকল্পনার ধাপ সম্পন্ন:\\s*(\\S+)/);if(match&&taskPlan.steps.some(s=>s.id===match[1]))completedPlanSteps.add(match[1]);}
   for(let n=1;n<=30&&isCurrent();n++){
     const currentPlanStep=taskPlan.steps.find(s=>!completedPlanSteps.has(s.id)&&s.depends_on.every(id=>completedPlanSteps.has(id)));
     if(!currentPlanStep&&completedPlanSteps.size<taskPlan.steps.length){lastError='পরিকল্পনার dependency graph-এ পরবর্তী চালানোর মতো বৈধ ধাপ নেই।';break;}
