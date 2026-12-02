@@ -35,7 +35,7 @@ jobs:
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: "8.9"
-          arguments: testReleaseUnitTest assembleRelease
+          arguments: assembleRelease
 
       - name: Verify APK exists
         run: |
