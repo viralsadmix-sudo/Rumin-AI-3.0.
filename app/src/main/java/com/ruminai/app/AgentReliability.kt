@@ -17,12 +17,14 @@ internal object AgentTaskStore {
     private const val PREFS = "rumin_agent_reliability"
     private const val CHECKPOINT = "checkpoint"
 
-    fun save(context: Context, raw: String): Boolean = try {
-        val json = JSONObject(raw)
-        if (json.optString("goal").isBlank()) return false
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(CHECKPOINT, json.put("savedAt", System.currentTimeMillis()).toString()).commit()
-    } catch (_: Exception) { false }
+    fun save(context: Context, raw: String): Boolean {
+        return try {
+            val json = JSONObject(raw)
+            if (json.optString("goal").isBlank()) false
+            else context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(CHECKPOINT, json.put("savedAt", System.currentTimeMillis()).toString()).commit()
+        } catch (_: Exception) { false }
+    }
 
     fun load(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(CHECKPOINT, "").orEmpty()
