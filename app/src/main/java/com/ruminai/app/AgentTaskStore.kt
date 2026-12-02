@@ -1,5 +1,38 @@
 package com.ruminai.app
 
+internal enum class AgentTaskState(val persisted: String) {
+    QUEUED("queued"),
+    PLANNING("planning"),
+    RUNNING("running"),
+    WAITING_INPUT("waiting_input"),
+    WAITING_PERMISSION("waiting_permission"),
+    WAITING_RETRY("waiting_retry"),
+    INTERRUPTED("interrupted"),
+    COMPLETED("completed"),
+    VERIFICATION_INCOMPLETE("verification_incomplete"),
+    FAILED("failed"),
+    CANCELLED("cancelled");
+
+    fun canTransitionTo(next: AgentTaskState): Boolean {
+        if (this == next) return true
+        return when (this) {
+            QUEUED -> next in setOf(PLANNING, RUNNING, CANCELLED, FAILED)
+            PLANNING -> next in setOf(RUNNING, WAITING_INPUT, WAITING_RETRY, INTERRUPTED, FAILED, CANCELLED)
+            RUNNING -> next in setOf(RUNNING, WAITING_INPUT, WAITING_PERMISSION, WAITING_RETRY, INTERRUPTED, COMPLETED, VERIFICATION_INCOMPLETE, FAILED, CANCELLED)
+            WAITING_INPUT -> next in setOf(PLANNING, RUNNING, CANCELLED, FAILED, INTERRUPTED)
+            WAITING_PERMISSION -> next in setOf(RUNNING, CANCELLED, FAILED, INTERRUPTED)
+            WAITING_RETRY -> next in setOf(RUNNING, FAILED, CANCELLED, INTERRUPTED)
+            INTERRUPTED -> next in setOf(PLANNING, RUNNING, CANCELLED, FAILED)
+            VERIFICATION_INCOMPLETE -> next in setOf(RUNNING, FAILED, CANCELLED)
+            FAILED, COMPLETED, CANCELLED -> false
+        }
+    }
+
+    companion object {
+        fun from(value: String): AgentTaskState? = values().firstOrNull { it.persisted == value }
+    }
+}
+
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,10 +56,13 @@ internal class AgentTaskStore(context: Context) {
         result: String
     ): Boolean {
         if (taskId.isBlank() || taskId.length > 120) return false
+        val nextState = AgentTaskState.from(state) ?: return false
         return synchronized(lock) {
             try {
                 val all = readAll()
                 val previous = all.optJSONObject(taskId) ?: JSONObject()
+                val previousState = previous.optString("state").takeIf { it.isNotBlank() }?.let { AgentTaskState.from(it) }
+                if (previousState != null && !previousState.canTransitionTo(nextState)) return@synchronized false
                 val now = System.currentTimeMillis()
                 val item = JSONObject()
                     .put("taskId", taskId)
