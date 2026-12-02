@@ -119,6 +119,25 @@ class RuminAccessibilityService : AccessibilityService() {
             .put("right", bounds.right).put("bottom", bounds.bottom)
     }
 
+    private fun isSensitiveControlAt(x: Float, y: Float): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val sensitive = Regex(
+            "(?i)\\b(send|submit|call|delete|remove|pay|purchase|buy|publish|post|merge|confirm)\\b|পাঠাও|পাঠান|প্রেরণ|কল কর|মুছে ফেল|ডিলিট|পেমেন্ট|কিনুন|প্রকাশ|পোস্ট|নিশ্চিত করুন|এসএমএস পাঠান|বার্তা পাঠান"
+        )
+        var found = false
+        walk(root, { true }) { node ->
+            if (!node.isVisibleToUser || !node.isEnabled) return@walk false
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            val coversPoint = bounds.contains(x.toInt(), y.toInt())
+            if (coversPoint && sensitive.containsMatchIn(nodeLabel(node))) {
+                found = true
+                true
+            } else false
+        }
+        return found
+    }
+
     fun runNativeAction(name: String, value: String, taskAware: Boolean = false): JSONObject {
         val shouldContinue = { !taskAware || AgentJobManager.isTaskAlive() }
         return try {
@@ -250,9 +269,15 @@ class RuminAccessibilityService : AccessibilityService() {
                     val y = args.optDouble("y", Double.NaN).toFloat()
                     val bounds = android.graphics.Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
                     val valid = x.isFinite() && y.isFinite() && x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom
-                    val duration = if (name == "long_press") args.optLong("duration", 900L).coerceIn(500L, 2000L) else 90L
-                    val ok = valid && shouldContinue() && gesture(listOf(x to y), duration, shouldContinue)
-                    JSONObject().put("ok", ok).put("message", if (ok) "টাচ ইঙ্গিত পাঠানো হয়েছে; পরের স্ক্রিন পড়ে ফল যাচাই করতে হবে।" else "স্থানাঙ্ক অবৈধ অথবা টাচ ইঙ্গিত পাঠানো যায়নি।")
+                    val sensitiveTarget = valid && isSensitiveControlAt(x, y)
+                    if (sensitiveTarget) {
+                        JSONObject().put("ok", false).put("blocked", true)
+                            .put("message", "নিরাপত্তার জন্য সংবেদনশীল Send/Call/Pay/Delete/Publish বোতামে Rumin নিজে চাপবে না। আপনি নিজে যাচাই করে চাপুন।")
+                    } else {
+                        val duration = if (name == "long_press") args.optLong("duration", 900L).coerceIn(500L, 2000L) else 90L
+                        val ok = valid && shouldContinue() && gesture(listOf(x to y), duration, shouldContinue)
+                        JSONObject().put("ok", ok).put("message", if (ok) "টাচ ইঙ্গিত পাঠানো হয়েছে; পরের স্ক্রিন পড়ে ফল যাচাই করতে হবে।" else "স্থানাঙ্ক অবৈধ অথবা টাচ ইঙ্গিত পাঠানো যায়নি।")
+                    }
                 }
                 "swipe" -> {
                     val args = try { JSONObject(value) } catch (_: Exception) { JSONObject() }
