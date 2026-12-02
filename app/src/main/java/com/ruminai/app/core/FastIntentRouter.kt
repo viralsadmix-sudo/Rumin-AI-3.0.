@@ -218,12 +218,16 @@ class FastIntentRouter(private val context: Context) {
         val phrases = listOf(
             "হোম স্ক্রিনে যাও", "হোম স্ক্রিনে নিয়ে যাও", "হোম স্ক্রিনে নিয়ে যাও",
             "হোম স্ক্রিনে চলো", "হোমে যাও", "হোমে নিয়ে যাও", "হোমে নিয়ে যাও",
-            "হোমে চলো", "মূল স্ক্রিনে যাও", "প্রথম স্ক্রিনে যাও",
-            "home screen", "go home", "go to home", "go to home screen", "take me home",
-            "home screen e jao", "home screen e niye jao", "home e jao"
+            "হোমে চলো", "হোম পেজে যাও", "হোম পেইজে যাও", "হোমপেজে যাও",
+            "হোম পেজে নিয়ে যাও", "হোম পেজে নিয়ে যাও", "হোম পেইজে নিয়ে যাও",
+            "মূল স্ক্রিনে যাও", "প্রথম স্ক্রিনে যাও",
+            "home screen", "homepage", "home page", "go home", "go to home",
+            "go to home screen", "go to homepage", "go to home page", "take me home",
+            "return to home page", "home screen e jao", "home screen e niye jao",
+            "home page e jao", "homepage e jao", "home e jao"
         )
         return phrases.any { phrase -> normalized == phrase || normalized.contains(phrase) } ||
-            (hasHome && hasScreen && hasGoVerb)
+            (hasHome && (hasScreen || containsAny(normalized, "পেজ", "পেইজ", "page")) && hasGoVerb)
     }
 
     private fun normalize(value: String): String = value
