@@ -32,7 +32,12 @@ class GeminiLiveVoice(
 ) {
     private val appContext = context.applicationContext
     private val active = AtomicBoolean(true)
-    private val client = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+    // Do not send client pings on a 20s cadence: Gemini Live sessions can be closed by
+    // intermediaries that do not return timely pong frames. The server still controls session liveness.
+    private val client = OkHttpClient.Builder()
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .build()
     private var socket: WebSocket? = null
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var echoCanceler: AcousticEchoCanceler? = null
@@ -90,7 +95,7 @@ class GeminiLiveVoice(
                         }
                     }.start()
                     val setup = JSONObject()
-                        .put("model", "models/gemini-3.8-live")
+                        .put("model", "models/gemini-3.1-flash-live-preview")
                         .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", JSONArray().put(
                             JSONObject()
                                 .put("name", "start_agent_task")
@@ -207,8 +212,14 @@ class GeminiLiveVoice(
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     if (active.get()) {
-                        val http = response?.code?.let { " (HTTP $it)" }.orEmpty()
-                        onStatus("লাইভ WebSocket সংযোগ ব্যর্থ$http: " + (t.message ?: "নেটওয়ার্ক/API সংযোগ ত্রুটি"), "error")
+                        val http = response?.let {
+                            val body = runCatching { it.peekBody(2048).string() }.getOrDefault("")
+                            " (HTTP ${it.code}${if (body.isNotBlank()) ": " + body.take(700) else ""})"
+                        }.orEmpty()
+                        val cause = generateSequence(t as Throwable?) { it.cause }
+                            .take(4)
+                            .joinToString(" → ") { err -> "${err.javaClass.simpleName}: ${err.message}" }
+                        onStatus("লাইভ WebSocket সংযোগ ব্যর্থ$http: " + cause, "error")
                         stop()
                     }
                 }
