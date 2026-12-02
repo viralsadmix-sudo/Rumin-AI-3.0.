@@ -646,7 +646,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     ['groq',apiKey('groqcloud')],
     ['grok',apiKey('grok')],
     ['openai',apiKey('openai')],
-    ['muse',apiKey('muse')]
+    ['muse',apiKey('groqcloud')]
   ].filter(x=>x[1]&&!(x[0]==='gemini'&&Date.now()<providerCooldownUntil.gemini));
   if(!providers.length){if(apiKey('gemini')&&Date.now()<providerCooldownUntil.gemini)throw new Error('Gemini সাময়িক কুলডাউনে আছে; Groq বা অন্য Provider Key দিন, অথবা ৩ মিনিট পর চেষ্টা করুন।');throw new Error('Task Agent চালাতে Settings-এ অন্তত একটি AI Provider Key দিন।');}
   let last='';
@@ -1049,11 +1049,12 @@ async function testAllProviders(){
     ['grok',apiKey('grok')],
     ['openai',apiKey('openai')],
     ['muse',apiKey('groqcloud')]
-  ].filter(([name,key])=>key&&!providerIsCooling(name));
+  ].filter(([name,key])=>key);
   if(!providers.length){status('পরীক্ষার জন্য কোনো সক্রিয় API Key পাওয়া যায়নি।');return}
   const labels={gemini:'Gemini',groq:'Groq',grok:'Grok',openai:'ChatGPT',muse:'Muse Spark'};
   const results=[];
   for(const [provider,key] of providers){
+    providerCooldownUntil[provider]=0;
     status(labels[provider]+' সংযোগ পরীক্ষা হচ্ছে…');
     try{
       const reply=await nativeAiRequest(provider,key,[{r:'u',t:'Reply with exactly OK.'}],'');
