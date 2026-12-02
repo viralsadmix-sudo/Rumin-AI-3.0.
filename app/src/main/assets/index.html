@@ -779,6 +779,12 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   mood('calm',false);
   return true;
 }
+function isMessagingComposeContext(screenText){
+  const s=String(screenText||'');
+  const messagingApp=/(com\\.whatsapp|com\\.facebook\\.orca|com\\.google\\.android\\.apps\\.messaging|com\\.android\\.mms|org\\.telegram\\.messenger|com\\.instagram\\.android|com\\.facebook\\.katana|com\\.google\\.gm|com\\.microsoft\\.office\\.outlook)/i.test(s);
+  const composeContext=/(message|মেসেজ|বার্তা|compose|email|ইমেইল)/i.test(s);
+  return messagingApp&&composeContext;
+}
 async function agent(goal,firstAction=null){
   if(agentRun)return {ok:false,message:'আরেকটি Agent কাজ চলছে।'};
   const runId=++agentGeneration;
@@ -883,6 +889,15 @@ async function agent(goal,firstAction=null){
     if(o.reply)add(o.reply,'s');
     // Pause before any communication action. The user must see the exact
     // recipient and (for SMS) the complete message before approving.
+    if(x.tool==='type_text'&&isMessagingComposeContext(screen)){
+      pendingConfirm={tool:'type_text',a:String(x.a||''),b:'',goal:String(goal||'')};
+      agentRun=false;busy=false;
+      const appName=(screen.match(/Foreground app: ([^\\n]+)/)||[])[1]||'মেসেজ অ্যাপ';
+      const confirmation='বস, '+appName+'-এ এই লেখা টাইপ করব: '+String(x.a||'')+'। আপনার কাজের লক্ষ্য: '+String(goal||'')+'। টাইপ করার অনুমতি দেবেন? আমি নিজে Send চাপব না। “হ্যাঁ” বা “না” বলুন।';
+      try{LS.set('rumin_last_task_state','অনুমতির অপেক্ষায়');LS.set('rumin_last_task_result','মেসেজ অ্যাপে লেখা টাইপ করার অনুমতি অপেক্ষমাণ; বার্তার লেখা Task History-তে রাখা হয়নি।');LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps',JSON.stringify(log.slice(-12)))}catch(e){}
+      reply(confirmation,'calm');status('আপনার অনুমতির অপেক্ষায়…');
+      return {ok:false,confirmationRequired:true,message:confirmation};
+    }
     if(x.tool==='call'||x.tool==='sms'){
       pendingConfirm={tool:x.tool,a:String(x.a||''),b:String(x.b||'')};
       agentRun=false;busy=false;
@@ -971,7 +986,11 @@ async function agent(goal,firstAction=null){
   return {ok:false,message:'Agent Planner কাজটি সম্পন্ন করতে পারেনি।'};
 }
 async function execConfirmed(p){
-  if(p.tool==='sms'){
+  if(p.tool==='type_text'){
+    const r=await callTool('type_text',p.a||'');
+    if(r.ok)reply('বস, আপনার অনুমতি অনুযায়ী লেখাটি মেসেজের ঘরে বসিয়েছি। পাঠাতে চাইলে প্রাপক ও লেখাটি দেখে আপনি নিজে Send চাপুন।','calm');
+    else reply('বস, লেখাটি বসানো যায়নি: '+(r.message||'অজানা সমস্যা'),'sad');
+  }else if(p.tool==='sms'){
     const r=await callTool('sms',p.a||'',p.b||'');
     if(r.ok)reply('বস, SMS Draft খুলেছি। প্রাপক ও সম্পূর্ণ বার্তাটি আবার দেখে নিন; পাঠাতে চাইলে আপনি নিজে Send চাপুন। আমি নিজে থেকে SMS পাঠাব না।','calm');
     else reply('বস, SMS Draft খোলা যায়নি: '+(r.message||'অজানা সমস্যা'),'sad');
