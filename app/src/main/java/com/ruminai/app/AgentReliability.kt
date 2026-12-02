@@ -1,0 +1,93 @@
+package com.ruminai.app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import org.json.JSONObject
+
+/** Durable checkpoint shared by the WebView agent and the native recovery layer. */
+internal object AgentTaskStore {
+    private const val PREFS = "rumin_agent_reliability"
+    private const val CHECKPOINT = "checkpoint"
+
+    fun save(context: Context, raw: String): Boolean = try {
+        val json = JSONObject(raw)
+        if (json.optString("goal").isBlank()) return false
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(CHECKPOINT, json.put("savedAt", System.currentTimeMillis()).toString()).commit()
+    } catch (_: Exception) { false }
+
+    fun load(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(CHECKPOINT, "").orEmpty()
+
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(CHECKPOINT).commit()
+    }
+
+    fun hasPending(context: Context): Boolean = try {
+        val raw = load(context)
+        raw.isNotBlank() && JSONObject(raw).optString("status") != "completed"
+    } catch (_: Exception) { false }
+}
+
+/**
+ * Keeps a user-started agent session visible and alive while the UI is backgrounded.
+ * The step-by-step plan remains in AgentTaskStore so a recreated WebView can recover it.
+ */
+class AgentExecutionService : Service() {
+    companion object {
+        const val ACTION_START = "com.ruminai.app.action.START_AGENT"
+        const val ACTION_STOP = "com.ruminai.app.action.STOP_AGENT"
+        const val EXTRA_GOAL = "agent_goal"
+        private const val CHANNEL = "rumin_agent_execution"
+        private const val NOTIFICATION_ID = 7302
+
+        fun start(context: Context, goal: String) {
+            val intent = Intent(context, AgentExecutionService::class.java)
+                .setAction(ACTION_START).putExtra(EXTRA_GOAL, goal)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+            else context.startService(intent)
+        }
+
+        fun stop(context: Context) {
+            context.startService(Intent(context, AgentExecutionService::class.java).setAction(ACTION_STOP))
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(NotificationChannel(
+                CHANNEL, "Rumin Agent Execution", NotificationManager.IMPORTANCE_LOW
+            ).apply { description = "চলমান Rumin AI কাজের অবস্থা" })
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopForeground(true)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val goal = intent?.getStringExtra(EXTRA_GOAL).orEmpty()
+        val notification: Notification = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(applicationInfo.icon)
+            .setContentTitle("Rumin AI — কাজ চলছে")
+            .setContentText(goal.take(120).ifBlank { "আগের কাজ পুনরুদ্ধারের জন্য সংরক্ষিত আছে" })
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(true)
+            .build()
+        startForeground(NOTIFICATION_ID, notification)
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}
