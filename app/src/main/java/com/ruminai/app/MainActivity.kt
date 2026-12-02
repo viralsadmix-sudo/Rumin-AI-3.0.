@@ -119,6 +119,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Opens Android's system document picker only after an explicit user tap.
+    // Rumin reads metadata for the selected item; it does not upload or retain the URI.
+    private var pendingMediaCategory = "files"
+    private val mediaPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            if (::webView.isInitialized) webView.evaluateJavascript("window.onRuminMediaPickCancelled && window.onRuminMediaPickCancelled()", null)
+        } else {
+            var displayName = "নাম পাওয়া যায়নি"
+            var sizeBytes = -1L
+            try {
+                contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        val sizeIndex = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                        if (nameIndex >= 0) displayName = cursor.getString(nameIndex) ?: displayName
+                        if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) sizeBytes = cursor.getLong(sizeIndex)
+                    }
+                }
+            } catch (_: Exception) {}
+            val payload = JSONObject()
+                .put("category", pendingMediaCategory)
+                .put("name", displayName)
+                .put("mime", contentResolver.getType(uri).orEmpty())
+                .put("size", sizeBytes)
+            if (::webView.isInitialized) {
+                webView.evaluateJavascript("window.onRuminMediaPicked && window.onRuminMediaPicked(${JSONObject.quote(payload.toString())})", null)
+            }
+        }
+    }
+
     private val speechLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
         val text = matches?.firstOrNull().orEmpty()
@@ -577,6 +607,33 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun openUrl(url: String) {
             runOnUiThread {
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
+            }
+        }
+
+        @JavascriptInterface fun openMediaPicker(category: String) {
+            val safeCategory = category.trim().lowercase().take(24)
+            val mimeTypes = when (safeCategory) {
+                "images" -> arrayOf("image/*")
+                "videos" -> arrayOf("video/*")
+                "audio" -> arrayOf("audio/*")
+                "documents" -> arrayOf(
+                    "application/pdf", "text/plain", "application/msword",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "application/vnd.ms-excel",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "application/vnd.ms-powerpoint",
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                )
+                else -> arrayOf("*/*")
+            }
+            runOnUiThread {
+                try {
+                    pendingMediaCategory = safeCategory
+                    mediaPicker.launch(mimeTypes)
+                } catch (error: Exception) {
+                    val message = JSONObject.quote(error.message ?: "ফাইল পিকার খোলা যায়নি।")
+                    webView.evaluateJavascript("window.onRuminMediaPickerError && window.onRuminMediaPickerError($message)", null)
+                }
             }
         }
 
