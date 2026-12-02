@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import org.json.JSONObject
 
@@ -41,6 +42,7 @@ internal object AgentTaskStore {
  * The step-by-step plan remains in AgentTaskStore so a recreated WebView can recover it.
  */
 class AgentExecutionService : Service() {
+    private var wakeLock: PowerManager.WakeLock? = null
     companion object {
         const val ACTION_START = "com.ruminai.app.action.START_AGENT"
         const val ACTION_STOP = "com.ruminai.app.action.STOP_AGENT"
@@ -86,7 +88,20 @@ class AgentExecutionService : Service() {
             .setOngoing(true)
             .build()
         startForeground(NOTIFICATION_ID, notification)
+        if (wakeLock?.isHeld != true) {
+            val manager = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RuminAI:AgentExecution").apply {
+                setReferenceCounted(false)
+                acquire(4 * 60 * 60 * 1000L)
+            }
+        }
         return START_STICKY
+    }
+
+    override fun onDestroy() {
+        try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
+        wakeLock = null
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
