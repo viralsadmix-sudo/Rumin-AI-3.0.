@@ -918,6 +918,7 @@ async function agent(goal,firstAction=null){
         reply(message,o.emotion||'happy');
       }
       persistAgentTask(taskId,ok?'completed':'verification_incomplete',goal,taskPlan,log,message);
+      activeAgentTaskId='';
       return {ok,message,verified,goal,steps:log.length,action_log:log.slice(-12),screen_evidence:(screen||'').slice(0,2500),failure:failedSteps.slice(-4)};
     }
     const x=o.action;
@@ -1007,7 +1008,9 @@ async function agent(goal,firstAction=null){
       : await callTool(x.tool,x.a||'',x.b||'',20000);
     screenSnapshot=null;
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-    log.push(x.tool+'('+(x.a||'')+(x.b?', '+x.b:'')+') → '+(r.ok?'সফল':'ব্যর্থ: '+(r.message||'')));
+    const safeA=['type_text','sms','call'].includes(x.tool)?(x.tool==='type_text'?'[লেখা গোপন]':'[নম্বর গোপন]'):String(x.a||'');
+    const safeB=x.tool==='sms'?'[বার্তা গোপন]':String(x.b||'');
+    log.push(x.tool+'('+safeA+(safeB?', '+safeB:'')+') → '+(r.ok?'সফল':'ব্যর্থ: '+(r.message||'')));
     if(r.ok&&!['call','sms','power'].includes(x.tool))recipe.push({tool:x.tool,a:x.a||'',b:x.b||''});
     if(!r.ok){lastError=r.message||'ফোনের action ব্যর্থ হয়েছে';failedActions.add(actionKey);}
     // Give Android a short settle window; long fixed waits made every Agent step sluggish.
