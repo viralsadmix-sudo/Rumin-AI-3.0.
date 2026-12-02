@@ -790,7 +790,9 @@ async function agent(goal,firstAction=null){
   if(firstAction&&firstAction.tool&&TOOLS.includes(firstAction.tool)&&(!SCREEN_REQUIRED.has(firstAction.tool)||firstAction.tool==='inspect_screen')&&!['call','sms','power'].includes(firstAction.tool)){
     const tool=firstAction.tool,a=String(firstAction.a||''),b=String(firstAction.b||'');
     status(tool==='inspect_screen'?'ফোনের স্ক্রিন দেখছি…':'প্রথম পদক্ষেপ নিচ্ছি…');
-    const initial=await callTool(tool,a,b,tool==='inspect_screen'?12000:15000);
+    const initial=tool==='inspect_screen'
+      ? await inspectSettledScreen(isCurrent)
+      : await callTool(tool,a,b,15000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     log.push(tool+'('+a+(b?', '+b:'')+') → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
     if(initial.ok&&tool!=='inspect_screen')recipe.push({tool,a,b});
@@ -925,7 +927,9 @@ async function agent(goal,firstAction=null){
         continue;
       }
     }
-    const r=await callTool(x.tool,x.a||'',x.b||'',20000);
+    const r=x.tool==='inspect_screen'
+      ? await inspectSettledScreen(isCurrent)
+      : await callTool(x.tool,x.a||'',x.b||'',20000);
     screenSnapshot=null;
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     log.push(x.tool+'('+(x.a||'')+(x.b?', '+x.b:'')+') → '+(r.ok?'সফল':'ব্যর্থ: '+(r.message||'')));
@@ -935,7 +939,7 @@ async function agent(goal,firstAction=null){
     await sleep(OPENERS.includes(x.tool)?650:180);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     if(x.tool==='inspect_screen'){
-      screenSnapshot=r.ok?r:null;
+      screenSnapshot=r.ok&&r.settled?r:null;
       screen='Foreground app: '+(r.packageName||'unknown')+'\\nGesture callback: '+(r.lastGestureStatus||'none')+'\\n'+Array.from(r.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(r.elements||[]).slice(0,100));
       if(!r.ok)screen='স্ক্রিন পড়া যায়নি: '+(r.message||'অজানা');
       screenVerifiedForAction=!!(r.ok&&pendingScreenVerification);pendingScreenVerification=false;
