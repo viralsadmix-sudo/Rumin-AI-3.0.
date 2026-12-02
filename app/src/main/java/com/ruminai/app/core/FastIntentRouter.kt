@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.provider.Settings
 import java.util.Locale
@@ -47,6 +49,7 @@ class FastIntentRouter(private val context: Context) {
         return try {
             when {
                 isHomeRequest(input) -> openHomeScreen()
+                isWifiStatusRequest(input) -> wifiStatus()
                 containsAny(input, "volume up", "ভলিউম বাড়াও", "ভলিউম বাড়াও", "সাউন্ড বাড়াও", "সাউন্ড বাড়াও", "শব্দ বাড়াও", "শব্দ বাড়াও") -> {
                     audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
                     RouteResult.ExecutedLocally("ভলিউম বাড়ানো হয়েছে, বস।")
@@ -71,6 +74,38 @@ class FastIntentRouter(private val context: Context) {
         } catch (error: Exception) {
             RouteResult.ExecutedLocally("বস, ফোনে কাজটি চালানো যায়নি: ${error.message ?: "Android অ্যাপ বা অনুমতির সমস্যা"}", false)
         }
+    }
+
+    private fun wifiStatus(): RouteResult {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = manager.activeNetwork
+        val capabilities = network?.let { manager.getNetworkCapabilities(it) }
+        val wifiConnected = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        if (!wifiConnected) {
+            val mobileConnected = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+            return RouteResult.ExecutedLocally(
+                if (mobileConnected) "বস, Wi-Fi-তে কানেক্টেড নয়। বর্তমানে মোবাইল ডেটা নেটওয়ার্ক সক্রিয় আছে।"
+                else "বস, বর্তমানে কোনো সক্রিয় Wi-Fi সংযোগ পাওয়া যায়নি।",
+                true
+            )
+        }
+        val hasInternet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        val validated = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        val detail = when {
+            validated -> "ইন্টারনেট সংযোগও যাচাই করা হয়েছে।"
+            hasInternet -> "Wi-Fi সংযুক্ত, তবে ইন্টারনেট অ্যাক্সেস এখনো যাচাই হয়নি।"
+            else -> "Wi-Fi সংযুক্ত, তবে নেটওয়ার্কে ইন্টারনেট সুবিধা শনাক্ত হয়নি।"
+        }
+        return RouteResult.ExecutedLocally("বস, Wi-Fi কানেক্টেড। $detail")
+    }
+
+    private fun isWifiStatusRequest(input: String): Boolean {
+        val asksStatus = containsAny(
+            input, "চেক", "পরীক্ষা", "স্ট্যাটাস", "অবস্থা", "কানেক্ট", "connected",
+            "connection", "check", "status", "আছে কিনা", "আছে কি না", "চালু আছে"
+        )
+        val mentionsWifi = containsAny(input, "ওয়াইফাই", "ওয়াইফাই", "ওয়াই ফাই", "ওয়াই ফাই", "wifi", "wi fi")
+        return mentionsWifi && asksStatus
     }
 
     private fun openHomeScreen(): RouteResult {
