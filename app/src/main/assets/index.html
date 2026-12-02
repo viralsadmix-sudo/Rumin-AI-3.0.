@@ -212,8 +212,8 @@ const SkillVault={
 };
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল—Sabbir Rubel Tech-এর প্রতিষ্ঠাতা। আমি রুমিন AI।';
-const TOOLS=['home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','open_app','chrome','battery','readnotifications','briefing','flashlighton','flashlightoff','media_play_pause','media_next','media_previous','music','project_create','project_write','project_read','project_list','project_preview','github','preview_html','inspect_screen','click_text','type_text','scroll_down','scroll_up'];
-const ACC=['inspect_screen','click_text','type_text','scroll_down','scroll_up'];
+const TOOLS=['home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','open_app','chrome','battery','readnotifications','briefing','flashlighton','flashlightoff','media_play_pause','media_next','media_previous','music','project_create','project_write','project_read','project_list','project_preview','github','preview_html','inspect_screen','click_text','type_text','scroll_down','scroll_up','tap','swipe','long_press'];
+const ACC=['inspect_screen','click_text','type_text','scroll_down','scroll_up','tap','swipe','long_press'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
 /* ---------- UI helpers ---------- */
@@ -701,7 +701,7 @@ async function think(text,hidden){
 
 /* ---------- Agent: multi-step phone tasks ---------- */
 const OPENERS=['youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','camera','browser','settings','wifi','bluetooth','display','sound','contacts','dialer','music','chrome','open_app'];
-const SCREEN_REQUIRED=new Set([...OPENERS,'inspect_screen','click_text','type_text','scroll_down','scroll_up','call','sms','dialer','notificationaccess','accessibility','apppermissions','ttssettings','writesettings']);
+const SCREEN_REQUIRED=new Set([...OPENERS,'inspect_screen','click_text','type_text','scroll_down','scroll_up','tap','swipe','long_press','call','sms','dialer','notificationaccess','accessibility','apppermissions','ttssettings','writesettings']);
 const VERIFIED_NATIVE_ACTIONS=new Set(['home','back','recents','notifications','quicksettings','volumeup','volumedown','volumemute','volumeunmute','battery','flashlighton','flashlightoff','media_play_pause','media_next','media_previous','alarm','timer','showalarms','showtimers','briefing','readnotifications','project_create','project_write','project_read','project_list','project_preview','github','preview_html']);
 const AGENT_RULES=`তুমি Rumin-এর স্বয়ংক্রিয় Developer Agent ও ফোন সহকারী। ব্যবহারকারীর স্বাভাবিক ভাষার লক্ষ্য নিজে পরিকল্পনা করে বাস্তব টুল দিয়ে সম্পন্ন করবে। প্রতিটি ধাপে ফলাফল যাচাই করবে; অনুমান করে সফল বলবে না। শুধু নির্ধারিত JSON ফরম্যাটে একবারে একটি পরবর্তী কাজ দেবে।
 সংরক্ষিত Skill: ${JSON.stringify(SkillVault.context())}
@@ -763,7 +763,7 @@ async function agent(goal,firstAction=null){
     for(let attempt=0;attempt<2&&!o;attempt++){
       try{
         const retryNote=attempt?'\\nআগের উত্তরে সমস্যা হয়েছিল। এবার অবশ্যই বৈধ JSON দাও; action না থাকলে done:true শুধু তখনই দেবে যখন লক্ষ্য সত্যিই পূরণ হয়েছে।':'';
-        o=parse(await askAgentAI([{r:'u',t:'লক্ষ্য: '+goal+'\\nএ পর্যন্ত করা ধাপ: '+(log.join(' ; ')||'কিছু না')+'\\nবর্তমান স্ক্রিনের লেখা: '+(screen||'(এখনো দেখা হয়নি)')+retryNote}],AGENT_RULES,'planner'));
+        o=parse(await askAgentAI([{r:'u',t:'লক্ষ্য: '+goal+'\\nএ পর্যন্ত করা ধাপ: '+(log.join(' ; ')||'কিছু না')+'\\nবর্তমান স্ক্রিনের লেখা ও UI উপাদানের bounds: '+(screen||'(এখনো দেখা হয়নি)')+'। কোনো উপাদানের লেখা/লেবেল না থাকলে এবং inspect_screen থেকে সঠিক bounds পাওয়া গেলে tap-এ a হিসেবে {"x":centerX,"y":centerY}; swipe-এ {"x1":...,"y1":...,"x2":...,"y2":...,"duration":450}; long_press-এ {"x":...,"y":...,"duration":900} JSON দেবে। coordinates সবসময় বর্তমান স্ক্রিনের inspect_screen evidence থেকে নেবে; অনুমান করে coordinate বানাবে না।'+retryNote}],AGENT_RULES,'planner'));
       }catch(e){
         lastError=e.message||'AI Planner-এ সংযোগ ব্যর্থ';
         if(attempt===0){await sleep(250);continue}
