@@ -879,7 +879,7 @@ async function agent(goal,firstAction=null,resumeRecord=null){
   persistAgentTask(taskId,'running',goal,taskPlan,log,resumeRecord?'সংরক্ষিত পরিকল্পনা ও সম্পন্ন ধাপ পুনরুদ্ধার হয়েছে।':'পরিকল্পনা তৈরি হয়েছে; কাজ চলছে।');
   log.push('পরিকল্পনা তৈরি ও dependency যাচাই সম্পন্ন: '+taskPlan.steps.length+'টি ধাপ');
   const completedPlanSteps=new Set();
-  for(const entry of log){const match=String(entry).match(/পরিকল্পনার ধাপ সম্পন্ন:\\s*(\\S+)/);if(match&&taskPlan.steps.some(s=>s.id===match[1]))completedPlanSteps.add(match[1]);}
+  for(const entry of log){const match=String(entry).match(/পরিকল্পনার ধাপ সম্পন্ন:\s*(\S+)/);if(match&&taskPlan.steps.some(s=>s.id===match[1]))completedPlanSteps.add(match[1]);}
   for(let n=1;n<=30&&isCurrent();n++){
     const currentPlanStep=taskPlan.steps.find(s=>!completedPlanSteps.has(s.id)&&s.depends_on.every(id=>completedPlanSteps.has(id)));
     if(!currentPlanStep&&completedPlanSteps.size<taskPlan.steps.length){lastError='পরিকল্পনার dependency graph-এ পরবর্তী চালানোর মতো বৈধ ধাপ নেই।';break;}
