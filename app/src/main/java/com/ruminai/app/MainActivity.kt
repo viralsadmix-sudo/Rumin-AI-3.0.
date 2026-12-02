@@ -189,7 +189,7 @@ class MainActivity : ComponentActivity() {
         listOf(action.lowercase(), first.trim(), second.trim()).joinToString("|")
 
     private fun sensitiveTarget(value: String): Boolean =
-        Regex("(?i)(send|পাঠান|সেন্ড|কল করুন|call now|place order|pay now|পেমেন্ট|কিনুন|delete|মুছুন|ডিলিট|post|publish|শেয়ার|share)").containsMatchIn(value)
+        Regex("(?i)(\\\\bsend\\\\b|পাঠান|সেন্ড|\\\\bcall\\\\b|কল|ডায়াল|\\\\bpay\\\\b|payment|পেমেন্ট|purchase|buy|কিনুন|delete|মুছুন|ডিলিট|post|publish|শেয়ার|share)").containsMatchIn(value)
 
     private fun confirmNativeAction(action: String, first: String, second: String, onApprove: () -> Unit) {
         val detail = when (action) {
