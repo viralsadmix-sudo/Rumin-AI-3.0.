@@ -157,20 +157,40 @@ class RuminAccessibilityService : AccessibilityService() {
                 "click_text" -> {
                     val root = rootInActiveWindow
                     val wanted = value.trim().lowercase()
-                    val matched = walk(root, shouldContinue) { node ->
-                        val label = nodeLabel(node).lowercase()
-                        val id = node.viewIdResourceName.orEmpty().lowercase()
-                        wanted.isNotBlank() && (label.contains(wanted) || id.contains(wanted))
+                    // Prefer an exact, visible, enabled match over a broad substring match.
+                    // This avoids tapping a similarly named control elsewhere on the screen.
+                    var matched: AccessibilityNodeInfo? = null
+                    var bestScore = -1
+                    fun findBest(node: AccessibilityNodeInfo?, depth: Int) {
+                        if (node == null || depth > 22 || !shouldContinue()) return
+                        if (node.isVisibleToUser && node.isEnabled) {
+                            val label = nodeLabel(node).trim().lowercase()
+                            val id = node.viewIdResourceName.orEmpty().lowercase()
+                            val score = when {
+                                wanted.isNotBlank() && (label == wanted || id.substringAfterLast('/').substringAfterLast(':') == wanted) -> 1000
+                                wanted.isNotBlank() && (label.startsWith(wanted) || id.contains(wanted)) -> 650
+                                wanted.isNotBlank() && label.contains(wanted) -> 350
+                                else -> -1
+                            } + (if (node.isClickable) 120 else 0) + (if (node.isFocusable) 20 else 0)
+                            if (score > bestScore) { bestScore = score; matched = node }
+                        }
+                        for (i in 0 until node.childCount) {
+                            if (!shouldContinue()) return
+                            findBest(node.getChild(i), depth + 1)
+                        }
                     }
+                    findBest(root, 0)
                     var target = matched
                     var climbed = 0
-                    while (target != null && !target.isClickable && climbed < 14) {
+                    while (target != null && (!target.isClickable || !target.isEnabled || !target.isVisibleToUser) && climbed < 14) {
                         target = target.parent; climbed++
                     }
                     var ok = shouldContinue() && target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                    if (!ok && matched != null) {
-                        val bounds = Rect(); matched.getBoundsInScreen(bounds)
-                        if (bounds.width() > 0 && bounds.height() > 0 && shouldContinue()) ok = gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()), shouldContinue = shouldContinue)
+                    if (!ok && matched != null && matched!!.isVisibleToUser && matched!!.isEnabled) {
+                        val bounds = Rect(); matched!!.getBoundsInScreen(bounds)
+                        if (bounds.width() > 0 && bounds.height() > 0 && shouldContinue()) {
+                            ok = gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()), shouldContinue = shouldContinue)
+                        }
                     }
                     JSONObject().put("ok", ok).put("message", when {
                         ok -> "‘$value’ উপাদানে চাপ দেওয়া হয়েছে।"
@@ -240,20 +260,35 @@ class RuminAccessibilityService : AccessibilityService() {
                 }
                 "scroll_down", "scroll_up" -> {
                     val root = rootInActiveWindow
-                    val target = walk(root, shouldContinue) { it.isScrollable }
+                    // Select the largest visible scroll container. Never swipe the whole
+                    // screen as a fallback when Android exposes no scrollable region.
+                    var target: AccessibilityNodeInfo? = null
+                    var targetArea = 0L
+                    fun findScrollable(node: AccessibilityNodeInfo?, depth: Int) {
+                        if (node == null || depth > 22 || !shouldContinue()) return
+                        if (node.isScrollable && node.isVisibleToUser && node.isEnabled) {
+                            val bounds = Rect(); node.getBoundsInScreen(bounds)
+                            val area = bounds.width().coerceAtLeast(0).toLong() * bounds.height().coerceAtLeast(0).toLong()
+                            if (area > targetArea) { target = node; targetArea = area }
+                        }
+                        for (i in 0 until node.childCount) {
+                            if (!shouldContinue()) return
+                            findScrollable(node.getChild(i), depth + 1)
+                        }
+                    }
+                    findScrollable(root, 0)
                     val action = if (name == "scroll_down") AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
                     var ok = shouldContinue() && target?.performAction(action) == true
-                    if (!ok) {
-                        val bounds = Rect()
-                        (target ?: root)?.getBoundsInScreen(bounds)
-                        if (bounds.width() > 0 && bounds.height() > 0) {
+                    if (!ok && target != null) {
+                        val bounds = Rect(); target!!.getBoundsInScreen(bounds)
+                        if (bounds.width() > 80 && bounds.height() > 160) {
                             val x = bounds.centerX().toFloat()
-                            val startY = if (name == "scroll_down") bounds.bottom - 100f else bounds.top + 100f
-                            val endY = if (name == "scroll_down") bounds.top + 100f else bounds.bottom - 100f
+                            val startY = if (name == "scroll_down") bounds.bottom - (bounds.height() * 0.2f) else bounds.top + (bounds.height() * 0.2f)
+                            val endY = if (name == "scroll_down") bounds.top + (bounds.height() * 0.2f) else bounds.bottom - (bounds.height() * 0.2f)
                             ok = shouldContinue() && gesture(listOf(x to startY, x to endY), 500L, shouldContinue)
                         }
                     }
-                    JSONObject().put("ok", ok).put("message", if (ok) "স্ক্রল করার চেষ্টা করা হয়েছে।" else "এই স্ক্রিনে স্ক্রল করা যায়নি।")
+                    JSONObject().put("ok", ok).put("message", if (ok) "দৃশ্যমান স্ক্রল এলাকার মধ্যে স্ক্রল করার নির্দেশ পাঠানো হয়েছে।" else "এই স্ক্রিনে দৃশ্যমান স্ক্রলযোগ্য এলাকা পাওয়া যায়নি বা স্ক্রল করা যায়নি।")
                 }
                 "back", "home", "recents", "notifications", "quicksettings", "power" -> {
                     val ok = shouldContinue() && runGlobalAction(name)
