@@ -32,8 +32,8 @@ class RuminAccessibilityService : AccessibilityService() {
         return performGlobalAction(action)
     }
 
-    private fun gesture(points: List<Pair<Float, Float>>, duration: Long = 350L): Boolean {
-        if (Build.VERSION.SDK_INT < 24 || points.isEmpty()) return false
+    private fun gesture(points: List<Pair<Float, Float>>, duration: Long = 350L, shouldContinue: () -> Boolean = { true }): Boolean {
+        if (Build.VERSION.SDK_INT < 24 || points.isEmpty() || !shouldContinue()) return false
         return try {
             val path = Path().apply {
                 moveTo(points.first().first, points.first().second)
@@ -138,7 +138,7 @@ class RuminAccessibilityService : AccessibilityService() {
                     var ok = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
                     if (!ok && matched != null) {
                         val bounds = Rect(); matched.getBoundsInScreen(bounds)
-                        if (bounds.width() > 0 && bounds.height() > 0) ok = gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))
+                        if (bounds.width() > 0 && bounds.height() > 0 && shouldContinue()) ok = gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()), shouldContinue = shouldContinue)
                     }
                     JSONObject().put("ok", ok).put("message", when {
                         ok -> "‘$value’ উপাদানে চাপ দেওয়া হয়েছে।"
@@ -189,7 +189,7 @@ class RuminAccessibilityService : AccessibilityService() {
                     val bounds = android.graphics.Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
                     val valid = x.isFinite() && y.isFinite() && x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom
                     val duration = if (name == "long_press") args.optLong("duration", 900L).coerceIn(500L, 2000L) else 90L
-                    val ok = valid && gesture(listOf(x to y), duration)
+                    val ok = valid && shouldContinue() && gesture(listOf(x to y), duration, shouldContinue)
                     JSONObject().put("ok", ok).put("message", if (ok) "টাচ ইঙ্গিত পাঠানো হয়েছে; পরের স্ক্রিন পড়ে ফল যাচাই করতে হবে।" else "স্থানাঙ্ক অবৈধ অথবা টাচ ইঙ্গিত পাঠানো যায়নি।")
                 }
                 "swipe" -> {
@@ -203,7 +203,7 @@ class RuminAccessibilityService : AccessibilityService() {
                         x1 >= bounds.left && x1 < bounds.right && x2 >= bounds.left && x2 < bounds.right &&
                         y1 >= bounds.top && y1 < bounds.bottom && y2 >= bounds.top && y2 < bounds.bottom
                     val duration = args.optLong("duration", 450L).coerceIn(150L, 1500L)
-                    val ok = valid && gesture(listOf(x1 to y1, x2 to y2), duration)
+                    val ok = valid && shouldContinue() && gesture(listOf(x1 to y1, x2 to y2), duration, shouldContinue)
                     JSONObject().put("ok", ok).put("message", if (ok) "Swipe পাঠানো হয়েছে; পরের স্ক্রিন পড়ে ফল যাচাই করতে হবে।" else "স্থানাঙ্ক অবৈধ অথবা swipe পাঠানো যায়নি।")
                 }
                 "scroll_down", "scroll_up" -> {
@@ -218,7 +218,7 @@ class RuminAccessibilityService : AccessibilityService() {
                             val x = bounds.centerX().toFloat()
                             val startY = if (name == "scroll_down") bounds.bottom - 100f else bounds.top + 100f
                             val endY = if (name == "scroll_down") bounds.top + 100f else bounds.bottom - 100f
-                            ok = gesture(listOf(x to startY, x to endY), 500L)
+                            ok = shouldContinue() && gesture(listOf(x to startY, x to endY), 500L, shouldContinue)
                         }
                     }
                     JSONObject().put("ok", ok).put("message", if (ok) "স্ক্রল করার চেষ্টা করা হয়েছে।" else "এই স্ক্রিনে স্ক্রল করা যায়নি।")
