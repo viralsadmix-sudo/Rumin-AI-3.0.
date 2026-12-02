@@ -307,9 +307,34 @@ function openAvatarMood(){
     opt(box,'🙂 স্বাভাবিক',()=>{mood('calm',false);LS.set('rumin_avatar_mood','calm');status('Avatar স্বাভাবিক অবস্থায় আছে')});
   });
 }
+
+function openMediaPicker(category){
+  if(!N||typeof N.openMediaPicker!=='function'){alert('এই Android build-এ ফাইল পিকার bridge নেই।');return}
+  try{N.openMediaPicker(category)}catch(e){alert('ফাইল পিকার খোলা যায়নি: '+(e.message||''))}
+}
+function openExplore(){
+  sheet('Explore / File Categories',box=>{
+    opt(box,'📥 Downloads / সব ফাইল',()=>openMediaPicker('downloads'));
+    opt(box,'🖼 Images',()=>openMediaPicker('images'));
+    opt(box,'🎬 Videos',()=>openMediaPicker('videos'));
+    opt(box,'🎵 Audio',()=>openMediaPicker('audio'));
+    opt(box,'📄 Documents',()=>openMediaPicker('documents'));
+    opt(box,'📱 Apps',openAppDrawer);
+    opt(box,'⭐ Favorites',()=>openJournal(true));
+    opt(box,'🔐 Safe Folder',()=>sheet('Safe Folder',b=>{const p=document.createElement('p');p.className='dashSheetText';p.textContent='নিরাপদ Encrypted Safe Folder ও device-authentication এখনো তৈরি ও পরীক্ষা করা হয়নি। নিরাপত্তা যাচাইয়ের আগে এখানে কোনো ফাইল সংরক্ষণ করা হবে না।';b.appendChild(p)}));
+  });
+}
+window.onRuminMediaPicked=raw=>{
+  let item={};try{item=JSON.parse(raw||'{}')}catch(e){}
+  const bytes=Number(item.size);const size=bytes>=0?(bytes<1024?bytes+' B':bytes<1048576?(bytes/1024).toFixed(1)+' KB':(bytes/1048576).toFixed(1)+' MB'):'আকার পাওয়া যায়নি';
+  sheet('Selected File',box=>{const p=document.createElement('p');p.className='dashSheetText';p.textContent='Category: '+String(item.category||'file')+'\\nName: '+String(item.name||'unknown')+'\\nType: '+String(item.mime||'unknown')+'\\nSize: '+size+'\\n\\nশুধু নির্বাচিত ফাইলের নাম/ধরন/আকার পড়া হয়েছে। ফাইলের বিষয়বস্তু পড়া বা কোথাও আপলোড করা হয়নি।';box.appendChild(p);opt(box,'বন্ধ করুন',closeSheet)});
+};
+window.onRuminMediaPickerError=message=>alert(String(message||'ফাইল পিকার ব্যর্থ হয়েছে।'));
+window.onRuminMediaPickCancelled=()=>status('ফাইল নির্বাচন বাতিল হয়েছে।');
 function openToolsHub(){
   sheet('Rumin Tools Hub',box=>{
     opt(box,'📱 ফোনের সব অ্যাপ',openAppDrawer);
+    opt(box,'📂 Explore / File categories',openExplore);
     opt(box,'▦ ফোনের Actions',()=>go('act'));
     opt(box,'🎙 Live Voice চালু',startVoice);
     opt(box,'🧠 Smart Agent-কে কাজ দিন',()=>{go('chat');$('txt').focus()});
