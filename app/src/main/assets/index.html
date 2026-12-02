@@ -772,7 +772,7 @@ async function agent(goal,firstAction=null){
   const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',screenSnapshot=null,finished=false,lastError='',invalidPlanCount=0,screenVerifiedForAction=false,pendingScreenVerification=false;
   // Execute a model-selected first tool only when it is registered and safe.
   // Screen reading is reserved for UI-dependent work, not forced before every command.
-  if(firstAction&&firstAction.tool&&TOOLS.includes(firstAction.tool)&&!['call','sms','power'].includes(firstAction.tool)){
+  if(firstAction&&firstAction.tool&&TOOLS.includes(firstAction.tool)&&!['call','sms','power','tap','swipe','long_press'].includes(firstAction.tool)){
     const tool=firstAction.tool,a=String(firstAction.a||''),b=String(firstAction.b||'');
     status(tool==='inspect_screen'?'ফোনের স্ক্রিন দেখছি…':'প্রথম পদক্ষেপ নিচ্ছি…');
     const initial=await callTool(tool,a,b,tool==='inspect_screen'?12000:15000);
