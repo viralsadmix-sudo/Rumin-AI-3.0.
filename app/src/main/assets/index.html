@@ -530,6 +530,8 @@ async function agent(goal,firstAction=null,resume=null){
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=initial.ok?Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
     log.push('inspect_screen → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
+    checkpointStep=Number(resume?.step||0);
+    persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
   }
   for(let n=(Number(resume?.step||0)+1);n<=20&&isCurrent();n++){
     status('কাজ চলছে… ধাপ '+n);mood('thinking',true);
@@ -600,8 +602,8 @@ async function agent(goal,firstAction=null,resume=null){
     if(r.ok&&!['call','sms','power'].includes(x.tool))recipe.push({tool:x.tool,a:x.a||'',b:x.b||''});
     if(!r.ok){lastError=r.message||'ফোনের action ব্যর্থ হয়েছে';failedActions.add(actionKey);}
     checkpointStep=n;
-    persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
-    // Give Android a short settle window; long fixed waits made every Agent step sluggish.
+    persistAgentCheckpoint({goal,step:checkpointStep,inFlight:true,screen,log,recipe});
+    // Keep the step marked in-flight until a fresh screen snapshot is persisted.
     await sleep(OPENERS.includes(x.tool)?650:180);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     if(x.tool==='inspect_screen'){
