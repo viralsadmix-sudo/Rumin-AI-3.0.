@@ -39,10 +39,29 @@ class RuminAccessibilityService : AccessibilityService() {
                 moveTo(points.first().first, points.first().second)
                 points.drop(1).forEach { lineTo(it.first, it.second) }
             }
-            dispatchGesture(GestureDescription.Builder().addStroke(
-                GestureDescription.StrokeDescription(path, 0, duration)
-            ).build(), null, null)
-            true
+            lastGestureStatus = "pending"
+            lastGestureAt = System.currentTimeMillis()
+            val dispatched = dispatchGesture(
+                GestureDescription.Builder().addStroke(
+                    GestureDescription.StrokeDescription(path, 0, duration)
+                ).build(),
+                object : GestureDescription.GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription) {
+                        lastGestureStatus = "completed"
+                        lastGestureAt = System.currentTimeMillis()
+                    }
+                    override fun onCancelled(gestureDescription: GestureDescription) {
+                        lastGestureStatus = "cancelled"
+                        lastGestureAt = System.currentTimeMillis()
+                    }
+                },
+                null
+            )
+            if (!dispatched) {
+                lastGestureStatus = "rejected"
+                lastGestureAt = System.currentTimeMillis()
+            }
+            dispatched
         } catch (_: Exception) { false }
     }
 
@@ -80,9 +99,14 @@ class RuminAccessibilityService : AccessibilityService() {
             .put("viewId", node.viewIdResourceName.orEmpty().take(160))
             .put("className", node.className?.toString().orEmpty().take(120))
             .put("clickable", node.isClickable)
+            .put("longClickable", node.isLongClickable)
             .put("editable", node.isEditable)
             .put("focusable", node.isFocusable)
             .put("focused", node.isFocused)
+            .put("enabled", node.isEnabled)
+            .put("selected", node.isSelected)
+            .put("checkable", node.isCheckable)
+            .put("checked", node.isChecked)
             .put("scrollable", node.isScrollable)
             .put("x", bounds.centerX()).put("y", bounds.centerY())
             .put("left", bounds.left).put("top", bounds.top)
@@ -120,6 +144,8 @@ class RuminAccessibilityService : AccessibilityService() {
                             JSONObject().put("ok", true).put("items", rows).put("elements", elements)
                                 .put("packageName", root.packageName?.toString().orEmpty())
                                 .put("windowClass", root.className?.toString().orEmpty())
+                                .put("lastGestureStatus", lastGestureStatus)
+                                .put("lastGestureAt", lastGestureAt)
                                 .put("message", if (elements.length() == 0) "স্ক্রিনে শনাক্তযোগ্য উপাদান পাওয়া যায়নি।" else "স্ক্রিনের উপাদান পড়েছি।")
                         }
                     }
@@ -238,6 +264,8 @@ class RuminAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile private var instance: RuminAccessibilityService? = null
+        @Volatile private var lastGestureStatus: String = "none"
+        @Volatile private var lastGestureAt: Long = 0L
         fun perform(name: String): Boolean = instance?.runGlobalAction(name) ?: false
         fun nativeAction(name: String, value: String, taskAware: Boolean = false): JSONObject =
             instance?.runNativeAction(name, value, taskAware)
