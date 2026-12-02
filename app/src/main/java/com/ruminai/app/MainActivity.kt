@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private val activeAiConnections = ConcurrentHashMap<String, HttpURLConnection>()
     private val cancelledAiRequests = ConcurrentHashMap.newKeySet<String>()
     private val agentCore = AgentCore()
+    private val agentTaskStore by lazy { AgentTaskStore(applicationContext) }
     private val fastIntentRouter by lazy { FastIntentRouter(applicationContext) }
     private val projectWorkspace by lazy { ProjectWorkspace(applicationContext) }
     private val safeCommunicationDispatcher by lazy { SafeCommunicationDispatcher(applicationContext) }
@@ -159,6 +160,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        agentTaskStore.markRunningAsInterrupted()
         textToSpeech = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
@@ -453,6 +455,21 @@ class MainActivity : ComponentActivity() {
 
     inner class NativeBridge {
         @JavascriptInterface fun isDefaultLauncher(): Boolean = isRuminDefaultLauncher()
+
+        @JavascriptInterface fun saveAgentTaskSnapshot(
+            taskId: String,
+            goal: String,
+            state: String,
+            planJson: String,
+            stepsJson: String,
+            result: String
+        ): Boolean = agentTaskStore.save(taskId, goal, state, planJson, stepsJson, result)
+
+        @JavascriptInterface fun getRecoverableAgentTasks(): String =
+            agentTaskStore.recoverable().toString()
+
+        @JavascriptInterface fun getAgentTaskHistory(): String =
+            agentTaskStore.all().toString()
 
         @JavascriptInterface fun requestDefaultLauncher() {
             runOnUiThread {
