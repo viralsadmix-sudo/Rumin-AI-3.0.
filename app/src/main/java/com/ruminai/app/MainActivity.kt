@@ -746,6 +746,8 @@ class MainActivity : ComponentActivity() {
                         body = JSONObject().put("model", model).put("messages", messages)
                         if (p == "groq" || p == "muse") {
                             body.put("max_completion_tokens", 512)
+                        }
+                        if (p == "groq") {
                             body.put("reasoning_effort", "low")
                             body.put("include_reasoning", false)
                         }
