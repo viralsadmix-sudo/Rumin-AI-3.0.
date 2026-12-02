@@ -689,7 +689,7 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {
-            val providerId = when (provider.trim().lowercase()) { "groq" -> "groqcloud"; else -> provider.trim().lowercase() }
+            val providerId = when (provider.trim().lowercase()) { "groq", "muse" -> "groqcloud"; else -> provider.trim().lowercase() }
             val effectiveKey = readRuminApiKey(providerId).ifBlank { key }
             if (effectiveKey.isBlank()) {
                 deliverAiResult(requestId, false, "API Key ফাঁকা")
@@ -706,7 +706,8 @@ class MainActivity : ComponentActivity() {
                         "grok" -> "https://api.x.ai/v1/chat/completions"
                         "groq" -> "https://api.groq.com/openai/v1/chat/completions"
                         "openai" -> "https://api.openai.com/v1/chat/completions"
-                        "muse" -> "https://api.meta.ai/v1/chat/completions"
+                        // Muse Spark is exposed here as a Groq-hosted model; it uses the user's Groq API key.
+                        "muse" -> "https://api.groq.com/openai/v1/chat/completions"
                         "gemini" -> "https://generativelanguage.googleapis.com/v1beta/interactions"
                         else -> throw IllegalArgumentException("অসমর্থিত AI Provider: $provider")
                     }
@@ -726,7 +727,7 @@ class MainActivity : ComponentActivity() {
                         val messages = JSONArray()
                         messages.put(JSONObject().put("role", "system").put("content", "তুমি Rumin AI-এর Task Agent Planner। ব্যবহারকারীর লক্ষ্য, স্ক্রিন ও আগের ধাপ দেখে পরবর্তী একটি নিরাপদ Android tool action বেছে নাও। শুধু বৈধ JSON দাও; ফোনে কাজ Native Android bridge করবে, তুমি নিজে ফোন নিয়ন্ত্রণ করো না। কাজ শেষ না হলে done:true দেবে না।"))
                         // Keep planner context compact so free-tier TPM limits are not exhausted by old chat history.
-                        val historyLimit = if (p == "groq") 3 else 4
+                        val historyLimit = if (p == "groq" || p == "muse") 3 else 4
                         val startIndex = maxOf(0, history.length() - historyLimit)
                         for (i in startIndex until history.length()) {
                             val item = history.optJSONObject(i) ?: continue
@@ -739,11 +740,11 @@ class MainActivity : ComponentActivity() {
                             "grok" -> "grok-4.7"
                             "groq" -> "openai/gpt-oss-120b"
                             "openai" -> "gpt-6.2-sol"
-                            "muse" -> "muse-spark-1.3"
+                            "muse" -> "meta-models/muse-spark-open"
                             else -> ""
                         }
                         body = JSONObject().put("model", model).put("messages", messages)
-                        if (p == "groq") {
+                        if (p == "groq" || p == "muse") {
                             body.put("max_completion_tokens", 512)
                             body.put("reasoning_effort", "low")
                             body.put("include_reasoning", false)
