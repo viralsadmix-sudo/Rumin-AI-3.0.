@@ -40,7 +40,7 @@ internal class AgentToolRegistry {
         "project_create", "project_write", "project_read", "project_list", "project_preview"
     )
     private val accessibilityTools = setOf(
-        "inspect_screen", "click_text", "type_text", "scroll_down", "scroll_up",
+        "inspect_screen", "click_text", "type_text", "scroll_down", "scroll_up", "tap", "swipe", "long_press",
         "back", "home", "recents", "notifications", "quicksettings", "power"
     )
 
