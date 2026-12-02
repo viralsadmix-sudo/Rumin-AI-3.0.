@@ -757,7 +757,7 @@ async function agent(goal,firstAction=null){
       screen='Native tool result: '+(initial.message|| (initial.ok?'সফল':'ব্যর্থ'));
     }
   }
-  for(let n=1;n<=20&&isCurrent();n++){
+  for(let n=1;n<=30&&isCurrent();n++){
     status('কাজ চলছে… ধাপ '+n);mood('thinking',true);
     let o=null;
     for(let attempt=0;attempt<2&&!o;attempt++){
@@ -849,7 +849,7 @@ async function agent(goal,firstAction=null){
   if(!finished){
     const was=agentRun;agentRun=false;
     const message=was
-      ? (lastError?'বস, কাজটি শেষ করতে পারিনি। শেষ সমস্যাটি হলো: '+lastError:'বস, ২০টি ধাপের মধ্যেও কাজটি যাচাই করে শেষ করা যায়নি।')
+      ? (lastError?'বস, কাজটি শেষ করতে পারিনি। শেষ সমস্যাটি হলো: '+lastError:'বস, ৩০টি ধাপের মধ্যেও কাজটি যাচাই করে শেষ করা যায়নি।')
       : 'ঠিক আছে বস, কাজ থামালাম।';
     try{LS.set('rumin_last_task_state','ব্যর্থ / অসম্পূর্ণ');LS.set('rumin_last_task_result',String(message).slice(0,1000));LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps',JSON.stringify(log.slice(-12)))}catch(e){}
     reply(message,was?'sad':'calm');
