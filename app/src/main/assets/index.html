@@ -967,7 +967,9 @@ function handle(text){
   if(pendingConfirm){
     const p=pendingConfirm;pendingConfirm=null;const n=bn2en(text).toLowerCase();
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
-    if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, বাতিল করলাম।','calm');return}
+    if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, কল/SMS-এর অনুরোধ বাতিল করেছি।','calm');return}
+    // Do not keep an old call/SMS approval pending while processing a new request.
+    add('আগের কল/SMS অনুমতির অনুরোধ বাতিল হয়েছে; নতুন নির্দেশটি নিচ্ছি।','s');
   }
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
   // Explicit build/create requests go straight to the multi-step Agent.
