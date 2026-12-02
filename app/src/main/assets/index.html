@@ -413,6 +413,16 @@ async function inspectSettledScreen(isCurrent=()=>true){
   const gestureFailed=['cancelled','rejected'].includes(String(result.lastGestureStatus||'').toLowerCase());
   return {...result,settled:!!result.ok&&!gestureFailed&&result.lastGestureStatus!=='pending'};
 }
+function gestureEvidenceAllows(tool,args,snapshot){
+  if(!snapshot||snapshot.ok!==true||!Array.isArray(snapshot.elements))return false;
+  const contains=(el,x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&Number(el.left)<=x&&x<=Number(el.right)&&Number(el.top)<=y&&y<=Number(el.bottom);
+  if(tool==='swipe'){
+    const x1=Number(args.x1),y1=Number(args.y1),x2=Number(args.x2),y2=Number(args.y2);
+    return snapshot.elements.some(el=>el.scrollable===true&&contains(el,x1,y1)&&contains(el,x2,y2));
+  }
+  const x=Number(args.x),y=Number(args.y);
+  return snapshot.elements.some(el=>contains(el,x,y)&&(tool==='long_press'?(el.longClickable===true||!!el.text||!!el.description):(el.clickable===true||el.checkable===true||el.editable===true||el.scrollable===true||!!el.text||!!el.description)));
+}
 window.onLiveToolCall=(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
   const sendResult=payload=>{
@@ -759,7 +769,7 @@ async function agent(goal,firstAction=null){
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
   try{LS.set('rumin_last_task_goal',String(goal).slice(0,500));LS.set('rumin_last_task_state','কাজ চলছে');LS.set('rumin_last_task_result','');LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps','[]')}catch(e){}
-  const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',finished=false,lastError='',invalidPlanCount=0,screenVerifiedForAction=false,pendingScreenVerification=false;
+  const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',screenSnapshot=null,finished=false,lastError='',invalidPlanCount=0,screenVerifiedForAction=false,pendingScreenVerification=false;
   // Execute a model-selected first tool only when it is registered and safe.
   // Screen reading is reserved for UI-dependent work, not forced before every command.
   if(firstAction&&firstAction.tool&&TOOLS.includes(firstAction.tool)&&!['call','sms','power'].includes(firstAction.tool)){
@@ -772,11 +782,13 @@ async function agent(goal,firstAction=null){
     if(OPENERS.includes(tool))executedActions.add([tool,a,b].join('|'));
     if(!initial.ok){lastError=initial.message||'প্রথম পদক্ষেপ ব্যর্থ হয়েছে';failedActions.add([tool,a,b].join('|'));}
     if(tool==='inspect_screen'){
+      screenSnapshot=initial.ok?initial:null;
       screen=initial.ok?('Foreground app: '+(initial.packageName||'unknown')+'\\nGesture callback: '+(initial.lastGestureStatus||'none')+'\\n'+Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
     }else if(SCREEN_REQUIRED.has(tool)){
       const sc=await inspectSettledScreen(isCurrent);
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
       screen=sc.ok?('Foreground app: '+(sc.packageName||'unknown')+'\\nGesture callback: '+(sc.lastGestureStatus||'none')+'\\n'+Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
+      screenSnapshot=sc.ok&&sc.settled?sc:null;
       screenVerifiedForAction=!!(sc.ok&&sc.settled);pendingScreenVerification=false;
     }else{
       screen='Native tool result: '+(initial.message|| (initial.ok?'সফল':'ব্যর্থ'));
@@ -853,7 +865,24 @@ async function agent(goal,firstAction=null){
     if(o.reply)add(o.reply,'s');
     screenVerifiedForAction=false;
     if(x.tool!=='inspect_screen')pendingScreenVerification=true;
+    if(['tap','swipe','long_press'].includes(x.tool)){
+      if(!screenSnapshot){
+        const fresh=await inspectSettledScreen(isCurrent);
+        if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
+        screenSnapshot=fresh.ok&&fresh.settled?fresh:null;
+        if(screenSnapshot)screen='Foreground app: '+(fresh.packageName||'unknown')+'\\n'+Array.from(fresh.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(fresh.elements||[]).slice(0,100));
+      }
+      let gestureArgs={};try{gestureArgs=JSON.parse(String(x.a||'{}'))}catch(e){}
+      if(!gestureEvidenceAllows(x.tool,gestureArgs,screenSnapshot)){
+        lastError='নতুন স্ক্রিনের দৃশ্যমান UI bounds দিয়ে '+x.tool+' স্থানাঙ্ক যাচাই করা যায়নি; নিরাপত্তার জন্য Gesture চালানো হয়নি।';
+        log.push(x.tool+' → নিরাপত্তার জন্য বাতিল: '+lastError);
+        failedActions.add(actionKey);
+        screenSnapshot=null;
+        continue;
+      }
+    }
     const r=await callTool(x.tool,x.a||'',x.b||'',20000);
+    screenSnapshot=null;
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     log.push(x.tool+'('+(x.a||'')+(x.b?', '+x.b:'')+') → '+(r.ok?'সফল':'ব্যর্থ: '+(r.message||'')));
     if(r.ok&&!['call','sms','power'].includes(x.tool))recipe.push({tool:x.tool,a:x.a||'',b:x.b||''});
@@ -862,6 +891,7 @@ async function agent(goal,firstAction=null){
     await sleep(OPENERS.includes(x.tool)?650:180);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     if(x.tool==='inspect_screen'){
+      screenSnapshot=r.ok?r:null;
       screen='Foreground app: '+(r.packageName||'unknown')+'\\nGesture callback: '+(r.lastGestureStatus||'none')+'\\n'+Array.from(r.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(r.elements||[]).slice(0,100));
       if(!r.ok)screen='স্ক্রিন পড়া যায়নি: '+(r.message||'অজানা');
       screenVerifiedForAction=!!(r.ok&&pendingScreenVerification);pendingScreenVerification=false;
@@ -871,6 +901,7 @@ async function agent(goal,firstAction=null){
       const sc=await inspectSettledScreen(isCurrent);
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
       screen=sc.ok?('Foreground app: '+(sc.packageName||'unknown')+'\\nGesture callback: '+(sc.lastGestureStatus||'none')+'\\n'+Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
+      screenSnapshot=sc.ok&&sc.settled?sc:null;
       screenVerifiedForAction=!!(sc.ok&&sc.settled&&pendingScreenVerification);pendingScreenVerification=false;
       if(!sc.ok||!sc.settled)lastError=sc.message||'Gesture সম্পন্ন হওয়ার পর স্ক্রিন যাচাই করা যায়নি';
     }else{
