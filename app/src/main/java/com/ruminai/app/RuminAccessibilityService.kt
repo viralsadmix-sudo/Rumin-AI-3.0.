@@ -62,7 +62,11 @@ class RuminAccessibilityService : AccessibilityService() {
                 lastGestureAt = System.currentTimeMillis()
             }
             dispatched
-        } catch (_: Exception) { false }
+        } catch (_: Exception) {
+            lastGestureStatus = "rejected"
+            lastGestureAt = System.currentTimeMillis()
+            false
+        }
     }
 
     private fun walk(root: AccessibilityNodeInfo?, shouldContinue: () -> Boolean, visit: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
@@ -163,7 +167,7 @@ class RuminAccessibilityService : AccessibilityService() {
                     while (target != null && !target.isClickable && climbed < 14) {
                         target = target.parent; climbed++
                     }
-                    var ok = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                    var ok = shouldContinue() && target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
                     if (!ok && matched != null) {
                         val bounds = Rect(); matched.getBoundsInScreen(bounds)
                         if (bounds.width() > 0 && bounds.height() > 0 && shouldContinue()) ok = gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()), shouldContinue = shouldContinue)
@@ -238,7 +242,7 @@ class RuminAccessibilityService : AccessibilityService() {
                     val root = rootInActiveWindow
                     val target = walk(root, shouldContinue) { it.isScrollable }
                     val action = if (name == "scroll_down") AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-                    var ok = target?.performAction(action) == true
+                    var ok = shouldContinue() && target?.performAction(action) == true
                     if (!ok) {
                         val bounds = Rect()
                         (target ?: root)?.getBoundsInScreen(bounds)
@@ -252,7 +256,7 @@ class RuminAccessibilityService : AccessibilityService() {
                     JSONObject().put("ok", ok).put("message", if (ok) "স্ক্রল করার চেষ্টা করা হয়েছে।" else "এই স্ক্রিনে স্ক্রল করা যায়নি।")
                 }
                 "back", "home", "recents", "notifications", "quicksettings", "power" -> {
-                    val ok = runGlobalAction(name)
+                    val ok = shouldContinue() && runGlobalAction(name)
                     JSONObject().put("ok", ok).put("message", if (ok) "ফোনের কমান্ড চালানো হয়েছে।" else "ফোনের কমান্ড চালানো যায়নি।")
                 }
                 else -> JSONObject().put("ok", false).put("message", "এই Native Action সমর্থিত নয়।")
