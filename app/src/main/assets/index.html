@@ -784,10 +784,10 @@ async function agent(goal,firstAction=null){
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
   try{LS.set('rumin_last_task_goal',String(goal).slice(0,500));LS.set('rumin_last_task_state','কাজ চলছে');LS.set('rumin_last_task_result','');LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps','[]')}catch(e){}
-  const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',screenSnapshot=null,finished=false,lastError='',invalidPlanCount=0,screenVerifiedForAction=false,pendingScreenVerification=false;
+  const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',screenSnapshot=null,screenBeforeAction='',finished=false,lastError='',invalidPlanCount=0,screenVerifiedForAction=false,pendingScreenVerification=false;
   // Execute a model-selected first tool only when it is registered and safe.
   // Screen reading is reserved for UI-dependent work, not forced before every command.
-  if(firstAction&&firstAction.tool&&TOOLS.includes(firstAction.tool)&&!['call','sms','power','tap','swipe','long_press'].includes(firstAction.tool)){
+  if(firstAction&&firstAction.tool&&TOOLS.includes(firstAction.tool)&&(!SCREEN_REQUIRED.has(firstAction.tool)||firstAction.tool==='inspect_screen')&&!['call','sms','power'].includes(firstAction.tool)){
     const tool=firstAction.tool,a=String(firstAction.a||''),b=String(firstAction.b||'');
     status(tool==='inspect_screen'?'ফোনের স্ক্রিন দেখছি…':'প্রথম পদক্ষেপ নিচ্ছি…');
     const initial=await callTool(tool,a,b,tool==='inspect_screen'?12000:15000);
@@ -891,6 +891,22 @@ async function agent(goal,firstAction=null){
       reply(confirmation,'calm');status('আপনার অনুমতির অপেক্ষায়…');
       return {ok:false,confirmationRequired:true,message:confirmation};
     }
+    // UI-dependent actions start from a fresh snapshot. If Android cannot expose
+    // the screen, do not guess at text fields or scroll targets.
+    if(SCREEN_REQUIRED.has(x.tool)&&x.tool!=='inspect_screen'&&!screenSnapshot){
+      const before=await inspectSettledScreen(isCurrent);
+      if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
+      if(before.ok&&before.settled){
+        screenSnapshot=before;
+        screen='Foreground app: '+(before.packageName||'unknown')+'\\nGesture callback: '+(before.lastGestureStatus||'none')+'\\n'+Array.from(before.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(before.elements||[]).slice(0,100));
+      }else if(!OPENERS.includes(x.tool)){
+        lastError=before.message||'ফোনের বর্তমান স্ক্রিন পড়া যায়নি; UI action অনুমান করে চালানো হয়নি।';
+        log.push(x.tool+' → নিরাপত্তার জন্য থামানো: '+lastError);
+        failedActions.add(actionKey);
+        continue;
+      }
+    }
+    screenBeforeAction=screen;
     screenVerifiedForAction=false;
     if(x.tool!=='inspect_screen')pendingScreenVerification=true;
     if(['tap','swipe','long_press'].includes(x.tool)){
@@ -930,7 +946,7 @@ async function agent(goal,firstAction=null){
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
       screen=sc.ok?('Foreground app: '+(sc.packageName||'unknown')+'\\nGesture callback: '+(sc.lastGestureStatus||'none')+'\\n'+Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
       screenSnapshot=sc.ok&&sc.settled?sc:null;
-      screenVerifiedForAction=!!(sc.ok&&sc.settled&&pendingScreenVerification);pendingScreenVerification=false;
+      screenVerifiedForAction=!!(sc.ok&&sc.settled&&pendingScreenVerification&&screenBeforeAction&&screen!==screenBeforeAction);pendingScreenVerification=false;
       if(!sc.ok||!sc.settled)lastError=sc.message||'Gesture সম্পন্ন হওয়ার পর স্ক্রিন যাচাই করা যায়নি';
     }else{
       screen='Native tool result: '+(r.message|| (r.ok?'সফল':'ব্যর্থ'));
