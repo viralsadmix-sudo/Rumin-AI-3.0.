@@ -393,10 +393,26 @@ function runTool(tool,a='',b=''){
 function callTool(tool,a='',b='',ms=9000){
   return new Promise(res=>{
     const id='ui-'+Date.now()+'-'+(++counter);
-    const t=setTimeout(()=>{delete waiters[id];res({ok:false,message:'সাড়া পাওয়া যায়নি'})},ms);
+    const t=setTimeout(()=>{
+      delete waiters[id];
+      // If an Agent's native action has stalled, stop that native task as well;
+      // do not leave a late tap/type running after the planner has moved on.
+      if(agentRun){try{if(N&&typeof N.cancelAgentExecution==='function')N.cancelAgentExecution()}catch(e){}}
+      res({ok:false,timedOut:true,message:'সময়সীমা শেষ; চলমান Native action থামানোর অনুরোধ পাঠানো হয়েছে।'});
+    },ms);
     waiters[id]=r=>{clearTimeout(t);delete waiters[id];res(r)};
     if(!sendNative(tool,a,b,id)){clearTimeout(t);delete waiters[id];res({ok:false,message:'কমান্ড পাঠানো যায়নি'})}
   });
+}
+async function inspectSettledScreen(isCurrent=()=>true){
+  let result=await callTool('inspect_screen','','',12000);
+  for(let attempt=0;result.ok&&result.lastGestureStatus==='pending'&&attempt<3;attempt++){
+    await sleep(350+attempt*150);
+    if(!isCurrent())return {ok:false,cancelled:true,settled:false,message:'কাজ বাতিল করা হয়েছে।'};
+    result=await callTool('inspect_screen','','',12000);
+  }
+  const gestureFailed=['cancelled','rejected'].includes(String(result.lastGestureStatus||'').toLowerCase());
+  return {...result,settled:!!result.ok&&!gestureFailed&&result.lastGestureStatus!=='pending'};
 }
 window.onLiveToolCall=(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
@@ -750,10 +766,10 @@ async function agent(goal,firstAction=null){
     if(tool==='inspect_screen'){
       screen=initial.ok?('Foreground app: '+(initial.packageName||'unknown')+'\\nGesture callback: '+(initial.lastGestureStatus||'none')+'\\n'+Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
     }else if(SCREEN_REQUIRED.has(tool)){
-      const sc=await callTool('inspect_screen','','',12000);
+      const sc=await inspectSettledScreen(isCurrent);
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
       screen=sc.ok?('Foreground app: '+(sc.packageName||'unknown')+'\\nGesture callback: '+(sc.lastGestureStatus||'none')+'\\n'+Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
-      screenVerifiedForAction=!!sc.ok;pendingScreenVerification=false;
+      screenVerifiedForAction=!!(sc.ok&&sc.settled);pendingScreenVerification=false;
     }else{
       screen='Native tool result: '+(initial.message|| (initial.ok?'সফল':'ব্যর্থ'));
     }
@@ -844,11 +860,11 @@ async function agent(goal,firstAction=null){
       continue;
     }
     if(SCREEN_REQUIRED.has(x.tool)){
-      const sc=await callTool('inspect_screen','','',12000);
+      const sc=await inspectSettledScreen(isCurrent);
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
       screen=sc.ok?('Foreground app: '+(sc.packageName||'unknown')+'\\nGesture callback: '+(sc.lastGestureStatus||'none')+'\\n'+Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
-      screenVerifiedForAction=!!(sc.ok&&pendingScreenVerification);pendingScreenVerification=false;
-      if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
+      screenVerifiedForAction=!!(sc.ok&&sc.settled&&pendingScreenVerification);pendingScreenVerification=false;
+      if(!sc.ok||!sc.settled)lastError=sc.message||'Gesture সম্পন্ন হওয়ার পর স্ক্রিন যাচাই করা যায়নি';
     }else{
       screen='Native tool result: '+(r.message|| (r.ok?'সফল':'ব্যর্থ'));
     }
