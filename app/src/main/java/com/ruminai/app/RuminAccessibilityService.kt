@@ -45,7 +45,7 @@ class RuminAccessibilityService : AccessibilityService() {
                 GestureDescription.Builder().addStroke(
                     GestureDescription.StrokeDescription(path, 0, duration)
                 ).build(),
-                object : GestureDescription.GestureResultCallback() {
+                object : AccessibilityService.GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription) {
                         lastGestureStatus = "completed"
                         lastGestureAt = System.currentTimeMillis()
