@@ -92,7 +92,7 @@ internal class AgentTaskStore(context: Context) {
             val state = item.optString("state")
             val updated = item.optLong("updatedAt")
             val age = now - updated
-            if (state in setOf("running", "interrupted", "waiting_retry", "waiting_permission") && age in 0..(7L * 24 * 60 * 60 * 1000)) {
+            if (state in setOf("running", "interrupted", "waiting_retry", "waiting_permission", "waiting_input") && age in 0..(7L * 24 * 60 * 60 * 1000)) {
                 result.put(item)
             }
         }
