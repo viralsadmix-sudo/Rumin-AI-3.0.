@@ -781,7 +781,8 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
 }
 function isMessagingComposeContext(screenText){
   const s=String(screenText||'');
-  const messagingApp=/(com\\.whatsapp|com\\.facebook\\.orca|com\\.google\\.android\\.apps\\.messaging|com\\.android\\.mms|org\\.telegram\\.messenger|com\\.instagram\\.android|com\\.facebook\\.katana|com\\.google\\.gm|com\\.microsoft\\.office\\.outlook)/i.test(s);
+  const lower=s.toLowerCase();
+  const messagingApp=['com.whatsapp','com.facebook.orca','com.google.android.apps.messaging','com.android.mms','org.telegram.messenger','com.instagram.android','com.facebook.katana','com.google.android.gm','com.microsoft.office.outlook'].some(pkg=>lower.includes(pkg));
   const composeContext=/(message|মেসেজ|বার্তা|compose|email|ইমেইল)/i.test(s);
   return messagingApp&&composeContext;
 }
@@ -892,7 +893,7 @@ async function agent(goal,firstAction=null){
     if(x.tool==='type_text'&&isMessagingComposeContext(screen)){
       pendingConfirm={tool:'type_text',a:String(x.a||''),b:'',goal:String(goal||'')};
       agentRun=false;busy=false;
-      const appName=(screen.match(/Foreground app: ([^\\n]+)/)||[])[1]||'মেসেজ অ্যাপ';
+      const appName=String(screen).split(String.fromCharCode(10))[0].replace('Foreground app: ','')||'মেসেজ অ্যাপ';
       const confirmation='বস, '+appName+'-এ এই লেখা টাইপ করব: '+String(x.a||'')+'। আপনার কাজের লক্ষ্য: '+String(goal||'')+'। টাইপ করার অনুমতি দেবেন? আমি নিজে Send চাপব না। “হ্যাঁ” বা “না” বলুন।';
       try{LS.set('rumin_last_task_state','অনুমতির অপেক্ষায়');LS.set('rumin_last_task_result','মেসেজ অ্যাপে লেখা টাইপ করার অনুমতি অপেক্ষমাণ; বার্তার লেখা Task History-তে রাখা হয়নি।');LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps',JSON.stringify(log.slice(-12)))}catch(e){}
       reply(confirmation,'calm');status('আপনার অনুমতির অপেক্ষায়…');
