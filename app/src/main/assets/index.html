@@ -387,6 +387,17 @@ function sendNative(tool,a,b,id){
 }
 function runTool(tool,a='',b=''){
   if(!TOOLS.includes(tool))return false;
+  // Calls and messages must never start directly from an action shortcut.
+  // Route them through the same explicit confirmation used by Agent plans.
+  if(tool==='call'||tool==='sms'){
+    pendingConfirm={tool,a:String(a||''),b:String(b||'')};
+    const detail=tool==='call'
+      ? 'বস, এই নম্বরে কল করার জন্য ডায়ালার খুলব: '+String(a||'নম্বর দেওয়া হয়নি')+'। নিশ্চিত হলে “হ্যাঁ” বলুন। কলের বোতাম আপনি নিজে চাপবেন।'
+      : 'বস, এই নম্বরে SMS Draft তৈরি করব: '+String(a||'নম্বর দেওয়া হয়নি')+'\nসম্পূর্ণ বার্তা: '+String(b||'(বার্তা ফাঁকা)')+'\nDraft খোলার অনুমতি দেবেন? Send বোতাম আপনি নিজে চাপবেন। “হ্যাঁ” বা “না” বলুন।';
+    reply(detail,'calm');
+    status('আপনার অনুমতির অপেক্ষায়…');
+    return true;
+  }
   if(ACC.includes(tool))pending=tool;
   return sendNative(tool,a,b,'ui-'+Date.now()+'-'+(++counter));
 }
@@ -748,7 +759,7 @@ GitHub actions: list_repositories, repo_info, list_files, read_file, create_bran
 গোপনীয়তা: microphone কেবল ব্যবহারকারী Voice/Live Voice চালু করলে ব্যবহার করবে; screen/accessibility data কেবল কাজের জন্য প্রয়োজন হলে পড়বে, continuous screen capture করবে না। Memory local storage-এ রাখবে, কিন্তু প্রাসঙ্গিক Memory AI provider-এ পাঠানো হতে পারে—ব্যবহারকারীকে এটি স্পষ্ট করে বলবে। কোনো secret, token, password, OTP বা private file chat/log/commit-এ লিখবে না; GitHub token শুধু native encrypted storage-এ থাকবে। notification, screen, contacts বা files-এর তথ্য প্রয়োজনের অতিরিক্ত পড়বে না এবং অনুরোধের বাইরে upload করবে না।
 কখনো Secret, API token, password, signing key, OTP, repository permission, merge, release বা delete operation নিজে করবে না। অর্থ, প্রকাশনা, বার্তা পাঠানো বা irreversible কাজের আগে অনুমতি নেবে। GitHub Token Settings থেকে একবার নিরাপদে যোগ করতে হবে; Token কখনো chat বা source code-এ চাইবে না।
 Chrome-এ GitHub-এর UI click করে কাজ করা বাধ্যতামূলক নয়: অনুমোদিত GitHub API দিয়ে কাজ করাই প্রথম পছন্দ, কারণ এতে file read/write, branch, PR, workflow status নির্ভরযোগ্যভাবে যাচাই করা যায়। ব্যবহারকারী স্পষ্টভাবে Chrome UI চাইলে তখন browser-এ দৃশ্যমান UI-তে কাজের চেষ্টা করবে, তবে API-র ফলাফলকে অগ্রাধিকার দেবে।
-ফোনের কাজের জন্য বর্তমান স্ক্রিন পড়ে বাস্তব উপাদান ব্যবহার করবে। ব্যবহারকারীর উদ্দেশ্য থেকে tool বেছে নেবে; fixed phrase বা keyword matching করবে না। কাজ শেষ হলে শুধু যাচাইকৃত ফলাফল জানাবে। কল/SMS, payment, publish, delete, security changes এবং power actions-এর মতো ঝুঁকিপূর্ণ কাজে থামবে বা অনুমতি নেবে। সর্বোচ্চ ৩০টি ধাপ; অসম্ভব হলে কারণ জানিয়ে থামবে.`;
+ফোনের কাজের জন্য বর্তমান স্ক্রিন পড়ে বাস্তব উপাদান ব্যবহার করবে। ব্যবহারকারীর উদ্দেশ্য থেকে tool বেছে নেবে; fixed phrase বা keyword matching করবে না। কাজ শেষ হলে শুধু যাচাইকৃত ফলাফল জানাবে। কল বা SMS tool বেছে নিলে সঙ্গে সঙ্গে থামবে এবং প্রাপক/সম্পূর্ণ বার্তা দেখিয়ে ব্যবহারকারীর স্পষ্ট “হ্যাঁ” নেবে। অনুমতি পেলে শুধু ডায়ালার বা SMS Draft খুলবে; কখনো নিজে Call বা Send চাপবে না। payment, publish, delete, security changes এবং power actions-এর মতো ঝুঁকিপূর্ণ কাজেও আগে অনুমতি নেবে। সর্বোচ্চ ৩০টি ধাপ; অসম্ভব হলে কারণ জানিয়ে থামবে.`;
 function cancelAgentTask(reason='ব্যবহারকারীর নির্দেশে কাজ বাতিল'){
   try{LS.set('rumin_last_task_state','বাতিল');LS.set('rumin_last_task_result',String(reason));LS.set('rumin_last_task_updated',String(Date.now()))}catch(e){}
   agentGeneration++;
@@ -865,6 +876,18 @@ async function agent(goal,firstAction=null){
       reply(message,'calm');return {ok:false,message};
     }
     if(o.reply)add(o.reply,'s');
+    // Pause before any communication action. The user must see the exact
+    // recipient and (for SMS) the complete message before approving.
+    if(x.tool==='call'||x.tool==='sms'){
+      pendingConfirm={tool:x.tool,a:String(x.a||''),b:String(x.b||'')};
+      agentRun=false;busy=false;
+      const confirmation=x.tool==='call'
+        ? 'বস, এই নম্বরে কল করার জন্য ডায়ালার খুলব: '+String(x.a||'নম্বর দেওয়া হয়নি')+'। নিশ্চিত হলে “হ্যাঁ” বলুন। কলটি আপনি নিজে শুরু করবেন।'
+        : 'বস, এই নম্বরে SMS Draft তৈরি করব: '+String(x.a||'নম্বর দেওয়া হয়নি')+'\\nসম্পূর্ণ বার্তা: '+String(x.b||'(বার্তা ফাঁকা)')+'\\nDraft খোলার অনুমতি দেবেন? Send বোতাম আপনি নিজে চাপবেন। “হ্যাঁ” বা “না” বলুন।';
+      try{LS.set('rumin_last_task_state','অনুমতির অপেক্ষায়');LS.set('rumin_last_task_result',confirmation);LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps',JSON.stringify(log.slice(-12)))}catch(e){}
+      reply(confirmation,'calm');status('আপনার অনুমতির অপেক্ষায়…');
+      return {ok:false,confirmationRequired:true,message:confirmation};
+    }
     screenVerifiedForAction=false;
     if(x.tool!=='inspect_screen')pendingScreenVerification=true;
     if(['tap','swipe','long_press'].includes(x.tool)){
@@ -926,9 +949,13 @@ async function agent(goal,firstAction=null){
 async function execConfirmed(p){
   if(p.tool==='sms'){
     const r=await callTool('sms',p.a||'',p.b||'');
-    if(r.ok)agent('এসএমএস অ্যাপে বার্তা তৈরি আছে। পাঠানোর (Send/পাঠান) বোতাম চেপে বার্তা পাঠাও; স্ক্রিনে নিশ্চিত হলে done দাও। লক্ষ্য নম্বর: '+(p.a||'')+'; বার্তা: '+(p.b||''));
-    else reply('বস, এসএমএস শুরু করা যায়নি: '+(r.message||'অজানা সমস্যা'),'sad');
-  }else{runTool('call',p.a||'');reply('কল করছি বস।','happy')}
+    if(r.ok)reply('বস, SMS Draft খুলেছি। প্রাপক ও সম্পূর্ণ বার্তাটি আবার দেখে নিন; পাঠাতে চাইলে আপনি নিজে Send চাপুন। আমি নিজে থেকে SMS পাঠাব না।','calm');
+    else reply('বস, SMS Draft খোলা যায়নি: '+(r.message||'অজানা সমস্যা'),'sad');
+  }else{
+    const r=await callTool('call',p.a||'');
+    if(r.ok)reply('বস, ডায়ালার খুলেছি। নম্বরটি যাচাই করে আপনি নিজে Call চাপুন।','calm');
+    else reply('বস, ডায়ালার খোলা যায়নি: '+(r.message||'অজানা সমস্যা'),'sad');
+  }
 }
 function handle(text){
   text=text.trim();if(!text)return;
