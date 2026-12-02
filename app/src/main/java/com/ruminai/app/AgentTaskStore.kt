@@ -1,5 +1,9 @@
 package com.ruminai.app
 
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
 internal enum class AgentTaskState(val persisted: String) {
     QUEUED("queued"),
     PLANNING("planning"),
@@ -32,10 +36,6 @@ internal enum class AgentTaskState(val persisted: String) {
         fun from(value: String): AgentTaskState? = values().firstOrNull { it.persisted == value }
     }
 }
-
-import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
 
 /**
  * Durable, bounded task journal for the Autonomous Agent.
