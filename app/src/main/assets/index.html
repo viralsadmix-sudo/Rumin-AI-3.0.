@@ -214,7 +214,7 @@ const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinki
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল—Sabbir Rubel Tech-এর প্রতিষ্ঠাতা। আমি রুমিন AI।';
 const TOOLS=['home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','open_app','chrome','battery','readnotifications','briefing','flashlighton','flashlightoff','media_play_pause','media_next','media_previous','music','project_create','project_write','project_read','project_list','project_preview','github','preview_html','inspect_screen','click_text','type_text','scroll_down','scroll_up','tap','swipe','long_press'];
 const ACC=['inspect_screen','click_text','type_text','scroll_down','scroll_up','tap','swipe','long_press'];
-let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
+let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,activeAgentTaskId='',hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
 /* ---------- UI helpers ---------- */
 function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9;if(cls==='b'){const bb=$('bubble');if(bb)bb.textContent=text.length>90?text.slice(0,88)+'…':text}return d}
@@ -246,8 +246,10 @@ function openTaskCenter(){
   const goal=LS.get('rumin_last_task_goal','এখনো কোনো কাজ শুরু হয়নি।');
   const state=agentRun?'কাজ চলছে':LS.get('rumin_last_task_state','কোনো পূর্বের ফলাফল নেই');
   const result=LS.get('rumin_last_task_result','');let steps=[];try{steps=JSON.parse(LS.get('rumin_last_task_steps','[]'))}catch(e){}
+  const recoverable=recoverableAgentTasks();
   sheet('Rumin Task Center',box=>{
     const p=document.createElement('p');p.className='dashSheetText';p.textContent='সর্বশেষ কাজ: '+goal+'\nঅবস্থা: '+state+'\nফলাফল: '+(result||'এখনো কোনো ফলাফল নেই')+'\n\nসর্বশেষ ধাপ:\n'+(Array.isArray(steps)&&steps.length?steps.join('\n'):'কোনো ধাপ সংরক্ষিত নেই');box.appendChild(p);
+    if(recoverable.length){const h=document.createElement('p');h.className='dashSheetText';h.textContent='\nপুনরুদ্ধারের জন্য সংরক্ষিত কাজ ('+recoverable.length+'):\n'+recoverable.map(x=>'• '+String(x.goal||'নামহীন কাজ').slice(0,100)+' — '+String(x.state||'অজানা')+' ('+new Date(Number(x.updatedAt)||Date.now()).toLocaleString()+')').join('\n')+'\n\nএই কাজগুলো ডিভাইসে সংরক্ষিত আছে; অ্যাপ এখনো এগুলো নিজে থেকে ব্যাকগ্রাউন্ডে চালায় না।';box.appendChild(h)}
     if(agentRun)opt(box,'⏹ চলমান কাজ থামাও',()=>{cancelAgentTask();dashboardRefresh()});
     opt(box,'Chat-এ কাজের বিস্তারিত দেখুন',()=>go('chat'));
   });
@@ -811,6 +813,7 @@ GitHub actions: list_repositories, repo_info, list_files, read_file, create_bran
 Chrome-এ GitHub-এর UI click করে কাজ করা বাধ্যতামূলক নয়: অনুমোদিত GitHub API দিয়ে কাজ করাই প্রথম পছন্দ, কারণ এতে file read/write, branch, PR, workflow status নির্ভরযোগ্যভাবে যাচাই করা যায়। ব্যবহারকারী স্পষ্টভাবে Chrome UI চাইলে তখন browser-এ দৃশ্যমান UI-তে কাজের চেষ্টা করবে, তবে API-র ফলাফলকে অগ্রাধিকার দেবে।
 ফোনের কাজের জন্য বর্তমান স্ক্রিন পড়ে বাস্তব উপাদান ব্যবহার করবে। ব্যবহারকারীর উদ্দেশ্য থেকে tool বেছে নেবে; fixed phrase বা keyword matching করবে না। কাজ শেষ হলে শুধু যাচাইকৃত ফলাফল জানাবে। কল বা SMS tool বেছে নিলে সঙ্গে সঙ্গে থামবে এবং প্রাপক/সম্পূর্ণ বার্তা দেখিয়ে ব্যবহারকারীর স্পষ্ট “হ্যাঁ” নেবে। অনুমতি পেলে শুধু ডায়ালার বা SMS Draft খুলবে; কখনো নিজে Call বা Send চাপবে না। payment, publish, delete, security changes এবং power actions-এর মতো ঝুঁকিপূর্ণ কাজেও আগে অনুমতি নেবে। সর্বোচ্চ ৩০টি ধাপ; অসম্ভব হলে কারণ জানিয়ে থামবে.`;
 function cancelAgentTask(reason='ব্যবহারকারীর নির্দেশে কাজ বাতিল'){
+  if(activeAgentTaskId)persistAgentTask(activeAgentTaskId,'cancelled',LS.get('rumin_last_task_goal',''),null,[],reason);
   try{LS.set('rumin_last_task_state','বাতিল');LS.set('rumin_last_task_result',String(reason));LS.set('rumin_last_task_updated',String(Date.now()))}catch(e){}
   agentGeneration++;
   agentRun=false;
@@ -837,6 +840,7 @@ async function agent(goal,firstAction=null){
   if(agentRun)return {ok:false,message:'আরেকটি Agent কাজ চলছে।'};
   const runId=++agentGeneration;
   const taskId='rumin-task-'+Date.now()+'-'+runId;
+  activeAgentTaskId=taskId;
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
   persistAgentTask(taskId,'running',goal,null,[],'');
