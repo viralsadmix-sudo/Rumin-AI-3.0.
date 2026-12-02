@@ -159,7 +159,7 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
   <label>Grok API Key (Task Agent)</label><input id="kx" type="password" autocomplete="off" placeholder="xAI Grok API Key">
   <label>ChatGPT API Key (Task Agent)</label><input id="ko" type="password" autocomplete="off" placeholder="OpenAI API Key">
   <label>Groq API Key (Free Task Agent)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
-  <label>Meta Muse Spark (Groq API দিয়ে; আলাদা Key লাগবে না)</label><input id="km" type="text" autocomplete="off" value="Groq API Key-ই ব্যবহার হবে" disabled>
+  <label>Meta Muse Spark (Groq API দিয়ে; আলাদা Key লাগবে না)</label><input id="km" type="text" autocomplete="off" value="" placeholder="Groq API Key-ই ব্যবহার হবে" disabled>
   <div class="row"><button class="g" id="verifyGemini">Gemini Key যাচাই</button><button class="g" id="testProviders">সব Provider পরীক্ষা</button></div>
   <div class="divider"></div>
   <h3>GitHub Developer Engine</h3>
@@ -927,7 +927,7 @@ function openSettings(){
   $('kg').value=apiKey('gemini');
   $('kx').value=apiKey('grok');
   $('ko').value=apiKey('openai');
-  $('km').value='Groq API Key-ই ব্যবহার হবে';
+  $('km').value='';
   $('kq').value=apiKey('groqcloud');
   if($('githubStatus')) $('githubStatus').textContent=(N&&N.githubConnected&&N.githubConnected())?'GitHub token সংরক্ষিত আছে।':'GitHub token সংরক্ষিত নেই।';
   $('set').classList.add('open')
@@ -1066,8 +1066,8 @@ async function testAllProviders(){
       results.push(labels[provider]+': ব্যর্থ — '+String(e&&e.message||e).slice(0,180));
     }
   }
-  const report=results.join('\\n');
-  add('AI Provider Test\\n'+report,'s');
+  const report=results.join('\n');
+  add('AI Provider Test\n'+report,'s');
   status(results.every(x=>x.includes('সফল'))?'সব Provider পরীক্ষা সফল':'Provider পরীক্ষার ফল Chat-এ দেখুন');
 }
 on('testProviders',testAllProviders);
