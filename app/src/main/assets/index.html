@@ -698,6 +698,24 @@ function parse(s){
   try{return JSON.parse(s)}catch(e){const m=s.match(/\{[\s\S]*\}/);if(m){try{return JSON.parse(m[0])}catch(_){}}return{reply:s,emotion:'calm',actions:[]}}
 }
 
+// Validate a complete, ordered task plan before the first device action.
+function normalizeAgentPlan(raw,goal){
+  if(!raw||typeof raw!=='object'||!Array.isArray(raw.steps)||raw.steps.length<1||raw.steps.length>12)return null;
+  const seen=new Set(),steps=[];
+  for(let i=0;i<raw.steps.length;i++){
+    const s=raw.steps[i];if(!s||typeof s!=='object')return null;
+    const id=String(s.id||('step-'+(i+1))).trim().slice(0,40);
+    const task=String(s.task||s.title||'').trim().slice(0,240);
+    const depends=Array.isArray(s.depends_on)?s.depends_on.map(x=>String(x).trim()).filter(Boolean):[];
+    if(!task||seen.has(id)||depends.some(d=>!seen.has(d)))return null;
+    seen.add(id);
+    steps.push({id,task,depends_on:depends,required_context:String(s.required_context||'').trim().slice(0,300),action_hint:String(s.action_hint||'').trim().slice(0,120),success_criteria:String(s.success_criteria||'').trim().slice(0,240),fallback:String(s.fallback||'').trim().slice(0,240)});
+  }
+  return {goal:String(goal||raw.goal||'').slice(0,500),assumptions:String(raw.assumptions||'').slice(0,500),steps};
+}
+function agentPlanText(plan){
+  return plan.steps.map((s,i)=>(i+1)+'. ['+s.id+'] '+s.task+(s.depends_on.length?' (নির্ভরশীল: '+s.depends_on.join(', ')+')':'')+(s.required_context?' | আগে তথ্য: '+s.required_context:'')+(s.action_hint?' | সম্ভাব্য টুল: '+s.action_hint:'')+(s.success_criteria?' | সফলতার প্রমাণ: '+s.success_criteria:'')+(s.fallback?' | বিকল্প: '+s.fallback:'')).join('\\n');
+}
 /* ---------- Main flow ---------- */
 function reply(text,emotion){
   add(text,'b');hist.push({r:'b',t:text});if(!live){const th=JSON.parse(LS.get('rumin_text_history','[]'));th.push({r:'b',t:text});LS.set('rumin_text_history',JSON.stringify(th.slice(-80)))}mood(emotion||'calm',true);
@@ -793,40 +811,40 @@ async function agent(goal,firstAction=null){
   agentRun=true;busy=true;
   try{LS.set('rumin_last_task_goal',String(goal).slice(0,500));LS.set('rumin_last_task_state','কাজ চলছে');LS.set('rumin_last_task_result','');LS.set('rumin_last_task_updated',String(Date.now()));LS.set('rumin_last_task_steps','[]')}catch(e){}
   const log=[];const recipe=[];const executedActions=new Set(),failedActions=new Set();let screen='',screenSnapshot=null,screenBeforeAction='',finished=false,lastError='',invalidPlanCount=0,screenVerifiedForAction=false,pendingScreenVerification=false;
-  // Execute a model-selected first tool only when it is registered and safe.
-  // Screen reading is reserved for UI-dependent work, not forced before every command.
-  if(firstAction&&firstAction.tool&&TOOLS.includes(firstAction.tool)&&(!SCREEN_REQUIRED.has(firstAction.tool)||firstAction.tool==='inspect_screen')&&!['call','sms','power'].includes(firstAction.tool)){
-    const tool=firstAction.tool,a=String(firstAction.a||''),b=String(firstAction.b||'');
-    status(tool==='inspect_screen'?'ফোনের স্ক্রিন দেখছি…':'প্রথম পদক্ষেপ নিচ্ছি…');
-    const initial=tool==='inspect_screen'
-      ? await inspectSettledScreen(isCurrent)
-      : await callTool(tool,a,b,15000);
-    if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-    log.push(tool+'('+a+(b?', '+b:'')+') → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
-    if(initial.ok&&tool!=='inspect_screen')recipe.push({tool,a,b});
-    if(OPENERS.includes(tool))executedActions.add([tool,a,b].join('|'));
-    if(!initial.ok){lastError=initial.message||'প্রথম পদক্ষেপ ব্যর্থ হয়েছে';failedActions.add([tool,a,b].join('|'));}
-    if(tool==='inspect_screen'){
-      screenSnapshot=initial.ok?initial:null;
-      screen=initial.ok?('Foreground app: '+(initial.packageName||'unknown')+'\\nGesture callback: '+(initial.lastGestureStatus||'none')+'\\n'+Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
-    }else if(SCREEN_REQUIRED.has(tool)){
-      const sc=await inspectSettledScreen(isCurrent);
-      if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-      screen=sc.ok?('Foreground app: '+(sc.packageName||'unknown')+'\\nGesture callback: '+(sc.lastGestureStatus||'none')+'\\n'+Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
-      screenSnapshot=sc.ok&&sc.settled?sc:null;
-      screenVerifiedForAction=!!(sc.ok&&sc.settled);pendingScreenVerification=false;
-    }else{
-      screen='Native tool result: '+(initial.message|| (initial.ok?'সফল':'ব্যর্থ'));
-    }
+  // Intent Router first_action is a hint only; never execute it before planning.
+  const firstActionHint=firstAction&&TOOLS.includes(firstAction.tool)?{tool:firstAction.tool,a:String(firstAction.a||''),b:String(firstAction.b||'')}:null;
+  let taskPlan=null,planError='';
+  for(let planAttempt=0;planAttempt<2&&!taskPlan;planAttempt++){
+    try{
+      const repair=planAttempt?'\\nআগের পরিকল্পনাটি বৈধ ছিল না। এবার ১-১২টি ধাপসহ সঠিক JSON দাও।':'';
+      const planPrompt='ব্যবহারকারীর লক্ষ্য: '+goal+'\\nসম্ভাব্য প্রথম টুল (শুধু ইঙ্গিত, যাচাই ছাড়া চালাবে না): '+JSON.stringify(firstActionHint)+'\\nকাজ শুরুর আগে সম্পূর্ণ পরিকল্পনা তৈরি করো। প্রতিটি ধাপে id, task, depends_on (আগের ধাপের id-এর array), required_context, action_hint, success_criteria এবং fallback দাও। ধাপগুলো বাস্তবসম্মত ক্রমে সাজাও; প্রয়োজনীয় তথ্য না থাকলে আগে কোন tool দিয়ে সংগ্রহ করবে তা বলো। নির্ভরশীল ধাপগুলো depends_on-এ উল্লেখ করো। অপরিহার্য তথ্য না থাকলে needs_clarification:true এবং question দাও। শুধু JSON: {"needs_clarification":false,"question":"","goal":"...","assumptions":"...","steps":[{"id":"step-1","task":"...","depends_on":[],"required_context":"...","action_hint":"...","success_criteria":"...","fallback":"..."}]}' + repair;
+      const planned=parse(await askAgentAI([{r:'u',t:planPrompt}],AGENT_RULES+'\\nতুমি এখন শুধু পরিকল্পনাকারী। কোনো tool execute করবে না। JSON ছাড়া কিছু লিখবে না.','planner'));
+      if(planned&&planned.needs_clarification===true){
+        const question=String(planned.question||'কাজটি সঠিকভাবে পরিকল্পনা করতে আরও একটি তথ্য দরকার।').slice(0,500);
+        agentRun=false;busy=false;
+        try{LS.set('rumin_last_task_state','তথ্যের অপেক্ষায়');LS.set('rumin_last_task_result',question);LS.set('rumin_last_task_updated',String(Date.now()))}catch(e){}
+        reply(question,'calm');return {ok:false,needsClarification:true,message:question};
+      }
+      taskPlan=normalizeAgentPlan(planned,goal);
+      if(!taskPlan)planError='Planner বৈধ dependency-ordered task plan দেয়নি';
+    }catch(e){planError=e&&e.message?e.message:'পরিকল্পনা তৈরি করা যায়নি'}
   }
+  if(!taskPlan){
+    agentRun=false;busy=false;
+    const message='বস, কাজ শুরুর আগে নির্ভরযোগ্য পরিকল্পনা তৈরি করতে পারিনি। তাই কোনো action চালাইনি। কারণ: '+planError;
+    try{LS.set('rumin_last_task_state','পরিকল্পনা ব্যর্থ');LS.set('rumin_last_task_result',message);LS.set('rumin_last_task_updated',String(Date.now()))}catch(e){}
+    reply(message,'sad');return {ok:false,message,planningFailed:true};
+  }
+  try{LS.set('rumin_last_task_plan',JSON.stringify(taskPlan));LS.set('rumin_last_task_plan_text',agentPlanText(taskPlan))}catch(e){}
+  log.push('পরিকল্পনা তৈরি ও dependency যাচাই সম্পন্ন: '+taskPlan.steps.length+'টি ধাপ');
   for(let n=1;n<=30&&isCurrent();n++){
     status('কাজ চলছে… ধাপ '+n);mood('thinking',true);
     let o=null;
     for(let attempt=0;attempt<2&&!o;attempt++){
       try{
-        const retryNote=attempt?'\\nআগের উত্তরে সমস্যা হয়েছিল। এবার অবশ্যই বৈধ JSON দাও; action না থাকলে done:true শুধু তখনই দেবে যখন লক্ষ্য সত্যিই পূরণ হয়েছে।':'';
-        o=parse(await askAgentAI([{r:'u',t:'লক্ষ্য: '+goal+'\\nএ পর্যন্ত করা ধাপ: '+(log.join(' ; ')||'কিছু না')+'\\nবর্তমান স্ক্রিনের লেখা ও UI উপাদানের bounds: '+(screen||'(এখনো দেখা হয়নি)')+'। কোনো উপাদানের লেখা/লেবেল না থাকলে এবং inspect_screen থেকে সঠিক bounds পাওয়া গেলে tap-এ a হিসেবে {"x":centerX,"y":centerY}; swipe-এ {"x1":...,"y1":...,"x2":...,"y2":...,"duration":450}; long_press-এ {"x":...,"y":...,"duration":900} JSON দেবে। coordinates সবসময় বর্তমান স্ক্রিনের inspect_screen evidence থেকে নেবে; অনুমান করে coordinate বানাবে না। Gesture callback যদি pending দেখায়, একটু অপেক্ষা করে আবার inspect_screen করো; cancelled বা rejected হলে সফল বলবে না এবং নতুন স্ক্রিন না দেখে একই gesture পুনরাবৃত্তি করবে না। Foreground app packageName ব্যবহার করে কোন অ্যাপ খোলা আছে যাচাই করো।'+retryNote}],AGENT_RULES,'planner'));
-      }catch(e){
+        const retryNote=attempt?'\\nআগের উত্তরে সমস্যা হয়েছিল। এবার বৈধ JSON দাও; action না থাকলে done:true শুধু লক্ষ্য সত্যিই পূরণ হলে দেবে.':'';
+        const planContext='\\nসম্পূর্ণ Task Plan (ক্রম ও dependency অনুসরণ করো):\\n'+agentPlanText(taskPlan)+'\\nএ পর্যন্ত করা ধাপ: '+log.join(' ; ')+'\\nনির্দেশ: প্রথম অসম্পন্ন ধাপ বেছে নাও যার সব নির্ভরশীল ধাপ সফল। প্রতিটি ধাপের required_context আগে সংগ্রহ/যাচাই করো। ব্যর্থ হলে fallback ব্যবহার করো; একই ব্যর্থ action পুনরাবৃত্তি করবে না। পূর্ববর্তী ধাপ ব্যর্থ হলে তার উপর নির্ভরশীল ধাপে এগোবে না।\\n';
+        o=parse(await askAgentAI([{r:'u',t:'লক্ষ্য: '+goal+planContext+'\\nবর্তমান স্ক্রিনের লেখা ও UI bounds: '+(screen||'(এখনো দেখা হয়নি)')+'। tap/swipe/long_press-এর স্থানাঙ্ক কেবল বর্তমান inspect_screen evidence থেকে নেবে; অনুমান করবে না। Gesture pending হলে অপেক্ষা করে আবার inspect_screen করো; cancelled/rejected হলে সফল বলবে না এবং নতুন স্ক্রিন ছাড়া একই gesture পুনরাবৃত্তি করবে না। Foreground app packageName যাচাই করো।'+retryNote}],AGENT_RULES,'planner'));
         lastError=e.message||'AI Planner-এ সংযোগ ব্যর্থ';
         if(attempt===0){await sleep(250);continue}
         log.push('Planner error: '+lastError);
