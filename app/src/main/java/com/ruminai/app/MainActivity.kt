@@ -196,6 +196,11 @@ class MainActivity : ComponentActivity() {
         action: String, first: String, second: String,
         onApprove: () -> Unit, onCancel: () -> Unit = {}
     ) {
+        // Sensitive approval must be visible and interactive; fail closed when the Activity is not foregrounded.
+        if (isFinishing || isDestroyed || !hasWindowFocus()) {
+            onCancel()
+            return
+        }
         val detail = when (action) {
             "sms" -> "প্রাপক: $first\\nবার্তা: $second\\n\\nঅনুমতি দিলে শুধু মেসেজ compose screen খুলবে। Send বোতাম তোমাকেই চাপতে হবে।"
             "call" -> "নম্বর: $first\\n\\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
