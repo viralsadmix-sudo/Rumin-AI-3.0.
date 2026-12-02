@@ -962,13 +962,36 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     if (action == "call") {
-                        val opened = safeCommunicationDispatcher.openDialerSafely(first)
-                        deliverCommandResult(opened, if (opened) "ডায়ালার খুলেছি। নম্বর যাচাই করে আপনি নিজে কল করুন।" else "নম্বরটি সঠিক নয় অথবা ডায়ালার খোলা যায়নি।", taskId)
+                        // Native confirmation is independent of the JavaScript planner.
+                        // Even a direct bridge invocation must show the target number before opening the dialer.
+                        android.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle("কল করার আগে নিশ্চিত করুন")
+                            .setMessage("এই নম্বরে ডায়ালার খুলব?\n\n$first\n\nRumin নিজে কল করবে না; ডায়ালারে আপনি নম্বর যাচাই করে Call চাপবেন।")
+                            .setNegativeButton("বাতিল") { _, _ ->
+                                deliverCommandResult(false, "কলের অনুরোধ বাতিল করা হয়েছে।", taskId)
+                            }
+                            .setPositiveButton("ডায়ালার খুলুন") { _, _ ->
+                                val opened = safeCommunicationDispatcher.openDialerSafely(first)
+                                deliverCommandResult(opened, if (opened) "ডায়ালার খুলেছি। নম্বর যাচাই করে আপনি নিজে কল করুন।" else "নম্বরটি সঠিক নয় অথবা ডায়ালার খোলা যায়নি।", taskId)
+                            }
+                            .setOnCancelListener { deliverCommandResult(false, "কলের অনুরোধ বাতিল করা হয়েছে।", taskId) }
+                            .show()
                         return@runOnUiThread
                     }
                     if (action == "sms") {
-                        val opened = safeCommunicationDispatcher.prepareSmsSafely(first, second)
-                        deliverCommandResult(opened, if (opened) "মেসেজের Draft তৈরি করেছি। দেখে নিয়ে আপনি নিজে Send চাপুন।" else "নম্বর বা মেসেজ সঠিক নয়, অথবা মেসেজ অ্যাপ খোলা যায়নি।", taskId)
+                        // Show the complete recipient and message natively before creating a draft.
+                        android.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle("SMS পাঠানোর আগে যাচাই করুন")
+                            .setMessage("প্রাপক: $first\n\nমেসেজ:\n$second\n\nRumin শুধু Draft খুলবে। Send আপনাকেই চাপতে হবে।")
+                            .setNegativeButton("বাতিল") { _, _ ->
+                                deliverCommandResult(false, "SMS-এর অনুরোধ বাতিল করা হয়েছে।", taskId)
+                            }
+                            .setPositiveButton("Draft খুলুন") { _, _ ->
+                                val opened = safeCommunicationDispatcher.prepareSmsSafely(first, second)
+                                deliverCommandResult(opened, if (opened) "মেসেজের Draft তৈরি করেছি। দেখে নিয়ে আপনি নিজে Send চাপুন।" else "নম্বর বা মেসেজ সঠিক নয়, অথবা মেসেজ অ্যাপ খোলা যায়নি।", taskId)
+                            }
+                            .setOnCancelListener { deliverCommandResult(false, "SMS-এর অনুরোধ বাতিল করা হয়েছে।", taskId) }
+                            .show()
                         return@runOnUiThread
                     }
                     if (action == "home" || action == "back" || action == "recents" || action == "notifications" || action == "quicksettings" || action == "power") {
