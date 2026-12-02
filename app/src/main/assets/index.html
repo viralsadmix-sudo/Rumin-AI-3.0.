@@ -880,6 +880,27 @@ async function agent(goal,firstAction=null,resumeRecord=null){
   log.push('পরিকল্পনা তৈরি ও dependency যাচাই সম্পন্ন: '+taskPlan.steps.length+'টি ধাপ');
   const completedPlanSteps=new Set();
   for(const entry of log){const match=String(entry).match(/পরিকল্পনার ধাপ সম্পন্ন:\s*(\S+)/);if(match&&taskPlan.steps.some(s=>s.id===match[1]))completedPlanSteps.add(match[1]);}
+  // A persisted log may end between a native action and its completion marker.
+  // On resume, inspect the real foreground screen before allowing the planner to
+  // repeat or advance any action. If inspection is unavailable, pause safely.
+  if(resumeRecord){
+    status('আগের কাজের বর্তমান স্ক্রিন যাচাই করছি…');
+    const resumedScreen=await inspectSettledScreen(isCurrent);
+    if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
+    if(!resumedScreen.ok||!resumedScreen.settled){
+      agentRun=false;busy=false;
+      const message='আগের কাজের কোন ধাপ বাস্তবে সম্পন্ন হয়েছে তা স্ক্রিন দেখে নিশ্চিত করা যায়নি। নিরাপত্তার জন্য কোনো action পুনরায় চালাইনি। Accessibility চালু করে আবার Resume করুন।';
+      persistAgentTask(taskId,'waiting_retry',goal,taskPlan,log,message);
+      activeAgentTaskId='';
+      reply(message,'calm');
+      return {ok:false,resumeBlocked:true,message};
+    }
+    screenSnapshot=resumedScreen;
+    screen='Foreground app: '+(resumedScreen.packageName||'unknown')+'\\nGesture callback: '+(resumedScreen.lastGestureStatus||'none')+'\\n'+Array.from(resumedScreen.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(resumedScreen.elements||[]).slice(0,100));
+    screenBeforeAction=screen;
+    log.push('Resume-এর আগে বর্তমান স্ক্রিন যাচাই হয়েছে: '+(resumedScreen.packageName||'unknown'));
+    persistAgentTask(taskId,'running',goal,taskPlan,log,'Resume-এর আগে ডিভাইসের বর্তমান স্ক্রিন যাচাই হয়েছে।');
+  }
   for(let n=1;n<=30&&isCurrent();n++){
     const currentPlanStep=taskPlan.steps.find(s=>!completedPlanSteps.has(s.id)&&s.depends_on.every(id=>completedPlanSteps.has(id)));
     if(!currentPlanStep&&completedPlanSteps.size<taskPlan.steps.length){lastError='পরিকল্পনার dependency graph-এ পরবর্তী চালানোর মতো বৈধ ধাপ নেই।';break;}
