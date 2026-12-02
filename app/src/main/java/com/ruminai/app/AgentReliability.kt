@@ -46,8 +46,10 @@ internal object AgentTaskStore {
 }
 
 /**
- * Keeps a user-started agent session visible and alive while the UI is backgrounded.
- * The step-by-step plan remains in AgentTaskStore so a recreated WebView can recover it.
+ * Keeps a user-started agent session visible and raises process importance while the UI is backgrounded.
+ * The WebView continues the live plan while this process survives; after process death the
+ * durable checkpoint is offered to the user for safe, screen-verified resume on next launch.
+ * Android Force Stop is an explicit user stop and cannot be bypassed by this service.
  */
 class AgentExecutionService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
