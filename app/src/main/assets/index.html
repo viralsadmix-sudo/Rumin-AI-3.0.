@@ -429,14 +429,15 @@ async function inspectSettledScreen(isCurrent=()=>true){
   return {...result,settled:!!result.ok&&!gestureFailed&&result.lastGestureStatus!=='pending'};
 }
 function gestureEvidenceAllows(tool,args,snapshot){
-  if(!snapshot||snapshot.ok!==true||!Array.isArray(snapshot.elements))return false;
+  if(!snapshot||snapshot.ok!==true||snapshot.settled===false||!Array.isArray(snapshot.elements))return false;
   const contains=(el,x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&Number(el.left)<=x&&x<=Number(el.right)&&Number(el.top)<=y&&y<=Number(el.bottom);
+  const sensitive=el=>/(\\b(send|submit|call|delete|remove|pay|purchase|buy|publish|post|merge|confirm)\\b|পাঠাও|পাঠান|প্রেরণ|কল কর|মুছে ফেল|ডিলিট|পেমেন্ট|কিনুন|প্রকাশ|পোস্ট|নিশ্চিত করুন)/i.test(String(el.text||'')+' '+String(el.description||''));
   if(tool==='swipe'){
     const x1=Number(args.x1),y1=Number(args.y1),x2=Number(args.x2),y2=Number(args.y2);
     return snapshot.elements.some(el=>(el.scrollable===true||el.clickable===true||!!el.text||!!el.description)&&contains(el,x1,y1)&&contains(el,x2,y2));
   }
   const x=Number(args.x),y=Number(args.y);
-  return snapshot.elements.some(el=>contains(el,x,y)&&(tool==='long_press'?(el.longClickable===true||!!el.text||!!el.description):(el.clickable===true||el.checkable===true||el.editable===true||el.scrollable===true||!!el.text||!!el.description)));
+  return snapshot.elements.some(el=>!sensitive(el)&&contains(el,x,y)&&(tool==='long_press'?(el.longClickable===true||!!el.text||!!el.description):(el.clickable===true||el.checkable===true||el.editable===true||el.scrollable===true||!!el.text||!!el.description)));
 }
 window.onLiveToolCall=(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
