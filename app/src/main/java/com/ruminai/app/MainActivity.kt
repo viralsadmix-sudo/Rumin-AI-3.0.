@@ -162,17 +162,28 @@ class MainActivity : ComponentActivity() {
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
                 val tts = textToSpeech
-                val result = tts?.setLanguage(Locale("bn", "BD")) ?: TextToSpeech.LANG_NOT_SUPPORTED
-                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) tts?.setLanguage(Locale("bn", "IN"))
-                tts?.setSpeechRate(0.96f)
-                tts?.setPitch(1.12f)
+                val bengaliVoices = tts?.voices.orEmpty().filter { it.locale.language.equals("bn", ignoreCase = true) }
+                // Prefer an explicitly female Bengali voice when the installed TTS engine exposes one.
+                val femaleVoice = bengaliVoices.firstOrNull { voice ->
+                    val id = voice.name.lowercase()
+                    id.contains("female") || id.contains("fem") || id.contains("bnf") || id.contains("woman")
+                }
+                val chosenVoice = femaleVoice ?: bengaliVoices.firstOrNull { it.locale.country.equals("BD", true) }
+                    ?: bengaliVoices.firstOrNull { it.locale.country.equals("IN", true) }
+                if (chosenVoice != null) {
+                    tts?.voice = chosenVoice
+                    tts?.setLanguage(chosenVoice.locale)
+                } else {
+                    val result = tts?.setLanguage(Locale("bn", "BD")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                    if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) tts?.setLanguage(Locale("bn", "IN"))
+                }
+                tts?.setSpeechRate(0.94f)
+                tts?.setPitch(1.08f)
                 tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {}
-                    override fun onDone(utteranceId: String?) { runOnUiThread { if (utteranceId == "rumin_answer_$ttsGeneration" && ::webView.isInitialized) webView.evaluateJavascript("window.onNativeSpeakDone && window.onNativeSpeakDone(); window.onNativeTtsDone && window.onNativeTtsDone()", null) } }
-                    @Deprecated("Deprecated in Java") override fun onError(utteranceId: String?) { runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript("window.onNativeTtsError && window.onNativeTtsError(\u0027ফোনের বাংলা কণ্ঠে উত্তর দিতে সমস্যা হয়েছে\u0027)", null) } }
+                    override fun onStart(utteranceId: String?) { runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript("window.setAvatarSpeaking && window.setAvatarSpeaking(true)", null) } }
+                    override fun onDone(utteranceId: String?) { runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript("window.setAvatarSpeaking && window.setAvatarSpeaking(false); window.onNativeSpeakDone && window.onNativeSpeakDone(); window.onNativeTtsDone && window.onNativeTtsDone()", null) } }
+                    @Deprecated("Deprecated in Java") override fun onError(utteranceId: String?) { runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript("window.setAvatarSpeaking && window.setAvatarSpeaking(false); window.onNativeTtsError && window.onNativeTtsError(\u0027ফোনের বাংলা কণ্ঠে উত্তর দিতে সমস্যা হয়েছে\u0027)", null) } }
                 })
-                val femaleVoice = tts?.voices?.firstOrNull { voice -> voice.locale.language == "bn" && voice.name.contains("female", ignoreCase = true) }
-                if (femaleVoice != null) tts?.voice = femaleVoice
             }
         }
         webView = WebView(this)
@@ -1067,7 +1078,7 @@ class MainActivity : ComponentActivity() {
     private fun reportLiveVoice(message: String, state: String) {
         if (!::webView.isInitialized) return
         runOnUiThread {
-            webView.evaluateJavascript("window.onLiveVoiceStatus && window.onLiveVoiceStatus(" + JSONObject.quote(message) + ", " + JSONObject.quote(state) + ")", null)
+            webView.evaluateJavascript("window.setAvatarSpeaking && window.setAvatarSpeaking(" + (state == "speaking") + "); window.onLiveVoiceStatus && window.onLiveVoiceStatus(" + JSONObject.quote(message) + ", " + JSONObject.quote(state) + ")", null)
         }
     }
 
