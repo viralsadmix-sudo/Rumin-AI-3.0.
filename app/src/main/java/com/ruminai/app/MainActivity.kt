@@ -1,7 +1,7 @@
 package com.ruminai.app
 
 import android.Manifest
-import androidx.appcompat.app.AlertDialog
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
