@@ -159,15 +159,15 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
   <label>Grok API Key (Task Agent)</label><input id="kx" type="password" autocomplete="off" placeholder="xAI Grok API Key">
   <label>ChatGPT API Key (Task Agent)</label><input id="ko" type="password" autocomplete="off" placeholder="OpenAI API Key">
   <label>Groq API Key (Free Task Agent)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
-  <label>Meta Muse Spark API Key (Task Agent)</label><input id="km" type="password" autocomplete="off" placeholder="Meta Model API Key">
-  <div class="row"><button class="g" id="verifyGemini">Gemini Key যাচাই</button></div>
+  <label>Meta Muse Spark (Groq API দিয়ে; আলাদা Key লাগবে না)</label><input id="km" type="text" autocomplete="off" value="Groq API Key-ই ব্যবহার হবে" disabled>
+  <div class="row"><button class="g" id="verifyGemini">Gemini Key যাচাই</button><button class="g" id="testProviders">সব Provider পরীক্ষা</button></div>
   <div class="divider"></div>
   <h3>GitHub Developer Engine</h3>
   <label>GitHub Fine-grained Personal Access Token</label>
   <input id="githubToken" type="password" autocomplete="off" placeholder="github_pat_…">
   <p id="githubStatus">GitHub সংযোগ পরীক্ষা করা হয়নি।</p>
   <p>Token শুধু viralsadmix-sudo/Rumin-AI-3.0. repository-তে সীমাবদ্ধ রাখুন। Contents: Read/Write, Pull requests: Read/Write, Actions: Read/Write, Metadata: Read-only দিন। Token Android Keystore দিয়ে এনক্রিপ্ট করে রাখা হবে; কোডে বা GitHub-এ লেখা হবে না।
-  <p>Multi-AI Router: Grok → Groq → ChatGPT → Muse Spark (যে Key সংরক্ষিত আছে, সেটিই ব্যবহার হবে)। Gemini 3.8 Live আলাদা থাকবে।</p>
+  <p>AI Router: Gemini 3.8 Flash → Groq → Grok → ChatGPT → Muse Spark। Muse Spark Groq API-র মডেল, তাই Groq API Key-ই ব্যবহার হবে। Live Voice Gemini Developer API-এর সমর্থিত Live model ব্যবহার করে।</p>
   <p>নোট: API Key এই ডিভাইসের অ্যাপ স্টোরেজে রাখা হবে। নিরাপদ সার্ভার-ভিত্তিক Key Vault এখনো সংযুক্ত নয়। API ব্যবহারে খরচ হতে পারে।</p>
   <div class="row"><button class="g" id="clr">কথোপকথন মুছুন</button><button id="save">সেভ করুন</button></div>
   <p>ফোন কন্ট্রোলের জন্য: Accessibility সেবা চালু রাখুন। Android 13+ এ সাইডলোড করা অ্যাপে App info → ⋮ → “Allow restricted settings” দিতে হতে পারে।</p>
@@ -622,7 +622,7 @@ async function askAI(msgs=hist,extra='',role='answer'){
     ['groq',apiKey('groqcloud')],
     ['grok',apiKey('grok')],
     ['openai',apiKey('openai')],
-    ['muse',apiKey('muse')]
+    ['muse',apiKey('groqcloud')]
   ].filter(x=>x[1]&&!providerIsCooling(x[0]));
   if(!providers.length){if(apiKey('gemini')&&Date.now()<providerCooldownUntil.gemini)throw new Error('Gemini সাময়িক কুলডাউনে আছে; অন্য Provider Key দিন অথবা ৩ মিনিট পর আবার চেষ্টা করুন।');throw new Error('কোনো AI API Key সেট করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');}
   const failures=[];
@@ -646,7 +646,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     ['groq',apiKey('groqcloud')],
     ['grok',apiKey('grok')],
     ['openai',apiKey('openai')],
-    ['muse',apiKey('muse')]
+    ['muse',apiKey('groqcloud')]
   ].filter(x=>x[1]&&!(x[0]==='gemini'&&Date.now()<providerCooldownUntil.gemini));
   if(!providers.length){if(apiKey('gemini')&&Date.now()<providerCooldownUntil.gemini)throw new Error('Gemini সাময়িক কুলডাউনে আছে; Groq বা অন্য Provider Key দিন, অথবা ৩ মিনিট পর চেষ্টা করুন।');throw new Error('Task Agent চালাতে Settings-এ অন্তত একটি AI Provider Key দিন।');}
   let last='';
@@ -927,7 +927,7 @@ function openSettings(){
   $('kg').value=apiKey('gemini');
   $('kx').value=apiKey('grok');
   $('ko').value=apiKey('openai');
-  $('km').value=apiKey('muse');
+  $('km').value='Groq API Key-ই ব্যবহার হবে';
   $('kq').value=apiKey('groqcloud');
   if($('githubStatus')) $('githubStatus').textContent=(N&&N.githubConnected&&N.githubConnected())?'GitHub token সংরক্ষিত আছে।':'GitHub token সংরক্ষিত নেই।';
   $('set').classList.add('open')
@@ -1042,6 +1042,36 @@ async function verifyGeminiKey(){
   }catch(e){status('Gemini Key যাচাই হয়নি: '+(e.message||'নেটওয়ার্ক সমস্যা'))}
 }
 on('verifyGemini',verifyGeminiKey);
+async function testAllProviders(){
+  const providers=[
+    ['gemini',apiKey('gemini')],
+    ['groq',apiKey('groqcloud')],
+    ['grok',apiKey('grok')],
+    ['openai',apiKey('openai')],
+    ['muse',apiKey('groqcloud')]
+  ].filter(([name,key])=>key);
+  if(!providers.length){status('পরীক্ষার জন্য কোনো সক্রিয় API Key পাওয়া যায়নি।');return}
+  const labels={gemini:'Gemini',groq:'Groq',grok:'Grok',openai:'ChatGPT',muse:'Muse Spark'};
+  const results=[];
+  for(const [provider,key] of providers){
+    providerCooldownUntil[provider]=0;
+    status(labels[provider]+' সংযোগ পরীক্ষা হচ্ছে…');
+    try{
+      const reply=await nativeAiRequest(provider,key,[{r:'u',t:'Reply with exactly OK.'}],'');
+      if(!reply||!reply.trim())throw new Error('ফাঁকা উত্তর');
+      providerCooldownUntil[provider]=0;
+      results.push(labels[provider]+': সংযোগ ও উত্তর সফল ✓');
+    }catch(e){
+      recordProviderFailure(provider,e);
+      results.push(labels[provider]+': ব্যর্থ — '+String(e&&e.message||e).slice(0,180));
+    }
+  }
+  const report=results.join('\\n');
+  add('AI Provider Test\\n'+report,'s');
+  status(results.every(x=>x.includes('সফল'))?'সব Provider পরীক্ষা সফল':'Provider পরীক্ষার ফল Chat-এ দেখুন');
+}
+on('testProviders',testAllProviders);
+
 on('clearKeys',()=>{try{if(N&&typeof N.clearApiKeys==='function')N.clearApiKeys()}catch(e){};Object.values(KEY_IDS).forEach(k=>LS.set(k,''));['kg','kx','ko','km','kq','githubToken'].forEach(k=>$(k).value='');status('সব সংরক্ষিত API Key ও GitHub token মুছে ফেলা হয়েছে')});
 on('clr',()=>{hist=[];LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');$('log').innerHTML='';$('set').classList.remove('open')});
 on('perm',()=>{$('set').classList.remove('open');if(!N||typeof N.performCommand!=='function'){status('Native permission bridge পাওয়া যায়নি।');return}try{N.performCommand('requestpermissions','','','');setTimeout(()=>{try{if(N&&typeof N.performCommand==='function')N.performCommand('accessibility','','','')}catch(e){status('Accessibility Settings খোলা যায়নি। ফোনের Settings থেকে RUMIN AI চালু করুন।')}},7000)}catch(e){status('অনুমতির অনুরোধ পাঠানো যায়নি: '+(e.message||'অজানা সমস্যা'))}});
