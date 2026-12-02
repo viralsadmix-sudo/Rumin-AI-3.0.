@@ -866,7 +866,7 @@ async function agent(goal,firstAction=null){
   if(!taskPlan){
     agentRun=false;busy=false;
     const message='বস, কাজ শুরুর আগে নির্ভরযোগ্য পরিকল্পনা তৈরি করতে পারিনি। তাই কোনো action চালাইনি। কারণ: '+planError;
-    try{LS.set('rumin_last_task_state','পরিকল্পনা ব্যর্থ');LS.set('rumin_last_task_result',message);LS.set('rumin_last_task_updated',String(Date.now()))}catch(e){}
+    persistAgentTask(taskId,'failed',goal,null,log,message);
     reply(message,'sad');return {ok:false,message,planningFailed:true};
   }
   try{LS.set('rumin_last_task_plan',JSON.stringify(taskPlan));LS.set('rumin_last_task_plan_text',agentPlanText(taskPlan))}catch(e){}
@@ -940,6 +940,7 @@ async function agent(goal,firstAction=null){
     if(x.tool==='power'){
       finished=true;busy=false;agentRun=false;
       const message='নিরাপত্তার জন্য Power action নিজে থেকে চালাইনি।';
+      persistAgentTask(taskId,'failed',goal,taskPlan,log,message);
       reply(message,'calm');return {ok:false,message};
     }
     if(o.reply)add(o.reply,'s');
