@@ -43,7 +43,7 @@ jobs:
           fi
           # Normalize whitespace and harmless clipboard separators before decoding.
           # The resulting keystore is still verified cryptographically by keytool below.
-          KEYSTORE_B64="$(printf '%s' "$RUMIN_KEYSTORE_BASE64" | tr -d '[:space:]' | tr -cd 'A-Za-z0-9+/=')"
+          KEYSTORE_B64="$(printf '%s' "$RUMIN_KEYSTORE_BASE64" | tr -d '[:space:]' | tr '_-' '/+' | tr -cd 'A-Za-z0-9+/=')"
           [[ -n "$KEYSTORE_B64" ]] || { echo "RUMIN_KEYSTORE_BASE64 is empty after normalization." >&2; exit 1; }
           KEYSTORE_B64="${KEYSTORE_B64%%=*}"
           remainder=$(( ${#KEYSTORE_B64} % 4 ))
