@@ -746,7 +746,7 @@ async function agent(goal,firstAction=null){
     log.push(tool+'('+a+(b?', '+b:'')+') → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
     if(initial.ok&&tool!=='inspect_screen')recipe.push({tool,a,b});
     if(OPENERS.includes(tool))executedActions.add([tool,a,b].join('|'));
-    if(!initial.ok)lastError=initial.message||'প্রথম পদক্ষেপ ব্যর্থ হয়েছে';
+    if(!initial.ok){lastError=initial.message||'প্রথম পদক্ষেপ ব্যর্থ হয়েছে';failedActions.add([tool,a,b].join('|'));}
     if(tool==='inspect_screen'){
       screen=initial.ok?('Foreground app: '+(initial.packageName||'unknown')+'\\nGesture callback: '+(initial.lastGestureStatus||'none')+'\\n'+Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100))):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
     }else if(SCREEN_REQUIRED.has(tool)){
@@ -816,7 +816,9 @@ async function agent(goal,firstAction=null){
     if(failedActions.has(actionKey)||(OPENERS.includes(x.tool)&&executedActions.has(actionKey))){
       lastError='একই ব্যর্থ action বা একই app-open পুনরায় চালানো নিরাপত্তার জন্য বন্ধ করা হয়েছে: '+x.tool;
       log.push(lastError);
-      continue;
+      // The planner has repeated a failed action or a completed app launch.
+      // Stop instead of burning the remaining step budget on the same request.
+      break;
     }
     if(OPENERS.includes(x.tool))executedActions.add(actionKey);
     if(x.tool==='power'){
