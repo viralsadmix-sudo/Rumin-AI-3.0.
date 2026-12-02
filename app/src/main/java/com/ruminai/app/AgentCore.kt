@@ -104,9 +104,9 @@ internal class AgentExecutor(private val logger: AgentLogger) {
 }
 
 /**
- * Foundation v1: typed tool registry, one-action planning, execution lifecycle,
- * callback verification, and bounded in-memory audit events. Persistent logs,
- * multi-step model planning, and recovery are separate later modules.
+ * Central native Agent Core: typed tool validation, native execution lifecycle,
+ * callback verification, bounded audit events, and durable task journal access.
+ * Multi-step reasoning remains in the planner lane; device execution is native.
  */
 class AgentCore(context: Context) {
     private val taskStore = AgentTaskStore(context.applicationContext)
