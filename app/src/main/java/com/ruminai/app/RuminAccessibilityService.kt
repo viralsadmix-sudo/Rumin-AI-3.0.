@@ -148,22 +148,39 @@ class RuminAccessibilityService : AccessibilityService() {
                 }
                 "type_text" -> {
                     val root = rootInActiveWindow
-                    val field = walk(root, shouldContinue) { it.isEditable && (it.isFocused || it.isVisibleToUser) }
-                    var ok = false
-                    if (field != null) {
+                    val editable = mutableListOf<AccessibilityNodeInfo>()
+                    fun collectFields(node: AccessibilityNodeInfo?, depth: Int) {
+                        if (node == null || depth > 22 || !shouldContinue()) return
+                        if (node.isEditable && node.isVisibleToUser) editable.add(node)
+                        for (i in 0 until node.childCount) collectFields(node.getChild(i), depth + 1)
+                    }
+                    collectFields(root, 0)
+                    val focusedField = editable.firstOrNull { it.isFocused }
+                    // Never type into an arbitrary field when several inputs are visible.
+                    val field = focusedField ?: editable.singleOrNull()
+                    if (!shouldContinue()) {
+                        JSONObject().put("ok", false).put("cancelled", true).put("message", "লেখার কাজ বাতিল করা হয়েছে।")
+                    } else if (field == null) {
+                        JSONObject().put("ok", false).put("message", if (editable.isEmpty()) "স্ক্রিনে কোনো দৃশ্যমান লেখার ঘর পাওয়া যায়নি।" else "একাধিক লেখার ঘর আছে; সঠিক ঘরটি আগে নির্বাচন করুন।")
+                    } else {
                         if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                         val args = Bundle().apply {
                             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
                         }
-                        ok = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                        if (!ok) {
-                            val bounds = Rect(); field.getBoundsInScreen(bounds)
-                            if (bounds.width() > 0 && bounds.height() > 0) {
-                                gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))
-                            }
-                        }
+                        val accepted = shouldContinue() && field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                        val refreshed = try { field.refresh() } catch (_: Exception) { false }
+                        val isPassword = field.isPassword
+                        val matches = if (refreshed && !isPassword) field.text?.toString() == value else accepted
+                        JSONObject()
+                            .put("ok", accepted && matches)
+                            .put("verified", refreshed && !isPassword && matches)
+                            .put("message", when {
+                                !accepted -> "Android এই লেখার ঘরে লেখা বসানোর অনুরোধ গ্রহণ করেনি।"
+                                isPassword -> "লেখা বসানোর অনুরোধ গ্রহণ হয়েছে; নিরাপত্তার কারণে পাসওয়ার্ড ঘরের লেখা পড়ে যাচাই করা যায়নি।"
+                                matches -> "লেখা বসেছে এবং ঘরের লেখা মিলিয়ে যাচাই করেছি।"
+                                else -> "লেখা বসানোর অনুরোধ গিয়েছে, কিন্তু ঘরের লেখা মেলেনি; কাজটি সফল বলা যাচ্ছে না।"
+                            })
                     }
-                    JSONObject().put("ok", ok).put("message", if (ok) "ইনপুট ঘরে লেখা বসানো হয়েছে।" else if (field == null) "স্ক্রিনে কোনো দৃশ্যমান লেখার ঘর পাওয়া যায়নি।" else "লেখার ঘর নির্বাচন হয়েছে, কিন্তু লেখা বসানো যায়নি।")
                 }
                 "tap", "long_press" -> {
                     val args = try { JSONObject(value) } catch (_: Exception) { JSONObject() }
