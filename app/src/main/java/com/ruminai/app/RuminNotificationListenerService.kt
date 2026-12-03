@@ -150,6 +150,20 @@ class RuminNotificationListenerService : NotificationListenerService() {
         } catch (e: Exception) {
             Log.w("RuminPhone", "Unable to restore active notification reply actions", e)
         }
+        val latest = RuminQuickReplyStore.latestContext().ifBlank { "null" }
+        val web = AgentWebViewRuntime.webView
+        if (web != null && AgentWebViewRuntime.pageReady) {
+            web.post {
+                try {
+                    web.evaluateJavascript(
+                        "window.onRuminLatestPhoneEventContext && window.onRuminLatestPhoneEventContext(${JSONObject.quote(latest)})",
+                        null
+                    )
+                } catch (e: Exception) {
+                    Log.w("RuminPhone", "Unable to refresh latest SMS reply context", e)
+                }
+            }
+        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
