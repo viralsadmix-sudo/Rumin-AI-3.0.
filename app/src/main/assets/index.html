@@ -515,12 +515,16 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   agentGeneration++;
   agentRun=false;
   busy=false;
-  try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(true)}catch(e){}
-  window.__ruminPendingCheckpoint=null;
+  // Mark native task IDs cancelled immediately; queued UI-thread work checks this
+  // token before touching Accessibility or launching an Android intent.
+  try{if(N&&typeof N.cancelAgentTask==='function')N.cancelAgentTask('')}catch(e){}
   for(const id of Object.keys(waiters)){
+    try{if(N&&typeof N.cancelAgentTask==='function')N.cancelAgentTask(id)}catch(e){}
     const done=waiters[id];
     if(done)done({ok:false,cancelled:true,message:reason});
   }
+  try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(true)}catch(e){}
+  window.__ruminPendingCheckpoint=null;
   status('কাজ বাতিল হয়েছে');
   mood('calm',false);
   return true;
@@ -598,6 +602,13 @@ async function agent(goal,firstAction=null,resume=null){
       continue;
     }
     const actionKey=[x.tool,String(x.a||''),String(x.b||'')].join('|');
+    const nonRepeatable=['call','sms','alarm','timer'];
+    if(nonRepeatable.includes(x.tool)&&executedActions.has(actionKey)){
+      lastError='একই side-effect action দ্বিতীয়বার চালানো বন্ধ করা হয়েছে: '+x.tool;
+      log.push(lastError);
+      continue;
+    }
+    if(nonRepeatable.includes(x.tool))executedActions.add(actionKey);
     if(failedActions.has(actionKey)||(OPENERS.includes(x.tool)&&executedActions.has(actionKey))){
       lastError='একই ব্যর্থ action বা একই app-open পুনরায় চালানো নিরাপত্তার জন্য বন্ধ করা হয়েছে: '+x.tool;
       log.push(lastError);
