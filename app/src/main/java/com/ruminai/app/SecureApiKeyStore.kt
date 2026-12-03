@@ -21,7 +21,8 @@ internal object SecureApiKeyStore {
         "rumin_grok_key",
         "rumin_openai_key",
         "rumin_muse_key",
-        "rumin_groqcloud_key"
+        "rumin_groqcloud_key",
+        "rumin_phone_pending_events"
     )
 
     fun isAllowed(name: String): Boolean = name in allowedKeys
