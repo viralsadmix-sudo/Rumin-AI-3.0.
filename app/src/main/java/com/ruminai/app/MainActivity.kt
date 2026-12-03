@@ -211,6 +211,7 @@ class MainActivity : ComponentActivity() {
         val detail = when (action) {
             "sms" -> "প্রাপক: $first\\nবার্তা: $second\\n\\nঅনুমতি দিলে শুধু মেসেজ compose screen খুলবে। Send বোতাম তোমাকেই চাপতে হবে।"
             "call" -> "নম্বর: $first\\n\\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
+            "type_text" -> "এই ইনপুট ঘরটি পাসওয়ার্ড, PIN, OTP বা নিরাপত্তা কোডের মতো সংবেদনশীল হতে পারে। কোনো গোপন লেখা দেখানো হচ্ছে না।\\n\\nতুমি কি এই ঘরে লেখা দেওয়ার অনুমতি দিচ্ছ?"
             else -> "স্ক্রিনের সংবেদনশীল বোতাম: $first\\n\\nএই কাজটি চালাতে তুমি কি স্পষ্ট অনুমতি দিচ্ছ?"
         }
         AlertDialog.Builder(this)
@@ -570,6 +571,20 @@ class MainActivity : ComponentActivity() {
                 if (AgentTaskCancellation.isCancelled(taskId)) {
                     deliverNativeActionResult(false, "কাজ বাতিল করা হয়েছে; Native action চালানো হয়নি।", taskId)
                     return@runOnUiThread
+                }
+                if (accessibility && actualAction == "type_text" && RuminAccessibilityService.hasSensitiveEditableField()) {
+                    val token = approvalToken(actualAction, "sensitive-field", first)
+                    if (nativeApprovalTokens.remove(token) != true) {
+                        confirmNativeAction(
+                            actualAction, "সংবেদনশীল ইনপুট ফিল্ড", "",
+                            onApprove = {
+                                nativeApprovalTokens[token] = true
+                                executeAgentTool(action, first, second, taskId)
+                            },
+                            onCancel = { deliverNativeActionResult(false, "সংবেদনশীল ইনপুটে লেখার অনুমতি দেওয়া হয়নি।", taskId) }
+                        )
+                        return@runOnUiThread
+                    }
                 }
                 if (accessibility) {
                     val result = RuminAccessibilityService.nativeAction(actualAction, first)
