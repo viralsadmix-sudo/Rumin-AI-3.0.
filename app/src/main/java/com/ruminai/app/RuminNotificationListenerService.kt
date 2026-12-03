@@ -119,7 +119,7 @@ class RuminNotificationListenerService : NotificationListenerService() {
 
             val extras = n.extras
             val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
-            val messageArray = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val messageArray = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 extras?.getParcelableArray(Notification.EXTRA_MESSAGES)
             } else null
             val styledMessages = if (messageArray != null) {
