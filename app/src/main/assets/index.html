@@ -469,6 +469,29 @@ function reply(text,emotion){
   if(voiceMode&&!live){status('বলছি…');afterSpeak=()=>{afterSpeak=null;mood('calm',false);status('শুনছি…');if(voiceMode&&!busy)startListening()};speak(text);if(!(N&&typeof N.speakText==='function'))setTimeout(()=>{if(afterSpeak){afterSpeak();afterSpeak=null}},Math.min(9000,900+text.length*65))}
   else{status('মাইক চেপে কথা বলুন');mood(emotion||'calm',false)}
 }
+
+/* ---------- Phone Awareness: user-authorized SMS/call notification summaries ---------- */
+const seenPhoneEvents=new Set();
+function handleRuminPhoneEvent(raw){
+  try{
+    const e=typeof raw==='string'?JSON.parse(raw):raw;
+    if(!e||!e.id||seenPhoneEvents.has(e.id))return;
+    seenPhoneEvents.add(e.id);if(seenPhoneEvents.size>100)seenPhoneEvents.delete(seenPhoneEvents.values().next().value);
+    const title=String(e.title||'অজানা').trim(),body=String(e.body||'').trim();
+    let message=e.type==='missed_call'
+      ? 'বস, আপনার একটি মিসড কল এসেছে। '+title+(body?'। '+body:'')
+      : e.type==='call'
+        ? 'বস, আপনার ফোনে একটি কলের নোটিফিকেশন এসেছে। '+title+(body?'। '+body:'')
+        : 'বস, আপনার নতুন SMS এসেছে। পাঠিয়েছেন '+title+(body?'। বার্তাটি হলো: '+body:'');
+    if(e.sensitive)message+='। বার্তাটিতে OTP বা যাচাইকরণ কোড থাকতে পারে, তাই নিরাপত্তার জন্য স্বয়ংক্রিয়ভাবে পড়ে শোনাচ্ছি না।';
+    reply(message,'calm');
+    if(N&&N.isPhoneAwarenessAutoRead()&&!e.sensitive&&!live)N.speakText(message);
+  }catch(err){console.warn('Phone Awareness event parse failed',err)}
+}
+window.onRuminPhoneEvent=handleRuminPhoneEvent;
+window.onRuminPendingPhoneEvents=raw=>{
+  try{const events=JSON.parse(raw||'[]');if(Array.isArray(events))events.forEach(handleRuminPhoneEvent)}catch(e){}
+};
 window.onNativeTtsDone=()=>{const f=afterSpeak;afterSpeak=null;if(f)setTimeout(f,250)};
 window.onNativeSpeakDone=window.onNativeTtsDone;
 window.onNativeTtsError=(message)=>{afterSpeak=null;status(message||'কথা বলতে সমস্যা হয়েছে');mood('sad',false);if(voiceMode&&!live&&!busy)setTimeout(startListening,1000)};
