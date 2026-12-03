@@ -6,24 +6,38 @@ import org.junit.Test
 
 class NativeSafetyPolicyTest {
     @Test fun consequentialNativeCommandsRequireApproval() {
-        listOf("call", "sms", "power", "writesettings").forEach {
+        listOf(
+            "call", "make_call", "place-call", "sms", "send_sms",
+            "send message", "power", "writesettings", "write_settings",
+            "payment", "purchase", "transfer", "send_money", "delete_file",
+            "post", "publish", "share"
+        ).forEach {
             assertTrue("$it must require approval", NativeSafetyPolicy.requiresApproval(it))
         }
     }
 
     @Test fun ordinaryNavigationDoesNotRequireApproval() {
-        listOf("home", "back", "youtube", "volumeup", "inspect_screen").forEach {
-            assertFalse("$it should remain a normal action", NativeSafetyPolicy.requiresApproval(it))
+        listOf("home", "back", "youtube", "volumeup", "inspect_screen", "click_text")
+            .forEach {
+                assertFalse("$it should remain a normal action", NativeSafetyPolicy.requiresApproval(it, "Home"))
+            }
+    }
+
+    @Test fun sensitiveVisibleTargetsRequireApprovalInEnglishAndBangla() {
+        listOf(
+            "Send", "Send message", "Delete account", "Remove file", "Pay now",
+            "Purchase", "Post", "Publish", "Share", "Transfer",
+            "কল করুন", "পাঠান", "মুছে ফেলুন", "ডিলিট", "পোস্ট", "শেয়ার",
+            "পেমেন্ট", "টাকা পাঠান", "লেনদেন", "অনুমোদন"
+        ).forEach {
+            assertTrue("$it must require approval", NativeSafetyPolicy.requiresApproval("click_text", it))
         }
     }
 
-    @Test fun sensitiveVisibleTargetsRequireApproval() {
-        listOf("Send", "Delete account", "Pay now", "Post", "কল করুন", "পাঠান", "মুছে ফেলুন")
-            .forEach { assertTrue("$it must require approval", NativeSafetyPolicy.requiresApproval("click_text", it)) }
-    }
-
     @Test fun harmlessVisibleTargetsDoNotRequireApproval() {
-        listOf("Home", "Search", "YouTube", "Settings")
-            .forEach { assertFalse("$it should not require approval", NativeSafetyPolicy.requiresApproval("click_text", it)) }
+        listOf("Home", "Search", "YouTube", "Settings", "Open app", "Next")
+            .forEach {
+                assertFalse("$it should not require approval", NativeSafetyPolicy.requiresApproval("click_text", it))
+            }
     }
 }
