@@ -31,11 +31,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Build APK with safe debug signing
+      - name: Run native safety unit tests and build APK
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: "8.9"
-          arguments: assembleRelease
+          arguments: testDebugUnitTest assembleRelease
 
       - name: Verify APK exists
         run: |
