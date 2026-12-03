@@ -32,7 +32,8 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
-    private val aiExecutor = Executors.newSingleThreadExecutor()
+    // A timed-out/cancelled network request must not block every later task planner call.
+    private val aiExecutor = Executors.newFixedThreadPool(3)
     private val pcNetworkExecutor = Executors.newSingleThreadExecutor()
     private val ttsExecutor = Executors.newSingleThreadExecutor()
     private val ttsHttp = OkHttpClient.Builder().callTimeout(35, TimeUnit.SECONDS).build()
