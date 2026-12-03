@@ -125,7 +125,7 @@ class RuminNotificationListenerService : NotificationListenerService() {
             val styledMessages = if (messageArray != null) {
                 Notification.MessagingStyle.Message.getMessagesFromBundleArray(messageArray)
                     .takeLast(3)
-                    .mapNotNull { it.text?.toString()?.trim()?.takeIf(String::isNotBlank) }
+                    .mapNotNull { it.text?.toString()?.trim()?.takeIf { text -> text.isNotBlank() } }
                     .joinToString(". ")
             } else ""
             val body = styledMessages.ifBlank {
