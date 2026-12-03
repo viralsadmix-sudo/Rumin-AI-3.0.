@@ -264,6 +264,40 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun isPhoneAwarenessAutoRead(): Boolean =
             RuminPhoneEventStore.autoRead(this@MainActivity)
 
+        /** Sends only through an inline-reply action supplied by the original notification. */
+        @JavascriptInterface fun sendPhoneQuickReply(eventId: String, message: String) {
+            if (eventId.isBlank() || message.isBlank() || message.length > 2000) return
+            runOnUiThread {
+                if (!RuminQuickReplyStore.has(eventId)) {
+                    webView.evaluateJavascript(
+                        "window.onPhoneQuickReplyResult && window.onPhoneQuickReplyResult(false, ${JSONObject.quote("এই SMS-এর দ্রুত উত্তর দেওয়ার অপশন আর সক্রিয় নেই। মেসেজ অ্যাপ থেকে উত্তর দিন।")})",
+                        null
+                    )
+                    return@runOnUiThread
+                }
+                val sender = RuminQuickReplyStore.sender(eventId).ifBlank { "অজানা প্রাপক" }
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Rumin AI — SMS পাঠানোর অনুমতি")
+                    .setMessage("প্রাপক: $sender\\n\\nসম্পূর্ণ বার্তা:\\n$message\\n\\nএই বার্তাটি এখনই পাঠাবেন?")
+                    .setNegativeButton("বাতিল") { _, _ ->
+                        webView.evaluateJavascript(
+                            "window.onPhoneQuickReplyResult && window.onPhoneQuickReplyResult(false, ${JSONObject.quote("SMS পাঠানো বাতিল হয়েছে।")})",
+                            null
+                        )
+                    }
+                    .setPositiveButton("বার্তা পাঠান") { _, _ ->
+                        val sent = RuminQuickReplyStore.send(this@MainActivity, eventId, message)
+                        val result = if (sent) "নোটিফিকেশনের দ্রুত উত্তর পাঠানো হয়েছে।" else "দ্রুত উত্তর পাঠানো যায়নি; মেসেজ অ্যাপ খুলে নিজে পাঠান।"
+                        webView.evaluateJavascript(
+                            "window.onPhoneQuickReplyResult && window.onPhoneQuickReplyResult($sent, ${JSONObject.quote(result)})",
+                            null
+                        )
+                    }
+                    .setCancelable(true)
+                    .show()
+            }
+        }
+
         /** Marks a queued native task cancelled before its UI-thread action can execute. */
         @JavascriptInterface fun cancelAgentTask(taskId: String) {
             AgentTaskCancellation.cancel(taskId)
