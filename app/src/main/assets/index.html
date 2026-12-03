@@ -586,7 +586,11 @@ async function agent(goal,firstAction=null,resume=null){
   let screen=String(resume?.screen||''),finished=false,lastError='';
   let checkpointStep=Number(resume?.step||0);
   try{if(N&&typeof N.startAgentExecution==='function')N.startAgentExecution(goal)}catch(e){}
-  if(resume?.inFlight)firstAction={tool:'inspect_screen'};
+  if(resume?.inFlight){
+    const attempted=[resume.action,resume.first,resume.second].filter(Boolean).join(' | ');
+    log.push('RECOVERY: আগের ধাপে interruption হয়েছে; actionটি সম্পন্ন হয়েছিল কি না নিশ্চিত নয়'+(attempted?' — সম্ভাব্য action: '+attempted:'')+'। আগে স্ক্রিন যাচাই করো; প্রমাণ ছাড়া call/SMS/alarm/payment বা অন্য side-effect action পুনরাবৃত্তি করবে না।');
+    firstAction={tool:'inspect_screen'};
+  }
   persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:!!resume?.inFlight,screen,log,recipe});
   // The first screen read also recovers an action whose completion was interrupted.
   if(firstAction&&firstAction.tool==='inspect_screen'){
