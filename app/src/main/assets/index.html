@@ -249,7 +249,9 @@ function liveQuickAction(raw){
     ['chatgpt',/(chat\s*gpt|চ্যাট\s*জিপিটি)/i]
   ];
   const found=apps.find(([,pattern])=>pattern.test(t));
-  if(found && /(?:open|launch|start|খোলো|খুলে|চালু|যাও|দেখাও)/i.test(t)) return {tool:found[0]};
+  const shortAppCommand=!!found && t.split(' ').filter(Boolean).length<=3 &&
+    !/(কেন|কী|কি|কেমন|কখন|কোথায়|কোথায়|বল|জানতে|সমস্যা|কাজ করে|ভালো|খারাপ|how|why|what)/i.test(t);
+  if(found && (/(?:open|launch|start|kholo|khulun|খোলো|খুলে|চালু|যাও|দেখাও)/i.test(t)||shortAppCommand)) return {tool:found[0]};
   return null;
 }
 window.onLiveToolCall=(callId,functionName,argsJson)=>{
