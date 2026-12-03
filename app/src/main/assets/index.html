@@ -516,6 +516,7 @@ function handleRuminPhoneEvent(raw){
     if(N&&N.isPhoneAwarenessAutoRead()&&!e.sensitive&&!live)N.speakText(message);
   }catch(err){console.warn('Phone Awareness event parse failed',err)}
 }
+window.onRuminLatestPhoneEventContext=raw=>{try{const e=JSON.parse(raw||'{}');if(e&&e.canReply)window.__ruminLatestPhoneEvent=e}catch(err){}};
 window.onPhoneQuickReplyResult=(ok,message)=>{add(message|| (ok?'SMS পাঠানো হয়েছে।':'SMS পাঠানো যায়নি।'),ok?'s':'b')};
 window.onRuminPhoneEvent=handleRuminPhoneEvent;
 window.onRuminPendingPhoneEvents=raw=>{
