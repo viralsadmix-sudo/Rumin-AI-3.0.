@@ -147,7 +147,8 @@ const LS={
  get:(k,d='')=>{
   if(SECURE_API_KEYS.has(k)&&N&&typeof N.getSecureApiKey==='function'){
    try{
-    const secure=N.getSecureApiKey(k)||'';if(secure)return secure;
+    const secure=N.getSecureApiKey(k)||'';
+    if(secure){localStorage.removeItem(k);return secure}
     const legacy=localStorage.getItem(k)||'';
     if(legacy&&N.setSecureApiKey(k,legacy)){localStorage.removeItem(k);return legacy}
     return d;
