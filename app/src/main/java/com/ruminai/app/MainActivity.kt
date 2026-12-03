@@ -447,16 +447,20 @@ class MainActivity : ComponentActivity() {
                     } else {
                         val messages = JSONArray()
                         messages.put(JSONObject().put("role", "system").put("content", "তুমি Rumin AI-এর Task Agent Planner। ব্যবহারকারীর লক্ষ্য, স্ক্রিন ও আগের ধাপ দেখে পরবর্তী একটি নিরাপদ Android tool action বেছে নাও। শুধু বৈধ JSON দাও; ফোনে কাজ Native Android bridge করবে, তুমি নিজে ফোন নিয়ন্ত্রণ করো না। কাজ শেষ না হলে done:true দেবে না।"))
-                        // Keep planner context compact so free-tier TPM limits are not exhausted by old chat history.
+                        // Keep all system instructions, but bound conversational history for free-tier TPM limits.
                         val historyLimit = if (p == "groq") 3 else 4
-                        val startIndex = maxOf(0, history.length() - historyLimit)
-                        for (i in startIndex until history.length()) {
+                        val systemItems = mutableListOf<JSONObject>()
+                        val dialogueItems = mutableListOf<JSONObject>()
+                        for (i in 0 until history.length()) {
                             val item = history.optJSONObject(i) ?: continue
-                            val role = when (item.optString("role")) {
-                                "assistant" -> "assistant"
-                                "system" -> "system"
-                                else -> "user"
-                            }
+                            if (item.optString("role") == "system") systemItems.add(item)
+                            else dialogueItems.add(item)
+                        }
+                        systemItems.forEach { item ->
+                            messages.put(JSONObject().put("role", "system").put("content", item.optString("content").take(6000)))
+                        }
+                        dialogueItems.takeLast(historyLimit).forEach { item ->
+                            val role = if (item.optString("role") == "assistant") "assistant" else "user"
                             val content = item.optString("content").takeLast(900)
                             messages.put(JSONObject().put("role", role).put("content", content))
                         }
