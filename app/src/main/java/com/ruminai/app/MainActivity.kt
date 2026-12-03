@@ -670,7 +670,6 @@ class MainActivity : ComponentActivity() {
                             Manifest.permission.RECORD_AUDIO,
                             Manifest.permission.READ_CONTACTS,
                             Manifest.permission.WRITE_CONTACTS,
-                            Manifest.permission.CALL_PHONE,
                             Manifest.permission.ACCESS_COARSE_LOCATION,
                             Manifest.permission.ACCESS_FINE_LOCATION
                         )
