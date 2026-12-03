@@ -144,6 +144,9 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
   <div class="row"><button class="g" id="clr">কথোপকথন মুছুন</button><button id="save">সেভ করুন</button></div>
   <p>ফোন কন্ট্রোলের জন্য: Accessibility সেবা চালু রাখুন। Android 13+ এ সাইডলোড করা অ্যাপে App info → ⋮ → “Allow restricted settings” দিতে হতে পারে।</p>
   <div class="row"><button class="g" id="perm">অনুমতি চালু করুন</button><button class="g" id="close">বন্ধ করুন</button></div>
+  <h3 style="margin-top:14px">Phone Awareness — SMS ও কল</h3>
+  <p>নোটিফিকেশন অ্যাক্সেস দিলে রুমিন নতুন SMS ও কলের নোটিফিকেশন বুঝতে পারবে। SMS পাঠানো বা কল কন্ট্রোলের অনুমতি এটি দেয় না।</p>
+  <div class="row"><button class="g" id="phoneAccess">নোটিফিকেশন অ্যাক্সেস চালু করুন</button><button class="g" id="phoneAutoRead">Auto Read: বন্ধ</button></div>
 </div>
 
 <script>
@@ -703,12 +706,20 @@ function sheet(title,build){const b=$('sheetBox');b.innerHTML='';const h=documen
 function closeSheet(){$('sheet').classList.remove('open')}
 function opt(b,label,fn){const o=document.createElement('button');o.className='opt';o.textContent=label;o.onclick=()=>{closeSheet();fn()};b.appendChild(o)}
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeSheet()});
+function updatePhoneAwarenessSettings(){
+  if(!N)return;
+  const access=N.hasPhoneNotificationAccess();
+  const auto=N.isPhoneAwarenessAutoRead();
+  $('phoneAccess').textContent=access?'নোটিফিকেশন অ্যাক্সেস চালু আছে':'নোটিফিকেশন অ্যাক্সেস চালু করুন';
+  $('phoneAutoRead').textContent='Auto Read: '+(auto?'চালু':'বন্ধ');
+}
 function openSettings(){
   $('kg').value=LS.get('rumin_gemini_key');
   $('kx').value=LS.get('rumin_grok_key');
   $('ko').value=LS.get('rumin_openai_key');
   $('km').value=LS.get('rumin_muse_key');
   $('kq').value=LS.get('rumin_groqcloud_key');
+  updatePhoneAwarenessSettings();
   $('set').classList.add('open')
 }
 function modeExtra(){return promptMode?'এখন প্রম্পট-লেখক মোড: ব্যবহারকারী যা চায় তার জন্য একটি পেশাদার, স্পষ্ট AI প্রম্পট (ইংরেজিতে) লিখে reply-তে দাও, সাথে এক লাইনে বাংলা ব্যাখ্যা। actions খালি রাখো।':''}
@@ -732,6 +743,8 @@ TILES.forEach(([ic,nm,t])=>{const b=document.createElement('button');b.className
   else if(t==='@home')agent('হোম স্ক্রিনে যাও এবং দেখে বলো কোন অ্যাপ, ফোল্ডার ও উইজেট আছে');
   else{runTool(t);status(nm+'…')}};$('grid').appendChild(b)});
 
+on('phoneAccess',()=>{if(N&&typeof N.openPhoneNotificationAccessSettings==='function')N.openPhoneNotificationAccessSettings()});
+on('phoneAutoRead',()=>{if(N&&typeof N.setPhoneAwarenessAutoRead==='function'){N.setPhoneAwarenessAutoRead(!N.isPhoneAwarenessAutoRead());updatePhoneAwarenessSettings()}});
 on('bVoice',startVoice);
 on('bText',()=>{smartMode=false;promptMode=false;live=false;voiceMode=false;hist=JSON.parse(LS.get('rumin_text_history','[]'));go('chat')});
 on('bSmart',()=>{smartMode=true;promptMode=false;go('chat');add('স্মার্ট মোড চালু। যেকোনো কাজ বলুন, ধাপে ধাপে করব। বন্ধ করতে “টেক্সট চ্যাট” চাপুন।','s')});
