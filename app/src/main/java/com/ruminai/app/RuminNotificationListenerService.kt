@@ -142,13 +142,16 @@ class RuminNotificationListenerService : NotificationListenerService() {
                 .put("sensitive", looksLikeOtp)
 
             val replyAction = n.actions?.firstOrNull { action ->
-                action.actionIntent != null && !action.remoteInputs.isNullOrEmpty() &&
-                    action.remoteInputs.any { it.allowFreeFormInput }
+                val inputs = action.remoteInputs
+                action.actionIntent != null && inputs != null && inputs.any { it.allowFreeFormInput }
             }
-            if (replyAction != null) {
-                RuminQuickReplyStore.put(event.optString("id"), replyAction.actionIntent, replyAction.remoteInputs, title)
+            val replyIntent = replyAction?.actionIntent
+            val replyInputs = replyAction?.remoteInputs
+            val canReply = replyIntent != null && replyInputs != null && replyInputs.any { it.allowFreeFormInput }
+            if (canReply) {
+                RuminQuickReplyStore.put(event.optString("id"), replyIntent!!, replyInputs!!, title)
             }
-            event.put("canReply", replyAction != null)
+            event.put("canReply", canReply)
 
             val web = AgentWebViewRuntime.webView
             val spoken = when (kind) {
