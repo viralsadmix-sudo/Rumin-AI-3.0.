@@ -11,7 +11,7 @@ internal object NativeSafetyPolicy {
 
     private val approvalActions = setOf(
         "call", "make_call", "place_call",
-        "sms", "send_sms", "send_message",
+        "sms", "send_sms", "send_message", "reply_sms",
         "power", "writesettings", "write_settings",
         "payment", "purchase", "transfer", "send_money", "bank_transfer",
         "delete", "delete_file", "post", "publish", "share"
