@@ -235,18 +235,18 @@ function callTool(tool,a='',b='',ms=9000){
   });
 }
 function liveQuickAction(raw){
-  const t=bn2en(String(raw||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\\s+/g,' ').trim();
-  if(/(?:home\\s*(?:screen|page)|go\\s+home|হোম\\s*(?:স্ক্রিনে?|স্ক্রিন)?|হোমে)(?:\\s*(?:a|e|তে|এ))?(?:\\s*(?:যাও|যান|চলো|চলুন|খোলো|খুলে দাও|open|go))?/i.test(t)) return {tool:'home'};
-  if(/(?:back|ব্যাক)(?:\\s*(?:যাও|যান|করো|করুন|go))?/i.test(t)) return {tool:'back'};
+  const t=bn2en(String(raw||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
+  if(/(?:home\s*(?:screen|page)|go\s+home|হোম\s*(?:স্ক্রিনে?|স্ক্রিন)?|হোমে)(?:\s*(?:a|e|তে|এ))?(?:\s*(?:যাও|যান|চলো|চলুন|খোলো|খুলে দাও|open|go))?/i.test(t)) return {tool:'home'};
+  if(/(?:back|ব্যাক)(?:\s*(?:যাও|যান|করো|করুন|go))?/i.test(t)) return {tool:'back'};
   if(/(?:volume|ভলিউম|সাউন্ড).*(?:up|increase|বাড়াও|বাড়িয়ে)/i.test(t)) return {tool:'volumeup'};
   if(/(?:volume|ভলিউম|সাউন্ড).*(?:down|decrease|কমাও|কমানো)/i.test(t)) return {tool:'volumedown'};
   const apps=[
-    ['youtube',/(youtube|ইউ\\s*টিউব)/i],['facebook',/(facebook|ফেইস?বুক)/i],
-    ['whatsapp',/(whatsapp|হোয়াটস\\s*অ্যাপ|হোয়াটস)/i],['instagram',/(instagram|ইনস্টাগ্রাম|ইনস্টা)/i],
-    ['gmail',/(gmail|জি\\s*মেইল)/i],['playstore',/(play\\s*store|প্লে\\s*স্টোর)/i],
-    ['maps',/(google\\s*maps|maps|গুগল\\s*ম্যাপ|ম্যাপ)/i],['camera',/(camera|ক্যামেরা)/i],
+    ['youtube',/(youtube|ইউ\s*টিউব)/i],['facebook',/(facebook|ফেইস?বুক)/i],
+    ['whatsapp',/(whatsapp|হোয়াটস\s*অ্যাপ|হোয়াটস)/i],['instagram',/(instagram|ইনস্টাগ্রাম|ইনস্টা)/i],
+    ['gmail',/(gmail|জি\s*মেইল)/i],['playstore',/(play\s*store|প্লে\s*স্টোর)/i],
+    ['maps',/(google\s*maps|maps|গুগল\s*ম্যাপ|ম্যাপ)/i],['camera',/(camera|ক্যামেরা)/i],
     ['browser',/(browser|ব্রাউজার|ইন্টারনেট)/i],['settings',/(settings|সেটিংস)/i],
-    ['chatgpt',/(chat\\s*gpt|চ্যাট\\s*জিপিটি)/i]
+    ['chatgpt',/(chat\s*gpt|চ্যাট\s*জিপিটি)/i]
   ];
   const found=apps.find(([,pattern])=>pattern.test(t));
   if(found && /(?:open|launch|start|খোলো|খুলে|চালু|যাও|দেখাও)/i.test(t)) return {tool:found[0]};
