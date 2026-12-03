@@ -66,6 +66,8 @@ internal object RuminQuickReplyStore {
         while (targets.size > 20) targets.keys.firstOrNull()?.let { targets.remove(it) } ?: break
     }
 
+    fun has(eventId: String): Boolean = targets.containsKey(eventId)
+
     fun sender(eventId: String): String = targets[eventId]?.sender.orEmpty()
 
     fun send(context: Context, eventId: String, message: String): Boolean {
