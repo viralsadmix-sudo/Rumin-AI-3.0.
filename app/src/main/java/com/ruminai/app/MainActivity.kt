@@ -825,6 +825,7 @@ class MainActivity : ComponentActivity() {
         // its request executor alive while a user-started task is running.
         // Once the service stops, normal Activity teardown releases these resources.
         if (!AgentExecutionService.isRunning) {
+            AgentWebViewRuntime.webView = null
             textToSpeech?.shutdown()
             aiExecutor.shutdown()
         } else {
