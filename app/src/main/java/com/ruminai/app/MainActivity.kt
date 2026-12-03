@@ -37,6 +37,8 @@ class MainActivity : ComponentActivity() {
     private var continuousListening = false
     private var pendingLiveKey: String? = null
     private val nativeApprovalTokens = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private val activeAiConnections = java.util.concurrent.ConcurrentHashMap<String, HttpURLConnection>()
+    private val cancelledAiRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     private val phonePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         val granted = results.filterValues { it }.keys
@@ -244,6 +246,13 @@ class MainActivity : ComponentActivity() {
             AgentTaskCancellation.cancel(taskId)
         }
 
+        /** Disconnects an in-flight provider request and prevents a queued request from starting. */
+        @JavascriptInterface fun cancelAiRequest(requestId: String) {
+            if (requestId.isBlank()) return
+            cancelledAiRequests.add(requestId)
+            activeAiConnections.remove(requestId)?.disconnect()
+        }
+
         @JavascriptInterface fun clearAgentCheckpoint() {
             AgentTaskStore.clear(this@MainActivity)
         }
@@ -329,6 +338,7 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {
+            cancelledAiRequests.remove(requestId)
             if (key.isBlank()) {
                 deliverAiResult(requestId, false, "API Key ফাঁকা")
                 return
@@ -336,6 +346,10 @@ class MainActivity : ComponentActivity() {
             aiExecutor.execute {
                 var connection: HttpURLConnection? = null
                 try {
+                    if (cancelledAiRequests.contains(requestId)) {
+                        deliverAiResult(requestId, false, "AI অনুরোধ বাতিল করা হয়েছে")
+                        return@execute
+                    }
                     val p = provider.trim().lowercase()
                     val isGemini = p == "gemini"
                     val baseUrl = when (p) {
@@ -385,7 +399,7 @@ class MainActivity : ComponentActivity() {
                             body.put("include_reasoning", false)
                         }
                     }
-                    connection = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
+                    val opened = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
                         connectTimeout = 20000
                         readTimeout = 60000
@@ -394,7 +408,14 @@ class MainActivity : ComponentActivity() {
                         if (isGemini) setRequestProperty("x-goog-api-key", key)
                         else setRequestProperty("Authorization", "Bearer $key")
                     }
-                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    connection = opened
+                    activeAiConnections[requestId] = opened
+                    if (cancelledAiRequests.contains(requestId)) {
+                        activeAiConnections.remove(requestId)
+                        opened.disconnect()
+                        throw java.io.InterruptedIOException("AI অনুরোধ বাতিল করা হয়েছে")
+                    }
+                    opened.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                     val status = connection.responseCode
                     val stream = if (status in 200..299) connection.inputStream else connection.errorStream
                     val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
@@ -412,7 +433,9 @@ class MainActivity : ComponentActivity() {
                     if (reply.isBlank()) throw IllegalStateException("AI থেকে ফাঁকা উত্তর এসেছে")
                     deliverAiResult(requestId, true, reply)
                 } catch (e: Exception) {
-                    val detail = when (e) {
+                    val detail = if (cancelledAiRequests.contains(requestId)) {
+                        "AI অনুরোধ বাতিল করা হয়েছে"
+                    } else when (e) {
                         is java.net.UnknownHostException -> "ইন্টারনেট/DNS সংযোগ নেই: ${e.message ?: "হোস্ট খুঁজে পাওয়া যায়নি"}"
                         is java.net.SocketTimeoutException -> "API উত্তর দিতে সময় নিয়েছে: ${e.message ?: "সময় শেষ"}"
                         is javax.net.ssl.SSLException -> "নিরাপদ HTTPS সংযোগ ব্যর্থ: ${e.message ?: "SSL ত্রুটি"}"
@@ -420,6 +443,8 @@ class MainActivity : ComponentActivity() {
                     }
                     deliverAiResult(requestId, false, detail)
                 } finally {
+                    activeAiConnections.remove(requestId)
+                    cancelledAiRequests.remove(requestId)
                     connection?.disconnect()
                 }
             }
