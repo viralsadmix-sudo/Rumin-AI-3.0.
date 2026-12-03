@@ -102,24 +102,34 @@ class RuminNotificationListenerService : NotificationListenerService() {
                 .put("sensitive", looksLikeOtp)
 
             val web = AgentWebViewRuntime.webView
-            if (web != null) {
+            val spoken = when (kind) {
+                "missed_call" -> "বস, আপনার একটি মিসড কল এসেছে। ${combined}"
+                "call" -> "বস, আপনার ফোনে কলের নোটিফিকেশন এসেছে। ${combined}"
+                else -> "বস, আপনার নতুন এসএমএস এসেছে। ${combined}"
+            }
+            fun queueAndSpeak() {
+                RuminPhoneEventStore.enqueue(this@RuminNotificationListenerService, event)
+                if (RuminPhoneEventStore.autoRead(this@RuminNotificationListenerService) && !looksLikeOtp && ttsReady) {
+                    tts?.speak(spoken, TextToSpeech.QUEUE_ADD, null, "rumin_phone_${sbn.postTime}")
+                }
+            }
+            if (web != null && AgentWebViewRuntime.pageReady) {
                 web.post {
-                    try { web.evaluateJavascript("window.onRuminPhoneEvent && window.onRuminPhoneEvent(${JSONObject.quote(event.toString())})", null) }
-                    catch (e: Exception) {
-                        RuminPhoneEventStore.enqueue(this@RuminNotificationListenerService, event)
+                    try {
+                        web.evaluateJavascript(
+                            "(function(){if(typeof window.onRuminPhoneEvent !== 'function') return false; window.onRuminPhoneEvent(${JSONObject.quote(event.toString())}); return true;})()"
+                        ) { result ->
+                            // A WebView can exist before its JS handler is ready. Preserve the event
+                            // unless the page confirms that it received the notification.
+                            if (result != "true") queueAndSpeak()
+                        }
+                    } catch (e: Exception) {
+                        queueAndSpeak()
                         Log.w("RuminPhone", "Unable to deliver notification to WebView", e)
                     }
                 }
             } else {
-                RuminPhoneEventStore.enqueue(this, event)
-                if (RuminPhoneEventStore.autoRead(this) && !looksLikeOtp && ttsReady) {
-                val spoken = when (kind) {
-                    "missed_call" -> "বস, আপনার একটি মিসড কল এসেছে। ${combined}"
-                    "call" -> "বস, আপনার ফোনে কলের নোটিফিকেশন এসেছে। ${combined}"
-                    else -> "বস, আপনার নতুন এসএমএস এসেছে। ${combined}"
-                }
-                    tts?.speak(spoken, TextToSpeech.QUEUE_ADD, null, "rumin_phone_${sbn.postTime}")
-                }
+                queueAndSpeak()
             }
         } catch (e: Exception) {
             Log.w("RuminPhone", "Notification parsing failed", e)
