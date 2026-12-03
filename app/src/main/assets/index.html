@@ -379,7 +379,7 @@ function nativeAiRequest(provider,key,msgs,extra){
     const conversation=msgs.slice(0,-1).map(m=>({role:m.r==='b'?'assistant':'user',content:m.t}));
     conversation.unshift({role:'user',content:system(extra)});
     const current=msgs.length?msgs[msgs.length-1].t:'';
-    const timeout=setTimeout(()=>{delete aiWaiters[id];try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}reject(new Error('AI উত্তর দিতে সময় নিয়েছে; অনুরোধ বাতিল করে আবার চেষ্টা করুন'))},60000);
+    const timeout=setTimeout(()=>{delete aiWaiters[id];try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}reject(new Error('AI ৩৫ সেকেন্ডে উত্তর দেয়নি; অনুরোধ বাতিল করে পরের Provider চেষ্টা করছি'))},35000);
     aiWaiters[id]={resolve:value=>{clearTimeout(timeout);resolve(value)},reject:error=>{clearTimeout(timeout);reject(error)}};
     try{N.requestAi(provider,key,JSON.stringify(conversation),current,id)}
     catch(e){clearTimeout(timeout);delete aiWaiters[id];reject(e)}
@@ -387,15 +387,15 @@ function nativeAiRequest(provider,key,msgs,extra){
 }
 function isTransientProviderError(error){
   const detail=String(error&&error.message||error||'');
-  return /HTTP (408|425|429|500|502|503|504)|timeout|সময় নিয়েছে|network|DNS|সংযোগ নেই|ECONNRESET|socket/i.test(detail);
+  return /HTTP (408|425|429|500|502|503|504)/i.test(detail);
 }
 async function requestProviderWithRecovery(provider,key,msgs,extra,label){
   let lastError;
-  for(let attempt=0;attempt<3;attempt++){
+  for(let attempt=0;attempt<2;attempt++){
     try{return await nativeAiRequest(provider,key,msgs,extra)}
     catch(error){
       lastError=error;
-      if(!isTransientProviderError(error)||attempt===2)throw error;
+      if(!isTransientProviderError(error)||attempt===1)throw error;
       const delay=650*Math.pow(2,attempt);
       status(label+' পুনরায় চেষ্টা '+(attempt+1)+'/2 ('+Math.round(delay/100)/10+' সেকেন্ড)…');
       await sleep(delay);
