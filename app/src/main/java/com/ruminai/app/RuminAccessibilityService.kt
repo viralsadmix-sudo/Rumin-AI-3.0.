@@ -18,6 +18,22 @@ class RuminAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() { super.onServiceConnected(); instance = this }
     override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
 
+    fun hasSensitiveEditableField(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val field = walk(root) { it.isEditable && (it.isFocused || it.isVisibleToUser) } ?: return false
+        val metadata = listOf(
+            field.hintText?.toString(),
+            field.contentDescription?.toString(),
+            field.viewIdResourceName,
+            field.className?.toString(),
+            field.text?.toString()
+        ).filterNotNull().joinToString(" ")
+        val sensitive = Regex(
+            "(?i)(otp|one.?time|verification|password|passcode|security.?code|cvv|pin|পাসওয়ার্ড|পাসওয়ার্ড|ওটিপি|যাচাইকরণ|নিরাপত্তা কোড|পিন)"
+        )
+        return field.isPassword || sensitive.containsMatchIn(metadata)
+    }
+
     fun runGlobalAction(name: String): Boolean {
         val action = when (name) {
             "home" -> GLOBAL_ACTION_HOME
