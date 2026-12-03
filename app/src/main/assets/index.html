@@ -405,7 +405,7 @@ function nativeAiRequest(provider,key,msgs,extra,timeoutMs=35000){
     const conversation=msgs.slice(0,-1).map(m=>({role:m.r==='b'?'assistant':'user',content:m.t}));
     conversation.unshift({role:'user',content:system(extra)});
     const current=msgs.length?msgs[msgs.length-1].t:'';
-    const timeout=setTimeout(()=>{delete aiWaiters[id];try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}reject(new Error('AI ৩৫ সেকেন্ডে উত্তর দেয়নি; অনুরোধ বাতিল করে পরের Provider চেষ্টা করছি'))},timeoutMs);
+    const timeout=setTimeout(()=>{delete aiWaiters[id];try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}reject(new Error('AI '+Math.round(timeoutMs/1000)+' সেকেন্ডে উত্তর দেয়নি; অনুরোধ বাতিল করে পরের Provider চেষ্টা করছি'))},timeoutMs);
     aiWaiters[id]={resolve:value=>{clearTimeout(timeout);resolve(value)},reject:error=>{clearTimeout(timeout);reject(error)}};
     try{N.requestAi(provider,key,JSON.stringify(conversation),current,id)}
     catch(e){clearTimeout(timeout);delete aiWaiters[id];reject(e)}
