@@ -525,6 +525,14 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
     const done=waiters[id];
     if(done)done({ok:false,cancelled:true,message:reason});
   }
+  // Also abort planner/provider HTTP requests so a cancelled task does not occupy
+  // the single native AI executor for up to its normal network timeout.
+  for(const id of Object.keys(aiWaiters)){
+    try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}
+    const done=aiWaiters[id];
+    if(done)done.reject(new Error(reason));
+    delete aiWaiters[id];
+  }
   try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(true)}catch(e){}
   window.__ruminPendingCheckpoint=null;
   status('কাজ বাতিল হয়েছে');
