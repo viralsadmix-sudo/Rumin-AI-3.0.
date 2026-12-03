@@ -215,6 +215,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun deliverNativeActionResult(ok: Boolean, message: String, taskId: String = "") {
+        if (taskId.isNotBlank()) AgentTaskCancellation.finish(taskId)
         val raw = JSONObject().put("ok", ok).put("message", message).toString()
         val rawJson = JSONObject.quote(raw)
         val idJson = JSONObject.quote(taskId)
@@ -225,10 +226,23 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class NativeBridge {
-        @JavascriptInterface fun saveAgentCheckpoint(checkpointJson: String): Boolean =
-            AgentTaskStore.save(this@MainActivity, checkpointJson)
+        @JavascriptInterface fun saveAgentCheckpoint(checkpointJson: String): Boolean {
+            val saved = AgentTaskStore.save(this@MainActivity, checkpointJson)
+            if (saved) AgentTaskStore.appendAudit(this@MainActivity, checkpointJson)
+            return saved
+        }
 
         @JavascriptInterface fun loadAgentCheckpoint(): String = AgentTaskStore.load(this@MainActivity)
+
+        @JavascriptInterface fun appendAgentAuditEvent(eventJson: String): Boolean =
+            AgentTaskStore.appendAudit(this@MainActivity, eventJson)
+
+        @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
+
+        /** Marks a queued native task cancelled before its UI-thread action can execute. */
+        @JavascriptInterface fun cancelAgentTask(taskId: String) {
+            AgentTaskCancellation.cancel(taskId)
+        }
 
         @JavascriptInterface fun clearAgentCheckpoint() {
             AgentTaskStore.clear(this@MainActivity)
@@ -438,6 +452,11 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun executeAgentTool(action: String, first: String, second: String, taskId: String) {
+            AgentTaskCancellation.register(taskId)
+            if (AgentTaskCancellation.isCancelled(taskId)) {
+                deliverNativeActionResult(false, "কাজ বাতিল করা হয়েছে; Native action চালানো হয়নি।", taskId)
+                return
+            }
             val accessibility = action.startsWith("accessibility:")
             val actualAction = if (accessibility) action.removePrefix("accessibility:") else action
             val category = if (accessibility) "accessibility" else "command"
@@ -466,11 +485,16 @@ class MainActivity : ComponentActivity() {
                 return
             }
             runOnUiThread {
+                if (AgentTaskCancellation.isCancelled(taskId)) {
+                    deliverNativeActionResult(false, "কাজ বাতিল করা হয়েছে; Native action চালানো হয়নি।", taskId)
+                    return@runOnUiThread
+                }
                 if (accessibility) {
                     val result = RuminAccessibilityService.nativeAction(actualAction, first)
                     val raw = result.toString()
                     val verified = AgentVerifier.verifyNativeJson(raw)
                     agentCore.complete(taskId, verified, result.optString("message"))
+                    AgentTaskCancellation.finish(taskId)
                     webView.evaluateJavascript(
                         "window.onNativeActionResult && window.onNativeActionResult(${JSONObject.quote(raw)}, ${JSONObject.quote(taskId)})",
                         null
@@ -482,7 +506,10 @@ class MainActivity : ComponentActivity() {
         }
 
         private fun deliverCommandResult(ok: Boolean, message: String, taskId: String) {
-            if (taskId.isNotBlank()) agentCore.complete(taskId, ok, message)
+            if (taskId.isNotBlank()) {
+                agentCore.complete(taskId, ok, message)
+                AgentTaskCancellation.finish(taskId)
+            }
             webView.evaluateJavascript(
                 "window.onNativeCommandResult && window.onNativeCommandResult($ok, ${JSONObject.quote(message)}, ${JSONObject.quote(taskId)})",
                 null
@@ -514,6 +541,10 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun performCommand(action: String, first: String, second: String, taskId: String = "") {
             runOnUiThread {
                 try {
+                    if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                        deliverCommandResult(false, "কাজ বাতিল করা হয়েছে; Native command চালানো হয়নি।", taskId)
+                        return@runOnUiThread
+                    }
                     if (NativeSafetyPolicy.requiresApproval(action, first)) {
                         val token = approvalToken(action, first, second)
                         if (nativeApprovalTokens.remove(token) != true) {
