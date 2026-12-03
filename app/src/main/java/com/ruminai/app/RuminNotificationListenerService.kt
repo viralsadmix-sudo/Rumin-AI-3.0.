@@ -73,7 +73,7 @@ internal object RuminQuickReplyStore {
     fun has(eventId: String): Boolean = targets.containsKey(eventId)
     fun hasLatest(): Boolean = has(latestEventId)
     fun latestEventId(): String = latestEventId
-    fun latestSender(): String = targets[latestEventId]?.sender.orEmpty()
+    fun latestSender(): String = targets[latestEventId]?.sender?.ifBlank { "অজানা প্রাপক" } ?: "অজানা প্রাপক"
     fun latestContext(): String = targets[latestEventId]?.let { target ->
         JSONObject().put("id", latestEventId).put("title", target.sender)
             .put("text", target.message).put("canReply", true).toString()
