@@ -124,9 +124,10 @@ class RuminNotificationListenerService : NotificationListenerService() {
                     val inputs = candidate.remoteInputs
                     candidate.actionIntent != null && inputs != null && inputs.any { it.allowFreeFormInput }
                 } ?: return@forEach
+                val pendingIntent = action.actionIntent ?: return@forEach
                 val inputs = action.remoteInputs ?: return@forEach
                 val sender = notification.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-                RuminQuickReplyStore.put("${sbn.key}:${sbn.postTime}", action.actionIntent, inputs, sender)
+                RuminQuickReplyStore.put("${sbn.key}:${sbn.postTime}", pendingIntent, inputs, sender)
             }
         } catch (e: Exception) {
             Log.w("RuminPhone", "Unable to restore active notification reply actions", e)
