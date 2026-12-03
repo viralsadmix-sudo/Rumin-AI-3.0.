@@ -274,10 +274,13 @@ window.onLiveToolCall=(callId,functionName,argsJson)=>{
     N&&N.sendLiveToolResponse&&N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:'এই Live tool সমর্থিত নয়।'}));return;
   }
   const goal=String(args.goal||'').trim();
-  if(!goal){
+  const cp=window.__ruminPendingCheckpoint;
+  const resume=!!(cp&&args.resume_pending===true);
+  if(!goal&&!resume){
     N&&N.sendLiveToolResponse&&N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:'কাজের নির্দেশ পাওয়া যায়নি।'}));return;
   }
-  agent(goal).then(result=>{
+  if(resume)window.__ruminPendingCheckpoint=null;
+  agent(resume?cp.goal:goal,null,resume?cp:null).then(result=>{
     const payload=result&&typeof result==='object'?result:{ok:false,message:'Agent Planner কোনো ফল ফেরত দেয়নি।'};
     if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify(payload));
   }).catch(e=>{
