@@ -210,6 +210,7 @@ class MainActivity : ComponentActivity() {
         }
         val detail = when (action) {
             "sms" -> "প্রাপক: $first\\nবার্তা: $second\\n\\nঅনুমতি দিলে শুধু মেসেজ compose screen খুলবে। Send বোতাম তোমাকেই চাপতে হবে।"
+            "reply_sms" -> "প্রাপক: ${RuminQuickReplyStore.latestSender()}\\nবার্তা: $second\\n\\nএই SMS-এর notification Quick Reply দিয়ে উত্তর পাঠানো হবে। তুমি কি এই সম্পূর্ণ বার্তাটি পাঠাতে অনুমতি দিচ্ছ?"
             "call" -> "নম্বর: $first\\n\\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
             "type_text" -> "এই ইনপুট ঘরটি পাসওয়ার্ড, PIN, OTP বা নিরাপত্তা কোডের মতো সংবেদনশীল হতে পারে। কোনো গোপন লেখা দেখানো হচ্ছে না।\\n\\nতুমি কি এই ঘরে লেখা দেওয়ার অনুমতি দিচ্ছ?"
             else -> "স্ক্রিনের সংবেদনশীল বোতাম: $first\\n\\nএই কাজটি চালাতে তুমি কি স্পষ্ট অনুমতি দিচ্ছ?"
@@ -666,6 +667,10 @@ class MainActivity : ComponentActivity() {
                         deliverCommandResult(false, "কাজ বাতিল করা হয়েছে; Native command চালানো হয়নি।", taskId)
                         return@runOnUiThread
                     }
+                    if (action == "reply_sms" && !RuminQuickReplyStore.hasLatest()) {
+                        deliverCommandResult(false, "সর্বশেষ SMS notification-এ ব্যবহারযোগ্য Quick Reply নেই। মেসেজ অ্যাপ খুলে নিজে উত্তর পাঠান।", taskId)
+                        return@runOnUiThread
+                    }
                     if (NativeSafetyPolicy.requiresApproval(action, first)) {
                         val token = approvalToken(action, first, second)
                         if (nativeApprovalTokens.remove(token) != true) {
@@ -698,6 +703,12 @@ class MainActivity : ComponentActivity() {
                             needed.add(Manifest.permission.POST_NOTIFICATIONS)
                         }
                         phonePermissions.launch(needed.distinct().toTypedArray())
+                        return@runOnUiThread
+                    }
+                    if (action == "reply_sms") {
+                        val sent = RuminQuickReplyStore.sendLatest(this@MainActivity, second)
+                        val message = if (sent) "SMS-এর Quick Reply পাঠানো হয়েছে।" else "Quick Reply পাঠানো যায়নি; মেসেজ অ্যাপ খুলে নিজে পাঠান।"
+                        deliverCommandResult(sent, message, taskId)
                         return@runOnUiThread
                     }
                     if (action == "home" || action == "back" || action == "recents" || action == "notifications" || action == "quicksettings" || action == "power") {
