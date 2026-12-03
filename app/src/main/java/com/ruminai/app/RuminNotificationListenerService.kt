@@ -54,15 +54,16 @@ internal object RuminQuickReplyStore {
     private data class Target(
         val pendingIntent: PendingIntent,
         val inputs: Array<RemoteInput>,
-        val sender: String
+        val sender: String,
+        val message: String
     )
     private val targets = java.util.concurrent.ConcurrentHashMap<String, Target>()
     @Volatile private var latestEventId: String = ""
 
-    fun put(eventId: String, pendingIntent: PendingIntent, inputs: Array<RemoteInput>, sender: String) {
+    fun put(eventId: String, pendingIntent: PendingIntent, inputs: Array<RemoteInput>, sender: String, message: String) {
         val allowed = inputs.filter { it.allowFreeFormInput }.toTypedArray()
         if (eventId.isBlank() || allowed.isEmpty()) return
-        targets[eventId] = Target(pendingIntent, allowed, sender)
+        targets[eventId] = Target(pendingIntent, allowed, sender, message)
         latestEventId = eventId
         while (targets.size > 20) targets.keys.firstOrNull()?.let { targets.remove(it) } ?: break
     }
@@ -71,6 +72,10 @@ internal object RuminQuickReplyStore {
     fun hasLatest(): Boolean = has(latestEventId)
     fun latestEventId(): String = latestEventId
     fun latestSender(): String = targets[latestEventId]?.sender.orEmpty()
+    fun latestContext(): String = targets[latestEventId]?.let { target ->
+        JSONObject().put("id", latestEventId).put("title", target.sender)
+            .put("text", target.message).put("canReply", true).toString()
+    }.orEmpty()
     fun sender(eventId: String): String = targets[eventId]?.sender.orEmpty()
 
     fun sendLatest(context: Context, message: String): Boolean =
@@ -126,8 +131,13 @@ class RuminNotificationListenerService : NotificationListenerService() {
                 } ?: return@forEach
                 val pendingIntent = action.actionIntent ?: return@forEach
                 val inputs = action.remoteInputs ?: return@forEach
-                val sender = notification.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-                RuminQuickReplyStore.put("${sbn.key}:${sbn.postTime}", pendingIntent, inputs, sender)
+                val extras = notification.extras
+                val sender = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+                val message = sequenceOf(
+                    extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
+                    extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+                ).filterNotNull().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
+                RuminQuickReplyStore.put("${sbn.key}:${sbn.postTime}", pendingIntent, inputs, sender, message)
             }
         } catch (e: Exception) {
             Log.w("RuminPhone", "Unable to restore active notification reply actions", e)
@@ -191,7 +201,7 @@ class RuminNotificationListenerService : NotificationListenerService() {
             val replyInputs = replyAction?.remoteInputs
             val canReply = replyIntent != null && replyInputs != null && replyInputs.any { it.allowFreeFormInput }
             if (canReply) {
-                RuminQuickReplyStore.put(event.optString("id"), replyIntent!!, replyInputs!!, title)
+                RuminQuickReplyStore.put(event.optString("id"), replyIntent!!, replyInputs!!, title, body)
             }
             event.put("canReply", canReply)
 
