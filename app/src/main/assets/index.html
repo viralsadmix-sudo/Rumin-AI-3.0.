@@ -234,6 +234,24 @@ function callTool(tool,a='',b='',ms=9000){
     if(!sendNative(tool,a,b,id)){clearTimeout(t);delete waiters[id];res({ok:false,message:'কমান্ড পাঠানো যায়নি'})}
   });
 }
+function liveQuickAction(raw){
+  const t=bn2en(String(raw||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\\s+/g,' ').trim();
+  if(/(?:home\\s*(?:screen|page)|go\\s+home|হোম\\s*(?:স্ক্রিনে?|স্ক্রিন)?|হোমে)(?:\\s*(?:a|e|তে|এ))?(?:\\s*(?:যাও|যান|চলো|চলুন|খোলো|খুলে দাও|open|go))?/i.test(t)) return {tool:'home'};
+  if(/(?:back|ব্যাক)(?:\\s*(?:যাও|যান|করো|করুন|go))?/i.test(t)) return {tool:'back'};
+  if(/(?:volume|ভলিউম|সাউন্ড).*(?:up|increase|বাড়াও|বাড়িয়ে)/i.test(t)) return {tool:'volumeup'};
+  if(/(?:volume|ভলিউম|সাউন্ড).*(?:down|decrease|কমাও|কমানো)/i.test(t)) return {tool:'volumedown'};
+  const apps=[
+    ['youtube',/(youtube|ইউ\\s*টিউব)/i],['facebook',/(facebook|ফেইস?বুক)/i],
+    ['whatsapp',/(whatsapp|হোয়াটস\\s*অ্যাপ|হোয়াটস)/i],['instagram',/(instagram|ইনস্টাগ্রাম|ইনস্টা)/i],
+    ['gmail',/(gmail|জি\\s*মেইল)/i],['playstore',/(play\\s*store|প্লে\\s*স্টোর)/i],
+    ['maps',/(google\\s*maps|maps|গুগল\\s*ম্যাপ|ম্যাপ)/i],['camera',/(camera|ক্যামেরা)/i],
+    ['browser',/(browser|ব্রাউজার|ইন্টারনেট)/i],['settings',/(settings|সেটিংস)/i],
+    ['chatgpt',/(chat\\s*gpt|চ্যাট\\s*জিপিটি)/i]
+  ];
+  const found=apps.find(([,pattern])=>pattern.test(t));
+  if(found && /(?:open|launch|start|খোলো|খুলে|চালু|যাও|দেখাও)/i.test(t)) return {tool:found[0]};
+  return null;
+}
 window.onLiveToolCall=(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
   if(functionName!=='start_agent_task'){
@@ -242,6 +260,18 @@ window.onLiveToolCall=(callId,functionName,argsJson)=>{
   const goal=String(args.goal||'').trim();
   if(!goal){
     N&&N.sendLiveToolResponse&&N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:'কাজের নির্দেশ পাওয়া যায়নি।'}));return;
+  }
+  // Fast, deterministic phone commands must not go through the remote Agent Planner.
+  // Gemini Live tool calls bypass handle()/local(), so route these commands here as well.
+  const quick=liveQuickAction(goal);
+  if(quick){
+    callTool(quick.tool,quick.a||'',quick.b||'',9000).then(result=>{
+      const payload={ok:!!result.ok,message:result.message|| (result.ok?'কাজটি সম্পন্ন হয়েছে।':'কাজটি করা যায়নি।'),tool:quick.tool};
+      if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify(payload));
+    }).catch(e=>{
+      if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:e.message||'Native কমান্ড ব্যর্থ হয়েছে।'}));
+    });
+    return;
   }
   agent(goal).then(result=>{
     const payload=result&&typeof result==='object'?result:{ok:false,message:'Agent Planner কোনো ফল ফেরত দেয়নি।'};
@@ -377,7 +407,7 @@ function nativeAiRequest(provider,key,msgs,extra){
     const conversation=msgs.slice(0,-1).map(m=>({role:m.r==='b'?'assistant':'user',content:m.t}));
     conversation.unshift({role:'user',content:system(extra)});
     const current=msgs.length?msgs[msgs.length-1].t:'';
-    const timeout=setTimeout(()=>{delete aiWaiters[id];reject(new Error('AI উত্তর দিতে সময় নিয়েছে; আবার চেষ্টা করুন'))},65000);
+    const timeout=setTimeout(()=>{delete aiWaiters[id];reject(new Error('AI উত্তর দিতে সময় নিয়েছে; আবার চেষ্টা করুন'))},24000);
     aiWaiters[id]={resolve:value=>{clearTimeout(timeout);resolve(value)},reject:error=>{clearTimeout(timeout);reject(error)}};
     try{N.requestAi(provider,key,JSON.stringify(conversation),current,id)}
     catch(e){clearTimeout(timeout);delete aiWaiters[id];reject(e)}
