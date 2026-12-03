@@ -53,9 +53,6 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .wave i:nth-child(2){height:70%}.wave i:nth-child(3){height:100%}.wave i:nth-child(4){height:55%}
 #pill.on .wave i{animation:wv .8s ease-in-out infinite}#pill.on .wave i:nth-child(2n){animation-delay:.25s}
 @keyframes wv{50%{transform:scaleY(.35)}}
-#links{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:0 10px 10px}
-.lk{border-radius:14px;padding:8px 2px;background:#ffffff0d;border:1px solid #7a6cff44;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600}
-.lk small{font-size:8.5px;color:#9aa3c7;font-weight:400}.lk span{font-size:20px}
 nav{display:flex;justify-content:space-around;padding:6px 8px;background:#0a0c20ee;border-top:1px solid #7a6cff33;border-radius:22px 22px 0 0}
 nav button{font-size:11px;color:#8d96bd;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 14px}
 nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #ff2bd6}
@@ -113,13 +110,6 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
     </div>
   </div>
   <div id="pill"><div class="wave l"><i></i><i></i><i></i><i></i></div><button id="mic" aria-label="ভয়েস">🎙</button><div class="wave r"><i></i><i></i><i></i><i></i></div><div id="status">কথা বলতে শুরু করুন…</div></div>
-  <div id="links">
-    <button class="lk" data-k="prompt"><span>🤖</span>AI Prompt<small>এআই সাহায্য</small></button>
-    <button class="lk" data-k="movie"><span>🎬</span>Movie Link<small>মুভি/ওয়েব</small></button>
-    <button class="lk" data-k="apk"><span>📦</span>APK Link<small>অ্যাপ ডাউনলোড</small></button>
-    <button class="lk" data-k="web"><span>🔗</span>Web Link<small>ওয়েব সাইট</small></button>
-    <button class="lk" data-k="remini"><span>🖼</span>Remini<small>ছবি উন্নত করুন</small></button>
-  </div>
  </section>
  <section class="view" id="v-chat"><div id="log"></div></section>
  <section class="view" id="v-act"><div id="grid"></div></section>
@@ -140,7 +130,7 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
   <label>Groq API Key (Free Task Agent)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
   <label>Meta Muse Spark API Key (Task Agent)</label><input id="km" type="password" autocomplete="off" placeholder="Meta Model API Key">
   <div class="row"><button class="g" id="verifyGemini">Gemini Key যাচাই</button></div>
-  <p>Multi-AI Router: Grok → Groq → ChatGPT → Muse Spark (যে Key সংরক্ষিত আছে, সেটিই ব্যবহার হবে)। Gemini 3.8 Live আলাদা থাকবে।</p>
+  <p>AI Provider অগ্রাধিকার: Gemini 3.8 Flash → Groq → Grok → ChatGPT → Muse Spark (যে Key সংরক্ষিত আছে, সেটিই ব্যবহার হবে)। Gemini 3.8 Live আলাদা থাকবে।</p>
   <p>নোট: API Key এই ডিভাইসের অ্যাপ স্টোরেজে রাখা হবে। নিরাপদ সার্ভার-ভিত্তিক Key Vault এখনো সংযুক্ত নয়। API ব্যবহারে খরচ হতে পারে।</p>
   <div class="row"><button class="g" id="clr">কথোপকথন মুছুন</button><button id="save">সেভ করুন</button></div>
   <p>ফোন কন্ট্রোলের জন্য: Accessibility সেবা চালু রাখুন। Android 13+ এ সাইডলোড করা অ্যাপে App info → ⋮ → “Allow restricted settings” দিতে হতে পারে।</p>
@@ -790,18 +780,6 @@ on('bAct',()=>go('act'));on('bSet',openSettings);on('gear',openSettings);
 on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল | Sabbir Rubel Tech | কম্পিউটার ও রুবেল টেলিকম';b.appendChild(p);opt(b,'কথোপকথন মুছুন',()=>{hist=[];$('log').innerHTML=''});opt(b,'অনুমতি চালু করুন',()=>$('perm').click())}));
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='set')openSettings();else go(b.dataset.v)}));
 
-const LK={movie:'Movie Link',apk:'APK Link',web:'Web Link',remini:'Remini'};
-function editLink(k){sheet(LK[k]+' লিংক',b=>{const i=document.createElement('input');i.placeholder='https://…';i.value=LS.get('rumin_link_'+k);b.appendChild(i);opt(b,'সেভ করুন',()=>{LS.set('rumin_link_'+k,i.value.trim());add('লিংক সেভ হয়েছে।','s')});if(i.value)opt(b,'এই লিংক খুলুন',()=>openUrl(i.value.trim()))})}
-document.querySelectorAll('.lk').forEach(el=>{
-  const k=el.dataset.k;let t=0,long=false;
-  el.addEventListener('touchstart',()=>{long=false;if(k!=='prompt')t=setTimeout(()=>{long=true;editLink(k)},650)},{passive:true});
-  ['touchend','touchmove'].forEach(ev=>el.addEventListener(ev,()=>clearTimeout(t),{passive:true}));
-  el.addEventListener('click',()=>{
-    if(long){long=false;return}
-    if(k==='prompt'){promptMode=true;smartMode=false;go('chat');add('এআই প্রম্পট মোড: কী চান বলুন, আমি পেশাদার প্রম্পট লিখে দেব।','s');return}
-    const u=LS.get('rumin_link_'+k,k==='remini'?'https://play.google.com/store/search?q=remini&c=apps':'');
-    if(u)openUrl(u);else editLink(k)})});
-
 on('send',()=>handle($('txt').value));
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')handle($('txt').value)});
 on('mic',()=>{
@@ -815,8 +793,8 @@ on('save',()=>{
   LS.set('rumin_openai_key',$('ko').value.trim());
   LS.set('rumin_muse_key',$('km').value.trim());
   LS.set('rumin_groqcloud_key',$('kq').value.trim());
-  LS.set('rumin_provider','gemini');LS.set('rumin_gemini_model','gemini-3.6-flash');
-  $('set').classList.remove('open');add('চারটি AI-এর Key সেটিংস সেভ হয়েছে। যেগুলোর Key আছে সেগুলোই ব্যবহার হবে।','s');status('Multi-AI Key সেটিংস সেভ হয়েছে')
+  LS.set('rumin_provider','gemini');LS.set('rumin_gemini_model','gemini-3.8-flash');
+  $('set').classList.remove('open');add('AI Provider Key সেটিংস সেভ হয়েছে। যেগুলোর Key আছে সেগুলোই ব্যবহার হবে।','s');status('Multi-AI Key সেটিংস সেভ হয়েছে')
 });
 async function verifyGeminiKey(){
   const key=$('kg').value.trim();
