@@ -78,7 +78,7 @@ internal object RuminQuickReplyStore {
         JSONObject().put("id", latestEventId).put("title", target.sender)
             .put("text", target.message).put("canReply", true).toString()
     }.orEmpty()
-    fun sender(eventId: String): String = targets[eventId]?.sender.orEmpty()
+    fun sender(eventId: String): String = targets[eventId]?.sender?.ifBlank { "অজানা প্রাপক" } ?: "অজানা প্রাপক"
 
     fun sendLatest(context: Context, message: String): Boolean =
         latestEventId.takeIf { it.isNotBlank() }?.let { send(context, it, message) } ?: false
