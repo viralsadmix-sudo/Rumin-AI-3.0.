@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Build
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -118,10 +119,21 @@ class RuminNotificationListenerService : NotificationListenerService() {
 
             val extras = n.extras
             val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
-            val body = sequenceOf(
-                extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
-                extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-            ).filterNotNull().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
+            val messageArray = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                extras?.getParcelableArray(Notification.EXTRA_MESSAGES)
+            } else null
+            val styledMessages = if (messageArray != null) {
+                Notification.MessagingStyle.Message.getMessagesFromBundleArray(messageArray)
+                    .takeLast(3)
+                    .mapNotNull { it.text?.toString()?.trim()?.takeIf(String::isNotBlank) }
+                    .joinToString(". ")
+            } else ""
+            val body = styledMessages.ifBlank {
+                sequenceOf(
+                    extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
+                    extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+                ).filterNotNull().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
+            }
             if (title.isBlank() && body.isBlank()) return
 
             // Do not read likely one-time passcodes aloud automatically.
