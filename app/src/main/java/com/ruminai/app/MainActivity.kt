@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
         }
         webView = WebView(this)
         AgentWebViewRuntime.webView = webView
+        AgentWebViewRuntime.pageReady = false
         setContentView(webView)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
@@ -112,6 +113,7 @@ class MainActivity : ComponentActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                AgentWebViewRuntime.pageReady = true
                 val checkpoint = AgentTaskStore.load(this@MainActivity)
                 if (checkpoint.isNotBlank()) {
                     webView.evaluateJavascript("window.onNativeAgentCheckpoint && window.onNativeAgentCheckpoint(${JSONObject.quote(checkpoint)})", null)
@@ -824,6 +826,7 @@ class MainActivity : ComponentActivity() {
         // The foreground agent service deliberately keeps the WebView/bridge and
         // its request executor alive while a user-started task is running.
         // Once the service stops, normal Activity teardown releases these resources.
+        AgentWebViewRuntime.pageReady = false
         if (!AgentExecutionService.isRunning) {
             AgentWebViewRuntime.webView = null
             textToSpeech?.shutdown()
