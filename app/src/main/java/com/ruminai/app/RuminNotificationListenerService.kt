@@ -116,7 +116,7 @@ class RuminNotificationListenerService : NotificationListenerService() {
         super.onListenerConnected()
         // Rebuild in-memory quick-reply handles for active message notifications after process recreation.
         try {
-            activeNotifications.orEmpty().forEach { sbn ->
+            activeNotifications.orEmpty().sortedBy { it.postTime }.forEach { sbn ->
                 val pkg = sbn.packageName.lowercase(Locale.ROOT)
                 if (!(pkg.contains("messag") || pkg.contains("sms") || pkg.contains("mms"))) return@forEach
                 val notification = sbn.notification ?: return@forEach
