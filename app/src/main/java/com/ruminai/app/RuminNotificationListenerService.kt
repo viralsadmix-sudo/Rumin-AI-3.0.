@@ -112,6 +112,27 @@ class RuminNotificationListenerService : NotificationListenerService() {
         }
     }
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        // Rebuild in-memory quick-reply handles for active message notifications after process recreation.
+        try {
+            activeNotifications.orEmpty().forEach { sbn ->
+                val pkg = sbn.packageName.lowercase(Locale.ROOT)
+                if (!(pkg.contains("messag") || pkg.contains("sms") || pkg.contains("mms"))) return@forEach
+                val notification = sbn.notification ?: return@forEach
+                val action = notification.actions?.firstOrNull { candidate ->
+                    val inputs = candidate.remoteInputs
+                    candidate.actionIntent != null && inputs != null && inputs.any { it.allowFreeFormInput }
+                } ?: return@forEach
+                val inputs = action.remoteInputs ?: return@forEach
+                val sender = notification.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+                RuminQuickReplyStore.put("${sbn.key}:${sbn.postTime}", action.actionIntent, inputs, sender)
+            }
+        } catch (e: Exception) {
+            Log.w("RuminPhone", "Unable to restore active notification reply actions", e)
+        }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
         try {
