@@ -26,15 +26,16 @@ class RuminAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return ""
         var bestLabel = ""
         var bestArea = Long.MAX_VALUE
+        val unlabeledControl = "লেবেলবিহীন clickable control"
         fun visit(node: AccessibilityNodeInfo?, depth: Int) {
             if (node == null || depth > 22) return
             val bounds = Rect()
             node.getBoundsInScreen(bounds)
-            if (bounds.contains(x, y)) {
+            if (bounds.contains(x, y) && (node.isClickable || node.isFocusable)) {
                 val label = listOf(nodeLabel(node), node.viewIdResourceName.orEmpty())
-                    .filter { it.isNotBlank() }.joinToString(" ")
+                    .filter { it.isNotBlank() }.joinToString(" ").ifBlank { unlabeledControl }
                 val area = bounds.width().toLong() * bounds.height().toLong()
-                if (label.isNotBlank() && area in 1 until bestArea) {
+                if (area in 1 until bestArea) {
                     bestArea = area
                     bestLabel = label
                 }
@@ -42,7 +43,7 @@ class RuminAccessibilityService : AccessibilityService() {
             for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
         }
         visit(root, 0)
-        return bestLabel.takeIf { NativeSafetyPolicy.isSensitiveTarget(it) }.orEmpty()
+        return bestLabel.takeIf { it == unlabeledControl || NativeSafetyPolicy.isSensitiveTarget(it) }.orEmpty()
     }
 
     fun hasSensitiveEditableField(): Boolean {
