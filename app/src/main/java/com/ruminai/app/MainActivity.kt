@@ -409,8 +409,8 @@ class MainActivity : ComponentActivity() {
                             val body = JSONObject().put("model", model).put("input", lines.joinToString("\n"))
                             val connection = (URL("https://generativelanguage.googleapis.com/v1beta/interactions").openConnection() as HttpURLConnection).apply {
                                 requestMethod = "POST"
-                                connectTimeout = 12000
-                                readTimeout = 50000
+                                connectTimeout = 8000
+                                readTimeout = 20000
                                 doOutput = true
                                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                                 setRequestProperty("x-goog-api-key", key)
@@ -482,8 +482,8 @@ class MainActivity : ComponentActivity() {
                         }
                         val connection = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
                             requestMethod = "POST"
-                            connectTimeout = 12000
-                            readTimeout = 50000
+                            connectTimeout = 8000
+                            readTimeout = 20000
                             doOutput = true
                             setRequestProperty("Content-Type", "application/json; charset=utf-8")
                             setRequestProperty("Authorization", "Bearer $key")
@@ -619,7 +619,24 @@ class MainActivity : ComponentActivity() {
                         phonePermissions.launch(needed.distinct().toTypedArray())
                         return@runOnUiThread
                     }
-                    if (action == "home" || action == "back" || action == "recents" || action == "notifications" || action == "quicksettings" || action == "power") {
+                    if (action == "home") {
+                        // Home is a basic system navigation command and should still work
+                        // when the optional Accessibility service is not enabled.
+                        var ok = RuminAccessibilityService.perform("home")
+                        if (!ok) {
+                            try {
+                                val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                                if (homeIntent.resolveActivity(packageManager) != null) {
+                                    startActivity(homeIntent)
+                                    ok = true
+                                }
+                            } catch (_: Exception) { }
+                        }
+                        val message = if (ok) "হোম স্ক্রিনে গিয়েছি।" else "হোম স্ক্রিন খোলা যায়নি। Android Launcher পরীক্ষা করুন।"
+                        deliverCommandResult(ok, message, taskId)
+                        return@runOnUiThread
+                    }
+                    if (action == "back" || action == "recents" || action == "notifications" || action == "quicksettings" || action == "power") {
                         val ok = RuminAccessibilityService.perform(action)
                         val message = if (ok) "ফোনের কমান্ড চালানো হয়েছে।" else "আগে Accessibility সেটিংসে RUMIN AI ফোন নিয়ন্ত্রণ চালু করুন।"
                         deliverCommandResult(ok, message, taskId)
