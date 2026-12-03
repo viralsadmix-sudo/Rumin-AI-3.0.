@@ -135,16 +135,21 @@ class RuminNotificationListenerService : NotificationListenerService() {
                 val pendingIntent = action?.actionIntent
                 val inputs = action?.remoteInputs
                 val extras = notification.extras
-                val sender = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+                val notificationSender = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
                 val messageArray = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     extras?.getParcelableArray(Notification.EXTRA_MESSAGES)
                 } else null
-                val styledMessage = if (messageArray != null) {
+                val parsedMessages = if (messageArray != null) {
                     Notification.MessagingStyle.Message.getMessagesFromBundleArray(messageArray)
-                        .takeLast(3).mapNotNull { it.text?.toString()?.trim()?.takeIf { text -> text.isNotBlank() } }
-                        .joinToString(". ")
-                } else ""
-                val message = styledMessage.ifBlank {
+                } else emptyList()
+                val latestMessage = parsedMessages.lastOrNull()
+                val styledSender = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    latestMessage?.senderPerson?.name?.toString()
+                } else latestMessage?.sender?.toString()
+                val sender = styledSender?.takeIf { it.isNotBlank() } ?: notificationSender
+                val message = parsedMessages.takeLast(3)
+                    .mapNotNull { it.text?.toString()?.trim()?.takeIf { text -> text.isNotBlank() } }
+                    .joinToString(". ").ifBlank {
                     sequenceOf(
                         extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
                         extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
@@ -190,16 +195,21 @@ class RuminNotificationListenerService : NotificationListenerService() {
             if (!isPhone && !isSms) return
 
             val extras = n.extras
-            val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
+            val notificationTitle = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
             val messageArray = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 extras?.getParcelableArray(Notification.EXTRA_MESSAGES)
             } else null
-            val styledMessages = if (messageArray != null) {
+            val parsedMessages = if (messageArray != null) {
                 Notification.MessagingStyle.Message.getMessagesFromBundleArray(messageArray)
-                    .takeLast(3)
-                    .mapNotNull { it.text?.toString()?.trim()?.takeIf { text -> text.isNotBlank() } }
-                    .joinToString(". ")
-            } else ""
+            } else emptyList()
+            val latestMessage = parsedMessages.lastOrNull()
+            val styledSender = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                latestMessage?.senderPerson?.name?.toString()
+            } else latestMessage?.sender?.toString()
+            val title = styledSender?.takeIf { it.isNotBlank() } ?: notificationTitle
+            val styledMessages = parsedMessages.takeLast(3)
+                .mapNotNull { it.text?.toString()?.trim()?.takeIf { text -> text.isNotBlank() } }
+                .joinToString(". ")
             val body = styledMessages.ifBlank {
                 sequenceOf(
                     extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
