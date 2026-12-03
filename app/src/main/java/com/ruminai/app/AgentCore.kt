@@ -31,7 +31,7 @@ internal class AgentToolRegistry {
     private val commandTools = setOf(
         "home", "back", "recents", "notifications", "quicksettings", "power",
         "writesettings", "volumeup", "volumedown", "volumemute", "volumeunmute",
-        "alarm", "timer", "showalarms", "showtimers", "call", "sms", "dialer",
+        "alarm", "timer", "showalarms", "showtimers", "call", "sms", "reply_sms", "dialer",
         "accessibility", "notificationaccess", "apppermissions", "ttssettings",
         "settings", "wifi", "bluetooth", "display", "sound", "camera", "contacts",
         "browser", "youtube", "facebook", "whatsapp", "instagram", "gmail",
