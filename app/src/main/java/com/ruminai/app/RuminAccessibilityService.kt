@@ -240,6 +240,8 @@ class RuminAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile private var instance: RuminAccessibilityService? = null
         fun perform(name: String): Boolean = instance?.runGlobalAction(name) ?: false
+        fun sensitiveTargetAt(value: String): String = instance?.sensitiveTargetAt(value).orEmpty()
+        fun hasSensitiveEditableField(): Boolean = instance?.hasSensitiveEditableField() ?: false
         fun nativeAction(name: String, value: String): JSONObject =
             instance?.runNativeAction(name, value)
                 ?: JSONObject().put("ok", false).put("message", "RUMIN AI Accessibility Service চালু নেই।")
