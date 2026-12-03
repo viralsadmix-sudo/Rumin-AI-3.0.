@@ -34,18 +34,16 @@ internal object RuminPhoneEventStore {
     }
 
     fun enqueue(context: Context, event: JSONObject) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val old = try { JSONArray(prefs.getString(EVENTS, "[]").orEmpty()) } catch (_: Exception) { JSONArray() }
+        val old = try { JSONArray(SecureApiKeyStore.get(context, EVENTS).ifBlank { "[]" }) } catch (_: Exception) { JSONArray() }
         val next = JSONArray()
         for (i in maxOf(0, old.length() - 19) until old.length()) next.put(old.get(i))
         next.put(event)
-        prefs.edit().putString(EVENTS, next.toString()).apply()
+        SecureApiKeyStore.put(context, EVENTS, next.toString())
     }
 
     fun drain(context: Context): String {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val raw = prefs.getString(EVENTS, "[]").orEmpty()
-        prefs.edit().remove(EVENTS).apply()
+        val raw = SecureApiKeyStore.get(context, EVENTS).ifBlank { "[]" }
+        SecureApiKeyStore.put(context, EVENTS, "")
         return raw
     }
 }
