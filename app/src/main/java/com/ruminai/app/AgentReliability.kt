@@ -11,7 +11,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.webkit.WebView
 import androidx.core.app.NotificationCompat
-import org.json.JSONObject
+import org.json.JSONObject\nimport org.json.JSONArray
 
 /** Retains the active WebView while the foreground agent service is running. */
 internal object AgentWebViewRuntime {
@@ -19,6 +19,31 @@ internal object AgentWebViewRuntime {
 }
 
 /** Durable checkpoint shared by the WebView agent and the native recovery layer. */
+internal object AgentTaskCancellation {
+    private val active = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val cancelled = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    fun register(taskId: String) {
+        if (taskId.isBlank()) return
+        cancelled.remove(taskId)
+        active.add(taskId)
+    }
+
+    fun cancel(taskId: String = "") {
+        if (taskId.isBlank()) cancelled.addAll(active) else cancelled.add(taskId)
+    }
+
+    fun isCancelled(taskId: String): Boolean = taskId.isNotBlank() && cancelled.contains(taskId)
+
+    fun finish(taskId: String) {
+        if (taskId.isBlank()) return
+        active.remove(taskId)
+        cancelled.remove(taskId)
+    }
+
+    fun activeCount(): Int = active.size
+}
+
 internal object AgentTaskStore {
     private const val PREFS = "rumin_agent_reliability"
     private const val CHECKPOINT = "checkpoint"
@@ -43,6 +68,20 @@ internal object AgentTaskStore {
         val raw = load(context)
         raw.isNotBlank() && JSONObject(raw).optString("status") != "completed"
     } catch (_: Exception) { false }
+
+    fun appendAudit(context: Context, raw: String): Boolean = try {
+        val event = JSONObject(raw).put("recordedAt", System.currentTimeMillis())
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val old = try { JSONArray(prefs.getString("audit_log", "[]").orEmpty()) } catch (_: Exception) { JSONArray() }
+        val next = JSONArray()
+        val start = maxOf(0, old.length() - 99)
+        for (i in start until old.length()) next.put(old.get(i))
+        next.put(event)
+        prefs.edit().putString("audit_log", next.toString()).commit()
+    } catch (_: Exception) { false }
+
+    fun auditLog(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("audit_log", "[]").orEmpty()
 }
 
 /**
