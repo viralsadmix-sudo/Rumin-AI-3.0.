@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
+import android.content.ComponentName
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.RecognitionListener
@@ -114,6 +116,8 @@ class MainActivity : ComponentActivity() {
                 if (checkpoint.isNotBlank()) {
                     webView.evaluateJavascript("window.onNativeAgentCheckpoint && window.onNativeAgentCheckpoint(${JSONObject.quote(checkpoint)})", null)
                 }
+                val phoneEvents = RuminPhoneEventStore.drain(this@MainActivity)
+                webView.evaluateJavascript("window.onRuminPendingPhoneEvents && window.onRuminPendingPhoneEvents(${JSONObject.quote(phoneEvents)})", null)
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
@@ -240,6 +244,23 @@ class MainActivity : ComponentActivity() {
             AgentTaskStore.appendAudit(this@MainActivity, eventJson)
 
         @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
+
+        @JavascriptInterface fun hasPhoneNotificationAccess(): Boolean =
+            RuminPhoneEventStore.isAccessEnabled(this@MainActivity)
+
+        @JavascriptInterface fun openPhoneNotificationAccessSettings() {
+            runOnUiThread {
+                try { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            }
+        }
+
+        @JavascriptInterface fun setPhoneAwarenessAutoRead(enabled: Boolean) {
+            RuminPhoneEventStore.setAutoRead(this@MainActivity, enabled)
+        }
+
+        @JavascriptInterface fun isPhoneAwarenessAutoRead(): Boolean =
+            RuminPhoneEventStore.autoRead(this@MainActivity)
 
         /** Marks a queued native task cancelled before its UI-thread action can execute. */
         @JavascriptInterface fun cancelAgentTask(taskId: String) {
