@@ -398,14 +398,14 @@ window.onNativeAiResponse=(id,ok,message)=>{
   const done=aiWaiters[id];if(!done)return;delete aiWaiters[id];
   if(ok)done.resolve(message);else done.reject(new Error(message||'Native AI অনুরোধ ব্যর্থ হয়েছে'));
 };
-function nativeAiRequest(provider,key,msgs,extra){
+function nativeAiRequest(provider,key,msgs,extra,timeoutMs=35000){
   return new Promise((resolve,reject)=>{
     if(!N||typeof N.requestAi!=='function'){reject(new Error('Native Gemini সংযোগ পাওয়া যায়নি'));return}
     const id='ai-'+Date.now()+'-'+(++counter);
     const conversation=msgs.slice(0,-1).map(m=>({role:m.r==='b'?'assistant':'user',content:m.t}));
     conversation.unshift({role:'user',content:system(extra)});
     const current=msgs.length?msgs[msgs.length-1].t:'';
-    const timeout=setTimeout(()=>{delete aiWaiters[id];try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}reject(new Error('AI ৩৫ সেকেন্ডে উত্তর দেয়নি; অনুরোধ বাতিল করে পরের Provider চেষ্টা করছি'))},35000);
+    const timeout=setTimeout(()=>{delete aiWaiters[id];try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}reject(new Error('AI ৩৫ সেকেন্ডে উত্তর দেয়নি; অনুরোধ বাতিল করে পরের Provider চেষ্টা করছি'))},timeoutMs);
     aiWaiters[id]={resolve:value=>{clearTimeout(timeout);resolve(value)},reject:error=>{clearTimeout(timeout);reject(error)}};
     try{N.requestAi(provider,key,JSON.stringify(conversation),current,id)}
     catch(e){clearTimeout(timeout);delete aiWaiters[id];reject(e)}
@@ -415,10 +415,10 @@ function isTransientProviderError(error){
   const detail=String(error&&error.message||error||'');
   return /HTTP (408|425|429|500|502|503|504)/i.test(detail);
 }
-async function requestProviderWithRecovery(provider,key,msgs,extra,label){
+async function requestProviderWithRecovery(provider,key,msgs,extra,label,timeoutMs=35000){
   let lastError;
   for(let attempt=0;attempt<2;attempt++){
-    try{return await nativeAiRequest(provider,key,msgs,extra)}
+    try{return await nativeAiRequest(provider,key,msgs,extra,timeoutMs)}
     catch(error){
       lastError=error;
       if(!isTransientProviderError(error)||attempt===1)throw error;
@@ -467,7 +467,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   for(const [provider,key] of providers){
     try{
       status('Task Agent: '+({gemini:'Gemini',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
-      return await requestProviderWithRecovery(provider,key,msgs,extra,'Task Agent '+({gemini:'Gemini',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]));
+      return await requestProviderWithRecovery(provider,key,msgs,extra,'Task Agent '+({gemini:'Gemini',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]),15000);
     }catch(e){
       last=(provider+': '+(e.message||'সংযোগ ব্যর্থ'));
       add(last+' — পরের Agent চেষ্টা করছি।','s');
