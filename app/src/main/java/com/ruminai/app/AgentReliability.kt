@@ -11,7 +11,8 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.webkit.WebView
 import androidx.core.app.NotificationCompat
-import org.json.JSONObject\nimport org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONArray
 
 /** Retains the active WebView while the foreground agent service is running. */
 internal object AgentWebViewRuntime {
