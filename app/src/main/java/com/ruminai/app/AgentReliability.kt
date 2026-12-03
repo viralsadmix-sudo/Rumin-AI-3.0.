@@ -25,8 +25,9 @@ internal object AgentTaskCancellation {
 
     fun register(taskId: String) {
         if (taskId.isBlank()) return
-        cancelled.remove(taskId)
-        active.add(taskId)
+        // Approval callbacks re-enter executeAgentTool with the same ID. Never
+        // clear a cancellation token for a task that is already active.
+        if (active.add(taskId)) cancelled.remove(taskId)
     }
 
     fun cancel(taskId: String = "") {
