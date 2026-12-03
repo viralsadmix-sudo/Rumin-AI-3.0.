@@ -126,7 +126,13 @@ class AgentExecutionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
+        // A sticky restart would create a foreground notification without restoring the
+        // WebView planner. Keep the checkpoint for explicit, screen-verified resume instead.
+        if (intent == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent.action == ACTION_STOP) {
             stopForeground(true)
             stopSelf()
             return START_NOT_STICKY
@@ -148,7 +154,7 @@ class AgentExecutionService : Service() {
                 acquire(4 * 60 * 60 * 1000L)
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
