@@ -452,7 +452,11 @@ class MainActivity : ComponentActivity() {
                         val startIndex = maxOf(0, history.length() - historyLimit)
                         for (i in startIndex until history.length()) {
                             val item = history.optJSONObject(i) ?: continue
-                            val role = if (item.optString("role") == "assistant") "assistant" else "user"
+                            val role = when (item.optString("role")) {
+                                "assistant" -> "assistant"
+                                "system" -> "system"
+                                else -> "user"
+                            }
                             val content = item.optString("content").takeLast(900)
                             messages.put(JSONObject().put("role", role).put("content", content))
                         }
