@@ -8,7 +8,7 @@ class NativeSafetyPolicyTest {
     @Test fun consequentialNativeCommandsRequireApproval() {
         listOf(
             "call", "make_call", "place-call", "sms", "send_sms",
-            "send message", "power", "writesettings", "write_settings",
+            "send message", "reply_sms", "power", "writesettings", "write_settings",
             "payment", "purchase", "transfer", "send_money", "delete_file",
             "post", "publish", "share"
         ).forEach {
