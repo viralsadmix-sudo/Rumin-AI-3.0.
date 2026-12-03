@@ -64,9 +64,10 @@ class RuminNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn == null || sbn.isOngoing) return
+        if (sbn == null) return
         try {
             val n = sbn.notification ?: return
+            if (sbn.isOngoing && n.category != Notification.CATEGORY_CALL) return
             val pkg = sbn.packageName.lowercase(Locale.ROOT)
             val category = n.category.orEmpty()
             val isPhone = pkg.contains("phone") || pkg.contains("dialer") || pkg.contains("incall") ||
@@ -100,20 +101,25 @@ class RuminNotificationListenerService : NotificationListenerService() {
                 .put("time", sbn.postTime)
                 .put("sensitive", looksLikeOtp)
 
-            RuminPhoneEventStore.enqueue(this, event)
             val web = AgentWebViewRuntime.webView
             if (web != null) {
                 web.post {
                     try { web.evaluateJavascript("window.onRuminPhoneEvent && window.onRuminPhoneEvent(${JSONObject.quote(event.toString())})", null) }
-                    catch (e: Exception) { Log.w("RuminPhone", "Unable to deliver notification to WebView", e) }
+                    catch (e: Exception) {
+                        RuminPhoneEventStore.enqueue(this@RuminNotificationListenerService, event)
+                        Log.w("RuminPhone", "Unable to deliver notification to WebView", e)
+                    }
                 }
-            } else if (RuminPhoneEventStore.autoRead(this) && !looksLikeOtp && ttsReady) {
+            } else {
+                RuminPhoneEventStore.enqueue(this, event)
+                if (RuminPhoneEventStore.autoRead(this) && !looksLikeOtp && ttsReady) {
                 val spoken = when (kind) {
                     "missed_call" -> "বস, আপনার একটি মিসড কল এসেছে। ${combined}"
                     "call" -> "বস, আপনার ফোনে কলের নোটিফিকেশন এসেছে। ${combined}"
                     else -> "বস, আপনার নতুন এসএমএস এসেছে। ${combined}"
                 }
-                tts?.speak(spoken, TextToSpeech.QUEUE_ADD, null, "rumin_phone_${sbn.postTime}")
+                    tts?.speak(spoken, TextToSpeech.QUEUE_ADD, null, "rumin_phone_${sbn.postTime}")
+                }
             }
         } catch (e: Exception) {
             Log.w("RuminPhone", "Notification parsing failed", e)
