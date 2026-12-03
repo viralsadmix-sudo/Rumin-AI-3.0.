@@ -17,6 +17,7 @@ import org.json.JSONArray
 /** Retains the active WebView while the foreground agent service is running. */
 internal object AgentWebViewRuntime {
     @Volatile var webView: WebView? = null
+    @Volatile var pageReady: Boolean = false
 }
 
 /** Durable checkpoint shared by the WebView agent and the native recovery layer. */
