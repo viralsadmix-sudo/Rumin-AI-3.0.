@@ -79,7 +79,7 @@ internal object RuminQuickReplyStore {
     fun send(context: Context, eventId: String, message: String): Boolean {
         if (message.isBlank()) return false
         val target = targets.remove(eventId) ?: return false
-        if (latestEventId == eventId) latestEventId = targets.keys.firstOrNull().orEmpty()
+        if (latestEventId == eventId) latestEventId = ""
         return try {
             val fillIn = Intent()
             val results = Bundle().apply { target.inputs.forEach { putCharSequence(it.resultKey, message) } }
