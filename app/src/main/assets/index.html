@@ -515,6 +515,8 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   agentGeneration++;
   agentRun=false;
   busy=false;
+  // Persist a terminal audit event before clearing the recovery checkpoint.
+  try{if(N&&typeof N.appendAgentAuditEvent==='function')N.appendAgentAuditEvent(JSON.stringify({goal:window.__ruminPendingCheckpoint?.goal||'',status:'cancelled',reason,step:window.__ruminPendingCheckpoint?.step||0}))}catch(e){}
   // Mark native task IDs cancelled immediately; queued UI-thread work checks this
   // token before touching Accessibility or launching an Android intent.
   try{if(N&&typeof N.cancelAgentTask==='function')N.cancelAgentTask('')}catch(e){}
@@ -570,6 +572,7 @@ async function agent(goal,firstAction=null,resume=null){
     if(o.done===true){
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
       finished=true;busy=false;agentRun=false;
+      persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'completed'});
       try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(true)}catch(e){}
       window.__ruminPendingCheckpoint=null;
       let message=o.reply||'কাজটি শেষ হয়েছে, তবে ফলাফল যাচাই করা দরকার।';
