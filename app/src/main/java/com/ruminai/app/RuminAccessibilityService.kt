@@ -30,12 +30,13 @@ class RuminAccessibilityService : AccessibilityService() {
             if (node == null || depth > 22) return
             val bounds = Rect()
             node.getBoundsInScreen(bounds)
-            if (bounds.contains(x, y) && (node.isClickable || node.isFocusable)) {
+            if (bounds.contains(x, y)) {
+                val label = listOf(nodeLabel(node), node.viewIdResourceName.orEmpty())
+                    .filter { it.isNotBlank() }.joinToString(" ")
                 val area = bounds.width().toLong() * bounds.height().toLong()
-                if (area in 1 until bestArea) {
+                if (label.isNotBlank() && area in 1 until bestArea) {
                     bestArea = area
-                    bestLabel = listOf(nodeLabel(node), node.viewIdResourceName.orEmpty())
-                        .filter { it.isNotBlank() }.joinToString(" ")
+                    bestLabel = label
                 }
             }
             for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
