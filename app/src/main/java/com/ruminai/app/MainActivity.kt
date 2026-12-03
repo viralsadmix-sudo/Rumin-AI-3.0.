@@ -477,7 +477,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (!accessibility && actualAction == "requestpermissions") {
-                performCommand(actualAction, first, second, "")
+                performCommand(actualAction, first, second, taskId)
                 return
             }
             if (!agentCore.begin(actualAction, first, second, category, taskId)) {
