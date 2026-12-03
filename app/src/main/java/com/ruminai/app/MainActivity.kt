@@ -563,10 +563,6 @@ class MainActivity : ComponentActivity() {
                 performCommand(actualAction, first, second, taskId)
                 return
             }
-            if (!agentCore.begin(actualAction, first, second, category, taskId)) {
-                runOnUiThread { deliverCommandResult(false, "এই Tool Registry-তে কমান্ডটি নেই: $actualAction", taskId) }
-                return
-            }
             runOnUiThread {
                 if (AgentTaskCancellation.isCancelled(taskId)) {
                     deliverNativeActionResult(false, "কাজ বাতিল করা হয়েছে; Native action চালানো হয়নি।", taskId)
@@ -585,6 +581,10 @@ class MainActivity : ComponentActivity() {
                         )
                         return@runOnUiThread
                     }
+                }
+                if (!agentCore.begin(actualAction, first, second, category, taskId)) {
+                    deliverCommandResult(false, "এই Tool Registry-তে কমান্ডটি নেই: $actualAction", taskId)
+                    return@runOnUiThread
                 }
                 if (accessibility) {
                     val result = RuminAccessibilityService.nativeAction(actualAction, first)
