@@ -286,7 +286,7 @@ class MainActivity : ComponentActivity() {
                 val sender = RuminQuickReplyStore.sender(eventId).ifBlank { "অজানা প্রাপক" }
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("Rumin AI — SMS পাঠানোর অনুমতি")
-                    .setMessage("প্রাপক: $sender\\n\\nসম্পূর্ণ বার্তা:\\n$message\\n\\nএই বার্তাটি এখনই পাঠাবেন?")
+                    .setMessage("প্রাপক: $sender\n\nসম্পূর্ণ বার্তা:\n$message\n\nএই বার্তাটি এখনই পাঠাবেন?")
                     .setNegativeButton("বাতিল") { _, _ ->
                         webView.evaluateJavascript(
                             "window.onPhoneQuickReplyResult && window.onPhoneQuickReplyResult(false, ${JSONObject.quote("SMS পাঠানো বাতিল হয়েছে।")})",
