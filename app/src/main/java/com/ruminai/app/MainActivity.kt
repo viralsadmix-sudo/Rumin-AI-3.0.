@@ -212,7 +212,7 @@ class MainActivity : ComponentActivity() {
         }
         val detail = when (action) {
             "sms" -> "প্রাপক: $first\\nবার্তা: $second\\n\\nঅনুমতি দিলে শুধু মেসেজ compose screen খুলবে। Send বোতাম তোমাকেই চাপতে হবে।"
-            "reply_sms" -> "প্রাপক: ${RuminQuickReplyStore.latestSender()}\nবার্তা: $second\n\nএই SMS-এর notification Quick Reply দিয়ে উত্তর পাঠানো হবে। তুমি কি এই সম্পূর্ণ বার্তাটি পাঠাতে অনুমতি দিচ্ছ?"
+            "reply_sms" -> "প্রাপক: ${RuminQuickReplyStore.sender(first).ifBlank { "অজানা প্রাপক" }}\nবার্তা: $second\n\nএই SMS-এর notification Quick Reply দিয়ে উত্তর পাঠানো হবে। তুমি কি এই সম্পূর্ণ বার্তাটি পাঠাতে অনুমতি দিচ্ছ?"
             "call" -> "নম্বর: $first\\n\\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
             "type_text" -> "এই ইনপুট ঘরটি পাসওয়ার্ড, PIN, OTP বা নিরাপত্তা কোডের মতো সংবেদনশীল হতে পারে। কোনো গোপন লেখা দেখানো হচ্ছে না।\\n\\nতুমি কি এই ঘরে লেখা দেওয়ার অনুমতি দিচ্ছ?"
             else -> "স্ক্রিনের সংবেদনশীল বোতাম: $first\\n\\nএই কাজটি চালাতে তুমি কি স্পষ্ট অনুমতি দিচ্ছ?"
@@ -681,18 +681,19 @@ class MainActivity : ComponentActivity() {
                         deliverCommandResult(false, "কাজ বাতিল করা হয়েছে; Native command চালানো হয়নি।", taskId)
                         return@runOnUiThread
                     }
-                    if (action == "reply_sms" && !RuminQuickReplyStore.hasLatest()) {
+                    val effectiveFirst = if (action == "reply_sms" && first == "latest") RuminQuickReplyStore.latestEventId() else first
+                    if (action == "reply_sms" && !RuminQuickReplyStore.has(effectiveFirst)) {
                         deliverCommandResult(false, "সর্বশেষ SMS notification-এ ব্যবহারযোগ্য Quick Reply নেই। মেসেজ অ্যাপ খুলে নিজে উত্তর পাঠান।", taskId)
                         return@runOnUiThread
                     }
-                    if (NativeSafetyPolicy.requiresApproval(action, first)) {
-                        val token = approvalToken(action, first, second)
+                    if (NativeSafetyPolicy.requiresApproval(action, effectiveFirst)) {
+                        val token = approvalToken(action, effectiveFirst, second)
                         if (nativeApprovalTokens.remove(token) != true) {
                             confirmNativeAction(
-                                action, first, second,
+                                action, effectiveFirst, second,
                                 onApprove = {
                                     nativeApprovalTokens[token] = true
-                                    performCommand(action, first, second, taskId)
+                                    performCommand(action, effectiveFirst, second, taskId)
                                 },
                                 onCancel = { deliverCommandResult(false, "বস অনুমতি দেননি; কোনো কল বা SMS শুরু করা হয়নি।", taskId) }
                             )
@@ -720,7 +721,7 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     if (action == "reply_sms") {
-                        val sent = RuminQuickReplyStore.sendLatest(this@MainActivity, second)
+                        val sent = RuminQuickReplyStore.send(this@MainActivity, effectiveFirst, second)
                         val message = if (sent) "SMS-এর Quick Reply পাঠানো হয়েছে।" else "Quick Reply পাঠানো যায়নি; মেসেজ অ্যাপ খুলে নিজে পাঠান।"
                         deliverCommandResult(sent, message, taskId)
                         return@runOnUiThread
