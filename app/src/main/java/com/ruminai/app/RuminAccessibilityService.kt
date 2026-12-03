@@ -18,6 +18,32 @@ class RuminAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() { super.onServiceConnected(); instance = this }
     override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
 
+    fun sensitiveTargetAt(value: String): String {
+        val coordinates = value.split(",").map { it.trim().toIntOrNull() }
+        if (coordinates.size != 2 || coordinates.any { it == null }) return ""
+        val x = coordinates[0]!!
+        val y = coordinates[1]!!
+        val root = rootInActiveWindow ?: return ""
+        var bestLabel = ""
+        var bestArea = Long.MAX_VALUE
+        fun visit(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 22) return
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            if (bounds.contains(x, y) && (node.isClickable || node.isFocusable)) {
+                val area = bounds.width().toLong() * bounds.height().toLong()
+                if (area in 1 until bestArea) {
+                    bestArea = area
+                    bestLabel = listOf(nodeLabel(node), node.viewIdResourceName.orEmpty())
+                        .filter { it.isNotBlank() }.joinToString(" ")
+                }
+            }
+            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+        }
+        visit(root, 0)
+        return bestLabel.takeIf { NativeSafetyPolicy.isSensitiveTarget(it) }.orEmpty()
+    }
+
     fun hasSensitiveEditableField(): Boolean {
         val root = rootInActiveWindow ?: return false
         val field = walk(root) { it.isEditable && (it.isFocused || it.isVisibleToUser) } ?: return false
@@ -142,6 +168,25 @@ class RuminAccessibilityService : AccessibilityService() {
                         matched == null -> "‘$value’ নামে লেখা বা উপাদান স্ক্রিনে পাওয়া যায়নি।"
                         else -> "উপাদানটি পাওয়া গেছে, কিন্তু ট্যাপ করা যায়নি।"
                     })
+                }
+                "tap" -> {
+                    val parts = value.split(",").map { it.trim().toFloatOrNull() }
+                    if (parts.size != 2 || parts.any { it == null }) {
+                        JSONObject().put("ok", false).put("message", "Tap-এর জন্য x,y coordinate দরকার।")
+                    } else {
+                        val ok = gesture(listOf(parts[0]!! to parts[1]!!))
+                        JSONObject().put("ok", ok).put("message", if (ok) "নির্দিষ্ট অবস্থানে tap gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "অবস্থানভিত্তিক tap পাঠানো যায়নি।")
+                    }
+                }
+                "swipe" -> {
+                    val parts = value.split(",").map { it.trim().toFloatOrNull() }
+                    if (parts.size != 4 || parts.any { it == null }) {
+                        JSONObject().put("ok", false).put("message", "Swipe-এর জন্য x1,y1,x2,y2 coordinate দরকার।")
+                    } else {
+                        val points = listOf(parts[0]!! to parts[1]!!, parts[2]!! to parts[3]!!)
+                        val ok = gesture(points, 500L)
+                        JSONObject().put("ok", ok).put("message", if (ok) "Swipe gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "Swipe gesture পাঠানো যায়নি।")
+                    }
                 }
                 "type_text" -> {
                     val root = rootInActiveWindow
