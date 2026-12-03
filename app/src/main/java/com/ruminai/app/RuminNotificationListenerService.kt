@@ -57,21 +57,29 @@ internal object RuminQuickReplyStore {
         val sender: String
     )
     private val targets = java.util.concurrent.ConcurrentHashMap<String, Target>()
+    @Volatile private var latestEventId: String = ""
 
     fun put(eventId: String, pendingIntent: PendingIntent, inputs: Array<RemoteInput>, sender: String) {
         val allowed = inputs.filter { it.allowFreeFormInput }.toTypedArray()
         if (eventId.isBlank() || allowed.isEmpty()) return
         targets[eventId] = Target(pendingIntent, allowed, sender)
+        latestEventId = eventId
         while (targets.size > 20) targets.keys.firstOrNull()?.let { targets.remove(it) } ?: break
     }
 
     fun has(eventId: String): Boolean = targets.containsKey(eventId)
-
+    fun hasLatest(): Boolean = has(latestEventId)
+    fun latestEventId(): String = latestEventId
+    fun latestSender(): String = targets[latestEventId]?.sender.orEmpty()
     fun sender(eventId: String): String = targets[eventId]?.sender.orEmpty()
+
+    fun sendLatest(context: Context, message: String): Boolean =
+        latestEventId.takeIf { it.isNotBlank() }?.let { send(context, it, message) } ?: false
 
     fun send(context: Context, eventId: String, message: String): Boolean {
         if (message.isBlank()) return false
         val target = targets.remove(eventId) ?: return false
+        if (latestEventId == eventId) latestEventId = targets.keys.firstOrNull().orEmpty()
         return try {
             val fillIn = Intent()
             val results = Bundle().apply { target.inputs.forEach { putCharSequence(it.resultKey, message) } }
