@@ -671,8 +671,6 @@ class MainActivity : ComponentActivity() {
                             Manifest.permission.READ_CONTACTS,
                             Manifest.permission.WRITE_CONTACTS,
                             Manifest.permission.CALL_PHONE,
-                            Manifest.permission.READ_SMS,
-                            Manifest.permission.SEND_SMS,
                             Manifest.permission.ACCESS_COARSE_LOCATION,
                             Manifest.permission.ACCESS_FINE_LOCATION
                         )
