@@ -136,10 +136,20 @@ class RuminNotificationListenerService : NotificationListenerService() {
                 val inputs = action?.remoteInputs
                 val extras = notification.extras
                 val sender = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-                val message = sequenceOf(
-                    extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
-                    extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-                ).filterNotNull().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
+                val messageArray = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    extras?.getParcelableArray(Notification.EXTRA_MESSAGES)
+                } else null
+                val styledMessage = if (messageArray != null) {
+                    Notification.MessagingStyle.Message.getMessagesFromBundleArray(messageArray)
+                        .takeLast(3).mapNotNull { it.text?.toString()?.trim()?.takeIf { text -> text.isNotBlank() } }
+                        .joinToString(". ")
+                } else ""
+                val message = styledMessage.ifBlank {
+                    sequenceOf(
+                        extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
+                        extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+                    ).filterNotNull().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
+                }
                 val sensitive = Regex("(?i)(otp|one.?time|verification code|verify code|যাচাইকরণ কোড|ওটিপি)").containsMatchIn(message)
                 if (sensitive || pendingIntent == null || inputs == null) {
                     RuminQuickReplyStore.markLatestUnavailable()
