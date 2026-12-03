@@ -68,6 +68,8 @@ internal object RuminQuickReplyStore {
         while (targets.size > 20) targets.keys.firstOrNull()?.let { targets.remove(it) } ?: break
     }
 
+    fun reset() { targets.clear(); latestEventId = "" }
+    fun markLatestUnavailable() { latestEventId = "" }
     fun has(eventId: String): Boolean = targets.containsKey(eventId)
     fun hasLatest(): Boolean = has(latestEventId)
     fun latestEventId(): String = latestEventId
@@ -121,6 +123,7 @@ class RuminNotificationListenerService : NotificationListenerService() {
         super.onListenerConnected()
         // Rebuild in-memory quick-reply handles for active message notifications after process recreation.
         try {
+            RuminQuickReplyStore.reset()
             activeNotifications.orEmpty().sortedBy { it.postTime }.forEach { sbn ->
                 val pkg = sbn.packageName.lowercase(Locale.ROOT)
                 if (!(pkg.contains("messag") || pkg.contains("sms") || pkg.contains("mms"))) return@forEach
@@ -128,9 +131,9 @@ class RuminNotificationListenerService : NotificationListenerService() {
                 val action = notification.actions?.firstOrNull { candidate ->
                     val inputs = candidate.remoteInputs
                     candidate.actionIntent != null && inputs != null && inputs.any { it.allowFreeFormInput }
-                } ?: return@forEach
-                val pendingIntent = action.actionIntent ?: return@forEach
-                val inputs = action.remoteInputs ?: return@forEach
+                }
+                val pendingIntent = action?.actionIntent
+                val inputs = action?.remoteInputs
                 val extras = notification.extras
                 val sender = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
                 val message = sequenceOf(
@@ -138,7 +141,11 @@ class RuminNotificationListenerService : NotificationListenerService() {
                     extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
                 ).filterNotNull().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
                 val sensitive = Regex("(?i)(otp|one.?time|verification code|verify code|যাচাইকরণ কোড|ওটিপি)").containsMatchIn(message)
-                if (!sensitive) RuminQuickReplyStore.put("${sbn.key}:${sbn.postTime}", pendingIntent, inputs, sender, message)
+                if (sensitive || pendingIntent == null || inputs == null) {
+                    RuminQuickReplyStore.markLatestUnavailable()
+                } else {
+                    RuminQuickReplyStore.put("${sbn.key}:${sbn.postTime}", pendingIntent, inputs, sender, message)
+                }
             }
         } catch (e: Exception) {
             Log.w("RuminPhone", "Unable to restore active notification reply actions", e)
@@ -203,6 +210,8 @@ class RuminNotificationListenerService : NotificationListenerService() {
             val canReply = !looksLikeOtp && replyIntent != null && replyInputs != null && replyInputs.any { it.allowFreeFormInput }
             if (canReply) {
                 RuminQuickReplyStore.put(event.optString("id"), replyIntent!!, replyInputs!!, title, body)
+            } else if (kind == "sms") {
+                RuminQuickReplyStore.markLatestUnavailable()
             }
             event.put("canReply", canReply)
 
