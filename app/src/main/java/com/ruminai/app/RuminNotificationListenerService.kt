@@ -137,7 +137,8 @@ class RuminNotificationListenerService : NotificationListenerService() {
                     extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
                     extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
                 ).filterNotNull().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
-                RuminQuickReplyStore.put("${sbn.key}:${sbn.postTime}", pendingIntent, inputs, sender, message)
+                val sensitive = Regex("(?i)(otp|one.?time|verification code|verify code|যাচাইকরণ কোড|ওটিপি)").containsMatchIn(message)
+                if (!sensitive) RuminQuickReplyStore.put("${sbn.key}:${sbn.postTime}", pendingIntent, inputs, sender, message)
             }
         } catch (e: Exception) {
             Log.w("RuminPhone", "Unable to restore active notification reply actions", e)
@@ -199,7 +200,7 @@ class RuminNotificationListenerService : NotificationListenerService() {
             }
             val replyIntent = replyAction?.actionIntent
             val replyInputs = replyAction?.remoteInputs
-            val canReply = replyIntent != null && replyInputs != null && replyInputs.any { it.allowFreeFormInput }
+            val canReply = !looksLikeOtp && replyIntent != null && replyInputs != null && replyInputs.any { it.allowFreeFormInput }
             if (canReply) {
                 RuminQuickReplyStore.put(event.optString("id"), replyIntent!!, replyInputs!!, title, body)
             }
