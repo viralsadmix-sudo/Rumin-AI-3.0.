@@ -239,7 +239,7 @@ window.onNativeAgentCheckpoint=raw=>{
     const cp=JSON.parse(raw||'{}');
     if(cp.goal&&cp.status!=='completed'){
       window.__ruminPendingCheckpoint=cp;
-      add('বস, আগের একটি কাজ অসমাপ্ত আছে: '+cp.goal+'। আবার চালাতে বলুন “আগের কাজ চালাও”।','s');
+      add('বস, আগের একটি কাজ অসমাপ্ত আছে: '+cp.goal+'। চাইলে স্বাভাবিক ভাষায় বলুন, যেখানে থেমেছিল সেখান থেকে চালিয়ে যেতে।','s');
     }
   }catch(e){}
 };
@@ -354,6 +354,8 @@ function act(tool){runTool(tool);mood('happy',false);status('কাজটি ক
 function system(extra=''){
   const facts=JSON.parse(LS.get('rumin_saved_facts','[]')).slice(-20);
   const learnedSkills=SkillVault.context();
+  const pendingCheckpoint=window.__ruminPendingCheckpoint;
+  const recoveryContext=pendingCheckpoint?('অসমাপ্ত কাজের checkpoint: '+JSON.stringify({goal:pendingCheckpoint.goal,step:pendingCheckpoint.step,status:pendingCheckpoint.status,action:pendingCheckpoint.action,first:pendingCheckpoint.first,second:pendingCheckpoint.second})+'। ব্যবহারকারী স্বাভাবিক ভাষায় এই কাজ চালিয়ে যেতে বললে resume_pending:true দেবে এবং একই checkpoint ব্যবহার করবে।'): 'কোনো অসমাপ্ত checkpoint নেই।';
   return `তুমি Rumin AI — বসের ব্যক্তিগত বাংলা AI Agent। তোমার নির্মাতা সাব্বির আহমেদ রুবেল।
 মূল আচরণ:
 - বস স্বাভাবিক ভাষায়, অসম্পূর্ণ বাক্যে, কথ্য বাংলা, আঞ্চলিক উচ্চারণ, ভুল উচ্চারণ, বিরতি বা অতিরিক্ত শব্দসহ যা বলবেন তার উদ্দেশ্য বুঝবে। কোনো নির্দিষ্ট command phrase, মুখস্থ syntax, exact keyword বা নির্দিষ্ট শব্দক্রম দাবি করবে না। আগের কথার প্রসঙ্গ ধরে সর্বনাম/ইঙ্গিতের অর্থ বুঝবে; অস্পষ্ট হলে একটিমাত্র পরিষ্কার প্রশ্ন করবে।
@@ -380,6 +382,7 @@ function system(extra=''){
 - গোপনীয়তা: ফোন নম্বর, PIN, OTP, password, API key বা ব্যক্তিগত তথ্য অন্য কাউকে প্রকাশ/পাঠাবে না। OTP বা গোপন কোড চাইবে না। কল বা SMS শুরু করার আগে স্পষ্ট অনুমতি নেবে; SMS পাঠানোর আগে সম্পূর্ণ বার্তা ও প্রাপক দেখিয়ে অনুমোদন নেবে। অনুমতি ছাড়া কল করবে না, SMS পাঠাবে না।
 উপলভ্য Native capabilities (এগুলোই বাস্তব ক্ষমতার সীমা): ${TOOLS.join(', ')}।
 ব্যবহারকারীর সংরক্ষিত তথ্য: ${facts.length?facts.join('; '):'নেই'}
+${recoveryContext}
 ${extra}`;
 }
 async function gemini(key,model,msgs,extra){
@@ -531,10 +534,14 @@ async function think(text,hidden){
   if(busy)return;busy=true;status('ভাবছি…');mood('thinking',true);
   hist.push({r:'u',t:text});hist=hist.slice(-14);
   try{
-    const intentRules = `তুমি Rumin AI-এর intent router। নিচের কথোপকথন ও সর্বশেষ ব্যবহারকারীর বার্তা দেখে সিদ্ধান্ত নাও এটি সাধারণ আলাপ/প্রশ্ন, নাকি ফোনে বাস্তব কাজের নির্দেশ। ফোনে কোনো কাজ করতে বললে অবশ্যই শুধু এই JSON দেবে: {"agent":true,"goal":"ব্যবহারকারীর সম্পূর্ণ লক্ষ্যটি বাংলায়","first_action":{"tool":"inspect_screen","a":"","b":""},"reply":"ঠিক আছে বস, আমি কাজটি শুরু করছি।","emotion":"thinking"}। ফোনের কাজের জন্য agent:true বাধ্যতামূলক; শুধু reply বা actions দেবে না। ফোনের কাজের উদাহরণ: Home screen-এ যাওয়া, অ্যাপ খোলা, স্ক্রিনে কিছু খোঁজা/চাপা/লেখা, স্ক্রল, সেটিংস বা ফোনের কোনো কাজ। শুধু প্রশ্ন, সাধারণ জ্ঞান, ব্যাখ্যা, অনুবাদ, লেখা, মতামত বা আলাপ হলে কোনো action করবে না; শুধু এই JSON দেবে: {"reply":"স্বাভাবিক বাংলা উত্তর","emotion":"calm"}। অস্পষ্ট হলে একটি ছোট প্রশ্ন করবে, ফোনে কাজ শুরু করবে না। কোনো অতিরিক্ত লেখা বা Markdown নয়—শুধু বৈধ JSON।`;
+    const intentRules = `তুমি Rumin AI-এর intent router। নিচের কথোপকথন, সর্বশেষ বার্তা এবং system-এ দেওয়া অসমাপ্ত checkpoint দেখে সিদ্ধান্ত নাও এটি সাধারণ আলাপ/প্রশ্ন, নতুন ফোনের কাজ, নাকি আগের কাজ চালিয়ে যাওয়া। ফোনে নতুন কাজ চাইলে এই JSON দেবে: {"agent":true,"resume_pending":false,"goal":"ব্যবহারকারীর সম্পূর্ণ লক্ষ্যটি বাংলায়","first_action":{"tool":"inspect_screen","a":"","b":""},"reply":"ঠিক আছে বস, আমি কাজটি শুরু করছি।","emotion":"thinking"}। আগের অসমাপ্ত কাজের প্রসঙ্গে বস স্বাভাবিকভাবে যেখানে থেমেছিল সেখান থেকে চালিয়ে যেতে, বাকি কাজ শেষ করতে বা আগের কাজটি continue করতে বললে এবং checkpoint থাকলে resume_pending:true দেবে; goal-এ checkpoint-এর মূল লক্ষ্য রাখবে। নির্দিষ্ট phrase বাধ্যতামূলক নয়—কথার প্রসঙ্গ বুঝবে। ফোনের কাজের জন্য agent:true বাধ্যতামূলক; শুধু reply বা actions দেবে না। ফোনের কাজের উদাহরণ: Home screen-এ যাওয়া, অ্যাপ খোলা, স্ক্রিনে কিছু খোঁজা/চাপা/লেখা, স্ক্রল, সেটিংস বা ফোনের কোনো কাজ। শুধু প্রশ্ন, সাধারণ জ্ঞান, ব্যাখ্যা, অনুবাদ, লেখা, মতামত বা আলাপ হলে কোনো action করবে না; শুধু এই JSON দেবে: {"reply":"স্বাভাবিক বাংলা উত্তর","emotion":"calm"}। অস্পষ্ট হলে একটি ছোট প্রশ্ন করবে, ফোনে কাজ শুরু করবে না। কোনো অতিরিক্ত লেখা বা Markdown নয়—শুধু বৈধ JSON।`;
     const o=parse(await askAI(hist,intentRules+'\n'+modeExtra()));
     busy=false;
-    if(o.agent){reply(o.reply||'ঠিক আছে বস, কাজটা শুরু করছি।',o.emotion);agent(o.goal||text,o.first_action);return}
+    if(o.agent){
+      const cp=window.__ruminPendingCheckpoint;
+      if(cp&&o.resume_pending===true){window.__ruminPendingCheckpoint=null;reply(o.reply||'ঠিক আছে বস, আগের কাজটি যেখানে থেমেছিল সেখান থেকে চালাচ্ছি।',o.emotion);agent(cp.goal,null,cp);return}
+      reply(o.reply||'ঠিক আছে বস, কাজটা শুরু করছি।',o.emotion);agent(o.goal||text,o.first_action);return
+    }
     const acts=Array.isArray(o.actions)?o.actions.filter(x=>x&&TOOLS.includes(x.tool)).slice(0,4):[];
     if(acts.length){
       // Backward-compatible model output is routed through the Agent loop; never execute model-suggested phone actions directly from chat.
@@ -733,10 +740,6 @@ function handle(text){
   add(text,'u');if(!live){const th=JSON.parse(LS.get('rumin_text_history','[]'));th.push({r:'u',t:text});LS.set('rumin_text_history',JSON.stringify(th.slice(-80)))}$('txt').value='';stopSpeaking();
   const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim());
   if(cancelText){pendingConfirm=null;cancelAgentTask();reply('ঠিক আছে বস, আগের কাজটি বাতিল করেছি। এখন নতুন নির্দেশ দিতে পারেন।','calm');return}
-  if(window.__ruminPendingCheckpoint&&/আগের কাজ(টা)? (চালাও|আবার চালাও|শুরু করো)|resume (previous|last) task/i.test(text)){
-    const cp=window.__ruminPendingCheckpoint;window.__ruminPendingCheckpoint=null;
-    agent(cp.goal,null,cp);return;
-  }
   if(pendingConfirm){
     const p=pendingConfirm;pendingConfirm=null;const n=bn2en(text).toLowerCase();
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
