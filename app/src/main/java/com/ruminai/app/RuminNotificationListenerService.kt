@@ -1,9 +1,12 @@
 package com.ruminai.app
 
 import android.app.Notification
+import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -44,6 +47,43 @@ internal object RuminPhoneEventStore {
         val raw = prefs.getString(EVENTS, "[]").orEmpty()
         prefs.edit().remove(EVENTS).apply()
         return raw
+    }
+}
+
+/** Holds only inline-reply actions exposed by the notification itself. */
+internal object RuminQuickReplyStore {
+    private data class Target(
+        val pendingIntent: PendingIntent,
+        val inputs: Array<RemoteInput>,
+        val sender: String
+    )
+    private val targets = java.util.concurrent.ConcurrentHashMap<String, Target>()
+
+    fun put(eventId: String, pendingIntent: PendingIntent, inputs: Array<RemoteInput>, sender: String) {
+        val allowed = inputs.filter { it.allowFreeFormInput }.toTypedArray()
+        if (eventId.isBlank() || allowed.isEmpty()) return
+        targets[eventId] = Target(pendingIntent, allowed, sender)
+        while (targets.size > 20) targets.keys.firstOrNull()?.let { targets.remove(it) } ?: break
+    }
+
+    fun sender(eventId: String): String = targets[eventId]?.sender.orEmpty()
+
+    fun send(context: Context, eventId: String, message: String): Boolean {
+        if (message.isBlank()) return false
+        val target = targets.remove(eventId) ?: return false
+        return try {
+            val fillIn = Intent()
+            val results = Bundle().apply { target.inputs.forEach { putCharSequence(it.resultKey, message) } }
+            RemoteInput.addResultsToIntent(target.inputs, fillIn, results)
+            target.pendingIntent.send(context, 0, fillIn)
+            true
+        } catch (e: PendingIntent.CanceledException) {
+            Log.w("RuminPhone", "Notification reply action expired", e)
+            false
+        } catch (e: Exception) {
+            Log.w("RuminPhone", "Notification quick reply failed", e)
+            false
+        }
     }
 }
 
@@ -100,6 +140,15 @@ class RuminNotificationListenerService : NotificationListenerService() {
                 .put("package", pkg)
                 .put("time", sbn.postTime)
                 .put("sensitive", looksLikeOtp)
+
+            val replyAction = n.actions?.firstOrNull { action ->
+                action.actionIntent != null && !action.remoteInputs.isNullOrEmpty() &&
+                    action.remoteInputs.any { it.allowFreeFormInput }
+            }
+            if (replyAction != null) {
+                RuminQuickReplyStore.put(event.optString("id"), replyAction.actionIntent, replyAction.remoteInputs, title)
+            }
+            event.put("canReply", replyAction != null)
 
             val web = AgentWebViewRuntime.webView
             val spoken = when (kind) {
