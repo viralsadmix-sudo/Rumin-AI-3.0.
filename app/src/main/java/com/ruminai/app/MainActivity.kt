@@ -120,6 +120,10 @@ class MainActivity : ComponentActivity() {
                 }
                 val phoneEvents = RuminPhoneEventStore.drain(this@MainActivity)
                 webView.evaluateJavascript("window.onRuminPendingPhoneEvents && window.onRuminPendingPhoneEvents(${JSONObject.quote(phoneEvents)})", null)
+                val latestPhoneContext = RuminQuickReplyStore.latestContext()
+                if (latestPhoneContext.isNotBlank()) {
+                    webView.evaluateJavascript("window.onRuminLatestPhoneEventContext && window.onRuminLatestPhoneEventContext(${JSONObject.quote(latestPhoneContext)})", null)
+                }
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
