@@ -263,6 +263,8 @@ window.onLiveToolCall=(callId,functionName,argsJson)=>{
   if(!goal){
     N&&N.sendLiveToolResponse&&N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:'কাজের নির্দেশ পাওয়া যায়নি।'}));return;
   }
+  // A fresh user instruction interrupts the previous task instead of being dropped or blocked.
+  if(agentRun||busy)cancelAgentTask('নতুন নির্দেশ এসেছে');
   // Fast, deterministic phone commands must not go through the remote Agent Planner.
   // Gemini Live tool calls bypass handle()/local(), so route these commands here as well.
   const quick=liveQuickAction(goal);
@@ -701,6 +703,11 @@ function handle(text){
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
     if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, বাতিল করলাম।','calm');return}
   }
+  // Never silently discard a new instruction while a previous planner/API request is busy.
+  if(busy){
+    cancelAgentTask('নতুন নির্দেশ এসেছে');
+    reply('আগের কাজটি থামিয়ে নতুন নির্দেশ শুরু করছি।','calm');
+  }
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
   think(text);
 }
@@ -768,7 +775,7 @@ document.querySelectorAll('.lk').forEach(el=>{
 on('send',()=>handle($('txt').value));
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')handle($('txt').value)});
 on('mic',()=>{
-  if(agentRun||live||voiceMode||$('mic').classList.contains('on')){live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('বন্ধ করা হয়েছে');return}
+  if(agentRun||live||voiceMode||$('mic').classList.contains('on')){live=false;voiceMode=false;cancelAgentTask('ব্যবহারকারী কাজ থামিয়েছেন');stopSpeaking();stopListening();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('বন্ধ করা হয়েছে');return}
   startVoice()
 });
 on('close',()=>$('set').classList.remove('open'));
