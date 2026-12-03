@@ -575,6 +575,23 @@ class MainActivity : ComponentActivity() {
                     deliverNativeActionResult(false, "কাজ বাতিল করা হয়েছে; Native action চালানো হয়নি।", taskId)
                     return@runOnUiThread
                 }
+                if (accessibility && actualAction == "tap") {
+                    val sensitiveTarget = RuminAccessibilityService.sensitiveTargetAt(first)
+                    if (sensitiveTarget.isNotBlank()) {
+                        val token = approvalToken(actualAction, sensitiveTarget, first)
+                        if (nativeApprovalTokens.remove(token) != true) {
+                            confirmNativeAction(
+                                "click_text", sensitiveTarget, "",
+                                onApprove = {
+                                    nativeApprovalTokens[token] = true
+                                    executeAgentTool(action, first, second, taskId)
+                                },
+                                onCancel = { deliverNativeActionResult(false, "সংবেদনশীল বোতামে চাপ দেওয়ার অনুমতি দেওয়া হয়নি।", taskId) }
+                            )
+                            return@runOnUiThread
+                        }
+                    }
+                }
                 if (accessibility && actualAction == "type_text" && RuminAccessibilityService.hasSensitiveEditableField()) {
                     val token = approvalToken(actualAction, "sensitive-field", first)
                     if (nativeApprovalTokens.remove(token) != true) {
