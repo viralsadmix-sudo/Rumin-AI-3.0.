@@ -265,6 +265,13 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun isPhoneAwarenessAutoRead(): Boolean =
             RuminPhoneEventStore.autoRead(this@MainActivity)
 
+        /** API keys are encrypted with an Android Keystore key and never returned to localStorage. */
+        @JavascriptInterface fun getSecureApiKey(name: String): String =
+            SecureApiKeyStore.get(this@MainActivity, name)
+
+        @JavascriptInterface fun setSecureApiKey(name: String, value: String): Boolean =
+            SecureApiKeyStore.put(this@MainActivity, name, value)
+
         /** Sends only through an inline-reply action supplied by the original notification. */
         @JavascriptInterface fun sendPhoneQuickReply(eventId: String, message: String) {
             if (eventId.isBlank() || message.isBlank() || message.length > 2000) return
