@@ -38,7 +38,7 @@ internal class AgentToolRegistry {
         "playstore", "maps", "chatgpt"
     )
     private val accessibilityTools = setOf(
-        "inspect_screen", "click_text", "type_text", "scroll_down", "scroll_up",
+        "inspect_screen", "click_text", "tap", "type_text", "swipe", "scroll_down", "scroll_up",
         "back", "home", "recents", "notifications", "quicksettings", "power"
     )
 
