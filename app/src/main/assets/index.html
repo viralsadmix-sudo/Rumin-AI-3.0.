@@ -333,7 +333,7 @@ function local(raw){
       // Do not swallow compound instructions such as "open Facebook and find my page".
       const remainder=t.replace(re,' ')
         .replace(/(খোলো|খুলে দাও|খুলে|খুলুন|ওপেন করো|ওপেন|open|launch|চালু করো|চালু করুন|চালু|দাও|করো|করুন|অ্যাপটা|অ্যাপ|টা|টি|আমার|এই|একটু|প্লিজ|please|বস|the)/gi,' ')
-        .replace(/[।,.!?]/g,' ').replace(/\\s+/g,' ').trim();
+        .replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
       if(!remainder){
         status('দ্রুত চালু করছি…');mood('thinking',true);
         callTool(tool,'','',7000).then(r=>{
