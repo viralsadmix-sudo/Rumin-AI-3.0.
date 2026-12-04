@@ -726,6 +726,64 @@ class MainActivity : ComponentActivity() {
                         deliverCommandResult(sent, message, taskId)
                         return@runOnUiThread
                     }
+                    if (action == "open_app") {
+                        val requested = first.trim()
+                        if (requested.isBlank()) {
+                            deliverCommandResult(false, "কোন অ্যাপ খুলতে হবে তার নাম পাওয়া যায়নি।", taskId)
+                            return@runOnUiThread
+                        }
+                        fun normalizeAppName(value: String): String =
+                            value.lowercase(java.util.Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]"), "")
+                        val normalized = normalizeAppName(requested)
+                        val aliases = mapOf(
+                            "ক্যালকুলেটর" to "calculator",
+                            "ফাইল" to "files",
+                            "ফাইলম্যানেজার" to "files",
+                            "গ্যালারি" to "gallery",
+                            "ফটো" to "photos",
+                            "ঘড়ি" to "clock",
+                            "ঘড়ি" to "clock",
+                            "ক্যালেন্ডার" to "calendar",
+                            "নোট" to "notes",
+                            "রেকর্ডার" to "recorder"
+                        )
+                        val terms = listOfNotNull(normalized, aliases[normalized]?.let { normalizeAppName(it) }).distinct()
+                        val launcherQuery = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        val launchables = packageManager.queryIntentActivities(launcherQuery, 0).mapNotNull { info ->
+                            val activity = info.activityInfo ?: return@mapNotNull null
+                            Triple(activity.packageName, info.loadLabel(packageManager).toString(), activity.name)
+                        }.distinctBy { it.first }
+                        fun matchesApp(item: Triple<String, String, String>, exact: Boolean): Boolean {
+                            val label = normalizeAppName(item.second)
+                            val packageName = normalizeAppName(item.first)
+                            return terms.any { term ->
+                                if (exact) label == term || packageName.endsWith(term)
+                                else label.contains(term) || packageName.contains(term)
+                            }
+                        }
+                        val exactMatches = launchables.filter { matchesApp(it, true) }
+                        val candidates = if (exactMatches.isNotEmpty()) exactMatches else launchables.filter { matchesApp(it, false) }
+                        if (candidates.isEmpty()) {
+                            deliverCommandResult(false, "‘$requested’ নামে কোনো ইনস্টল করা অ্যাপ খুঁজে পাইনি। নামটি আবার বলো বা অ্যাপ ড্রয়ার থেকে খুঁজতে বলো।", taskId)
+                            return@runOnUiThread
+                        }
+                        if (candidates.size > 1) {
+                            val names = candidates.take(5).joinToString("、") { it.second }
+                            deliverCommandResult(false, "‘$requested’ নামে একাধিক অ্যাপ মিলেছে: $names। কোনটি খুলব তা বলো।", taskId)
+                            return@runOnUiThread
+                        }
+                        val app = candidates.first()
+                        try {
+                            val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                                .setClassName(app.first, app.third)
+                                .addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                            startActivity(launch)
+                            deliverCommandResult(true, "বস, ${app.second} অ্যাপ খুলেছি।", taskId)
+                        } catch (e: Exception) {
+                            deliverCommandResult(false, "‘${app.second}’ অ্যাপ খোলা যায়নি: ${e.message ?: "Android launch error"}", taskId)
+                        }
+                        return@runOnUiThread
+                    }
                     if (action == "home" || action == "back" || action == "recents" || action == "notifications" || action == "quicksettings" || action == "power") {
                         val ok = RuminAccessibilityService.perform(action)
                         val message = if (ok) "ফোনের কমান্ড চালানো হয়েছে।" else "আগে Accessibility সেটিংসে RUMIN AI ফোন নিয়ন্ত্রণ চালু করুন।"

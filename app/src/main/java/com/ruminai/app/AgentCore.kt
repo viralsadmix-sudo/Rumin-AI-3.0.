@@ -34,7 +34,7 @@ internal class AgentToolRegistry {
         "alarm", "timer", "showalarms", "showtimers", "call", "sms", "reply_sms", "dialer",
         "accessibility", "notificationaccess", "apppermissions", "ttssettings",
         "settings", "wifi", "bluetooth", "display", "sound", "camera", "contacts",
-        "browser", "youtube", "facebook", "whatsapp", "instagram", "gmail",
+        "open_app", "browser", "youtube", "facebook", "whatsapp", "instagram", "gmail",
         "playstore", "maps", "chatgpt"
     )
     private val accessibilityTools = setOf(
