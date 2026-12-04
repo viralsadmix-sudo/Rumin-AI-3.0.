@@ -30,7 +30,12 @@ class GeminiLiveVoice(
 ) {
     private val appContext = context.applicationContext
     private val active = AtomicBoolean(true)
-    private val client = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+    // Do not send OkHttp client pings: the previous 20s ping cadence caused
+    // false pong timeouts on mobile networks. Gemini controls Live session liveness.
+    private val client = OkHttpClient.Builder()
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .build()
     private var socket: WebSocket? = null
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var echoCanceler: AcousticEchoCanceler? = null
@@ -68,7 +73,7 @@ class GeminiLiveVoice(
                         }
                     }.start()
                     val setup = JSONObject()
-                        .put("model", "models/gemini-3.8-live")
+                        .put("model", "models/gemini-3.1-flash-live-preview")
                         .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", JSONArray().put(
                             JSONObject()
                                 .put("name", "start_agent_task")
