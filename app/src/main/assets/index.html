@@ -328,13 +328,20 @@ function local(raw){
   if(launchIntent){
     const match=quickApps.find(([tool,re])=>re.test(t));
     if(match){
-      const [tool]=match;
-      status('দ্রুত চালু করছি…');mood('thinking',true);
-      callTool(tool,'','',7000).then(r=>{
-        const message=r.ok?'বস, '+({chatgpt:'ChatGPT',youtube:'YouTube',facebook:'Facebook',whatsapp:'WhatsApp',instagram:'Instagram',gmail:'Gmail',playstore:'Play Store',maps:'Google Maps',camera:'ক্যামেরা',browser:'ব্রাউজার',settings:'সেটিংস'}[tool]||tool)+' খুলেছি।':(r.message||'অ্যাপটি খোলা যায়নি।');
-        add(message,r.ok?'s':'b');status(r.ok?'অ্যাপ চালু হয়েছে':'আবার চেষ্টা করুন');mood(r.ok?'happy':'sad',false);
-      });
-      return true;
+      const [tool,re]=match;
+      // Fast-launch only when the user's entire request is just opening one app.
+      // Do not swallow compound instructions such as "open Facebook and find my page".
+      const remainder=t.replace(re,' ')
+        .replace(/(খোলো|খুলে দাও|খুলে|খুলুন|ওপেন করো|ওপেন|open|launch|চালু করো|চালু করুন|চালু|দাও|করো|করুন|অ্যাপটা|অ্যাপ|টা|টি|আমার|এই|একটু|প্লিজ|please|বস|the)/gi,' ')
+        .replace(/[।,.!?]/g,' ').replace(/\\s+/g,' ').trim();
+      if(!remainder){
+        status('দ্রুত চালু করছি…');mood('thinking',true);
+        callTool(tool,'','',7000).then(r=>{
+          const message=r.ok?'বস, '+({chatgpt:'ChatGPT',youtube:'YouTube',facebook:'Facebook',whatsapp:'WhatsApp',instagram:'Instagram',gmail:'Gmail',playstore:'Play Store',maps:'Google Maps',camera:'ক্যামেরা',browser:'ব্রাউজার',settings:'সেটিংস'}[tool]||tool)+' খুলেছি।':(r.message||'অ্যাপটি খোলা যায়নি।');
+          add(message,r.ok?'s':'b');status(r.ok?'অ্যাপ চালু হয়েছে':'আবার চেষ্টা করুন');mood(r.ok?'happy':'sad',false);
+        });
+        return true;
+      }
     }
   }
   const quickActions=[
