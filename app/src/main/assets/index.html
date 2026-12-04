@@ -276,6 +276,25 @@ window.onLiveToolCall=(callId,functionName,argsJson)=>{
   const goal=String(args.goal||'').trim();
   const cp=window.__ruminPendingCheckpoint;
   const resume=!!(cp&&args.resume_pending===true);
+  // Live Voice already classified this as a phone task. Fast-path only a clear,
+  // reversible single-app launch; never intercept checkpoint recovery or multi-step goals.
+  if(goal&&!resume&&N&&typeof N.routeFastIntent==='function'){
+    try{
+      const routed=JSON.parse(N.routeFastIntent(goal)||'{}');
+      if(routed.route==='local'){
+        const ok=routed.ok!==false;
+        const payload={
+          ok,verified:ok,goal,steps:1,
+          action_log:[routed.message||'Android launcher intent dispatched'],
+          screen_evidence:ok?'Android accepted the explicit installed-app launch intent; no screenshot was taken.':'',
+          message:routed.message||(ok?'অ্যাপটি খুলেছি, বস।':'অ্যাপটি খোলা যায়নি।')
+        };
+        if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify(payload));
+        return;
+      }
+    }catch(e){}
+  }
+  const resume=!!(cp&&args.resume_pending===true);
   if(!goal&&!resume){
     N&&N.sendLiveToolResponse&&N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:'কাজের নির্দেশ পাওয়া যায়নি।'}));return;
   }
