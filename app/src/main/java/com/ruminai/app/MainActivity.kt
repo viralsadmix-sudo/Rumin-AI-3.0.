@@ -1,5 +1,7 @@
 package com.ruminai.app
 
+import com.ruminai.app.core.FastIntentRouter
+
 import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
@@ -30,6 +32,7 @@ import java.util.concurrent.Executors
 class MainActivity : ComponentActivity() {
     private val aiExecutor = Executors.newSingleThreadExecutor()
     private val agentCore = AgentCore()
+    private val fastIntentRouter by lazy { FastIntentRouter(applicationContext) }
     private lateinit var webView: WebView
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
@@ -238,6 +241,20 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class NativeBridge {
+        /** Fast local route for one-step installed-app launches; complex requests stay with the Agent. */
+        @JavascriptInterface fun routeFastIntent(rawInput: String): String {
+            return try {
+                when (val result = fastIntentRouter.evaluate(rawInput)) {
+                    is FastIntentRouter.RouteResult.ExecutedLocally ->
+                        JSONObject().put("route", "local").put("ok", result.success).put("message", result.message).toString()
+                    FastIntentRouter.RouteResult.ForwardToCloudAI ->
+                        JSONObject().put("route", "cloud").toString()
+                }
+            } catch (_: Exception) {
+                JSONObject().put("route", "cloud").toString()
+            }
+        }
+
         @JavascriptInterface fun saveAgentCheckpoint(checkpointJson: String): Boolean {
             val saved = AgentTaskStore.save(this@MainActivity, checkpointJson)
             if (saved) AgentTaskStore.appendAudit(this@MainActivity, checkpointJson)
