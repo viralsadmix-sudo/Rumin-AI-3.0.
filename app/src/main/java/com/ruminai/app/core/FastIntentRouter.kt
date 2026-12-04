@@ -12,7 +12,7 @@ import java.util.Locale
 internal object FastIntentCommandParser {
     private val launchVerbs = setOf(
         "খোলো", "খুলে", "খুলুন", "ওপেন", "করো", "করুন", "চালু", "চালাও",
-        "ঢোকো", "ঢুকো", "ঢুকে", "প্রবেশ", "open", "launch", "start", "khol", "kholo", "khol", "do", "kore", "dao",
+        "ঢোকো", "ঢুকো", "ঢুকে", "প্রবেশ", "open", "launch", "start", "khol", "kholo", "khule", "khol", "do", "kore", "dao",
         "karo", "dhuko", "enter", "go", "to"
     )
     private val filler = setOf(
@@ -20,7 +20,7 @@ internal object FastIntentCommandParser {
         "এ", "তে", "অ্যাপ", "অ্যাপটা", "অ্যাপে", "ফোনে", "মোবাইলে",
         "please", "plz", "my", "the", "app", "apps", "open", "launch", "start",
         "খোলো", "খুলে", "খুলুন", "দাও", "ওপেন", "করো", "করুন", "চালু", "চালাও",
-        "ঢোকো", "ঢুকো", "ঢুকে", "প্রবেশ", "করে", "পড়ো", "পড়ো", "khol", "kholo", "do", "kore", "dao", "karo", "dhuko", "enter", "go", "to"
+        "ঢোকো", "ঢুকো", "ঢুকে", "প্রবেশ", "করে", "পড়ো", "পড়ো", "khol", "kholo", "khule", "do", "kore", "dao", "karo", "dhuko", "enter", "go", "to"
     )
     private val multiStepMarkers = setOf(
         "এবং", "তারপর", "সার্চ", "খুঁজে", "দেখাও", "দেখে", "পোস্ট", "পাবলিশ",
@@ -29,8 +29,8 @@ internal object FastIntentCommandParser {
         "send", "delete", "remove", "upload"
     )
     private val aliases = mapOf(
-        "ইউটিউব" to "youtube", "ইউ টিউব" to "youtube",
-        "ফেসবুক" to "facebook", "ফেইসবুক" to "facebook", "ফেইস বুক" to "facebook",
+        "ইউটিউব" to "youtube", "ইউ টিউব" to "youtube", "ইউটিউবটা" to "youtube",
+        "ফেসবুক" to "facebook", "ফেসবুকটা" to "facebook", "ফেইসবুক" to "facebook", "ফেইস বুক" to "facebook",
         "হোয়াটসঅ্যাপ" to "whatsapp", "হোয়াটসঅ্যাপ" to "whatsapp",
         "ইনস্টাগ্রাম" to "instagram", "ইনস্টা" to "instagram",
         "জিমেইল" to "gmail", "জি মেইল" to "gmail",
