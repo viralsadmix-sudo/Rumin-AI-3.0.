@@ -31,14 +31,14 @@ internal class AgentToolRegistry {
     private val commandTools = setOf(
         "home", "back", "recents", "notifications", "quicksettings", "power",
         "writesettings", "volumeup", "volumedown", "volumemute", "volumeunmute",
-        "alarm", "timer", "showalarms", "showtimers", "call", "sms", "dialer",
+        "alarm", "timer", "showalarms", "showtimers", "call", "sms", "reply_sms", "dialer",
         "accessibility", "notificationaccess", "apppermissions", "ttssettings",
         "settings", "wifi", "bluetooth", "display", "sound", "camera", "contacts",
         "browser", "youtube", "facebook", "whatsapp", "instagram", "gmail",
         "playstore", "maps", "chatgpt"
     )
     private val accessibilityTools = setOf(
-        "inspect_screen", "click_text", "type_text", "scroll_down", "scroll_up",
+        "inspect_screen", "click_text", "tap", "type_text", "swipe", "scroll_down", "scroll_up",
         "back", "home", "recents", "notifications", "quicksettings", "power"
     )
 

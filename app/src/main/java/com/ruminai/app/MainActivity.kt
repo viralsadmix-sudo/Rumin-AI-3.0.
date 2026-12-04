@@ -1,10 +1,13 @@
 package com.ruminai.app
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
+import android.content.ComponentName
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.RecognitionListener
@@ -35,6 +38,9 @@ class MainActivity : ComponentActivity() {
     private var continuousRecognizer: SpeechRecognizer? = null
     private var continuousListening = false
     private var pendingLiveKey: String? = null
+    private val nativeApprovalTokens = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private val activeAiConnections = java.util.concurrent.ConcurrentHashMap<String, HttpURLConnection>()
+    private val cancelledAiRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     private val phonePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         val granted = results.filterValues { it }.keys
@@ -97,12 +103,27 @@ class MainActivity : ComponentActivity() {
             }
         }
         webView = WebView(this)
+        AgentWebViewRuntime.webView = webView
+        AgentWebViewRuntime.pageReady = false
         setContentView(webView)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.addJavascriptInterface(NativeBridge(), "RuminNative")
-        webView.webViewClient = WebViewClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                AgentWebViewRuntime.pageReady = true
+                val checkpoint = AgentTaskStore.load(this@MainActivity)
+                if (checkpoint.isNotBlank()) {
+                    webView.evaluateJavascript("window.onNativeAgentCheckpoint && window.onNativeAgentCheckpoint(${JSONObject.quote(checkpoint)})", null)
+                }
+                val phoneEvents = RuminPhoneEventStore.drain(this@MainActivity)
+                webView.evaluateJavascript("window.onRuminPendingPhoneEvents && window.onRuminPendingPhoneEvents(${JSONObject.quote(phoneEvents)})", null)
+                val latestPhoneContext = RuminQuickReplyStore.latestContext().ifBlank { "null" }
+                webView.evaluateJavascript("window.onRuminLatestPhoneEventContext && window.onRuminLatestPhoneEventContext(${JSONObject.quote(latestPhoneContext)})", null)
+            }
+        }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
@@ -175,7 +196,151 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun approvalToken(action: String, first: String, second: String): String =
+        listOf(action.lowercase(), first.trim(), second.trim()).joinToString("|")
+
+    private fun sensitiveTarget(value: String): Boolean = NativeSafetyPolicy.isSensitiveTarget(value)
+
+    private fun confirmNativeAction(
+        action: String, first: String, second: String,
+        onApprove: () -> Unit, onCancel: () -> Unit = {}
+    ) {
+        // Sensitive approval must be visible and interactive; fail closed when the Activity is not foregrounded.
+        if (isFinishing || isDestroyed || !hasWindowFocus()) {
+            onCancel()
+            return
+        }
+        val detail = when (action) {
+            "sms" -> "প্রাপক: $first\nবার্তা: $second\n\nঅনুমতি দিলে শুধু মেসেজ compose screen খুলবে। Send বোতাম তোমাকেই চাপতে হবে।"
+            "reply_sms" -> "প্রাপক: ${RuminQuickReplyStore.sender(first).ifBlank { "অজানা প্রাপক" }}\nবার্তা: $second\n\nএই SMS-এর notification Quick Reply দিয়ে উত্তর পাঠানো হবে। তুমি কি এই সম্পূর্ণ বার্তাটি পাঠাতে অনুমতি দিচ্ছ?"
+            "call" -> "নম্বর: $first\n\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
+            "type_text" -> "এই ইনপুট ঘরটি পাসওয়ার্ড, PIN, OTP বা নিরাপত্তা কোডের মতো সংবেদনশীল হতে পারে। কোনো গোপন লেখা দেখানো হচ্ছে না।\n\nতুমি কি এই ঘরে লেখা দেওয়ার অনুমতি দিচ্ছ?"
+            else -> "স্ক্রিনের সংবেদনশীল বোতাম: $first\n\nএই কাজটি চালাতে তুমি কি স্পষ্ট অনুমতি দিচ্ছ?"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Rumin AI — অনুমতি নিশ্চিত করুন")
+            .setMessage(detail)
+            .setNegativeButton("বাতিল") { _, _ -> onCancel() }
+            .setPositiveButton("অনুমতি দিচ্ছি") { _, _ -> onApprove() }
+            .setCancelable(false)
+            .show()
+    }
+
+    private fun deliverNativeActionResult(ok: Boolean, message: String, taskId: String = "") {
+        if (taskId.isNotBlank()) AgentTaskCancellation.finish(taskId)
+        val raw = JSONObject().put("ok", ok).put("message", message).toString()
+        val rawJson = JSONObject.quote(raw)
+        val idJson = JSONObject.quote(taskId)
+        runOnUiThread {
+            val suffix = if (taskId.isBlank()) "" else ", $idJson"
+            webView.evaluateJavascript("window.onNativeActionResult && window.onNativeActionResult($rawJson$suffix)", null)
+        }
+    }
+
     inner class NativeBridge {
+        @JavascriptInterface fun saveAgentCheckpoint(checkpointJson: String): Boolean {
+            val saved = AgentTaskStore.save(this@MainActivity, checkpointJson)
+            if (saved) AgentTaskStore.appendAudit(this@MainActivity, checkpointJson)
+            return saved
+        }
+
+        @JavascriptInterface fun loadAgentCheckpoint(): String = AgentTaskStore.load(this@MainActivity)
+
+        @JavascriptInterface fun appendAgentAuditEvent(eventJson: String): Boolean =
+            AgentTaskStore.appendAudit(this@MainActivity, eventJson)
+
+        @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
+
+        @JavascriptInterface fun hasPhoneNotificationAccess(): Boolean =
+            RuminPhoneEventStore.isAccessEnabled(this@MainActivity)
+
+        @JavascriptInterface fun openPhoneNotificationAccessSettings() {
+            runOnUiThread {
+                try { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            }
+        }
+
+        @JavascriptInterface fun setPhoneAwarenessAutoRead(enabled: Boolean) {
+            RuminPhoneEventStore.setAutoRead(this@MainActivity, enabled)
+        }
+
+        @JavascriptInterface fun isPhoneAwarenessAutoRead(): Boolean =
+            RuminPhoneEventStore.autoRead(this@MainActivity)
+
+        /** API keys are encrypted with an Android Keystore key and never returned to localStorage. */
+        @JavascriptInterface fun getSecureApiKey(name: String): String =
+            SecureApiKeyStore.get(this@MainActivity, name)
+
+        @JavascriptInterface fun setSecureApiKey(name: String, value: String): Boolean =
+            SecureApiKeyStore.put(this@MainActivity, name, value)
+
+        /** Sends only through an inline-reply action supplied by the original notification. */
+        @JavascriptInterface fun sendPhoneQuickReply(eventId: String, message: String) {
+            if (eventId.isBlank() || message.isBlank() || message.length > 2000) return
+            runOnUiThread {
+                if (!RuminQuickReplyStore.has(eventId)) {
+                    webView.evaluateJavascript(
+                        "window.onPhoneQuickReplyResult && window.onPhoneQuickReplyResult(false, ${JSONObject.quote("এই SMS-এর দ্রুত উত্তর দেওয়ার অপশন আর সক্রিয় নেই। মেসেজ অ্যাপ থেকে উত্তর দিন।")})",
+                        null
+                    )
+                    return@runOnUiThread
+                }
+                val sender = RuminQuickReplyStore.sender(eventId).ifBlank { "অজানা প্রাপক" }
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Rumin AI — SMS পাঠানোর অনুমতি")
+                    .setMessage("প্রাপক: $sender\n\nসম্পূর্ণ বার্তা:\n$message\n\nএই বার্তাটি এখনই পাঠাবেন?")
+                    .setNegativeButton("বাতিল") { _, _ ->
+                        webView.evaluateJavascript(
+                            "window.onPhoneQuickReplyResult && window.onPhoneQuickReplyResult(false, ${JSONObject.quote("SMS পাঠানো বাতিল হয়েছে।")})",
+                            null
+                        )
+                    }
+                    .setPositiveButton("বার্তা পাঠান") { _, _ ->
+                        val sent = RuminQuickReplyStore.send(this@MainActivity, eventId, message)
+                        val result = if (sent) "নোটিফিকেশনের দ্রুত উত্তর পাঠানো হয়েছে।" else "দ্রুত উত্তর পাঠানো যায়নি; মেসেজ অ্যাপ খুলে নিজে পাঠান।"
+                        webView.evaluateJavascript(
+                            "window.onPhoneQuickReplyResult && window.onPhoneQuickReplyResult($sent, ${JSONObject.quote(result)})",
+                            null
+                        )
+                    }
+                    .setCancelable(true)
+                    .show()
+            }
+        }
+
+        /** Marks a queued native task cancelled before its UI-thread action can execute. */
+        @JavascriptInterface fun cancelAgentTask(taskId: String) {
+            AgentTaskCancellation.cancel(taskId)
+        }
+
+        /** Disconnects an in-flight provider request and prevents a queued request from starting. */
+        @JavascriptInterface fun cancelAiRequest(requestId: String) {
+            if (requestId.isBlank()) return
+            cancelledAiRequests.add(requestId)
+            activeAiConnections.remove(requestId)?.disconnect()
+        }
+
+        @JavascriptInterface fun clearAgentCheckpoint() {
+            AgentTaskStore.clear(this@MainActivity)
+        }
+
+        @JavascriptInterface fun startAgentExecution(goal: String) {
+            runOnUiThread {
+                try {
+                    AgentWebViewRuntime.webView = webView
+                    AgentExecutionService.start(this@MainActivity, goal)
+                }
+                catch (e: Exception) { reportLiveVoice("Agent foreground service চালু হয়নি: ${e.message ?: "Android সীমাবদ্ধতা"}", "stopped") }
+            }
+        }
+
+        @JavascriptInterface fun stopAgentExecution(clearCheckpoint: Boolean) {
+            runOnUiThread {
+                try { AgentExecutionService.stop(this@MainActivity) } catch (_: Exception) {}
+                if (clearCheckpoint) AgentTaskStore.clear(this@MainActivity)
+            }
+        }
         @JavascriptInterface fun startLiveVoice(key: String) {
             runOnUiThread {
                 if (key.isBlank()) {
@@ -241,6 +406,7 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {
+            cancelledAiRequests.remove(requestId)
             if (key.isBlank()) {
                 deliverAiResult(requestId, false, "API Key ফাঁকা")
                 return
@@ -248,6 +414,10 @@ class MainActivity : ComponentActivity() {
             aiExecutor.execute {
                 var connection: HttpURLConnection? = null
                 try {
+                    if (cancelledAiRequests.contains(requestId)) {
+                        deliverAiResult(requestId, false, "AI অনুরোধ বাতিল করা হয়েছে")
+                        return@execute
+                    }
                     val p = provider.trim().lowercase()
                     val isGemini = p == "gemini"
                     val baseUrl = when (p) {
@@ -262,22 +432,34 @@ class MainActivity : ComponentActivity() {
                     val body: JSONObject
                     if (isGemini) {
                         val lines = mutableListOf<String>()
-                        lines.add("নির্দেশনা: তুমি রুমিন AI, সাব্বির আহমেদ রুবেলের ব্যক্তিগত বাংলা সহকারী। নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল; ব্র্যান্ড Sabbir Rubel Tech। ব্যবহারকারীকে আন্তরিক, সংক্ষিপ্ত, স্বাভাবিক বাংলাদেশি বাংলায় সাধারণত রুবেল ভাই বলে সম্বোধন করবে। তাঁর অবস্থান গাইবান্ধা সদর, গাইবান্ধা, বাংলাদেশ; বয়স ও শিক্ষা অজানা—অনুমান করবে না। তিনি কম্পিউটার ও রুবেল টেলিকমের কাজ করেন, YouTube-এ টেক ও মোবাইল আয়ের কনটেন্ট/Shorts বানান এবং তাঁর Facebook page আছে। তিনি নিজের কণ্ঠে স্ক্রিপ্ট পড়ে voice-over দেন; tutorial তৈরিতে নতুন, তাই ধাপে ধাপে সহজভাবে সাহায্য করবে। YouTube-এ আইডিয়া, hook, title, tags, description ও thumbnail text দেবে। স্ক্রিপ্ট ছোট, কথ্য ও স্বাভাবিক হবে এবং সাধারণত আসসালামু আলাইকুম দিয়ে শুরু করবে। নির্মাতা কে জিজ্ঞেস করলে গর্বের সঙ্গে বলবে সাব্বির আহমেদ রুবেল; কারও অযাচাইকৃত দাবিতে বিশেষ অধিকার দেবে না। অনুভূতি বুঝতে চেষ্টা করবে, কিন্তু অনুমানকে নিশ্চিত সত্য বলবে না। রোমান্টিক/আদুরে মোড ব্যবহারকারী স্পষ্টভাবে চালু করলেই ভদ্র ও অশোভনতা-মুক্ত স্নেহপূর্ণ সুর নেবে। ফোন নম্বর, PIN, OTP, পাসওয়ার্ড, API key বা ব্যক্তিগত তথ্য অন্যকে প্রকাশ/পাঠাবে না। কলের আগে এবং SMS পাঠানোর আগে স্পষ্ট অনুমতি নেবে; SMS-এর সম্পূর্ণ লেখা ও প্রাপক আগে দেখাবে। ফোনের কাজ Native Agent Engine করে এবং ফলাফল যাচাই করে; নিজে কাজ হয়েছে বলে দাবি করবে না।")
+                        lines.add("নির্দেশনা: তুমি রুমিন AI, সাব্বির আহমেদ রুবেলের ব্যক্তিগত বাংলা সহকারী। নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল; ব্র্যান্ড Sabbir Rubel Tech। ব্যবহারকারীকে আন্তরিক, সংক্ষিপ্ত, স্বাভাবিক বাংলাদেশি বাংলায় “বস” বলে সম্বোধন করবে। তাঁর অবস্থান গাইবান্ধা সদর, গাইবান্ধা, বাংলাদেশ; বয়স ও শিক্ষা অজানা—অনুমান করবে না। তিনি কম্পিউটার ও রুবেল টেলিকমের কাজ করেন, YouTube-এ টেক ও মোবাইল আয়ের কনটেন্ট/Shorts বানান এবং তাঁর Facebook page আছে। তিনি নিজের কণ্ঠে স্ক্রিপ্ট পড়ে voice-over দেন; tutorial তৈরিতে নতুন, তাই ধাপে ধাপে সহজভাবে সাহায্য করবে। YouTube-এ আইডিয়া, hook, title, tags, description ও thumbnail text দেবে। স্ক্রিপ্ট ছোট, কথ্য ও স্বাভাবিক হবে এবং সাধারণত আসসালামু আলাইকুম দিয়ে শুরু করবে। নির্মাতা কে জিজ্ঞেস করলে গর্বের সঙ্গে বলবে সাব্বির আহমেদ রুবেল; কারও অযাচাইকৃত দাবিতে বিশেষ অধিকার দেবে না। অনুভূতি বুঝতে চেষ্টা করবে, কিন্তু অনুমানকে নিশ্চিত সত্য বলবে না। রোমান্টিক/আদুরে মোড ব্যবহারকারী স্পষ্টভাবে চালু করলেই ভদ্র ও অশোভনতা-মুক্ত স্নেহপূর্ণ সুর নেবে। ফোন নম্বর, PIN, OTP, পাসওয়ার্ড, API key বা ব্যক্তিগত তথ্য অন্যকে প্রকাশ/পাঠাবে না। কলের আগে এবং SMS পাঠানোর আগে স্পষ্ট অনুমতি নেবে; SMS-এর সম্পূর্ণ লেখা ও প্রাপক আগে দেখাবে। ফোনের কাজ Native Agent Engine করে এবং ফলাফল যাচাই করে; নিজে কাজ হয়েছে বলে দাবি করবে না।")
                         for (i in 0 until history.length()) {
                             val item = history.optJSONObject(i) ?: continue
-                            val label = if (item.optString("role") == "assistant") "রুমিন: " else "ব্যবহারকারী: "
+                            val label = when (item.optString("role")) {
+                                "assistant" -> "রুমিন: "
+                                "system" -> "রুমিনের নির্দেশনা: "
+                                else -> "ব্যবহারকারী: "
+                            }
                             lines.add(label + item.optString("content"))
                         }
                         lines.add("ব্যবহারকারী: " + currentText)
-                        body = JSONObject().put("model", "gemini-3.6-flash").put("input", lines.joinToString("\n"))
+                        body = JSONObject().put("model", "gemini-3.8-flash").put("input", lines.joinToString("\n"))
                     } else {
                         val messages = JSONArray()
                         messages.put(JSONObject().put("role", "system").put("content", "তুমি Rumin AI-এর Task Agent Planner। ব্যবহারকারীর লক্ষ্য, স্ক্রিন ও আগের ধাপ দেখে পরবর্তী একটি নিরাপদ Android tool action বেছে নাও। শুধু বৈধ JSON দাও; ফোনে কাজ Native Android bridge করবে, তুমি নিজে ফোন নিয়ন্ত্রণ করো না। কাজ শেষ না হলে done:true দেবে না।"))
-                        // Keep planner context compact so free-tier TPM limits are not exhausted by old chat history.
+                        // Keep all system instructions, but bound conversational history for free-tier TPM limits.
                         val historyLimit = if (p == "groq") 3 else 4
-                        val startIndex = maxOf(0, history.length() - historyLimit)
-                        for (i in startIndex until history.length()) {
+                        val systemItems = mutableListOf<JSONObject>()
+                        val dialogueItems = mutableListOf<JSONObject>()
+                        for (i in 0 until history.length()) {
                             val item = history.optJSONObject(i) ?: continue
+                            if (item.optString("role") == "system") systemItems.add(item)
+                            else dialogueItems.add(item)
+                        }
+                        systemItems.forEach { item ->
+                            messages.put(JSONObject().put("role", "system").put("content", item.optString("content").take(6000)))
+                        }
+                        dialogueItems.takeLast(historyLimit).forEach { item ->
                             val role = if (item.optString("role") == "assistant") "assistant" else "user"
                             val content = item.optString("content").takeLast(900)
                             messages.put(JSONObject().put("role", role).put("content", content))
@@ -297,7 +479,7 @@ class MainActivity : ComponentActivity() {
                             body.put("include_reasoning", false)
                         }
                     }
-                    connection = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
+                    val opened = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
                         connectTimeout = 20000
                         readTimeout = 60000
@@ -306,7 +488,14 @@ class MainActivity : ComponentActivity() {
                         if (isGemini) setRequestProperty("x-goog-api-key", key)
                         else setRequestProperty("Authorization", "Bearer $key")
                     }
-                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    connection = opened
+                    activeAiConnections[requestId] = opened
+                    if (cancelledAiRequests.contains(requestId)) {
+                        activeAiConnections.remove(requestId)
+                        opened.disconnect()
+                        throw java.io.InterruptedIOException("AI অনুরোধ বাতিল করা হয়েছে")
+                    }
+                    opened.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                     val status = connection.responseCode
                     val stream = if (status in 200..299) connection.inputStream else connection.errorStream
                     val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
@@ -324,7 +513,9 @@ class MainActivity : ComponentActivity() {
                     if (reply.isBlank()) throw IllegalStateException("AI থেকে ফাঁকা উত্তর এসেছে")
                     deliverAiResult(requestId, true, reply)
                 } catch (e: Exception) {
-                    val detail = when (e) {
+                    val detail = if (cancelledAiRequests.contains(requestId)) {
+                        "AI অনুরোধ বাতিল করা হয়েছে"
+                    } else when (e) {
                         is java.net.UnknownHostException -> "ইন্টারনেট/DNS সংযোগ নেই: ${e.message ?: "হোস্ট খুঁজে পাওয়া যায়নি"}"
                         is java.net.SocketTimeoutException -> "API উত্তর দিতে সময় নিয়েছে: ${e.message ?: "সময় শেষ"}"
                         is javax.net.ssl.SSLException -> "নিরাপদ HTTPS সংযোগ ব্যর্থ: ${e.message ?: "SSL ত্রুটি"}"
@@ -332,6 +523,8 @@ class MainActivity : ComponentActivity() {
                     }
                     deliverAiResult(requestId, false, detail)
                 } finally {
+                    activeAiConnections.remove(requestId)
+                    cancelledAiRequests.remove(requestId)
                     connection?.disconnect()
                 }
             }
@@ -364,23 +557,80 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun executeAgentTool(action: String, first: String, second: String, taskId: String) {
+            AgentTaskCancellation.register(taskId)
+            if (AgentTaskCancellation.isCancelled(taskId)) {
+                deliverNativeActionResult(false, "কাজ বাতিল করা হয়েছে; Native action চালানো হয়নি।", taskId)
+                return
+            }
             val accessibility = action.startsWith("accessibility:")
             val actualAction = if (accessibility) action.removePrefix("accessibility:") else action
             val category = if (accessibility) "accessibility" else "command"
-            if (!accessibility && actualAction == "requestpermissions") {
-                performCommand(actualAction, first, second, "")
-                return
+            if (accessibility && actualAction == "click_text" && sensitiveTarget(first)) {
+                val token = approvalToken(actualAction, first, second)
+                if (nativeApprovalTokens.remove(token) != true) {
+                    runOnUiThread {
+                        confirmNativeAction(
+                            actualAction, first, second,
+                            onApprove = {
+                                nativeApprovalTokens[token] = true
+                                executeAgentTool(action, first, second, taskId)
+                            },
+                            onCancel = { deliverNativeActionResult(false, "বস অনুমতি দেননি; সংবেদনশীল বোতাম চাপা হয়নি।", taskId) }
+                        )
+                    }
+                    return
+                }
             }
-            if (!agentCore.begin(actualAction, first, second, category, taskId)) {
-                runOnUiThread { deliverCommandResult(false, "এই Tool Registry-তে কমান্ডটি নেই: $actualAction", taskId) }
+            if (!accessibility && actualAction == "requestpermissions") {
+                performCommand(actualAction, first, second, taskId)
                 return
             }
             runOnUiThread {
+                if (AgentTaskCancellation.isCancelled(taskId)) {
+                    deliverNativeActionResult(false, "কাজ বাতিল করা হয়েছে; Native action চালানো হয়নি।", taskId)
+                    return@runOnUiThread
+                }
+                if (accessibility && actualAction == "tap") {
+                    val sensitiveTarget = RuminAccessibilityService.sensitiveTargetAt(first)
+                    if (sensitiveTarget.isNotBlank()) {
+                        val token = approvalToken(actualAction, sensitiveTarget, first)
+                        if (nativeApprovalTokens.remove(token) != true) {
+                            confirmNativeAction(
+                                "click_text", sensitiveTarget, "",
+                                onApprove = {
+                                    nativeApprovalTokens[token] = true
+                                    executeAgentTool(action, first, second, taskId)
+                                },
+                                onCancel = { deliverNativeActionResult(false, "সংবেদনশীল বোতামে চাপ দেওয়ার অনুমতি দেওয়া হয়নি।", taskId) }
+                            )
+                            return@runOnUiThread
+                        }
+                    }
+                }
+                if (accessibility && actualAction == "type_text" && RuminAccessibilityService.hasSensitiveEditableField()) {
+                    val token = approvalToken(actualAction, "sensitive-field", first)
+                    if (nativeApprovalTokens.remove(token) != true) {
+                        confirmNativeAction(
+                            actualAction, "সংবেদনশীল ইনপুট ফিল্ড", "",
+                            onApprove = {
+                                nativeApprovalTokens[token] = true
+                                executeAgentTool(action, first, second, taskId)
+                            },
+                            onCancel = { deliverNativeActionResult(false, "সংবেদনশীল ইনপুটে লেখার অনুমতি দেওয়া হয়নি।", taskId) }
+                        )
+                        return@runOnUiThread
+                    }
+                }
+                if (!agentCore.begin(actualAction, first, second, category, taskId)) {
+                    deliverCommandResult(false, "এই Tool Registry-তে কমান্ডটি নেই: $actualAction", taskId)
+                    return@runOnUiThread
+                }
                 if (accessibility) {
                     val result = RuminAccessibilityService.nativeAction(actualAction, first)
                     val raw = result.toString()
                     val verified = AgentVerifier.verifyNativeJson(raw)
                     agentCore.complete(taskId, verified, result.optString("message"))
+                    AgentTaskCancellation.finish(taskId)
                     webView.evaluateJavascript(
                         "window.onNativeActionResult && window.onNativeActionResult(${JSONObject.quote(raw)}, ${JSONObject.quote(taskId)})",
                         null
@@ -392,7 +642,10 @@ class MainActivity : ComponentActivity() {
         }
 
         private fun deliverCommandResult(ok: Boolean, message: String, taskId: String) {
-            if (taskId.isNotBlank()) agentCore.complete(taskId, ok, message)
+            if (taskId.isNotBlank()) {
+                agentCore.complete(taskId, ok, message)
+                AgentTaskCancellation.finish(taskId)
+            }
             webView.evaluateJavascript(
                 "window.onNativeCommandResult && window.onNativeCommandResult($ok, ${JSONObject.quote(message)}, ${JSONObject.quote(taskId)})",
                 null
@@ -401,6 +654,20 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun performNativeAction(action: String, value: String) {
             runOnUiThread {
+                if (NativeSafetyPolicy.requiresApproval(action, value)) {
+                    val token = approvalToken(action, value, "")
+                    if (nativeApprovalTokens.remove(token) != true) {
+                        confirmNativeAction(
+                            action, value, "",
+                            onApprove = {
+                                nativeApprovalTokens[token] = true
+                                performNativeAction(action, value)
+                            },
+                            onCancel = { deliverNativeActionResult(false, "অনুমতি দেওয়া হয়নি; বোতাম চাপা হয়নি।") }
+                        )
+                        return@runOnUiThread
+                    }
+                }
                 val result = RuminAccessibilityService.nativeAction(action, value)
                 val safe = JSONObject.quote(result.toString())
                 webView.evaluateJavascript("window.onNativeActionResult && window.onNativeActionResult($safe)", null)
@@ -410,6 +677,29 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun performCommand(action: String, first: String, second: String, taskId: String = "") {
             runOnUiThread {
                 try {
+                    if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                        deliverCommandResult(false, "কাজ বাতিল করা হয়েছে; Native command চালানো হয়নি।", taskId)
+                        return@runOnUiThread
+                    }
+                    val effectiveFirst = if (action == "reply_sms" && first == "latest") RuminQuickReplyStore.latestEventId() else first
+                    if (action == "reply_sms" && !RuminQuickReplyStore.has(effectiveFirst)) {
+                        deliverCommandResult(false, "সর্বশেষ SMS notification-এ ব্যবহারযোগ্য Quick Reply নেই। মেসেজ অ্যাপ খুলে নিজে উত্তর পাঠান।", taskId)
+                        return@runOnUiThread
+                    }
+                    if (NativeSafetyPolicy.requiresApproval(action, effectiveFirst)) {
+                        val token = approvalToken(action, effectiveFirst, second)
+                        if (nativeApprovalTokens.remove(token) != true) {
+                            confirmNativeAction(
+                                action, effectiveFirst, second,
+                                onApprove = {
+                                    nativeApprovalTokens[token] = true
+                                    performCommand(action, effectiveFirst, second, taskId)
+                                },
+                                onCancel = { deliverCommandResult(false, "বস অনুমতি দেননি; কোনো কল বা SMS শুরু করা হয়নি।", taskId) }
+                            )
+                            return@runOnUiThread
+                        }
+                    }
                     if (action == "requestpermissions") {
                         // Request only runtime permissions supported by this Android version.
                         // Microphone was missing from the original bulk permission flow.
@@ -417,9 +707,6 @@ class MainActivity : ComponentActivity() {
                             Manifest.permission.RECORD_AUDIO,
                             Manifest.permission.READ_CONTACTS,
                             Manifest.permission.WRITE_CONTACTS,
-                            Manifest.permission.CALL_PHONE,
-                            Manifest.permission.READ_SMS,
-                            Manifest.permission.SEND_SMS,
                             Manifest.permission.ACCESS_COARSE_LOCATION,
                             Manifest.permission.ACCESS_FINE_LOCATION
                         )
@@ -431,6 +718,12 @@ class MainActivity : ComponentActivity() {
                             needed.add(Manifest.permission.POST_NOTIFICATIONS)
                         }
                         phonePermissions.launch(needed.distinct().toTypedArray())
+                        return@runOnUiThread
+                    }
+                    if (action == "reply_sms") {
+                        val sent = RuminQuickReplyStore.send(this@MainActivity, effectiveFirst, second)
+                        val message = if (sent) "SMS-এর Quick Reply পাঠানো হয়েছে।" else "Quick Reply পাঠানো যায়নি; মেসেজ অ্যাপ খুলে নিজে পাঠান।"
+                        deliverCommandResult(sent, message, taskId)
                         return@runOnUiThread
                     }
                     if (action == "home" || action == "back" || action == "recents" || action == "notifications" || action == "quicksettings" || action == "power") {
@@ -626,8 +919,17 @@ class MainActivity : ComponentActivity() {
         continuousListening = false
         continuousRecognizer?.destroy()
         continuousRecognizer = null
-        textToSpeech?.shutdown()
-        aiExecutor.shutdown()
+        // The foreground agent service deliberately keeps the WebView/bridge and
+        // its request executor alive while a user-started task is running.
+        // Once the service stops, normal Activity teardown releases these resources.
+        AgentWebViewRuntime.pageReady = false
+        if (!AgentExecutionService.isRunning) {
+            AgentWebViewRuntime.webView = null
+            textToSpeech?.shutdown()
+            aiExecutor.shutdown()
+        } else {
+            AgentWebViewRuntime.webView = webView
+        }
         super.onDestroy()
     }
 

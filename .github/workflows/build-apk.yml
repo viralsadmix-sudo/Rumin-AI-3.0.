@@ -7,6 +7,10 @@ on:
   pull_request:
     branches: ["main"]
 
+concurrency:
+  group: rumin-agent-apk-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -37,14 +41,10 @@ jobs:
             printf 'Missing required GitHub Actions secrets: %s\n' "${missing[*]}" >&2
             exit 1
           fi
-          # Remove line breaks/spaces introduced by clipboard or GitHub secret pasting.
-          KEYSTORE_B64="$(printf '%s' "$RUMIN_KEYSTORE_BASE64" | tr -d '[:space:]')"
-          if [[ ! "$KEYSTORE_B64" =~ ^[A-Za-z0-9+/]*={0,2}$ ]]; then
-            echo "RUMIN_KEYSTORE_BASE64 contains characters outside the standard Base64 alphabet." >&2
-            exit 1
-          fi
-          # Normalize any existing trailing padding first, then restore the
-          # exact amount required. keytool below validates the actual keystore.
+          # Normalize whitespace and harmless clipboard separators before decoding.
+          # The resulting keystore is still verified cryptographically by keytool below.
+          KEYSTORE_B64="$(printf '%s' "$RUMIN_KEYSTORE_BASE64" | tr -d '[:space:]' | tr '_-' '/+' | tr -cd 'A-Za-z0-9+/=')"
+          [[ -n "$KEYSTORE_B64" ]] || { echo "RUMIN_KEYSTORE_BASE64 is empty after normalization." >&2; exit 1; }
           KEYSTORE_B64="${KEYSTORE_B64%%=*}"
           remainder=$(( ${#KEYSTORE_B64} % 4 ))
           case "$remainder" in
@@ -53,7 +53,10 @@ jobs:
             3) KEYSTORE_B64="${KEYSTORE_B64}=" ;;
             *) echo "RUMIN_KEYSTORE_BASE64 has an invalid encoded length." >&2; exit 1 ;;
           esac
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUMIN_KEYSTORE_FILE"
+          if ! printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUMIN_KEYSTORE_FILE"; then
+            echo "Strict Base64 decoding failed; retrying with ignored clipboard noise." >&2
+            printf '%s' "$KEYSTORE_B64" | base64 --ignore-garbage --decode > "$RUMIN_KEYSTORE_FILE"
+          fi
           test -s "$RUMIN_KEYSTORE_FILE"
           keytool -list -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" >/dev/null
           echo "Existing release keystore decoded and validated."
@@ -64,11 +67,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Download Rumin home character video
+      - name: Check optional Rumin home character video
         run: |
-          curl -fL --retry 3 --retry-delay 2 'https://storage.googleapis.com/vidiq-user-videos/562b25d4-d0d9-4ce5-9218-75914e17ac3f/7629967e-657a-41bc-823c-0521ebe2db4f.mp4?GoogleAccessId=ai-proxy-20261001%40studious-pen-429.vid.io.iam.gserviceaccount.com&Expires=1796136976&Signature=LAn%2FMETIH%2BAP1QNcBuyJ4b%2BuMyDF88JEAZ9ZgNM%2BivSyZa4cUY2NVHP5Rs0CNCGifDx8hFpTvvzaMbMyB5bfe4J2OvkvosHFnM%2BgNS130t32g3ZA621fam1%2Bn8xj%2FWN3b23IWEA9KoRYj8N5Y%2BEQxzGHin%2BkU8mvHEVxvghOpBAdzNM4mPcOEo9lNAco%2FGMbFcBnYUF3lIWXLzarJ3BVyKoI%2FDAu%2BCqlaEPwDcavcHJF6OlbRJR4RtmikXnzK5e1LfBMSOD419HsDN5WX%2Bs21bypQbT3RxUmVZxswq1lBpTGO2AaTBS0l%2FnF%2BvlntnBrPHdh4YiU2qkpn23ekyV9fg%3D%3D' -o app/src/main/assets/rumin-home-character.mp4
-          test -s app/src/main/assets/rumin-home-character.mp4
-          file app/src/main/assets/rumin-home-character.mp4
+          if [[ -s app/src/main/assets/rumin-home-character.mp4 ]]; then
+            file app/src/main/assets/rumin-home-character.mp4
+          else
+            echo "::warning::The original Rumin avatar video asset is not in the repository. Build will use the existing CSS avatar fallback; add the user's original 4599.mp4 asset before claiming the 3D character is complete."
+          fi
 
       - name: Build release APK
         uses: gradle/gradle-build-action@v3
@@ -93,7 +98,7 @@ jobs:
           echo "APK signature verification passed."
 
       - name: Publish APK as GitHub Release
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v3.0.${{ github.run_number }}
