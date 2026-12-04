@@ -294,7 +294,6 @@ window.onLiveToolCall=(callId,functionName,argsJson)=>{
       }
     }catch(e){}
   }
-  const resume=!!(cp&&args.resume_pending===true);
   if(!goal&&!resume){
     N&&N.sendLiveToolResponse&&N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:'কাজের নির্দেশ পাওয়া যায়নি।'}));return;
   }
