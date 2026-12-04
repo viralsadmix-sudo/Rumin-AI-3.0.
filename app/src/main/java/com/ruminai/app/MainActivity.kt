@@ -747,7 +747,7 @@ class MainActivity : ComponentActivity() {
                             "নোট" to "notes",
                             "রেকর্ডার" to "recorder"
                         )
-                        val terms = listOfNotNull(normalized, aliases[normalized]?.let(::normalizeAppName)).distinct()
+                        val terms = listOfNotNull(normalized, aliases[normalized]?.let { normalizeAppName(it) }).distinct()
                         val launcherQuery = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                         val launchables = packageManager.queryIntentActivities(launcherQuery, 0).mapNotNull { info ->
                             val activity = info.activityInfo ?: return@mapNotNull null
