@@ -69,7 +69,16 @@ class RuminLiveVoiceService : Service() {
         stopLiveSession()
         val session = GeminiLiveVoice(
             applicationContext,
-            { message, state -> listener?.onStatus(message, state) },
+            { message, state ->
+                listener?.onStatus(message, state)
+                if (state == "stopped") {
+                    // A fatal setup/API failure must not leave a dead foreground
+                    // microphone notification or stale Live service behind.
+                    stopLiveSession()
+                    stopForeground(true)
+                    stopSelf()
+                }
+            },
             { userText, assistantText, audioReceived -> listener?.onTurn(userText, assistantText, audioReceived) },
             { callId, functionName, args -> listener?.onToolCall(callId, functionName, args) }
         )
