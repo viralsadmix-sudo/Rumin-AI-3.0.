@@ -30,7 +30,12 @@ class GeminiLiveVoice(
 ) {
     private val appContext = context.applicationContext
     private val active = AtomicBoolean(true)
-    private val client = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+    // Do not send OkHttp client pings: the previous 20s ping cadence caused
+    // false pong timeouts on mobile networks. Gemini controls Live session liveness.
+    private val client = OkHttpClient.Builder()
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .build()
     private var socket: WebSocket? = null
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var echoCanceler: AcousticEchoCanceler? = null
@@ -55,20 +60,21 @@ class GeminiLiveVoice(
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     onStatus("Gemini Live সার্ভারে সংযোগ হয়েছে; সেশন প্রস্তুত হচ্ছে…", "connecting")
                     Thread {
-                        try { Thread.sleep(12000) } catch (_: InterruptedException) { return@Thread }
+                        try { Thread.sleep(25000) } catch (_: InterruptedException) { return@Thread }
                         if (active.get() && !setupDone) {
                             val serverName = response.header("server") ?: "অজানা"
                             val requestId = response.header("x-goog-request-id")
                                 ?: response.header("x-request-id")
                                 ?: "পাওয়া যায়নি"
                             onStatus(
-                                "Live setup-এর উত্তর ১২ সেকেন্ডেও আসেনি। WebSocket HTTP ${response.code}; setup পাঠানো হয়েছে; server=$serverName; requestId=$requestId; শেষ বার্তা: $lastServerEvent। সংযোগটি ডায়াগনস্টিকের জন্য খোলা রাখা হয়েছে।",
-                                "connecting"
+                                "Live setup-এর উত্তর ২৫ সেকেন্ডেও আসেনি। WebSocket HTTP ${response.code}; server=$serverName; requestId=$requestId; শেষ বার্তা: $lastServerEvent। সংযোগটি বন্ধ করছি—আবার চেষ্টা করুন।",
+                                "stopped"
                             )
+                            stop()
                         }
                     }.start()
                     val setup = JSONObject()
-                        .put("model", "models/gemini-3.8-live")
+                        .put("model", "models/gemini-3.1-flash-live-preview")
                         .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", JSONArray().put(
                             JSONObject()
                                 .put("name", "start_agent_task")
@@ -186,8 +192,14 @@ class GeminiLiveVoice(
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     if (active.get()) {
-                        val http = response?.code?.let { " (HTTP $it)" }.orEmpty()
-                        onStatus("লাইভ WebSocket সংযোগ ব্যর্থ$http: " + (t.message ?: "নেটওয়ার্ক/API সংযোগ ত্রুটি"), "stopped")
+                        val http = response?.code?.let { "HTTP $it" } ?: "HTTP status পাওয়া যায়নি"
+                        val requestId = response?.header("x-goog-request-id")
+                            ?: response?.header("x-request-id")
+                            ?: "পাওয়া যায়নি"
+                        val detail = try { response?.body?.string()?.take(350).orEmpty() } catch (_: Exception) { "" }
+                        val suffix = if (detail.isBlank()) "" else "; response=$detail"
+                        onStatus("লাইভ WebSocket সংযোগ ব্যর্থ ($http; requestId=$requestId)$suffix: " +
+                            (t.message ?: "নেটওয়ার্ক/API সংযোগ ত্রুটি"), "stopped")
                         stop()
                     }
                 }
