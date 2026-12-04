@@ -12,7 +12,7 @@ import java.util.Locale
 internal object FastIntentCommandParser {
     private val launchVerbs = setOf(
         "খোলো", "খুলে", "খুলুন", "ওপেন", "করো", "করুন", "চালু", "চালাও",
-        "ঢোকো", "প্রবেশ", "open", "launch", "start", "khol", "kholo", "khol", "do",
+        "ঢোকো", "ঢুকো", "ঢুকে", "প্রবেশ", "open", "launch", "start", "khol", "kholo", "khol", "do", "kore", "dao",
         "karo", "dhuko", "enter", "go", "to"
     )
     private val filler = setOf(
@@ -20,7 +20,7 @@ internal object FastIntentCommandParser {
         "এ", "তে", "অ্যাপ", "অ্যাপটা", "অ্যাপে", "ফোনে", "মোবাইলে",
         "please", "plz", "my", "the", "app", "apps", "open", "launch", "start",
         "খোলো", "খুলে", "খুলুন", "দাও", "ওপেন", "করো", "করুন", "চালু", "চালাও",
-        "ঢোকো", "প্রবেশ", "khol", "kholo", "do", "karo", "dhuko", "enter", "go", "to"
+        "ঢোকো", "ঢুকো", "ঢুকে", "প্রবেশ", "করে", "পড়ো", "পড়ো", "khol", "kholo", "do", "kore", "dao", "karo", "dhuko", "enter", "go", "to"
     )
     private val multiStepMarkers = setOf(
         "এবং", "তারপর", "সার্চ", "খুঁজে", "দেখাও", "দেখে", "পোস্ট", "পাবলিশ",
