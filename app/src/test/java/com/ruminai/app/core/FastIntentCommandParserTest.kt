@@ -10,6 +10,8 @@ class FastIntentCommandParserTest {
         assertEquals("facebook", FastIntentCommandParser.parseTarget("Facebook open karo"))
         assertEquals("whatsapp", FastIntentCommandParser.parseTarget("হোয়াটসঅ্যাপ খুলে দাও"))
         assertEquals("chrome", FastIntentCommandParser.parseTarget("ক্রোম খোলো"))
+        assertEquals("youtube", FastIntentCommandParser.parseTarget("YouTube khule dao"))
+        assertEquals("youtube", FastIntentCommandParser.parseTarget("আমার ইউটিউবটা খোলো"))
     }
 
     @Test fun multiStepRequestsAreNotInterceptedByFastLane() {
