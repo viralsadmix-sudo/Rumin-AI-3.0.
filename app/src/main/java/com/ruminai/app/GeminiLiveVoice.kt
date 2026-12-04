@@ -60,16 +60,17 @@ class GeminiLiveVoice(
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     onStatus("Gemini Live সার্ভারে সংযোগ হয়েছে; সেশন প্রস্তুত হচ্ছে…", "connecting")
                     Thread {
-                        try { Thread.sleep(12000) } catch (_: InterruptedException) { return@Thread }
+                        try { Thread.sleep(25000) } catch (_: InterruptedException) { return@Thread }
                         if (active.get() && !setupDone) {
                             val serverName = response.header("server") ?: "অজানা"
                             val requestId = response.header("x-goog-request-id")
                                 ?: response.header("x-request-id")
                                 ?: "পাওয়া যায়নি"
                             onStatus(
-                                "Live setup-এর উত্তর ১২ সেকেন্ডেও আসেনি। WebSocket HTTP ${response.code}; setup পাঠানো হয়েছে; server=$serverName; requestId=$requestId; শেষ বার্তা: $lastServerEvent। সংযোগটি ডায়াগনস্টিকের জন্য খোলা রাখা হয়েছে।",
-                                "connecting"
+                                "Live setup-এর উত্তর ২৫ সেকেন্ডেও আসেনি। WebSocket HTTP ${response.code}; server=$serverName; requestId=$requestId; শেষ বার্তা: $lastServerEvent। সংযোগটি বন্ধ করছি—আবার চেষ্টা করুন।",
+                                "stopped"
                             )
+                            stop()
                         }
                     }.start()
                     val setup = JSONObject()
@@ -191,8 +192,14 @@ class GeminiLiveVoice(
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     if (active.get()) {
-                        val http = response?.code?.let { " (HTTP $it)" }.orEmpty()
-                        onStatus("লাইভ WebSocket সংযোগ ব্যর্থ$http: " + (t.message ?: "নেটওয়ার্ক/API সংযোগ ত্রুটি"), "stopped")
+                        val http = response?.code?.let { "HTTP $it" } ?: "HTTP status পাওয়া যায়নি"
+                        val requestId = response?.header("x-goog-request-id")
+                            ?: response?.header("x-request-id")
+                            ?: "পাওয়া যায়নি"
+                        val detail = try { response?.body?.string()?.take(350).orEmpty() } catch (_: Exception) { "" }
+                        val suffix = if (detail.isBlank()) "" else "; response=$detail"
+                        onStatus("লাইভ WebSocket সংযোগ ব্যর্থ ($http; requestId=$requestId)$suffix: " +
+                            (t.message ?: "নেটওয়ার্ক/API সংযোগ ত্রুটি"), "stopped")
                         stop()
                     }
                 }
