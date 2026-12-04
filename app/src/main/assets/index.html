@@ -477,7 +477,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
 }
 function parse(s){
   s=String(s).replace(/```json|```/g,'').trim();
-  try{return JSON.parse(s)}catch(e){const m=s.match(/\{[\s\S]*\}/);if(m){try{return JSON.parse(m[0])}catch(_){}}return{reply:s,emotion:'calm',actions:[]}}
+  try{return JSON.parse(s)}catch(e){const m=s.match(/\{[\s\S]*\}/);if(m){try{return JSON.parse(m[0])}catch(_){}}return{reply:s,emotion:'calm',actions:[],_parseFailed:true}}
 }
 
 /* ---------- Main flow ---------- */
@@ -537,9 +537,29 @@ window.onLiveVoiceTurn=(userText,assistantText,audioReceived)=>{
   hist=hist.slice(-30);
   status(audioReceived?'লাইভ ভয়েসে কথা হচ্ছে…':'উত্তর প্রস্তুত');
 };
+/* Detect natural-language phone actions before the chat-only answer path.
+   This is an intent gate, not an action executor: every matched request still goes
+   through the screen-aware Agent planner and native safety checks. */
+function looksLikePhoneTask(raw){
+  const t=bn2en(String(raw||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
+  if(!t || /^(কীভাবে|কিভাবে|কেন|what|why|how to|কী করে)/i.test(t))return false;
+  const target=/(ফোন|মোবাইল|স্ক্রিন|স্ক্রীন|অ্যাপ|সেটিংস|নোটিফিকেশন|এসএমএস|মেসেজ|কল|অ্যালার্ম|টাইমার|ওয়াই ?ফাই|ওয়াই ?ফাই|ব্লুটুথ|ক্যামেরা|ইউ ?টিউব|youtube|ফেসবুক|facebook|হোয়াটস ?অ্যাপ|whatsapp|ইনস্টাগ্রাম|instagram|জিমেইল|gmail|ব্রাউজার|browser|ম্যাপ|maps|play ?store|প্লে ?স্টোর|chat ?gpt|চ্যাট ?জিপিটি|কন্টাক্ট|contacts|ডায়ালার|dialer)/i.test(t);
+  const action=/(খোলো|খুলো|খুলে|খুলুন|ওপেন|open|launch|চালু কর|চালু করো|চালু করুন|বন্ধ কর|বন্ধ করো|বন্ধ করুন|অন কর|অফ কর|যাও|গিয়ে|দেখাও|দেখে বল|পড়ে শোনাও|পড়ে শোনাও|পড়ো|পড়ো|খুঁজে|সার্চ|search|find|click|tap|ট্যাপ|চাপ দাও|চাপো|ক্লিক|টাইপ|লিখে দাও|স্ক্রল|scroll|বাড়াও|বাড়াও|কমাও|পাঠাও|reply|উত্তর দাও|সেট কর|সেট করে দাও|go to|turn on|turn off|enable|disable|show|read|send|post|share|download|install|delete)/i.test(t);
+  const contextual=/(এটা|ওটা|এখানে|ওখানে|সেখানে|এইটা|ওইটা|ওই অ্যাপ|এই অ্যাপ|এখান থেকে)/i.test(t);
+  return action && (target || contextual);
+}
 async function think(text,hidden){
   if(busy)return;busy=true;status('ভাবছি…');mood('thinking',true);
   hist.push({r:'u',t:text});hist=hist.slice(-14);
+  // Skip the chat classifier for recognizable phone-task language. This avoids
+  // a second model round-trip and prevents an ordinary chat reply from swallowing
+  // a real device instruction. The planner still verifies every native action.
+  if(looksLikePhoneTask(text)){
+    busy=false;
+    reply('ঠিক আছে বস, নির্দেশটা বুঝেছি। ফোনের স্ক্রিন দেখে কাজ শুরু করছি।','thinking');
+    agent(text,{tool:'inspect_screen'});
+    return;
+  }
   try{
     const intentRules = `তুমি Rumin AI-এর intent router। নিচের কথোপকথন, সর্বশেষ বার্তা এবং system-এ দেওয়া অসমাপ্ত checkpoint দেখে সিদ্ধান্ত নাও এটি সাধারণ আলাপ/প্রশ্ন, নতুন ফোনের কাজ, নাকি আগের কাজ চালিয়ে যাওয়া। ফোনে নতুন কাজ চাইলে এই JSON দেবে: {"agent":true,"resume_pending":false,"goal":"ব্যবহারকারীর সম্পূর্ণ লক্ষ্যটি বাংলায়","first_action":{"tool":"inspect_screen","a":"","b":""},"reply":"ঠিক আছে বস, আমি কাজটি শুরু করছি।","emotion":"thinking"}। আগের অসমাপ্ত কাজের প্রসঙ্গে বস স্বাভাবিকভাবে যেখানে থেমেছিল সেখান থেকে চালিয়ে যেতে, বাকি কাজ শেষ করতে বা আগের কাজটি continue করতে বললে এবং checkpoint থাকলে resume_pending:true দেবে; goal-এ checkpoint-এর মূল লক্ষ্য রাখবে। নির্দিষ্ট phrase বাধ্যতামূলক নয়—কথার প্রসঙ্গ বুঝবে। ফোনের কাজের জন্য agent:true বাধ্যতামূলক; শুধু reply বা actions দেবে না। ফোনের কাজের উদাহরণ: Home screen-এ যাওয়া, অ্যাপ খোলা, স্ক্রিনে কিছু খোঁজা/চাপা/লেখা, স্ক্রল, সেটিংস বা ফোনের কোনো কাজ। শুধু প্রশ্ন, সাধারণ জ্ঞান, ব্যাখ্যা, অনুবাদ, লেখা, মতামত বা আলাপ হলে কোনো action করবে না; শুধু এই JSON দেবে: {"reply":"স্বাভাবিক বাংলা উত্তর","emotion":"calm"}। অস্পষ্ট হলে একটি ছোট প্রশ্ন করবে, ফোনে কাজ শুরু করবে না। কোনো অতিরিক্ত লেখা বা Markdown নয়—শুধু বৈধ JSON।`;
     const o=parse(await askAI(hist,intentRules+'\n'+modeExtra()));
