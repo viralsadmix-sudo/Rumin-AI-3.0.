@@ -32,7 +32,7 @@ import java.util.concurrent.Executors
 class MainActivity : ComponentActivity() {
     private val aiExecutor = Executors.newSingleThreadExecutor()
     private val agentCore = AgentCore()
-    private val fastIntentRouter by lazy { FastIntentRouter(applicationContext) }
+    private val fastIntentRouter by lazy { FastIntentRouter(this@MainActivity) }
     private lateinit var webView: WebView
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
