@@ -27,6 +27,13 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      # Install Java before validating the JKS; keytool is provided by the JDK.
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Validate and prepare existing release keystore
         if: github.event_name != 'pull_request'
         shell: bash
@@ -41,8 +48,8 @@ jobs:
             printf 'Missing required GitHub Actions secrets: %s\n' "${missing[*]}" >&2
             exit 1
           fi
-          # Normalize whitespace and harmless clipboard separators before decoding.
-          # The resulting keystore is still verified cryptographically by keytool below.
+          command -v keytool >/dev/null || { echo "JDK keytool is unavailable after Java setup." >&2; exit 1; }
+          java -version
           KEYSTORE_B64="$(printf '%s' "$RUMIN_KEYSTORE_BASE64" | tr -d '[:space:]' | tr '_-' '/+' | tr -cd 'A-Za-z0-9+/=')"
           [[ -n "$KEYSTORE_B64" ]] || { echo "RUMIN_KEYSTORE_BASE64 is empty after normalization." >&2; exit 1; }
           KEYSTORE_B64="${KEYSTORE_B64%%=*}"
@@ -53,19 +60,15 @@ jobs:
             3) KEYSTORE_B64="${KEYSTORE_B64}=" ;;
             *) echo "RUMIN_KEYSTORE_BASE64 has an invalid encoded length." >&2; exit 1 ;;
           esac
-          if ! printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUMIN_KEYSTORE_FILE"; then
-            echo "Strict Base64 decoding failed; retrying with ignored clipboard noise." >&2
-            printf '%s' "$KEYSTORE_B64" | base64 --ignore-garbage --decode > "$RUMIN_KEYSTORE_FILE"
-          fi
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUMIN_KEYSTORE_FILE"
           test -s "$RUMIN_KEYSTORE_FILE"
-          keytool -list -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" >/dev/null
+          echo "Decoded keystore byte count: $(wc -c < "$RUMIN_KEYSTORE_FILE")"
+          if ! keytool -list -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" >/dev/null; then
+            echo "Keystore validation failed. Check the GitHub store-password and alias secrets; Base64 decoding itself succeeded." >&2
+            # Do not print secret values or keystore contents.
+            exit 1
+          fi
           echo "Existing release keystore decoded and validated."
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
 
       - name: Check optional Rumin home character video
         run: |
