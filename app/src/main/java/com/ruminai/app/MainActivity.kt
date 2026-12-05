@@ -723,6 +723,34 @@ class MainActivity : ComponentActivity() {
                         deliverCommandResult(false, "Android-এর অনুমতি চাওয়া হয়েছে। সিস্টেমের prompt-এ যেগুলো দরকার সেগুলো অনুমোদন করুন; অনুমতি না দিলে সংশ্লিষ্ট কাজ চালানো যাবে না।", taskId)
                         return@runOnUiThread
                     }
+                    if (action == "list_notifications") {
+                        try {
+                            if (!RuminPhoneEventStore.isAccessEnabled(this@MainActivity)) {
+                                deliverCommandResult(false, "Notification Access চালু নেই। Settings থেকে RUMIN AI-কে Notification Access দিন, তারপর আবার চেষ্টা করুন।", taskId)
+                                return@runOnUiThread
+                            }
+                            val items = org.json.JSONArray(RuminPhoneEventStore.notificationSnapshot(this@MainActivity))
+                            if (items.length() == 0) {
+                                deliverCommandResult(true, "এখন কোনো সক্রিয় নোটিফিকেশনের তথ্য সংরক্ষিত নেই। নতুন নোটিফিকেশন এলে আবার দেখুন।", taskId)
+                            } else {
+                                val lines = mutableListOf<String>()
+                                val start = maxOf(0, items.length() - 20)
+                                for (i in start until items.length()) {
+                                    val item = items.optJSONObject(i) ?: continue
+                                    val app = item.optString("app").ifBlank { item.optString("package") }
+                                    val title = item.optString("title")
+                                    val body = item.optString("body")
+                                    val time = item.optLong("time", 0L)
+                                    val date = if (time > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time)) else "সময় অজানা"
+                                    lines.add("$app — $title" + (if (body.isNotBlank()) ": $body" else "") + " ($date)")
+                                }
+                                deliverCommandResult(true, "সক্রিয়/সাম্প্রতিক নোটিফিকেশন:\\n" + lines.joinToString("\\n"), taskId)
+                            }
+                        } catch (e: Exception) {
+                            deliverCommandResult(false, "নোটিফিকেশন পড়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
+                        }
+                        return@runOnUiThread
+                    }
                     if (action == "recent_calls") {
                         try {
                             val raw = RuminPhoneEventStore.latestCall(this@MainActivity)
