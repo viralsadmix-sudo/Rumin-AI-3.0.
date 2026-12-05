@@ -439,7 +439,8 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   for(const [provider,key] of providers){
     try{
       status('Task Agent: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
-      const raw=await requestProviderWithRecovery(provider,key,msgs,extra,'Task Agent '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]),25000);
+      const plannerTimeout=provider==='gemini'?18000:(provider==='gemini-lite'?12000:25000);
+      const raw=await requestProviderWithRecovery(provider,key,msgs,extra,'Task Agent '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]),plannerTimeout);
       // Invalid planner output also triggers provider failover instead of repeating the same broken plan.
       if(parse(raw)._parseFailed)throw new Error('Planner বৈধ JSON পরিকল্পনা ফেরত দেয়নি');
       return raw;
