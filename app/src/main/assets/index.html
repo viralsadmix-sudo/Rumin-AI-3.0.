@@ -181,7 +181,7 @@ const SkillVault={
 };
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল—Sabbir Rubel Tech-এর প্রতিষ্ঠাতা। আমি রুমিন AI।';
-const TOOLS=['open_app','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
+const TOOLS=['open_app','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 const ACC=['inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
@@ -324,6 +324,15 @@ function local(raw){
   if(asksHome||asksBack||asksRecents){
     const tool=asksBack?'back':asksRecents?'recents':'home';
     runNativeFastAction(tool,tool==='home'?'হোম স্ক্রিন':tool==='back'?'আগের স্ক্রিন':'Recent Apps');
+    return true;
+  }
+  if(/(নোটিফিকেশন|বিজ্ঞপ্তি|notification).*(কি|কী|গুলো|আছে|এসেছে|দেখাও|পড়ে|পড়ো|পড়ো|বল)|^(কি কি নোটিফিকেশন|what notifications|list notifications)$/i.test(t)){
+    busy=true;status('নোটিফিকেশন পড়ছি…');mood('thinking',true);
+    callTool('list_notifications','','',9000).then(result=>{
+      busy=false;mood(result.ok?'calm':'sad',false);
+      reply(result.message||'নোটিফিকেশন পড়ার ফল পাওয়া যায়নি।',result.ok?'calm':'sad');
+      idle();
+    }).catch(e=>{busy=false;mood('sad',false);reply('নোটিফিকেশন পড়া যায়নি: '+(e.message||'অজানা সমস্যা'),'sad');idle()});
     return true;
   }
   const wantsHotspot=/(হট ?স্পট|hotspot)/i.test(t);
