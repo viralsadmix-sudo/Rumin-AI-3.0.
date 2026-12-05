@@ -314,10 +314,42 @@ function local(raw){
   if(skillSave){if(!lastAgentRecipe.length){reply('বস, আগে একটি ফোনের কাজ সফলভাবে শেষ হতে দিন, তারপর সেটিকে Skill হিসেবে সংরক্ষণ করতে পারব।','calm');return true;}const name=(skillSave[4]||'আমার সংরক্ষিত কাজ').trim();const ok=SkillVault.save(name,'বসের সফলভাবে সম্পন্ন করা কাজ থেকে তৈরি পুনর্ব্যবহারযোগ্য রুটিন',lastAgentRecipe);reply(ok?'বস, “'+name+'” Skill হিসেবে ফোনে সংরক্ষণ করেছি।':'এই কাজটিকে নিরাপদ Skill হিসেবে সংরক্ষণ করা যায়নি।','happy');return true;}
   const mem=raw.trim().match(/^(মনে রেখো|মনে রাখো|এটা মনে রেখো|remember)\s+(.+)/i);
   if(mem){const f=JSON.parse(LS.get('rumin_saved_facts','[]'));f.push(mem[2]);LS.set('rumin_saved_facts',JSON.stringify(f.slice(-40)));reply('ঠিক আছে বস, মনে রাখলাম: '+mem[2],'happy');return true}
-  // Instant lane: obvious, reversible one-step device commands bypass remote AI planning.
-  // Multi-step or ambiguous requests still use the full Agent planner.
-  // All spoken/text phone tasks go through the natural-language Agent Planner.
+  // Fast lane: a clear YouTube launch can bypass remote planning.
+  // Live Voice continues through its tool-calling Agent path.
+  const wantsYoutube=/(ইউ ?টিউব|youtube)/i.test(t) && /(খোলো|খুলো|খুলে দাও|চালু করো?|open|launch|দেখাও)/i.test(t);
+  if(wantsYoutube && !live){
+    runVerifiedFastApp('youtube','com.google.android.youtube','YouTube');
+    return true;
+  }
+  // Multi-step, ambiguous, and other phone tasks use the universal Agent planner.
   return false;
+}
+async function runVerifiedFastApp(tool,expectedPackage,label){
+  busy=true;status(label+' খুলছি…');mood('thinking',true);
+  try{
+    const launched=await callTool(tool,'','',10000);
+    if(!launched.ok){
+      busy=false;mood('calm',false);
+      reply('বস, '+label+' খোলা যায়নি: '+(launched.message||'Native action ব্যর্থ হয়েছে'),'sad');
+      idle();return;
+    }
+    await sleep(700);
+    const snapshot=await callTool('inspect_screen','','',10000);
+    const actual=String(snapshot.packageName||'');
+    if(snapshot.ok && actual===expectedPackage){
+      busy=false;mood('happy',false);
+      reply('বস, '+label+' খুলেছে—ফোনের স্ক্রিন দেখে নিশ্চিত হয়েছি।','happy');
+      idle();return;
+    }
+    busy=false;mood('sad',false);
+    const evidence=actual?'বর্তমান স্ক্রিনের package: '+actual:'স্ক্রিন থেকে package পরিচয় পাওয়া যায়নি';
+    reply('বস, '+label+' খোলার নির্দেশ পাঠানো হয়েছে, কিন্তু স্ক্রিনে অ্যাপটি খোলা আছে বলে নিশ্চিত হতে পারিনি। '+evidence,'calm');
+    idle();
+  }catch(e){
+    busy=false;mood('sad',false);
+    reply('বস, '+label+' খোলার সময় সমস্যা হয়েছে: '+(e.message||'অজানা সমস্যা'),'sad');
+    idle();
+  }
 }
 function act(tool){runTool(tool);mood('happy',false);status('কাজটি করছি…');return true}
 
