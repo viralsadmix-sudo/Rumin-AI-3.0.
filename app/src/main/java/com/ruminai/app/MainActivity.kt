@@ -5,7 +5,6 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.CallLog
 import android.os.Bundle
 import android.provider.Settings
 import android.content.ComponentName
@@ -724,43 +723,22 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     if (action == "recent_calls") {
-                        if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
-                            phonePermissions.launch(arrayOf(Manifest.permission.READ_CALL_LOG))
-                            deliverCommandResult(false, "সাম্প্রতিক কল লগ পড়তে Android-এর Call Log permission দরকার। অনুমতির অনুরোধ পাঠিয়েছি; অনুমতি দেওয়ার পর আবার বলুন ‘শেষ কলটা কে দিয়েছিল’।", taskId)
-                            return@runOnUiThread
-                        }
                         try {
-                            val projection = arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE)
-                            val cursor = contentResolver.query(CallLog.Calls.CONTENT_URI, projection, null, null, "${CallLog.Calls.DATE} DESC")
-                            val entries = mutableListOf<String>()
-                            cursor?.use { rows ->
-                                val nameIndex = rows.getColumnIndex(CallLog.Calls.CACHED_NAME)
-                                val numberIndex = rows.getColumnIndex(CallLog.Calls.NUMBER)
-                                val typeIndex = rows.getColumnIndex(CallLog.Calls.TYPE)
-                                val dateIndex = rows.getColumnIndex(CallLog.Calls.DATE)
-                                while (rows.moveToNext() && entries.size < 5) {
-                                    val name = if (nameIndex >= 0) rows.getString(nameIndex).orEmpty() else ""
-                                    val number = if (numberIndex >= 0) rows.getString(numberIndex).orEmpty() else ""
-                                    val type = if (typeIndex >= 0) rows.getInt(typeIndex) else 0
-                                    val date = if (dateIndex >= 0) rows.getLong(dateIndex) else 0L
-                                    val kind = when (type) {
-                                        CallLog.Calls.INCOMING_TYPE -> "ইনকামিং"
-                                        CallLog.Calls.OUTGOING_TYPE -> "আউটগোয়িং"
-                                        CallLog.Calls.MISSED_TYPE -> "মিসড কল"
-                                        CallLog.Calls.REJECTED_TYPE -> "রিজেক্টেড"
-                                        else -> "অন্যান্য"
-                                    }
-                                    val caller = name.ifBlank { number.ifBlank { "নাম/নম্বর পাওয়া যায়নি" } }
-                                    val dateText = if (date > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(date)) else "সময় অজানা"
-                                    entries.add("${entries.size + 1}. $kind — $caller${if (name.isNotBlank() && number.isNotBlank()) " ($number)" else ""} — $dateText")
-                                }
+                            val raw = RuminPhoneEventStore.latestCall(this@MainActivity)
+                            if (raw.isBlank()) {
+                                deliverCommandResult(false, "সর্বশেষ কলের notification তথ্য পাওয়া যায়নি। Notification Access চালু থাকলে পরবর্তী কলের notification থেকে তথ্য সংরক্ষণ করতে পারব। এটি পূর্ণ Call History নয়।", taskId)
+                            } else {
+                                val event = JSONObject(raw)
+                                val caller = event.optString("title").ifBlank { "নম্বর/নাম পাওয়া যায়নি" }
+                                val kind = if (event.optString("type") == "missed_call") "মিসড কল" else "কল"
+                                val body = event.optString("body").takeIf { it.isNotBlank() }
+                                val time = event.optLong("time", 0L)
+                                val date = if (time > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time)) else "সময় অজানা"
+                                val detail = "সর্বশেষ কল notification: $kind — $caller" + (body?.let { " — $it" } ?: "") + " — $date। এটি notification-এর তথ্য, পূর্ণ Call History নয়।"
+                                deliverCommandResult(true, detail, taskId)
                             }
-                            val result = if (entries.isEmpty()) "সাম্প্রতিক কল লগে কোনো কল পাওয়া যায়নি।" else "সাম্প্রতিক কল লগ:\n" + entries.joinToString("\n")
-                            deliverCommandResult(entries.isNotEmpty(), result, taskId)
-                        } catch (e: SecurityException) {
-                            deliverCommandResult(false, "Android Call Log permission দেয়নি। Settings → Apps → Rumin AI → Permissions থেকে Call logs অনুমতি দিন।", taskId)
                         } catch (e: Exception) {
-                            deliverCommandResult(false, "কল লগ পড়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
+                            deliverCommandResult(false, "সর্বশেষ কল notification পড়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
                         }
                         return@runOnUiThread
                     }
