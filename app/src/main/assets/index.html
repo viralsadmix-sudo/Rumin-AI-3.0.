@@ -520,6 +520,7 @@ async function askAI(msgs=hist,extra='',role='answer'){
       status('AI সংযোগ: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+'…');
       return await requestProviderWithRecovery(provider,key,msgs,extra,'AI Provider '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]));
     }catch(e){
+      if(e&&e.cancelled)throw e;
       // Persist quota/server cooldown immediately so the next user command does not
       // hit the same exhausted Gemini key again.
       markProviderCooldown(provider,e);
@@ -553,6 +554,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
       if(parse(raw)._parseFailed)throw new Error('Planner বৈধ JSON পরিকল্পনা ফেরত দেয়নি');
       return raw;
     }catch(e){
+      if(e&&e.cancelled)throw e;
       // Gemini 429/503 applies to the shared key; cool both Gemini model routes.
       markProviderCooldown(provider,e);
       last=(provider+': '+(e.message||'সংযোগ ব্যর্থ'));
@@ -705,7 +707,7 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   for(const id of Object.keys(aiWaiters)){
     try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}
     const done=aiWaiters[id];
-    if(done)done.reject(new Error(reason));
+    if(done){const cancelledError=new Error(reason);cancelledError.cancelled=true;done.reject(cancelledError);}
     delete aiWaiters[id];
   }
   try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(true)}catch(e){}
