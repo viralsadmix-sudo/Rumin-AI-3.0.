@@ -316,55 +316,7 @@ function local(raw){
   if(mem){const f=JSON.parse(LS.get('rumin_saved_facts','[]'));f.push(mem[2]);LS.set('rumin_saved_facts',JSON.stringify(f.slice(-40)));reply('ঠিক আছে বস, মনে রাখলাম: '+mem[2],'happy');return true}
   // Instant lane: obvious, reversible one-step device commands bypass remote AI planning.
   // Multi-step or ambiguous requests still use the full Agent planner.
-  const quickApps=[
-    ['chatgpt',/(chat ?gpt|চ্যাট ?জিপিটি|চ্যাটজিপিটি)/i],
-    ['youtube',/(ইউ ?টিউব|youtube)/i],['facebook',/(ফে?ই?স?বুক|facebook)/i],
-    ['whatsapp',/(হোয়াটস ?অ্যাপ|হোয়াটস|whatsapp)/i],['instagram',/(ইনস্টাগ্রাম|ইনস্টা|instagram)/i],
-    ['gmail',/(জি ?মেইল|gmail)/i],['playstore',/(প্লে ?স্টোর|play ?store)/i],
-    ['maps',/(গুগল ?ম্যাপ|ম্যাপ|maps)/i],['camera',/(ক্যামেরা|camera)/i],
-    ['browser',/(ব্রাউজার|browser|ইন্টারনেট খোলো)/i],['settings',/(সেটিংস|settings)/i]
-  ];
-  const launchIntent=/(খোলো|খুলো|খোল|খুলে দাও|খুলুন|খুলে|ওপেন|চালু করো|চালু|open|launch|start|চালাও)/i.test(t);
-  if(launchIntent){
-    const match=quickApps.find(([tool,re])=>re.test(t));
-    const filler=/(খোলো|খুলো|খোল|খুলে দাও|খুলে|খুলুন|ওপেন করো|ওপেন|open|launch|চালু করো|চালু করুন|চালু|দাও|করো|করুন|কর|করে|অ্যাপটা|অ্যাপ|app|ফোনে|মোবাইলে|আমার|এই|একটু|প্লিজ|please|বস|the|my|phone)/gi;
-    const remainder=match?t.replace(match[1],' ').replace(filler,' ').replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim():'';
-    if(match&&!remainder){
-      const [tool]=match;
-      status('দ্রুত চালু করছি…');mood('thinking',true);
-      callTool(tool,'','',7000).then(r=>{
-        const message=r.ok?'বস, '+({chatgpt:'ChatGPT',youtube:'YouTube',facebook:'Facebook',whatsapp:'WhatsApp',instagram:'Instagram',gmail:'Gmail',playstore:'Play Store',maps:'Google Maps',camera:'ক্যামেরা',browser:'ব্রাউজার',settings:'সেটিংস'}[tool]||tool)+' খুলেছি।':(r.message||'অ্যাপটি খোলা যায়নি।');
-        add(message,r.ok?'s':'b');status(r.ok?'অ্যাপ চালু হয়েছে':'আবার চেষ্টা করুন');mood(r.ok?'happy':'sad',false);
-      });
-      return true;
-    }
-    // Unknown installed app names also use a native fast path, but only when
-    // the sentence contains a single launch request and no follow-up task.
-    if(!match){
-      const appName=t.replace(filler,' ').replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
-      const safeName=appName.split(' ').filter(Boolean);
-      if(appName&&safeName.length<=3&&!/(এবং|তারপর|গিয়ে|গিয়ে|খুঁজে|দেখাও|দেখে|পোস্ট|সার্চ|search|and|then)/i.test(t)){
-        status('ইনস্টল করা অ্যাপ খুঁজছি…');mood('thinking',true);
-        callTool('open_app',appName,'',9000).then(r=>{
-          add(r.message||(r.ok?'বস, '+appName+' খুলেছি।':appName+' অ্যাপটি খোলা যায়নি।'),r.ok?'s':'b');
-          status(r.ok?'অ্যাপ চালু হয়েছে':'আবার চেষ্টা করুন');mood(r.ok?'happy':'sad',false);
-        });
-        return true;
-      }
-    }
-  }
-  const quickActions=[
-    ['volumeup',/(ভলিউম|সাউন্ড).*(বাড়াও|বাড়িয়ে|up|increase)|volume up/i],
-    ['volumedown',/(ভলিউম|সাউন্ড).*(কমাও|কমানো|down|decrease)|volume down/i],
-    ['home',/(হোম স্ক্রিনে যাও|home screen|go home)/i],
-    ['back',/(এক ধাপ পিছনে|ব্যাক যাও|go back)/i]
-  ];
-  const quick=quickActions.find(([,re])=>re.test(t));
-  if(quick){
-    const [tool]=quick;status('দ্রুত কাজ করছি…');
-    callTool(tool,'','',5000).then(r=>{add(r.message|| (r.ok?'কাজ সম্পন্ন হয়েছে।':'কাজটি করা যায়নি।'),r.ok?'s':'b');status(r.ok?'কাজ সম্পন্ন':'আবার চেষ্টা করুন');mood(r.ok?'happy':'sad',false)});
-    return true;
-  }
+  // All spoken/text phone tasks go through the natural-language Agent Planner.
   return false;
 }
 function act(tool){runTool(tool);mood('happy',false);status('কাজটি করছি…');return true}
@@ -429,7 +381,8 @@ function nativeAiRequest(provider,key,msgs,extra,timeoutMs=35000){
 }
 function isTransientProviderError(error){
   const detail=String(error&&error.message||error||'');
-  return /HTTP (408|425|429|500|502|503|504)/i.test(detail);
+  // Quota/high-demand responses should fail over immediately; retrying the same 429/503 wastes time.
+  return /HTTP (408|425|500|502|504)/i.test(detail);
 }
 async function requestProviderWithRecovery(provider,key,msgs,extra,label,timeoutMs=35000){
   let lastError;
@@ -483,7 +436,10 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   for(const [provider,key] of providers){
     try{
       status('Task Agent: '+({gemini:'Gemini',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
-      return await requestProviderWithRecovery(provider,key,msgs,extra,'Task Agent '+({gemini:'Gemini',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]),15000);
+      const raw=await requestProviderWithRecovery(provider,key,msgs,extra,'Task Agent '+({gemini:'Gemini',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]),12000);
+      // Invalid planner output also triggers provider failover instead of repeating the same broken plan.
+      if(parse(raw)._parseFailed)throw new Error('Planner বৈধ JSON পরিকল্পনা ফেরত দেয়নি');
+      return raw;
     }catch(e){
       last=(provider+': '+(e.message||'সংযোগ ব্যর্থ'));
       add(last+' — পরের Agent চেষ্টা করছি।','s');
@@ -667,7 +623,7 @@ async function agent(goal,firstAction=null,resume=null){
   for(let n=(Number(resume?.step||0)+1);n<=20&&isCurrent();n++){
     status('কাজ চলছে… ধাপ '+n);mood('thinking',true);
     let o=null;
-    for(let attempt=0;attempt<2&&!o;attempt++){
+    for(let attempt=0;attempt<1&&!o;attempt++){
       try{
         const retryNote=attempt?'\\nআগের উত্তরে সমস্যা হয়েছিল। এবার অবশ্যই বৈধ JSON দাও; action না থাকলে done:true শুধু তখনই দেবে যখন লক্ষ্য সত্যিই পূরণ হয়েছে।':'';
         const latestSms=window.__ruminLatestPhoneEvent;
