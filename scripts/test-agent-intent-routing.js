@@ -20,6 +20,8 @@ const cases = [
   ["Open Obsidian and find my project note", true],
   ["Organize my downloads by size", true],
   ["Take a screenshot", true],
+  ["Long press the item", true],
+  ["Drag this item to the folder", true],
   ["একটা গান প্লে করো", true],
   ["একটা কবিতা লিখে দাও", false],
   ["একটা গান সাজেস্ট করো", false],
