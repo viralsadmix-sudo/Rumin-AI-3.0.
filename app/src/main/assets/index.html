@@ -314,6 +314,27 @@ function local(raw){
   if(skillSave){if(!lastAgentRecipe.length){reply('বস, আগে একটি ফোনের কাজ সফলভাবে শেষ হতে দিন, তারপর সেটিকে Skill হিসেবে সংরক্ষণ করতে পারব।','calm');return true;}const name=(skillSave[4]||'আমার সংরক্ষিত কাজ').trim();const ok=SkillVault.save(name,'বসের সফলভাবে সম্পন্ন করা কাজ থেকে তৈরি পুনর্ব্যবহারযোগ্য রুটিন',lastAgentRecipe);reply(ok?'বস, “'+name+'” Skill হিসেবে ফোনে সংরক্ষণ করেছি।':'এই কাজটিকে নিরাপদ Skill হিসেবে সংরক্ষণ করা যায়নি।','happy');return true;}
   const mem=raw.trim().match(/^(মনে রেখো|মনে রাখো|এটা মনে রেখো|remember)\s+(.+)/i);
   if(mem){const f=JSON.parse(LS.get('rumin_saved_facts','[]'));f.push(mem[2]);LS.set('rumin_saved_facts',JSON.stringify(f.slice(-40)));reply('ঠিক আছে বস, মনে রাখলাম: '+mem[2],'happy');return true}
+  // Native fast lane: reversible, one-step phone controls never spend an AI request.
+  // Android may require the user to tap a Quick Settings tile; never claim a toggle changed
+  // unless Android reports that state (these intents only open the relevant system surface).
+  const wantsHotspot=/(হট ?স্পট|hotspot)/i.test(t);
+  const wantsWifi=/(ওয়াই ?ফাই|ওয়াই ?ফাই|wifi)/i.test(t);
+  const wantsBluetooth=/(ব্লুটুথ|bluetooth)/i.test(t);
+  const wantsNotifications=/(নোটিফিকেশন|বিজ্ঞপ্তি|notification)/i.test(t);
+  const wantsQuickPanel=/(কুইক ?সেটিংস|quick ?settings|টগল|toggle|অন কর|চালু কর|বন্ধ কর|অফ কর|on|off)/i.test(t);
+  const wantsShow=/(দেখাও|দেখতে চাই|খোলো|খুলে দাও|ওপেন|open|show|settings|সেটিংস)/i.test(t);
+  let nativeFast=null,fastLabel='';
+  if(wantsHotspot){nativeFast='quicksettings';fastLabel='হটস্পটের Quick Settings';}
+  else if(wantsWifi){nativeFast=(wantsQuickPanel&&!wantsShow)?'quicksettings':'wifi';fastLabel=wantsQuickPanel&&!wantsShow?'Wi‑Fi Quick Settings':'Wi‑Fi সেটিংস';}
+  else if(wantsBluetooth){nativeFast=(wantsQuickPanel&&!wantsShow)?'quicksettings':'bluetooth';fastLabel=wantsQuickPanel&&!wantsShow?'Bluetooth Quick Settings':'Bluetooth সেটিংস';}
+  else if(wantsNotifications&&/(দেখাও|খোলো|খুলে|open|show)/i.test(t)){nativeFast='notifications';fastLabel='নোটিফিকেশন প্যানেল';}
+  else if(/(ভলিউম|volume|শব্দ বাড়াও|শব্দ কমাও)/i.test(t)){
+    nativeFast=/(কমাও|কমান|down|lower)/i.test(t)?'volumedown':'volumeup';fastLabel='ভলিউম';
+  }
+  if(nativeFast&&!live){
+    runNativeFastAction(nativeFast,fastLabel);
+    return true;
+  }
   // Fast lane: a clear YouTube launch can bypass remote planning.
   // Live Voice continues through its tool-calling Agent path.
   const wantsYoutube=/(ইউ ?টিউব|youtube)/i.test(t) && /(খোলো|খুলো|খুলে দাও|চালু করো?|open|launch|দেখাও)/i.test(t);
@@ -323,6 +344,28 @@ function local(raw){
   }
   // Multi-step, ambiguous, and other phone tasks use the universal Agent planner.
   return false;
+}
+async function runNativeFastAction(tool,label){
+  busy=true;status(label+' খুলছি…');mood('thinking',true);
+  try{
+    const result=await callTool(tool,'','',7000);
+    busy=false;
+    if(!result.ok){
+      mood('sad',false);
+      reply('বস, '+label+' খোলা যায়নি: '+(result.message||'Native Android command ব্যর্থ হয়েছে।'),'sad');
+      idle();return;
+    }
+    mood('happy',false);
+    const needsManualToggle=tool==='quicksettings';
+    reply(needsManualToggle
+      ? 'বস, '+label+' খুলেছি। Android-এর নিরাপত্তার কারণে এখান থেকে টাইলটি নিজে চাপতে হবে; Wi‑Fi/হটস্পট চালু বা বন্ধ হয়েছে বলে আমি দাবি করছি না।'
+      : 'বস, '+label+' খোলার Native কমান্ড সফল হয়েছে। সেটিংসের ভেতরের অবস্থা পরিবর্তন হয়েছে কি না, সেটি আলাদাভাবে নিশ্চিত করতে হবে।','calm');
+    idle();
+  }catch(e){
+    busy=false;mood('sad',false);
+    reply('বস, '+label+' খোলার সময় সমস্যা হয়েছে: '+(e.message||'অজানা সমস্যা'),'sad');
+    idle();
+  }
 }
 async function runVerifiedFastApp(tool,expectedPackage,label){
   busy=true;status(label+' খুলছি…');mood('thinking',true);
@@ -412,6 +455,24 @@ function nativeAiRequest(provider,key,msgs,extra,timeoutMs=35000){
     catch(e){clearTimeout(timeout);delete aiWaiters[id];reject(e)}
   });
 }
+const PROVIDER_COOLDOWN_KEY='rumin_provider_cooldowns_v1';
+function providerCooldowns(){try{return JSON.parse(LS.get(PROVIDER_COOLDOWN_KEY,'{}'))||{}}catch(e){return{}}}
+function providerCoolingDown(provider){
+  const until=Number(providerCooldowns()[provider]||0);
+  return until>Date.now();
+}
+function markProviderCooldown(provider,error){
+  if(provider!=='gemini'&&provider!=='gemini-lite')return;
+  const detail=String(error&&error.message||error||'');
+  let duration=0;
+  if(/HTTP 429|RESOURCE_EXHAUSTED|rate.?limit|quota exceeded/i.test(detail))duration=24*60*60*1000;
+  else if(/HTTP 503|high demand|overloaded|unavailable/i.test(detail))duration=2*60*1000;
+  if(!duration)return;
+  const state=providerCooldowns();
+  // Gemini and Flash-Lite share the same API key/quota; cool both together.
+  state.gemini=Date.now()+duration;state['gemini-lite']=Date.now()+duration;
+  LS.set(PROVIDER_COOLDOWN_KEY,JSON.stringify(state));
+}
 function isTransientProviderError(error){
   const detail=String(error&&error.message||error||'');
   // Quota/high-demand responses should fail over immediately; retrying the same 429/503 wastes time.
@@ -440,8 +501,8 @@ async function askAI(msgs=hist,extra='',role='answer'){
     ['grok',LS.get('rumin_grok_key')],
     ['openai',LS.get('rumin_openai_key')],
     ['muse',LS.get('rumin_muse_key')]
-  ].filter(x=>x[1]);
-  if(!providers.length)throw new Error('কোনো AI API Key সেট করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');
+  ].filter(x=>x[1]&&!providerCoolingDown(x[0]));
+  if(!providers.length)throw new Error('কোনো AI Provider এখন প্রস্তুত নেই। Gemini quota/সার্ভার সীমার cooldown চললে কিছুক্ষণ পরে চেষ্টা করুন, অথবা অন্য Provider Key দিন।');
   const failures=[];
   for(const [provider,key] of providers){
     try{
@@ -466,7 +527,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     ['openai',LS.get('rumin_openai_key')],
     ['muse',LS.get('rumin_muse_key')]
   ].filter(x=>x[1]);
-  if(!providers.length)throw new Error('Task Agent চালাতে Settings-এ Gemini API Key দিন।');
+  if(!providers.length)throw new Error('কোনো AI Provider এখন প্রস্তুত নেই। Gemini quota/সার্ভার সীমার cooldown চললে কিছুক্ষণ পরে চেষ্টা করুন, অথবা অন্য Provider Key দিন।');
   let last='';
   for(const [provider,key] of providers){
     try{
