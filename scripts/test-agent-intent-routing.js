@@ -22,6 +22,7 @@ const cases = [
   ["Take a screenshot", true],
   ["একটা গান প্লে করো", true],
   ["একটা কবিতা লিখে দাও", false],
+  ["একটা গান সাজেস্ট করো", false],
   ["কীভাবে hotspot চালু করব?", false],
   ["Explain how to set up a timer", false],
 ];
