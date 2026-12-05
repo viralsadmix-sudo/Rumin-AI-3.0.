@@ -169,7 +169,7 @@ const SkillVault={
   key:'rumin_agent_skills_v1',
   list(){try{const v=JSON.parse(LS.get(this.key,'[]'));return Array.isArray(v)?v.filter(x=>x&&typeof x.name==='string'&&Array.isArray(x.steps)):[]}catch(e){return[]}},
   save(name,description,steps){
-    const allowed=new Set(['open_app','home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up']);
+    const allowed=new Set(['open_app','home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','recent_calls','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up']);
     if(!name||name.length>60||!Array.isArray(steps)||steps.length<1||steps.length>12)return false;
     const clean=[];
     for(const s of steps){if(!s||!allowed.has(String(s.tool))||['call','sms','power'].includes(String(s.tool)))return false;clean.push({tool:String(s.tool),a:String(s.a||'').slice(0,500),b:String(s.b||'').slice(0,500)})}
@@ -181,7 +181,7 @@ const SkillVault={
 };
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল—Sabbir Rubel Tech-এর প্রতিষ্ঠাতা। আমি রুমিন AI।';
-const TOOLS=['open_app','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
+const TOOLS=['open_app','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 const ACC=['inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
@@ -600,8 +600,12 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   mood('calm',false);
   return true;
 }
+function screenEvidence(result){
+  if(!result||!result.ok)return '(স্ক্রিন পড়া যায়নি: '+(result&&result.message||'অজানা সমস্যা')+')';
+  return 'PACKAGE='+(result.packageName||'')+'\\nUI উপাদান: '+JSON.stringify({windowClass:result.windowClass||'',items:Array.from(result.items||[]).slice(0,90),elements:Array.from(result.elements||[]).slice(0,100)});
+}
 async function agent(goal,firstAction=null,resume=null){
-  if(agentRun)return {ok:false,message:'আরেকটি Agent কাজ চলছে।'};
+  if(agentRun)cancelAgentTask('নতুন Agent নির্দেশ এসেছে; আগের কাজ থামানো হয়েছে।');
   const runId=++agentGeneration;
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
@@ -622,7 +626,7 @@ async function agent(goal,firstAction=null,resume=null){
     status('ফোনের স্ক্রিন দেখছি…');
     const initial=await callTool('inspect_screen','','',15000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-    screen=initial.ok?Array.from(initial.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(initial.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(initial.message||'')+')';
+    screen=screenEvidence(initial);
     log.push('inspect_screen → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
     checkpointStep=Number(resume?.step||0);
     persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
@@ -647,20 +651,27 @@ async function agent(goal,firstAction=null,resume=null){
     if(!o)break;
     if(o.done===true){
       if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-      finished=true;busy=false;agentRun=false;
-      persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'completed'});
-      try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(true)}catch(e){}
-      window.__ruminPendingCheckpoint=null;
       let message=o.reply||'কাজটি শেষ হয়েছে, তবে ফলাফল যাচাই করা দরকার।';
-      // A screen-inspection failure is a diagnostic limitation, not proof that the phone action failed.
-      // Only count failed task actions; otherwise Home can execute correctly but be reported as failed
-      // merely because the accessibility screen snapshot was unavailable.
       const failedSteps=log.filter(x=>!x.startsWith('inspect_screen(')&&x.includes('→ ব্যর্থ'));
-      const successfulGlobalAction=log.some(x=>/^(home|back|recents|notifications|quicksettings)\(.*→ সফল$/.test(x));
       const screenVerified=!!(screen&&screen.trim())&&!screen.startsWith('(স্ক্রিন পড়া যায়নি:')&&!screen.startsWith('স্ক্রিন পড়া যায়নি:');
-      const verified=(o.verified===true&&screenVerified)||successfulGlobalAction;
+      const packageMatch=screen.match(/PACKAGE=([^\\s]+)/);
+      const screenPackage=packageMatch?packageMatch[1]:'';
+      const expectedPackages=[[/youtube|ইউটিউব/i,'com.google.android.youtube'],[/facebook|ফেসবুক/i,'com.facebook.katana'],[/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ/i,'com.whatsapp'],[/instagram|ইনস্টাগ্রাম/i,'com.instagram.android'],[/gmail|জি.?মেইল/i,'com.google.android.gm'],[/play ?store|প্লে ?স্টোর/i,'com.android.vending'],[/maps|ম্যাপ/i,'com.google.android.apps.maps'],[/chatgpt|চ্যাট ?জিপিটি/i,'com.openai.chatgpt']];
+      const expected=expectedPackages.find(([pattern])=>pattern.test(goal));
+      const homeRequested=/(হোম\\s*স্ক্রিন|home\\s*screen|হোম পেজ)/i.test(goal);
+      const targetVerified=expected?screenPackage===expected[1]:(homeRequested?!!screenPackage&&screenPackage!=='com.ruminai.app':true);
+      const verified=o.verified===true&&screenVerified&&targetVerified;
       const ok=verified&&failedSteps.length===0;
-      if(ok)lastAgentRecipe=recipe.slice(0,12);
+      finished=true;busy=false;agentRun=false;
+      if(ok){
+        lastAgentRecipe=recipe.slice(0,12);
+        persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'completed'});
+        try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(true)}catch(e){}
+        window.__ruminPendingCheckpoint=null;
+      }else{
+        persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'paused'});
+        try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
+      }
       const resultContext='ব্যবহারকারীর মূল অনুরোধ: '+goal+'\\nAgent-এর ধাপ ও ফলাফল: '+log.join(' ; ')+'\\nশেষ স্ক্রিনের প্রমাণ: '+(screen||'পাওয়া যায়নি')+'\\nPlanner-এর নোট: '+message;
       if(live){
         // Live mode: do not ask a second Gemini HTTP session to compose a reply.
@@ -712,15 +723,14 @@ async function agent(goal,firstAction=null,resume=null){
     await sleep(OPENERS.includes(x.tool)?650:180);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     if(x.tool==='inspect_screen'){
-      screen=Array.from(r.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(r.elements||[]).slice(0,100));
-      if(!r.ok)screen='স্ক্রিন পড়া যায়নি: '+(r.message||'অজানা');
+      screen=screenEvidence(r);
       checkpointStep=n;
       persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
       continue;
     }
     const sc=await callTool('inspect_screen','','',15000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-    screen=sc.ok?Array.from(sc.items||[]).slice(0,90).join(' | ')+'\\nUI উপাদান: '+JSON.stringify(Array.from(sc.elements||[]).slice(0,100)):'(স্ক্রিন পড়া যায়নি: '+(sc.message||'')+')';
+    screen=screenEvidence(sc);
     if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
     checkpointStep=n;
     persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
