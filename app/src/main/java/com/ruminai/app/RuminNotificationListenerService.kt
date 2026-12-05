@@ -21,6 +21,7 @@ import java.util.Locale
 internal object RuminPhoneEventStore {
     private const val PREFS = "rumin_phone_awareness"
     private const val EVENTS = "pending_events"
+    private const val LATEST_CALL = "latest_call_event"
 
     fun autoRead(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("auto_read", false)
@@ -34,7 +35,16 @@ internal object RuminPhoneEventStore {
         return flat.split(':').any { ComponentName.unflattenFromString(it)?.packageName == context.packageName }
     }
 
+    fun recordLatestCall(context: Context, event: JSONObject) {
+        if (event.optString("type") == "call" || event.optString("type") == "missed_call") {
+            SecureApiKeyStore.put(context, LATEST_CALL, event.toString())
+        }
+    }
+
+    fun latestCall(context: Context): String = SecureApiKeyStore.get(context, LATEST_CALL)
+
     fun enqueue(context: Context, event: JSONObject) {
+        recordLatestCall(context, event)
         val old = try { JSONArray(SecureApiKeyStore.get(context, EVENTS).ifBlank { "[]" }) } catch (_: Exception) { JSONArray() }
         val next = JSONArray()
         for (i in maxOf(0, old.length() - 19) until old.length()) next.put(old.get(i))
@@ -234,6 +244,7 @@ class RuminNotificationListenerService : NotificationListenerService() {
                 .put("package", pkg)
                 .put("time", sbn.postTime)
                 .put("sensitive", looksLikeOtp)
+            RuminPhoneEventStore.recordLatestCall(this@RuminNotificationListenerService, event)
 
             val replyAction = n.actions?.firstOrNull { action ->
                 val inputs = action.remoteInputs
