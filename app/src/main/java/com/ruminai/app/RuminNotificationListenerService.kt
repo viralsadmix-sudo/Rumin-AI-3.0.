@@ -163,6 +163,23 @@ class RuminNotificationListenerService : NotificationListenerService() {
         try {
             RuminQuickReplyStore.reset()
             activeNotifications.orEmpty().sortedBy { it.postTime }.forEach { sbn ->
+                val activeNotification = sbn.notification
+                if (activeNotification != null) {
+                    val extras = activeNotification.extras
+                    val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
+                    val body = sequenceOf(
+                        extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
+                        extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+                    ).filterNotNull().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
+                    val sensitive = Regex("(?i)(otp|one.?time|verification code|verify code|যাচাইকরণ কোড|ওটিপি)").containsMatchIn(title + " " + body)
+                    val appLabel = try {
+                        packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
+                    } catch (_: Exception) { sbn.packageName }
+                    RuminPhoneEventStore.recordNotification(this@RuminNotificationListenerService, JSONObject()
+                        .put("id", sbn.key).put("app", appLabel).put("package", sbn.packageName)
+                        .put("title", title).put("body", if (sensitive) "[নিরাপত্তার কারণে গোপন কোড লুকানো]" else body)
+                        .put("time", sbn.postTime))
+                }
                 val pkg = sbn.packageName.lowercase(Locale.ROOT)
                 if (!(pkg.contains("messag") || pkg.contains("sms") || pkg.contains("mms"))) return@forEach
                 val notification = sbn.notification ?: return@forEach
