@@ -15,6 +15,12 @@ class AgentCoordinateToolsTest {
         assertTrue(core.complete("long-press-registry-test", true, "Long press gesture dispatched"))
         assertTrue(core.begin("reply_sms", "latest", "আমি আসছি", "command", "reply-sms-registry-test"))
         assertTrue(core.complete("reply-sms-registry-test", true, "SMS reply action dispatched"))
+        assertTrue(core.begin("open_app", "Spotify", "", "command", "dynamic-app-registry-test"))
+        assertTrue(core.complete("dynamic-app-registry-test", true, "App launch requested"))
+        assertTrue(core.begin("volumemute", "", "", "command", "volume-mute-registry-test"))
+        assertTrue(core.complete("volume-mute-registry-test", true, "Volume muted"))
+        assertTrue(core.begin("volumeunmute", "", "", "command", "volume-unmute-registry-test"))
+        assertTrue(core.complete("volume-unmute-registry-test", true, "Volume unmuted"))
     }
 }
 
