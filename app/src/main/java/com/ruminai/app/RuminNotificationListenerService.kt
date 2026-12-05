@@ -22,6 +22,34 @@ internal object RuminPhoneEventStore {
     private const val PREFS = "rumin_phone_awareness"
     private const val EVENTS = "pending_events"
     private const val LATEST_CALL = "latest_call_event"
+    private const val ALL_NOTIFICATIONS = "all_notifications"
+
+    fun recordNotification(context: Context, event: JSONObject) {
+        val old = try { JSONArray(SecureApiKeyStore.get(context, ALL_NOTIFICATIONS).ifBlank { "[]" }) } catch (_: Exception) { JSONArray() }
+        val next = JSONArray()
+        val id = event.optString("id")
+        for (i in 0 until old.length()) {
+            val item = old.optJSONObject(i) ?: continue
+            if (item.optString("id") != id) next.put(item)
+        }
+        next.put(event)
+        val bounded = JSONArray()
+        for (i in maxOf(0, next.length() - 40) until next.length()) bounded.put(next.get(i))
+        SecureApiKeyStore.put(context, ALL_NOTIFICATIONS, bounded.toString())
+    }
+
+    fun removeNotification(context: Context, id: String) {
+        val old = try { JSONArray(SecureApiKeyStore.get(context, ALL_NOTIFICATIONS).ifBlank { "[]" }) } catch (_: Exception) { JSONArray() }
+        val next = JSONArray()
+        for (i in 0 until old.length()) {
+            val item = old.optJSONObject(i) ?: continue
+            if (item.optString("id") != id) next.put(item)
+        }
+        SecureApiKeyStore.put(context, ALL_NOTIFICATIONS, next.toString())
+    }
+
+    fun notificationSnapshot(context: Context): String =
+        SecureApiKeyStore.get(context, ALL_NOTIFICATIONS).ifBlank { "[]" }
 
     fun autoRead(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("auto_read", false)
@@ -195,6 +223,22 @@ class RuminNotificationListenerService : NotificationListenerService() {
         if (sbn == null) return
         try {
             val n = sbn.notification ?: return
+            val rawTitle = n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
+            val rawBody = sequenceOf(
+                n.extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
+                n.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+            ).filterNotNull().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
+            val sensitive = Regex("(?i)(otp|one.?time|verification code|verify code|যাচাইকরণ কোড|ওটিপি)").containsMatchIn(rawTitle + " " + rawBody)
+            val appLabel = try {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
+            } catch (_: Exception) { sbn.packageName }
+            RuminPhoneEventStore.recordNotification(this, JSONObject()
+                .put("id", sbn.key)
+                .put("app", appLabel)
+                .put("package", sbn.packageName)
+                .put("title", rawTitle)
+                .put("body", if (sensitive) "[নিরাপত্তার কারণে গোপন কোড লুকানো]" else rawBody)
+                .put("time", sbn.postTime))
             if (sbn.isOngoing && n.category != Notification.CATEGORY_CALL) return
             val pkg = sbn.packageName.lowercase(Locale.ROOT)
             val category = n.category.orEmpty()
@@ -295,7 +339,9 @@ class RuminNotificationListenerService : NotificationListenerService() {
         }
     }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) = Unit
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        if (sbn != null) RuminPhoneEventStore.removeNotification(this, sbn.key)
+    }
 
     override fun onDestroy() {
         tts?.stop()
