@@ -321,10 +321,10 @@ function local(raw){
   const wantsWifi=/(ওয়াই ?ফাই|ওয়াই ?ফাই|wifi)/i.test(t);
   const wantsBluetooth=/(ব্লুটুথ|bluetooth)/i.test(t);
   const wantsNotifications=/(নোটিফিকেশন|বিজ্ঞপ্তি|notification)/i.test(t);
-  const wantsQuickPanel=/(কুইক ?সেটিংস|quick ?settings|টগল|toggle|অন কর|চালু কর|বন্ধ কর|অফ কর|\\bon\\b|\\boff\\b)/i.test(t);
+  const wantsQuickPanel=/(কুইক ?সেটিংস|quick ?settings|টগল|toggle|অন কর|চালু কর|বন্ধ কর|অফ কর|\bon\b|\boff\b)/i.test(t);
   const wantsShow=/(দেখাও|দেখতে চাই|খোলো|খুলে দাও|ওপেন|open|show|settings|সেটিংস)/i.test(t);
   let nativeFast=null,fastLabel='';
-  const hasDeviceAction=/(দেখাও|দেখতে চাই|খোলো|খুলে দাও|ওপেন|open|show|সেটিংস|settings|অন কর|চালু কর|বন্ধ কর|অফ কর|\\bon\\b|\\boff\\b|টগল|toggle)/i.test(t);
+  const hasDeviceAction=/(দেখাও|দেখতে চাই|খোলো|খুলে দাও|ওপেন|open|show|সেটিংস|settings|অন কর|চালু কর|বন্ধ কর|অফ কর|\bon\b|\boff\b|টগল|toggle)/i.test(t);
   if(wantsHotspot&&hasDeviceAction){nativeFast='quicksettings';fastLabel='হটস্পটের Quick Settings';}
   else if(wantsWifi&&hasDeviceAction){nativeFast=(wantsQuickPanel&&!wantsShow)?'quicksettings':'wifi';fastLabel=wantsQuickPanel&&!wantsShow?'Wi‑Fi Quick Settings':'Wi‑Fi সেটিংস';}
   else if(wantsBluetooth&&hasDeviceAction){nativeFast=(wantsQuickPanel&&!wantsShow)?'quicksettings':'bluetooth';fastLabel=wantsQuickPanel&&!wantsShow?'Bluetooth Quick Settings':'Bluetooth সেটিংস';}
