@@ -46,6 +46,7 @@ jobs:
           print(f"Extracted {len(scripts)} inline script block(s)")
           PY
           node --check /tmp/rumin-inline.js
+          node scripts/test-agent-intent-routing.js
 
       - name: Run native safety unit tests and build APK
         uses: gradle/gradle-build-action@v3

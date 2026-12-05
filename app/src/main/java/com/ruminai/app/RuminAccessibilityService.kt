@@ -171,6 +171,15 @@ class RuminAccessibilityService : AccessibilityService() {
                         else -> "উপাদানটি পাওয়া গেছে, কিন্তু ট্যাপ করা যায়নি।"
                     })
                 }
+                "long_press" -> {
+                    val parts = value.split(",").map { it.trim().toFloatOrNull() }
+                    if (parts.size != 2 || parts.any { it == null }) {
+                        JSONObject().put("ok", false).put("message", "Long press-এর জন্য x,y coordinate দরকার।")
+                    } else {
+                        val ok = gesture(listOf(parts[0]!! to parts[1]!!), 900L)
+                        JSONObject().put("ok", ok).put("message", if (ok) "নির্দিষ্ট অবস্থানে long-press gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "Long press gesture পাঠানো যায়নি।")
+                    }
+                }
                 "tap" -> {
                     val parts = value.split(",").map { it.trim().toFloatOrNull() }
                     if (parts.size != 2 || parts.any { it == null }) {

@@ -590,7 +590,7 @@ class MainActivity : ComponentActivity() {
                     deliverNativeActionResult(false, "কাজ বাতিল করা হয়েছে; Native action চালানো হয়নি।", taskId)
                     return@runOnUiThread
                 }
-                if (accessibility && actualAction == "tap") {
+                if (accessibility && (actualAction == "tap" || actualAction == "long_press")) {
                     val sensitiveTarget = RuminAccessibilityService.sensitiveTargetAt(first)
                     if (sensitiveTarget.isNotBlank()) {
                         val token = approvalToken(actualAction, sensitiveTarget, first)
