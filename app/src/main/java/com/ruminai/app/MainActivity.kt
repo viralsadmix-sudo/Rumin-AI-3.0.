@@ -419,13 +419,13 @@ class MainActivity : ComponentActivity() {
                         return@execute
                     }
                     val p = provider.trim().lowercase()
-                    val isGemini = p == "gemini"
+                    val isGemini = p == "gemini" || p == "gemini-lite"
                     val baseUrl = when (p) {
                         "grok" -> "https://api.x.ai/v1/chat/completions"
                         "groq" -> "https://api.groq.com/openai/v1/chat/completions"
                         "openai" -> "https://api.openai.com/v1/chat/completions"
                         "muse" -> "https://api.meta.ai/v1/chat/completions"
-                        "gemini" -> "https://generativelanguage.googleapis.com/v1beta/interactions"
+                        "gemini", "gemini-lite" -> "https://generativelanguage.googleapis.com/v1beta/interactions"
                         else -> throw IllegalArgumentException("অসমর্থিত AI Provider: $provider")
                     }
                     val history = JSONArray(historyJson)
@@ -443,7 +443,8 @@ class MainActivity : ComponentActivity() {
                             lines.add(label + item.optString("content"))
                         }
                         lines.add("ব্যবহারকারী: " + currentText)
-                        body = JSONObject().put("model", "gemini-3.8-flash").put("input", lines.joinToString("\n"))
+                        val selectedGeminiModel = if (p == "gemini-lite") "gemini-3.5-flash-lite" else "gemini-3.8-flash"
+                        body = JSONObject().put("model", selectedGeminiModel).put("input", lines.joinToString("\n"))
                     } else {
                         val messages = JSONArray()
                         messages.put(JSONObject().put("role", "system").put("content", "তুমি Rumin AI-এর Task Agent Planner। ব্যবহারকারীর লক্ষ্য, স্ক্রিন ও আগের ধাপ দেখে পরবর্তী একটি নিরাপদ Android tool action বেছে নাও। শুধু বৈধ JSON দাও; ফোনে কাজ Native Android bridge করবে, তুমি নিজে ফোন নিয়ন্ত্রণ করো না। কাজ শেষ না হলে done:true দেবে না।"))
