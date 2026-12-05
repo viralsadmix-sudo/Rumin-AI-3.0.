@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.ContactsContract
 import android.os.Bundle
 import android.provider.Settings
 import android.content.ComponentName
@@ -729,7 +730,17 @@ class MainActivity : ComponentActivity() {
                                 deliverCommandResult(false, "সর্বশেষ কলের notification তথ্য পাওয়া যায়নি। Notification Access চালু থাকলে পরবর্তী কলের notification থেকে তথ্য সংরক্ষণ করতে পারব। এটি পূর্ণ Call History নয়।", taskId)
                             } else {
                                 val event = JSONObject(raw)
-                                val caller = event.optString("title").ifBlank { "নম্বর/নাম পাওয়া যায়নি" }
+                                val rawCaller = event.optString("title").ifBlank { "নম্বর/নাম পাওয়া যায়নি" }
+                                val number = rawCaller.filter { it.isDigit() || it == '+' }
+                                val savedContact = if (number.count { it.isDigit() } >= 7) {
+                                    try {
+                                        val lookup = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+                                        contentResolver.query(lookup, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { rows ->
+                                            if (rows.moveToFirst()) rows.getString(0).orEmpty() else ""
+                                        }.orEmpty()
+                                    } catch (_: Exception) { "" }
+                                } else ""
+                                val caller = savedContact.ifBlank { rawCaller }
                                 val kind = if (event.optString("type") == "missed_call") "মিসড কল" else "কল"
                                 val body = event.optString("body").takeIf { it.isNotBlank() }
                                 val time = event.optLong("time", 0L)
