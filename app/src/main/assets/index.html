@@ -427,6 +427,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   // This is the Gemini API planner lane; Gemini Live remains the voice/conversation lane.
   const providers=[
     ['gemini',LS.get('rumin_gemini_key')],
+    ['gemini-lite',LS.get('rumin_gemini_key')],
     ['groq',LS.get('rumin_groqcloud_key')],
     ['grok',LS.get('rumin_grok_key')],
     ['openai',LS.get('rumin_openai_key')],
