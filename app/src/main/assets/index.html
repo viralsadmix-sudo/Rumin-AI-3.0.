@@ -269,29 +269,47 @@ function callTool(tool,a='',b='',ms=9000){
   });
 }
 function liveFastAction(goal){
-  const t=bn2en(String(goal||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\\s+/g,' ').trim();
+  const t=bn2en(String(goal||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
   if(/(হোম স্ক্রিনে যাও|হোমে যাও|home screen|go home|go to home)/i.test(t))return {tool:'home',label:'হোম স্ক্রিন'};
+  if(/(স্ক্রল|scroll).*(করো|করুন|দাও|down|নিচে)|((করো|করুন|দাও).*(স্ক্রল|scroll))/i.test(t))return {tool:'scroll_down',label:'স্ক্রিন স্ক্রল'};
+  if(/(উপরে স্ক্রল|উপরের দিকে|scroll up)/i.test(t))return {tool:'scroll_up',label:'উপরে স্ক্রল'};
   const launch=/(খোলো|খুলে দাও|খুলুন|ওপেন|open|launch|চালু করো|চালু করুন|চালাও)/i.test(t);
   if(launch){
+    if(/whatsapp\s*business|হোয়াটস ?অ্যাপ\s*বিজনেস|হোয়াটস ?অ্যাপ বিজনেস/i.test(t))return {tool:'open_app',arg:'WhatsApp Business',label:'WhatsApp Business',verify:/whatsapp.*business|business.*whatsapp/i};
     const apps=[
-      ['youtube',/(ইউ ?টিউব|youtube)/i,'YouTube'],
-      ['facebook',/(ফে?ই?স?বুক|facebook)/i,'Facebook'],
-      ['whatsapp',/(হোয়াটস ?অ্যাপ|হোয়াটস|whatsapp)/i,'WhatsApp'],
-      ['instagram',/(ইনস্টাগ্রাম|ইনস্টা|instagram)/i,'Instagram'],
-      ['gmail',/(জি ?মেইল|gmail)/i,'Gmail'],
-      ['playstore',/(প্লে ?স্টোর|play ?store)/i,'Play Store'],
-      ['maps',/(গুগল ?ম্যাপ|ম্যাপ|maps)/i,'Google Maps'],
-      ['camera',/(ক্যামেরা|camera)/i,'ক্যামেরা'],
-      ['browser',/(ব্রাউজার|browser|ইন্টারনেট)/i,'ব্রাউজার'],
-      ['settings',/(সেটিংস|settings)/i,'সেটিংস']
+      ['youtube',/(ইউ ?টিউব|youtube)/i,'YouTube',/youtube|ইউটিউব/i],
+      ['facebook',/(ফে?ই?স?বুক|facebook)/i,'Facebook',/facebook/i],
+      ['whatsapp',/(হোয়াটস ?অ্যাপ|হোয়াটস|whatsapp)/i,'WhatsApp',/whatsapp/i],
+      ['instagram',/(ইনস্টাগ্রাম|ইনস্টা|instagram)/i,'Instagram',/instagram/i],
+      ['gmail',/(জি ?মেইল|gmail)/i,'Gmail',/gmail/i],
+      ['playstore',/(প্লে ?স্টোর|play ?store)/i,'Play Store',/play ?store|playstore/i],
+      ['maps',/(গুগল ?ম্যাপ|ম্যাপ|maps)/i,'Google Maps',/maps|ম্যাপ/i],
+      ['camera',/(ক্যামেরা|camera)/i,'ক্যামেরা',/camera|ক্যামেরা/i],
+      ['browser',/(ব্রাউজার|browser|ইন্টারনেট)/i,'ব্রাউজার',/chrome|browser|ব্রাউজার/i],
+      ['settings',/(সেটিংস|settings)/i,'সেটিংস',/settings|সেটিংস/i]
     ];
     const match=apps.find(([,re])=>re.test(t));
-    if(match)return {tool:match[0],label:match[2]};
+    if(match)return {tool:match[0],label:match[2],verify:match[3]};
   }
   if(/(ভলিউম|সাউন্ড).*(বাড়াও|বাড়াও|বাড়িয়ে|increase|volume up)/i.test(t))return {tool:'volumeup',label:'ভলিউম'};
   if(/(ভলিউম|সাউন্ড).*(কমাও|কমানো|decrease|volume down)/i.test(t))return {tool:'volumedown',label:'ভলিউম'};
   if(/(ব্যাক যাও|পিছনে যাও|go back|back)/i.test(t))return {tool:'back',label:'ব্যাক'};
   return null;
+}
+async function inspectFastScreen(){
+  const r=await callTool('inspect_screen','','',7000);
+  return r.ok?{ok:true,items:Array.from(r.items||[]),elements:Array.from(r.elements||[])}:{ok:false,items:[],elements:[],message:r.message||'স্ক্রিন পড়া যায়নি'};
+}
+function screenSignature(s){return (s.items||[]).join('|')+'#'+(s.elements||[]).map(e=>[e.text,e.description,e.viewId,e.left,e.top,e.right,e.bottom].join(':')).join('|')}
+function scrollSwipeFromScreen(s){
+  const els=(s.elements||[]).filter(e=>Number(e.right)>Number(e.left)&&Number(e.bottom)>Number(e.top));
+  if(!els.length)return null;
+  const right=Math.max(...els.map(e=>Number(e.right)||0));
+  const bottom=Math.max(...els.map(e=>Number(e.bottom)||0));
+  const left=Math.min(...els.map(e=>Number(e.left)||0));
+  const top=Math.min(...els.map(e=>Number(e.top)||0));
+  const x=Math.round((left+right)/2);
+  return [x,Math.max(top+120,bottom-260),x,Math.min(bottom-120,top+260)].join(',');
 }
 window.onLiveToolCall=(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
@@ -301,19 +319,38 @@ window.onLiveToolCall=(callId,functionName,argsJson)=>{
   const goal=String(args.goal||'').trim();
   const fast=liveFastAction(goal);
   if(fast){
-    callTool(fast.tool,'','',9000).then(async action=>{
-      let evidence='';
-      let verified=fast.tool==='home'&&action.ok;
-      if(action.ok&&fast.tool!=='home'){
-        const screen=await callTool('inspect_screen','','',7000);
-        evidence=screen.ok?Array.from(screen.items||[]).slice(0,60).join(' | '):'';
-        const names={youtube:/youtube|ইউটিউব/i,facebook:/facebook/i,whatsapp:/whatsapp/i,instagram:/instagram/i,gmail:/gmail/i,playstore:/play ?store|playstore/i,maps:/maps|ম্যাপ/i,camera:/camera|ক্যামেরা/i,browser:/chrome|browser|ব্রাউজার/i,settings:/settings|সেটিংস/i};
-        verified=!!(screen.ok&&names[fast.tool]&&names[fast.tool].test(evidence));
+    (async()=>{
+      let before=null,action;
+      if(fast.tool==='scroll_down'||fast.tool==='scroll_up')before=await inspectFastScreen();
+      action=await callTool(fast.tool,fast.arg||'','',9000);
+      let after=null,evidence='',verified=false;
+      if(action.ok&&fast.tool==='home')verified=true;
+      else if(action.ok&&(fast.tool==='scroll_down'||fast.tool==='scroll_up')){
+        await sleep(650);
+        after=await inspectFastScreen();
+        if(after.ok&&before&&before.ok)verified=screenSignature(before)!==screenSignature(after);
+        if(!verified&&after.ok){
+          const swipe=scrollSwipeFromScreen(after);
+          if(swipe){
+            const fallback=await callTool('swipe',swipe,'',7000);
+            if(fallback.ok){
+              await sleep(650);
+              const finalScreen=await inspectFastScreen();
+              if(finalScreen.ok){verified=screenSignature(after)!==screenSignature(finalScreen);after=finalScreen;}
+            }
+          }
+        }
+        evidence=after&&after.ok?after.items.slice(0,60).join(' | '):'';
+      }else if(action.ok){
+        after=await inspectFastScreen();
+        evidence=after.ok?after.items.slice(0,60).join(' | '):'';
+        verified=!!(after.ok&&fast.verify&&fast.verify.test(evidence));
       }
       const ok=!!(action.ok&&verified);
-      const payload={ok,verified,goal,steps:1,action_log:[fast.tool+' → '+(action.ok?'native action accepted':'ব্যর্থ: '+(action.message||''))],screen_evidence:evidence,failure:ok?[]:[action.message||'স্ক্রিনে কাজের ফল যাচাই করা যায়নি'],message:ok?'বস, '+fast.label+' খুলেছি এবং যাচাই করেছি।':(action.ok?'কাজের নির্দেশ পাঠানো হয়েছে, কিন্তু স্ক্রিনে ফল নিশ্চিত করতে পারিনি।':(action.message||'ফোনের কাজটি চালানো যায়নি।'))};
+      const message=ok?'বস, '+fast.label+(fast.tool==='scroll_down'||fast.tool==='scroll_up'?' করেছি এবং স্ক্রিনের পরিবর্তন যাচাই করেছি।':' খুলেছি এবং যাচাই করেছি।'):(action.ok?'কমান্ড পাঠানো হয়েছে, কিন্তু স্ক্রিনে ফলাফল নিশ্চিত করতে পারিনি।':(action.message||'ফোনের কাজটি চালানো যায়নি।'));
+      const payload={ok,verified,goal,steps:fast.tool==='scroll_down'||fast.tool==='scroll_up'?2:1,action_log:[fast.tool+' → '+(action.ok?'native action accepted':'ব্যর্থ: '+(action.message||''))],screen_evidence:evidence,failure:ok?[]:[action.message||'স্ক্রিনে প্রত্যাশিত পরিবর্তন যাচাই করা যায়নি'],message};
       if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify(payload));
-    }).catch(error=>{
+    })().catch(error=>{
       const payload={ok:false,verified:false,goal,message:error&&error.message||'Native action ব্যর্থ হয়েছে'};
       if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify(payload));
     });
