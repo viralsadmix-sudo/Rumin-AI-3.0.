@@ -143,8 +143,11 @@ class RuminAccessibilityService : AccessibilityService() {
                             for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
                         }
                         visit(root, 0)
-                        JSONObject().put("ok", true).put("items", rows).put("elements", elements)
-                            .put("message", if (elements.length() == 0) "স্ক্রিনে শনাক্তযোগ্য উপাদান পাওয়া যায়নি।" else "স্ক্রিনের উপাদান পড়েছি।")
+                        val readable = elements.length() > 0
+                        JSONObject().put("ok", readable).put("items", rows).put("elements", elements)
+                            .put("packageName", root.packageName?.toString().orEmpty())
+                            .put("windowClass", root.className?.toString().orEmpty())
+                            .put("message", if (readable) "স্ক্রিনের উপাদান পড়েছি।" else "স্ক্রিনে শনাক্তযোগ্য UI উপাদান পাওয়া যায়নি; স্ক্রিন পড়া সফল নয়।")
                     }
                 }
                 "click_text" -> {
