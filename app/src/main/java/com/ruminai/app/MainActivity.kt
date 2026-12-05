@@ -754,7 +754,7 @@ class MainActivity : ComponentActivity() {
                                     entries.add("${entries.size + 1}. $kind — $caller${if (name.isNotBlank() && number.isNotBlank()) " ($number)" else ""} — $dateText")
                                 }
                             }
-                            val result = if (entries.isEmpty()) "সাম্প্রতিক কল লগে কোনো কল পাওয়া যায়নি।" else "সাম্প্রতিক কল লগ:\\n" + entries.joinToString("\\n")
+                            val result = if (entries.isEmpty()) "সাম্প্রতিক কল লগে কোনো কল পাওয়া যায়নি।" else "সাম্প্রতিক কল লগ:\n" + entries.joinToString("\n")
                             deliverCommandResult(entries.isNotEmpty(), result, taskId)
                         } catch (e: SecurityException) {
                             deliverCommandResult(false, "Android Call Log permission দেয়নি। Settings → Apps → Rumin AI → Permissions থেকে Call logs অনুমতি দিন।", taskId)
