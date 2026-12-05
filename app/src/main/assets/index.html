@@ -318,8 +318,11 @@ function local(raw){
   // Android may require the user to tap a Quick Settings tile; never claim a toggle changed
   // unless Android reports that state (these intents only open the relevant system surface).
   // Home/back/recents are deterministic Android global actions; never spend planner quota.
-  if(/^(হোম ?স্ক্রিনে? যাও|হোমে যাও|হোম স্ক্রিনে যাও|home|go home|back|পিছনে যাও|আগের স্ক্রিনে যাও|recent apps|recents)$/i.test(t)){
-    const tool=/(পিছনে|আগের স্ক্রিন|back)/i.test(t)?'back':/(recent|recents)/i.test(t)?'recents':'home';
+  const asksHome=/(হোম ?স্ক্রিন|হোমে|\bhome\b)/i.test(t)&&/(যাও|যেতে|নিয়ে যাও|ফিরে যাও|go|open|খোলো|খুলে দাও)/i.test(t);
+  const asksBack=/(পিছনে যাও|আগের স্ক্রিনে যাও|back)$/i.test(t);
+  const asksRecents=/(recent apps|recents|সাম্প্রতিক অ্যাপ)/i.test(t);
+  if(asksHome||asksBack||asksRecents){
+    const tool=asksBack?'back':asksRecents?'recents':'home';
     runNativeFastAction(tool,tool==='home'?'হোম স্ক্রিন':tool==='back'?'আগের স্ক্রিন':'Recent Apps');
     return true;
   }
