@@ -720,6 +720,7 @@ class MainActivity : ComponentActivity() {
                             needed.add(Manifest.permission.POST_NOTIFICATIONS)
                         }
                         phonePermissions.launch(needed.distinct().toTypedArray())
+                        deliverCommandResult(false, "Android-এর অনুমতি চাওয়া হয়েছে। সিস্টেমের prompt-এ যেগুলো দরকার সেগুলো অনুমোদন করুন; অনুমতি না দিলে সংশ্লিষ্ট কাজ চালানো যাবে না।", taskId)
                         return@runOnUiThread
                     }
                     if (action == "recent_calls") {
