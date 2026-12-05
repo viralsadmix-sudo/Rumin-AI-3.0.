@@ -528,7 +528,8 @@ function looksLikePhoneTask(raw){
   const imperative=/(করো|করুন|করে দাও|করে দিন|দাও|দিয়ে দাও|দিয়ে দাও|খোলো|খুলুন|চালাও|চালু করো|বন্ধ করো|অন করো|অফ করো|বাড়াও|বাড়াও|কমাও|পাঠাও|শেয়ার করো|সেট করো|মুছে দাও|সরিয়ে দাও|সরিয়ে দাও|খুঁজে বের করো|প্লে করো|সেভ করো|ডিলিট করো|বানাও|তৈরি করো|লিখে রাখো|লিখে দাও|কপি করো|পেস্ট করো|এডিট করো|টগল করো)\s*$/i.test(t)
     ||/^(please\s+)?(open|launch|find|search|click|tap|press|long.?press|drag|type|scroll|swipe|read|show|check|enable|disable|turn on|turn off|set|change|adjust|increase|decrease|install|download|upload|delete|remove|move|copy|paste|rename|share|send|reply|call|capture|record|play|pause|stop|close|switch|connect|disconnect|pair|scan|save|clear|refresh|update|uninstall|start|lock|unlock|shuffle|sort|filter|select|backup|restore|sync|create|add|edit|archive|pin|bookmark|make|organize|configure|customize|toggle|navigate|browse|take)\b/i.test(t);
   const appLaunch=/(খোলো|খুলো|খোল|খুলে|খুলুন|open|launch|চালু কর|চালু করুন|চালাও|जाओ|जाना|खोलो|खोल|jao|jana|kholo|khol do)/i.test(t);
-  return !!((action||genericBanglaAction)&&(target||contextual||appLaunch||imperative));
+  const callHistoryIntent=/(কে কল দিয়েছিল|কে কল দিয়েছিল|কে কল করেছিল|শেষ কল|কল লগ|কল হিস্ট্রি|call history|call log|recent calls|who called)/i.test(t);
+  return !!(callHistoryIntent||((action||genericBanglaAction)&&(target||contextual||appLaunch||imperative)));
 }
 async function think(text,hidden){
   if(busy)return;busy=true;status('ভাবছি…');mood('thinking',true);
@@ -654,11 +655,10 @@ async function agent(goal,firstAction=null,resume=null){
       let message=o.reply||'কাজটি শেষ হয়েছে, তবে ফলাফল যাচাই করা দরকার।';
       const failedSteps=log.filter(x=>!x.startsWith('inspect_screen(')&&x.includes('→ ব্যর্থ'));
       const screenVerified=!!(screen&&screen.trim())&&!screen.startsWith('(স্ক্রিন পড়া যায়নি:')&&!screen.startsWith('স্ক্রিন পড়া যায়নি:');
-      const packageMatch=screen.match(/PACKAGE=([^\\s]+)/);
-      const screenPackage=packageMatch?packageMatch[1]:'';
+      const screenPackage=(screen.match(/PACKAGE=([a-zA-Z0-9._]+)/)||[])[1]||'';
       const expectedPackages=[[/youtube|ইউটিউব/i,'com.google.android.youtube'],[/facebook|ফেসবুক/i,'com.facebook.katana'],[/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ/i,'com.whatsapp'],[/instagram|ইনস্টাগ্রাম/i,'com.instagram.android'],[/gmail|জি.?মেইল/i,'com.google.android.gm'],[/play ?store|প্লে ?স্টোর/i,'com.android.vending'],[/maps|ম্যাপ/i,'com.google.android.apps.maps'],[/chatgpt|চ্যাট ?জিপিটি/i,'com.openai.chatgpt']];
       const expected=expectedPackages.find(([pattern])=>pattern.test(goal));
-      const homeRequested=/(হোম\\s*স্ক্রিন|home\\s*screen|হোম পেজ)/i.test(goal);
+      const homeRequested=/(হোম.?স্ক্রিন|home.?screen|হোম পেজ)/i.test(goal);
       const targetVerified=expected?screenPackage===expected[1]:(homeRequested?!!screenPackage&&screenPackage!=='com.ruminai.app':true);
       const verified=o.verified===true&&screenVerified&&targetVerified;
       const ok=verified&&failedSteps.length===0;
@@ -766,6 +766,7 @@ function handle(text){
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
     if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, বাতিল করলাম।','calm');return}
   }
+  if(agentRun)cancelAgentTask('নতুন নির্দেশ এসেছে; আগের অপেক্ষমাণ কাজ থামানো হয়েছে।');
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
   think(text);
 }
