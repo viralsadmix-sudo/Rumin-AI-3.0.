@@ -457,7 +457,7 @@ class MainActivity : ComponentActivity() {
             "whatsapp_voice" -> "WhatsApp অডিও শেয়ারের অনুমতি চাইছি।\n\nপ্রাপক/কন্ট্যাক্ট: $first\n\nরুমিনের কণ্ঠে বলা হবে:\n$second\n\nঅনুমতি দিলে অডিও তৈরি করে WhatsApp share screen খুলবে; চ্যাট নির্বাচন ও Send করার আগে আবার যাচাই করা হবে। এখনো কোনো বার্তা পাঠানো হবে না।"
             "type_text" -> "এই ইনপুট ঘরটি পাসওয়ার্ড, PIN, OTP বা নিরাপত্তা কোডের মতো সংবেদনশীল হতে পারে। কোনো গোপন লেখা দেখানো হচ্ছে না।\n\nতুমি কি এই ঘরে লেখা দেওয়ার অনুমতি দিচ্ছ?"
             "click_text" -> if (NativeSafetyPolicy.isSocialPublishingTarget(first)) {
-                "সোশ্যাল মিডিয়ায় চূড়ান্তভাবে পাঠানো/প্রকাশের অনুমতি চাইছি.\n\nবোতাম: $first\n\nঅ্যাকাউন্ট/প্রাপক ও সম্পূর্ণ বিষয়বস্তু:\n$second\n\nসবকিছু ঠিক আছে কি না যাচাই করে তবেই অনুমতি দিন."
+                "সোশ্যাল মিডিয়ায় চূড়ান্তভাবে পাঠানো/প্রকাশের অনুমতি চাইছি.\n\nবোতাম: $first\n\n${NativeSafetyPolicy.socialApprovalSummary(second) ?: "অ্যাকাউন্ট/প্রাপক ও সম্পূর্ণ বিষয়বস্তুর বিবরণ অসম্পূর্ণ।"}\n\nসবকিছু ঠিক আছে কি না যাচাই করে তবেই অনুমতি দিন."
             } else "স্ক্রিনের সংবেদনশীল বোতাম: $first\n\nএই কাজটি চালাতে তুমি কি স্পষ্ট অনুমতি দিচ্ছ?"
             else -> "স্ক্রিনের সংবেদনশীল বোতাম: $first\n\nএই কাজটি চালাতে তুমি কি স্পষ্ট অনুমতি দিচ্ছ?"
         }
@@ -885,7 +885,7 @@ class MainActivity : ComponentActivity() {
                 else -> ""
             }
             if (socialCommitTarget.isNotBlank() &&
-                NativeSafetyPolicy.isSocialPublishingTarget(socialCommitTarget) && second.isBlank()) {
+                NativeSafetyPolicy.isSocialPublishingTarget(socialCommitTarget) && !NativeSafetyPolicy.hasCompleteSocialApprovalDetails(second)) {
                 deliverNativeActionResult(false, "সোশ্যাল মিডিয়ায় পাঠানো/প্রকাশের আগে সঠিক অ্যাকাউন্ট, প্রাপক ও সম্পূর্ণ লেখা Native অনুমতি-সংলাপে দেখানো জরুরি। Planner সেই বিবরণ দেয়নি; তাই কোনো কিছু পাঠানো হয়নি।", taskId)
                 return
             }
