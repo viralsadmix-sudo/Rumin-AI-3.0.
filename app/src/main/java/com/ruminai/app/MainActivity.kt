@@ -1019,10 +1019,8 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     val effectiveFirst = if (action == "reply_sms" && first == "latest") RuminQuickReplyStore.latestEventId() else first
-                    val voiceIntro = "আসসালামু আলাইকুম। আমি সাব্বির আহমেদ রুবেলের পক্ষ থেকে বলছি।"
                     val voiceMessage = if (action == "whatsapp_voice") {
-                        val body = second.trim()
-                        if (body.startsWith(voiceIntro)) body else "$voiceIntro $body"
+                        NativeSafetyPolicy.whatsappSpokenText(second)
                     } else second
                     val approvalSecond = if (action == "whatsapp_voice") voiceMessage else second
                     if (action == "reply_sms" && !RuminQuickReplyStore.has(effectiveFirst)) {
