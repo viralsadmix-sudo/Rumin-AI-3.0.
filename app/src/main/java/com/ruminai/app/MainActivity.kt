@@ -350,8 +350,8 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
 
         /** Social drafts stay local; these methods never publish or send content. */
-        @JavascriptInterface fun saveSocialDraft(type: String, content: String): String =
-            RuminSocialDraftStore.save(this@MainActivity, type, content)?.toString() ?: ""
+        @JavascriptInterface fun saveSocialDraft(type: String, content: String, target: String): String =
+            RuminSocialDraftStore.save(this@MainActivity, type, content, target)?.toString() ?: ""
 
         @JavascriptInterface fun loadSocialDrafts(): String =
             RuminSocialDraftStore.list(this@MainActivity).toString()
