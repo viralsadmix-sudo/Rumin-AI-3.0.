@@ -6,7 +6,7 @@ package com.ruminai.app
  */
 internal object NativeSafetyPolicy {
     private val sensitiveText = Regex(
-        "(?i)(send(?:\\s+money|\\s+message)?|পাঠান|পাঠাও|সেন্ড|call|কল|ডায়াল|ডায়াল|pay|payment|পেমেন্ট|purchase|buy|কিনুন|কেনাকাটা|delete|মুছ|ডিলিট|remove|রিমুভ|post|পোস্ট|publish|পাবলিশ|শেয়ার|শেয়ার|share|submit|সাবমিট|confirm|নিশ্চিত|approve|অনুমোদন|প্রকাশ|transfer|ট্রান্সফার|লেনদেন|reply|comment|send|message|story|রিপ্লাই|প্রতিউত্তর|কমেন্ট|মন্তব্য|স্টোরি|বার্তা পাঠান|মন্তব্য করুন|কমেন্ট করুন)"
+        "(?i)(send(?:\\s+money|\\s+message)?|পাঠান|পাঠাও|সেন্ড|call|কল|ডায়াল|ডায়াল|pay|payment|পেমেন্ট|purchase|buy|কিনুন|কেনাকাটা|delete|মুছ|ডিলিট|remove|রিমুভ|post|পোস্ট|publish|পাবলিশ|শেয়ার|শেয়ার|share|submit|সাবমিট|confirm|নিশ্চিত|approve|অনুমোদন|প্রকাশ|transfer|ট্রান্সফার|লেনদেন|reply|comment|send|রিপ্লাই|প্রতিউত্তর|কমেন্ট|মন্তব্য|স্টোরি|বার্তা পাঠান|মন্তব্য করুন|কমেন্ট করুন)"
     )
 
     private val approvalActions = setOf(
@@ -18,7 +18,7 @@ internal object NativeSafetyPolicy {
     )
 
     private val socialCommitText = Regex(
-        "(?i)(^|\\b)(send|reply|comment|post|publish|share|story|submit)(\\b|$)|পাঠাও|পাঠান|রিপ্লাই|প্রতিউত্তর|কমেন্ট করুন|মন্তব্য করুন|পোস্ট করুন|প্রকাশ করুন|শেয়ার করুন|শেয়ার করুন|স্টোরি দিন|বার্তা পাঠান"
+        "(?i)(^|\\b)(send|reply|comment|post|publish|share|submit)(\\b|$)|পাঠাও|পাঠান|রিপ্লাই|প্রতিউত্তর|কমেন্ট করুন|মন্তব্য করুন|পোস্ট করুন|প্রকাশ করুন|শেয়ার করুন|শেয়ার করুন|স্টোরি দিন|বার্তা পাঠান"
     )
 
     fun isSensitiveTarget(value: String): Boolean =
