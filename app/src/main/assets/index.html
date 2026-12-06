@@ -925,6 +925,7 @@ const on=(id,fn)=>{const e=$(id);if(e)e.addEventListener('click',fn)};
 function go(v){document.body.dataset.v=v;['home','chat','act'].forEach(k=>$('v-'+k).classList.toggle('on',k===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='chat')$('log').scrollTop=1e9}
 function sheet(title,build){const b=$('sheetBox');b.innerHTML='';const h=document.createElement('h3');h.textContent=title;b.appendChild(h);build(b);$('sheet').classList.add('open')}
 function closeSheet(){$('sheet').classList.remove('open')}
+// WhatsApp voice sharing is approval-gated; the user selects the recipient and sends in WhatsApp.
 function openWhatsAppVoiceComposer(prefillRecipient='',prefillMessage=''){
   sheet('WhatsApp Voice — Rumin-এর মেয়েলি কণ্ঠ',box=>{
     const hint=document.createElement('p');hint.textContent='প্রাপক ও বার্তা লিখুন। Rumin পরিচয় দিয়ে আপনার কথাটি বাংলা কণ্ঠে অডিও করবে।';box.appendChild(hint);
