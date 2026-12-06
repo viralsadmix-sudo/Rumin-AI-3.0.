@@ -1,6 +1,7 @@
 package com.ruminai.app
 
 import android.content.Context
+import org.json.JSONObject
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -31,6 +32,7 @@ internal class LiveVoiceOwnerMonitor(
     @Volatile private var ready = false
     @Volatile private var enrolled: FloatArray? = null
     @Volatile private var lastVerdict: Boolean? = null
+    @Volatile private var lastScore: Float? = null
 
     fun start() {
         executor.execute {
@@ -90,6 +92,7 @@ internal class LiveVoiceOwnerMonitor(
             val candidate = VoiceFingerprintModel.createEmbedding(samples) ?: return
             try {
                 val score = VoiceFingerprintVerifier.cosineSimilarity(reference, candidate) ?: return
+                lastScore = score
                 val matched = score >= MATCH_THRESHOLD_PROVISIONAL
                 if (lastVerdict != matched) {
                     lastVerdict = matched
@@ -109,6 +112,25 @@ internal class LiveVoiceOwnerMonitor(
             samples.fill(0f)
             processing.set(false)
         }
+    }
+
+    fun statusSnapshot(): JSONObject {
+        val currentVerdict = lastVerdict
+        val status = when {
+            !running -> "stopped"
+            !ready -> "not_ready"
+            currentVerdict == true -> "provisional_match"
+            currentVerdict == false -> "provisional_no_match"
+            else -> "awaiting_voice_sample"
+        }
+        return JSONObject()
+            .put("available", ready)
+            .put("profile_loaded", enrolled != null)
+            .put("status", status)
+            .put("similarity_score", lastScore ?: JSONObject.NULL)
+            .put("provisional_threshold", MATCH_THRESHOLD_PROVISIONAL)
+            .put("provisional_only", true)
+            .put("authentication_allowed", false)
     }
 
     fun stop() {
