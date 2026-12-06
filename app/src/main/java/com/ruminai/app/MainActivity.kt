@@ -247,7 +247,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         val provisionalMatch = score >= 0.75f
                         val verdict = if (provisionalMatch) "প্রাথমিকভাবে মিল পাওয়া গেছে" else "প্রাথমিকভাবে মিল পাওয়া যায়নি"
-                        notifyVoiceFingerprint(true, "$verdict (স্কোর \${(score * 100).toInt()}%)। এটি পরীক্ষামূলক ফল; বাংলা কণ্ঠে threshold ক্যালিব্রেট করা হয়নি, তাই নিরাপত্তা যাচাই হিসেবে ব্যবহার করবেন না।", score)
+                        notifyVoiceFingerprint(provisionalMatch, "$verdict (স্কোর ${(score * 100).toInt()}%)। এটি পরীক্ষামূলক ফল; বাংলা কণ্ঠে threshold ক্যালিব্রেট করা হয়নি, তাই নিরাপত্তা যাচাই হিসেবে ব্যবহার করবেন না।", score)
                     }
                 }
             } catch (e: Exception) {
