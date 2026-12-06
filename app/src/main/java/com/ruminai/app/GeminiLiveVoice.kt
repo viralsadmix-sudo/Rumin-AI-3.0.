@@ -44,6 +44,7 @@ class GeminiLiveVoice(
     @Volatile private var lastServerEvent = "সার্ভার থেকে কোনো বার্তা আসেনি"
     @Volatile private var turnHadAudio = false
     @Volatile private var assistantSpeaking = false
+    @Volatile private var ownerMonitor: LiveVoiceOwnerMonitor? = null
 
     fun start(apiKey: String) {
         try {
@@ -265,6 +266,9 @@ class GeminiLiveVoice(
             }
             recorder = activeRecorder
             onStatus("ফোনের মাইক্রোফোন চালু হয়েছে (source=$sourceUsed); অডিও পরীক্ষা করছি…", "connecting")
+            ownerMonitor = LiveVoiceOwnerMonitor(appContext) { message, state ->
+                if (active.get()) onStatus(message, state)
+            }.also { it.start() }
             // Reduce speaker-to-microphone feedback so Rumin does not hear its own voice as user speech.
             if (AcousticEchoCanceler.isAvailable()) {
                 echoCanceler = AcousticEchoCanceler.create(activeRecorder.audioSessionId)?.apply { enabled = true }
@@ -306,6 +310,7 @@ class GeminiLiveVoice(
                         // Prevent speaker echo from being re-submitted as a new user turn while Rumin is speaking.
                         // Keep sending same-duration silence so the Live input stream stays continuous.
                         val sourceBytes = if (assistantSpeaking) ByteArray(count) else buffer.copyOf(count)
+                        if (!assistantSpeaking) ownerMonitor?.acceptPcm16(sourceBytes, count)
                         val blob = JSONObject().put("mimeType", "audio/pcm;rate=16000")
                             .put("data", Base64.encodeToString(sourceBytes, Base64.NO_WRAP))
                         val ws = socket
@@ -365,6 +370,9 @@ class GeminiLiveVoice(
         val ws = socket
         socket = null
         try { ws?.cancel() } catch (_: Exception) {}
+
+        ownerMonitor?.stop()
+        ownerMonitor = null
 
         playbackQueue.clear()
         playbackQueue.offer(stopMarker)
