@@ -52,4 +52,10 @@ if (html.includes("openWhatsAppVoiceComposer") || html.includes("@waVoice")) {
   throw new Error("WhatsApp voice must not use a separate sheet, tile, or fixed phrase shortcut");
 }
 if (!plannerRules.includes("whatsapp_voice")) throw new Error("WhatsApp voice must route through the universal Agent tool");
+if (!html.includes("socialCommitVerified") || !html.includes("socialCommitActions")) {
+  throw new Error("Social publishing must require visible result evidence and block duplicate final submissions");
+}
+if (!html.includes("'whatsapp_voice','alarm'") && !html.includes("'whatsapp_voice','alarm'")) {
+  throw new Error("WhatsApp voice must be treated as a non-repeatable side effect");
+}
 process.stdout.write(`Passed ${utterances.length} semantic-routing, integrated WhatsApp voice, and social-safety planner checks.\\n`);
