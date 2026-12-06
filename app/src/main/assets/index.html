@@ -768,7 +768,7 @@ async function agent(goal,firstAction=null,resume=null){
   const log=Array.isArray(resume?.log)?resume.log.slice(-30):[];
   const recipe=Array.isArray(resume?.recipe)?resume.recipe.slice(-12):[];
   const executedActions=new Set(),failedActions=new Set(),socialCommitActions=new Set();
-  let pendingSocialCommit=null,lastVerifiedSocialPlatform=null,socialCommitVerifiedCount=0,socialCommitVerificationFailed=false;
+  let pendingSocialCommit=null,socialCommitVerifiedCount=0,socialCommitVerificationFailed=false;
   let screen=String(resume?.screen||''),finished=false,lastError='';
   let checkpointStep=Number(resume?.step||0);
   try{if(N&&typeof N.startAgentExecution==='function')N.startAgentExecution(goal)}catch(e){}
@@ -922,7 +922,6 @@ async function agent(goal,firstAction=null,resume=null){
         visibleScreen.includes(normalizeSocialText(pendingSocialCommit.target))&&
         /(audio|voice|wav|ogg|play|অডিও|ভয়েস|ভয়েস|শুনুন)/i.test(screen)&&successMarker;
       if(socialAppMatches&&((exactContentVisible&&successMarker)||whatsappAudioEvidence)){
-        lastVerifiedSocialPlatform=pendingSocialCommit.platform;
         socialCommitVerifiedCount++;
         log.push('Social final action → স্ক্রিনে নির্দিষ্ট লেখা ও সফলতার চিহ্ন যাচাই হয়েছে');
         pendingSocialCommit=null;
