@@ -910,7 +910,7 @@ function handle(text){
   add(text,'u');if(!live){const th=JSON.parse(LS.get('rumin_text_history','[]'));th.push({r:'u',t:text});LS.set('rumin_text_history',JSON.stringify(th.slice(-80)))}$('txt').value='';stopSpeaking();
   const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim());
   if(cancelText){pendingConfirm=null;cancelAgentTask();reply('ঠিক আছে বস, আগের কাজটি বাতিল করেছি। এখন নতুন নির্দেশ দিতে পারেন।','calm');return}
-  const waVoiceMatch=text.match(/^(?:হোয়াটসঅ্যাপে\s*)?(.+?)কে\s+(?:একটা\s+)?(?:ভয়েস(?:\s+মেসেজ)?\s*)?(?:বলো|জানাও|পাঠাও|বলে দাও)\s*(?:যে\s*)?(.+)$/i);
+  const waVoiceMatch=text.match(/^(?:হোয়াটসঅ্যাপে\s*)?(.+?)কে\s+(?:(?:একটা\s+)?(?:ভয়েস(?:\s+মেসেজ)?\s*)?(?:বলো|জানাও|পাঠাও|বলে দাও)|ফোন\s+দিয়ে\s+বলো)\s*(?:যে\s*)?(.+)$/i);
   if(waVoiceMatch){openWhatsAppVoiceComposer(waVoiceMatch[1].trim(),waVoiceMatch[2].trim());return}
   if(pendingConfirm){
     const p=pendingConfirm;pendingConfirm=null;const n=bn2en(text).toLowerCase();
@@ -930,7 +930,7 @@ function closeSheet(){$('sheet').classList.remove('open')}
 // WhatsApp voice sharing is approval-gated; the user selects the recipient and sends in WhatsApp.
 function openWhatsAppVoiceComposer(prefillRecipient='',prefillMessage=''){
   sheet('WhatsApp Voice — Rumin-এর মেয়েলি কণ্ঠ',box=>{
-    const hint=document.createElement('p');hint.textContent='প্রাপক ও বার্তা লিখুন। Rumin পরিচয় দিয়ে আপনার কথাটি বাংলা কণ্ঠে অডিও করবে।';box.appendChild(hint);
+    const hint=document.createElement('p');hint.textContent='যেকোনো WhatsApp কন্ট্যাক্টের নাম ও বার্তা দিন। প্রতিবার আপনার বলা নামটাই প্রাপক হিসেবে ব্যবহার হবে; কোনো নাম আগে থেকে নির্দিষ্ট করা নেই। Rumin নিজের বাংলা কণ্ঠে পরিচয় দিয়ে বার্তাটি অডিও করবে।';box.appendChild(hint);
     const recipient=document.createElement('input');recipient.placeholder='WhatsApp কন্ট্যাক্টের নাম';recipient.value=prefillRecipient;recipient.maxLength=120;box.appendChild(recipient);
     const message=document.createElement('textarea');message.placeholder='যে কথাটি Rumin বলবে';message.value=prefillMessage;message.rows=4;box.appendChild(message);
     opt(box,'অডিও তৈরি ও WhatsApp-এ শেয়ার',()=>{
