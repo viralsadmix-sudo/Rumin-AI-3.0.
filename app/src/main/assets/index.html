@@ -346,7 +346,7 @@ function local(raw){
   // Android may require the user to tap a Quick Settings tile; never claim a toggle changed
   // unless Android reports that state (these intents only open the relevant system surface).
   // Home/back/recents are deterministic Android global actions; never spend planner quota.
-  const asksHome=/(হোম ?স্ক্রিন|হোমে|\bhome\b)/i.test(t)&&/(যাও|যেতে|নিয়ে যাও|ফিরে যাও|go|open|খোলো|খুলে দাও)/i.test(t);
+  const asksHome=/(হোম ?স্ক্রিন|হোমে|होम\s*स्क्रीन|होमस्क्रीन|\bhome(?:\s*screen)?\b)/i.test(t)&&/(যাও|যেতে|নিয়ে যাও|ফিরে যাও|जाओ|जाना|ले चलो|खोलो|खोल दो|go|open|খোলো|খুলে দাও)/i.test(t);
   const asksBack=/(পিছনে যাও|আগের স্ক্রিনে যাও|back)$/i.test(t);
   const asksRecents=/(recent apps|recents|সাম্প্রতিক অ্যাপ)/i.test(t);
   if(asksHome||asksBack||asksRecents){
@@ -512,12 +512,18 @@ function markProviderCooldown(provider,error){
   if(provider!=='gemini'&&provider!=='gemini-lite')return;
   const detail=String(error&&error.message||error||'');
   let duration=0;
-  if(/HTTP 429|RESOURCE_EXHAUSTED|rate.?limit|quota exceeded/i.test(detail))duration=24*60*60*1000;
-  else if(/HTTP 503|high demand|overloaded|unavailable/i.test(detail))duration=2*60*1000;
-  if(!duration)return;
+  const quotaError=/HTTP 429|RESOURCE_EXHAUSTED|rate.?limit|quota exceeded/i.test(detail);
+  const overloadError=/HTTP 503|high demand|overloaded|unavailable/i.test(detail);
+  if(!quotaError&&!overloadError)return;
   const state=providerCooldowns();
-  // Gemini and Flash-Lite share the same API key/quota; cool both together.
-  state.gemini=Date.now()+duration;state['gemini-lite']=Date.now()+duration;
+  if(quotaError){
+    // A quota exhaustion applies to the shared Gemini API key, so cool both model routes.
+    const until=Date.now()+24*60*60*1000;
+    state.gemini=until;state['gemini-lite']=until;
+  }else{
+    // HTTP 503 high demand is often model-specific; keep the other Gemini model available as fallback.
+    state[provider]=Date.now()+2*60*1000;
+  }
   LS.set(PROVIDER_COOLDOWN_KEY,JSON.stringify(state));
 }
 function isTransientProviderError(error){
