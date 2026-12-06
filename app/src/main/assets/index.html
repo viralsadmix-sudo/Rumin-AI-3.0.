@@ -910,7 +910,7 @@ function sheet(title,build){const b=$('sheetBox');b.innerHTML='';const h=documen
 function closeSheet(){$('sheet').classList.remove('open')}
 
 let voiceFingerprintBusy=false;
-function updateVoiceFingerprintSettings(){
+function updateVoiceFingerprintSettings(preserveStatus=false){
   let ready=false,profile=false;
   try{
     ready=!!(N&&typeof N.hasVoiceFingerprintPin==='function'&&N.hasVoiceFingerprintPin());
@@ -918,7 +918,7 @@ function updateVoiceFingerprintSettings(){
   }catch(e){
     $('voiceFingerprintStatus').textContent='Voice Fingerprint bridge ত্রুটি: '+(e.message||'Android সেবা পড়া যায়নি');
   }
-  if(!voiceFingerprintBusy){
+  if(!voiceFingerprintBusy&&!preserveStatus){
     $('voiceFingerprintStatus').textContent=ready
       ? (profile?'PIN চালু এবং কণ্ঠের প্রোফাইল সংরক্ষিত। চাইলে মিল পরীক্ষা করুন।':'PIN চালু। “নিজের কণ্ঠ সংরক্ষণ” চাপুন।')
       : 'প্রথমে ৬–১২ সংখ্যার PIN সেটআপ করুন।';
@@ -962,7 +962,7 @@ window.onVoiceFingerprintProgress=message=>{
 window.onVoiceFingerprintResult=(ok,message,similarity)=>{
   voiceFingerprintBusy=false;
   $('voiceFingerprintStatus').textContent=message;
-  updateVoiceFingerprintSettings();
+  updateVoiceFingerprintSettings(true);
   status(message);
 };
 function openVoiceFingerprintPinSetup(){
