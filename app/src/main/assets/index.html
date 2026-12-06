@@ -767,7 +767,8 @@ async function agent(goal,firstAction=null,resume=null){
   agentRun=true;busy=true;
   const log=Array.isArray(resume?.log)?resume.log.slice(-30):[];
   const recipe=Array.isArray(resume?.recipe)?resume.recipe.slice(-12):[];
-  const executedActions=new Set(),failedActions=new Set();
+  const executedActions=new Set(),failedActions=new Set(),socialCommitActions=new Set();
+  let pendingSocialCommit=null;
   let screen=String(resume?.screen||''),finished=false,lastError='';
   let checkpointStep=Number(resume?.step||0);
   try{if(N&&typeof N.startAgentExecution==='function')N.startAgentExecution(goal)}catch(e){}
@@ -818,7 +819,16 @@ async function agent(goal,firstAction=null,resume=null){
       const expected=expectedPackages.find(([pattern])=>pattern.test(goal));
       const homeRequested=/(হোম.?স্ক্রিন|home.?screen|হোম পেজ)/i.test(goal);
       const targetVerified=expected?screenPackage===expected[1]:(homeRequested?!!screenPackage&&screenPackage!=='com.ruminai.app':true);
-      const verified=o.verified===true&&screenVerified&&targetVerified;
+      let socialCommitVerified=true;
+      if(pendingSocialCommit){
+        const normalizeSocialText=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\\s+/g,'');
+        const visibleScreen=normalizeSocialText(screen);
+        const exactContentVisible=!!pendingSocialCommit.content&&visibleScreen.includes(normalizeSocialText(pendingSocialCommit.content));
+        const successMarker=/(sent|posted|published|comment added|reply sent|message sent|shared|পাঠানো হয়েছে|পাঠানো হয়েছে|পোস্ট হয়েছে|পোস্ট হয়েছে|প্রকাশিত|মন্তব্য যোগ|রিপ্লাই পাঠানো|শেয়ার করা হয়েছে|শেয়ার করা হয়েছে)/i.test(screen);
+        socialCommitVerified=exactContentVisible&&successMarker;
+        if(!socialCommitVerified)message='চূড়ান্ত বোতাম চাপার পরও স্ক্রিনে নির্দিষ্ট লেখা ও সফলতার নিশ্চিত চিহ্ন একসঙ্গে পাওয়া যায়নি। তাই পাঠানো/প্রকাশ সম্পন্ন হয়েছে বলে নিশ্চিত করছি না।';
+      }
+      const verified=o.verified===true&&screenVerified&&targetVerified&&socialCommitVerified;
       const ok=verified&&failedSteps.length===0;
       finished=true;busy=false;agentRun=false;
       if(ok){
@@ -850,7 +860,24 @@ async function agent(goal,firstAction=null,resume=null){
       continue;
     }
     const actionKey=[x.tool,String(x.a||''),String(x.b||'')].join('|');
-    const nonRepeatable=['call','sms','alarm','timer'];
+    // A social commit is non-repeatable: an uncertain result must be inspected,
+    // never blindly submitted a second time.
+    if(['click_text','tap','long_press'].includes(x.tool)){
+      try{
+        const meta=JSON.parse(String(x.b||''));
+        if(['youtube','facebook','instagram','whatsapp'].includes(String(meta.platform||'').toLowerCase())&&meta.account&&meta.target&&meta.content){
+          const commitKey=[meta.platform,meta.account,meta.target,meta.content].join('|');
+          if(socialCommitActions.has(commitKey)){
+            lastError='একই social publish/reply action পুনরায় চালানো বন্ধ করা হয়েছে; আগে ফলাফল যাচাই করতে হবে।';
+            log.push(lastError);
+            continue;
+          }
+          socialCommitActions.add(commitKey);
+          pendingSocialCommit={platform:String(meta.platform).toLowerCase(),account:String(meta.account),target:String(meta.target),content:String(meta.content)};
+        }
+      }catch(e){}
+    }
+    const nonRepeatable=['call','sms','reply_sms','whatsapp_voice','alarm','timer'];
     if(nonRepeatable.includes(x.tool)&&executedActions.has(actionKey)){
       lastError='একই side-effect action দ্বিতীয়বার চালানো বন্ধ করা হয়েছে: '+x.tool;
       log.push(lastError);
