@@ -43,6 +43,19 @@ class NativeSafetyPolicyTest {
             }
     }
 
+    @Test fun socialCommitRequiresStructuredAccountTargetAndExactContent() {
+        assertTrue(NativeSafetyPolicy.hasCompleteSocialApprovalDetails(
+            """{"platform":"facebook","account":"Sabbir Rubel Page","target":"post: visible post title","content":"ধন্যবাদ"}"""
+        ))
+        assertFalse(NativeSafetyPolicy.hasCompleteSocialApprovalDetails(
+            """{"platform":"facebook","account":"","target":"post","content":"ধন্যবাদ"}"""
+        ))
+        assertFalse(NativeSafetyPolicy.hasCompleteSocialApprovalDetails("প্রাপক ও লেখা আছে"))
+        assertFalse(NativeSafetyPolicy.hasCompleteSocialApprovalDetails(
+            """{"platform":"unknown","account":"Account","target":"post","content":"text"}"""
+        ))
+    }
+
     @Test fun ordinarySocialNavigationDoesNotTriggerPublishingApproval() {
         listOf("Home", "Profile", "Search", "Notifications", "Settings", "Story")
             .forEach {
