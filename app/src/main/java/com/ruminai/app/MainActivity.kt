@@ -85,6 +85,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var pendingSmsPhone: String? = null
+    private var pendingSmsBody: String? = null
+
+    private val smsPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val phone = pendingSmsPhone
+        val body = pendingSmsBody
+        pendingSmsPhone = null
+        pendingSmsBody = null
+        if (granted && phone != null && body != null) sendApprovedSms(phone, body)
+        else if (::webView.isInitialized) webView.evaluateJavascript(
+            "window.onRuminSmsResult && window.onRuminSmsResult(false, ${JSONObject.quote("SMS পাঠানোর অনুমতি দেওয়া হয়নি।")})", null
+        )
+    }
+
     private val speechLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
         val text = matches?.firstOrNull().orEmpty()
@@ -145,6 +159,66 @@ class MainActivity : ComponentActivity() {
             }
         }
         webView.loadUrl("file:///android_asset/index.html")
+    }
+
+    private fun smsResult(ok: Boolean, message: String) {
+        if (::webView.isInitialized) webView.evaluateJavascript(
+            "window.onRuminSmsResult && window.onRuminSmsResult($ok, ${JSONObject.quote(message)})", null
+        )
+    }
+
+    private fun sendApprovedSms(phone: String, message: String) {
+        try {
+            val result = RuminMessaging.sendSms(this, phone, message)
+            smsResult(true, "$result নম্বর: $phone")
+        } catch (e: Exception) {
+            smsResult(false, "SMS পাঠানো যায়নি: ${e.message ?: "অজানা সমস্যা"}")
+        }
+    }
+
+    private fun confirmAndSendSms(match: RuminContactMatch, message: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Rumin AI — SMS পাঠানোর অনুমতি")
+            .setMessage("প্রাপক: ${match.name}\nনম্বর: ${match.number}\n\nসম্পূর্ণ SMS:\n$message\n\nএই নম্বরে এখনই SMS পাঠাবেন?")
+            .setNegativeButton("বাতিল") { _, _ -> smsResult(false, "SMS পাঠানো বাতিল হয়েছে।") }
+            .setPositiveButton("SMS পাঠান") { _, _ ->
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
+                    sendApprovedSms(match.number, message)
+                } else {
+                    pendingSmsPhone = match.number
+                    pendingSmsBody = message
+                    smsPermission.launch(Manifest.permission.SEND_SMS)
+                }
+            }
+            .setCancelable(true)
+            .show()
+    }
+
+    private fun resolveAndConfirmSms(recipient: String, message: String) {
+        if (recipient.isBlank() || message.isBlank()) { smsResult(false, "প্রাপক ও SMS বার্তা দুটোই দরকার।"); return }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED &&
+            recipient.filter { it.isDigit() }.length < 7) {
+            phonePermissions.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+            smsResult(false, "কন্ট্যাক্ট খুঁজতে Contacts permission চাওয়া হয়েছে। অনুমতি দিয়ে একই নির্দেশ আবার বলুন।")
+            return
+        }
+        try {
+            val matches = RuminMessaging.resolveRecipient(this, recipient)
+            when {
+                matches.isEmpty() -> smsResult(false, "এই নামে কোনো কন্ট্যাক্ট/ফোন নম্বর পাওয়া যায়নি। নামটি বা নম্বরটি যাচাই করুন।")
+                matches.size == 1 -> confirmAndSendSms(matches.first(), message)
+                else -> runOnUiThread {
+                    val labels = matches.map { "${it.name} — ${it.number}" }.toTypedArray()
+                    AlertDialog.Builder(this)
+                        .setTitle("কোন কন্ট্যাক্টে SMS পাঠাব?")
+                        .setItems(labels) { _, which -> confirmAndSendSms(matches[which], message) }
+                        .setNegativeButton("বাতিল") { _, _ -> smsResult(false, "প্রাপক নির্বাচন বাতিল হয়েছে।") }
+                        .show()
+                }
+            }
+        } catch (e: Exception) {
+            smsResult(false, "কন্ট্যাক্ট খুঁজতে সমস্যা হয়েছে: ${e.message ?: "অজানা সমস্যা"}")
+        }
     }
 
     private fun notifyVoiceFingerprint(ok: Boolean, message: String, similarity: Float? = null) {
@@ -492,6 +566,13 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception) {
                 reportLiveVoice("ফোনের কাজের ফল পাঠাতে সমস্যা হয়েছে: ${e.message ?: "অজানা ত্রুটি"}", "listening")
             }
+        }
+
+        /** Resolve any contact name or raw phone number, then request explicit approval before sending SMS. */
+        @JavascriptInterface fun sendSmsToRecipient(recipient: String, message: String) {
+            val cleanRecipient = recipient.trim().take(120)
+            val cleanMessage = message.trim().take(4000)
+            runOnUiThread { resolveAndConfirmSms(cleanRecipient, cleanMessage) }
         }
 
         /** Generate Bengali voice audio and share to WhatsApp after explicit approval. */
