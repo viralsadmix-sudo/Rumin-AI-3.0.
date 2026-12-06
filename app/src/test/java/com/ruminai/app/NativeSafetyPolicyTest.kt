@@ -44,7 +44,7 @@ class NativeSafetyPolicyTest {
     }
 
     @Test fun ordinarySocialNavigationDoesNotTriggerPublishingApproval() {
-        listOf("Home", "Profile", "Search", "Notifications", "Settings")
+        listOf("Home", "Profile", "Search", "Notifications", "Settings", "Story")
             .forEach {
                 assertFalse("$it is navigation, not a publish action", NativeSafetyPolicy.isSocialPublishingTarget(it))
             }
