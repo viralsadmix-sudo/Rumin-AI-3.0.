@@ -41,7 +41,7 @@ internal class LiveVoiceOwnerMonitor(
             }
             onResult("Gemini Live-এর একই মাইক্রোফোন অডিওতে মালিকের কণ্ঠ যাচাইয়ের মডেল প্রস্তুত হচ্ছে…", "connecting")
             if (!VoiceFingerprintModel.ensureReady(appContext)) {
-                onResult("Live Voice কণ্ঠ-পরিচয় চালু হয়নি: \${VoiceFingerprintModel.lastError ?: "ভয়েস মডেল প্রস্তুত করা যায়নি"}। Gemini Live স্বাভাবিকভাবে চলবে।", "listening")
+                onResult("Live Voice কণ্ঠ-পরিচয় চালু হয়নি: ${VoiceFingerprintModel.lastError ?: "ভয়েস মডেল প্রস্তুত করা যায়নি"}। Gemini Live স্বাভাবিকভাবে চলবে।", "listening")
                 return@execute
             }
             val profile = VoiceFingerprintProfileStore.loadEmbedding(appContext)
@@ -89,9 +89,9 @@ internal class LiveVoiceOwnerMonitor(
                 if (lastVerdict != matched) {
                     lastVerdict = matched
                     val result = if (matched) {
-                        "Live Voice: কণ্ঠের সঙ্গে সংরক্ষিত মালিকের Voice Profile-এর প্রাথমিক মিল পাওয়া গেছে (\${(score * 100).toInt()}%)। এটি পরীক্ষামূলক ফল।"
+                        "Live Voice: কণ্ঠের সঙ্গে সংরক্ষিত মালিকের Voice Profile-এর প্রাথমিক মিল পাওয়া গেছে (${(score * 100).toInt()}%)। এটি পরীক্ষামূলক ফল।"
                     } else {
-                        "Live Voice: বর্তমান কণ্ঠের সঙ্গে সংরক্ষিত মালিকের Voice Profile-এর প্রাথমিক মিল পাওয়া যায়নি (\${(score * 100).toInt()}%)।"
+                        "Live Voice: বর্তমান কণ্ঠের সঙ্গে সংরক্ষিত মালিকের Voice Profile-এর প্রাথমিক মিল পাওয়া যায়নি (${(score * 100).toInt()}%)।"
                     }
                     onResult(result, "listening")
                 }
