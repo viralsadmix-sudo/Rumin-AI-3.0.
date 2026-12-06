@@ -10,7 +10,8 @@ class NativeSafetyPolicyTest {
             "call", "make_call", "place-call", "sms", "send_sms",
             "send message", "reply_sms", "power", "writesettings", "write_settings",
             "payment", "purchase", "transfer", "send_money", "delete_file",
-            "post", "publish", "share"
+            "post", "publish", "share", "send_dm", "reply_comment", "post_comment",
+            "publish_story", "social_post"
         ).forEach {
             assertTrue("$it must require approval", NativeSafetyPolicy.requiresApproval(it))
         }
