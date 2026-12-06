@@ -1,7 +1,5 @@
 package com.ruminai.app
 
-import org.json.JSONObject
-
 /**
  * Fail-closed policy for native actions that can create consequential side effects.
  * The OS confirmation dialog remains the final approval surface.
@@ -29,22 +27,35 @@ internal object NativeSafetyPolicy {
     fun isSocialPublishingTarget(value: String): Boolean =
         value.isNotBlank() && socialCommitText.containsMatchIn(value)
 
-    /** Requires a structured, inspectable account/target/content envelope for every social commit. */
-    fun hasCompleteSocialApprovalDetails(raw: String): Boolean = try {
-        val details = JSONObject(raw)
-        val platform = details.optString("platform").trim().lowercase()
-        val account = details.optString("account").trim()
-        val target = details.optString("target").trim()
-        val content = details.optString("content").trim()
-        platform in setOf("youtube", "facebook", "instagram", "whatsapp") &&
-            account.isNotBlank() && target.isNotBlank() && content.isNotBlank()
-    } catch (_: Exception) { false }
+    /** Extracts a JSON string field without relying on Android's mocked org.json in local unit tests. */
+    private fun socialApprovalField(raw: String, name: String): String? {
+        val pattern = Regex("\\\"\u0024{Regex.escape(name)}\\\"\\s*:\\s*\\\"((?:\\\\\\\\.|[^\\\"\\\\\\\\])*)\\\"")
+        val encoded = pattern.find(raw)?.groupValues?.getOrNull(1) ?: return null
+        return encoded.replace("\\\\n", "\n")
+            .replace("\\\\r", "\r")
+            .replace("\\\\t", "\t")
+            .replace("\\\\\"", "\"")
+            .replace("\\\\\\\\", "\\\\")
+    }
 
-    fun socialApprovalSummary(raw: String): String? = try {
-        val details = JSONObject(raw)
-        if (!hasCompleteSocialApprovalDetails(raw)) null
-        else "প্ল্যাটফর্ম: ${details.optString("platform")}\nঅ্যাকাউন্ট: ${details.optString("account")}\nলক্ষ্য/প্রাপক: ${details.optString("target")}\nসম্পূর্ণ পাঠ্য:\n${details.optString("content")}"
-    } catch (_: Exception) { null }
+    /** Requires a structured, inspectable account/target/content envelope for every social commit. */
+    fun hasCompleteSocialApprovalDetails(raw: String): Boolean {
+        val platform = socialApprovalField(raw, "platform")?.trim()?.lowercase().orEmpty()
+        val account = socialApprovalField(raw, "account")?.trim().orEmpty()
+        val target = socialApprovalField(raw, "target")?.trim().orEmpty()
+        val content = socialApprovalField(raw, "content")?.trim().orEmpty()
+        return platform in setOf("youtube", "facebook", "instagram", "whatsapp") &&
+            account.isNotBlank() && target.isNotBlank() && content.isNotBlank()
+    }
+
+    fun socialApprovalSummary(raw: String): String? {
+        if (!hasCompleteSocialApprovalDetails(raw)) return null
+        val platform = socialApprovalField(raw, "platform") ?: return null
+        val account = socialApprovalField(raw, "account") ?: return null
+        val target = socialApprovalField(raw, "target") ?: return null
+        val content = socialApprovalField(raw, "content") ?: return null
+        return "প্ল্যাটফর্ম: $platform\nঅ্যাকাউন্ট: $account\nলক্ষ্য/প্রাপক: $target\nসম্পূর্ণ পাঠ্য:\n$content"
+    }
 
     fun requiresApproval(action: String, target: String = ""): Boolean {
         val normalized = action.trim().lowercase()
