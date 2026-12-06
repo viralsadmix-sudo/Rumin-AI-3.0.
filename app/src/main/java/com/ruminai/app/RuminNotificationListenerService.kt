@@ -21,6 +21,35 @@ import java.util.Locale
 internal object RuminPhoneEventStore {
     private const val PREFS = "rumin_phone_awareness"
     private const val EVENTS = "pending_events"
+    private const val LATEST_CALL = "latest_call_event"
+    private const val ALL_NOTIFICATIONS = "all_notifications"
+
+    fun recordNotification(context: Context, event: JSONObject) {
+        val old = try { JSONArray(SecureApiKeyStore.get(context, ALL_NOTIFICATIONS).ifBlank { "[]" }) } catch (_: Exception) { JSONArray() }
+        val next = JSONArray()
+        val id = event.optString("id")
+        for (i in 0 until old.length()) {
+            val item = old.optJSONObject(i) ?: continue
+            if (item.optString("id") != id) next.put(item)
+        }
+        next.put(event)
+        val bounded = JSONArray()
+        for (i in maxOf(0, next.length() - 40) until next.length()) bounded.put(next.get(i))
+        SecureApiKeyStore.put(context, ALL_NOTIFICATIONS, bounded.toString())
+    }
+
+    fun removeNotification(context: Context, id: String) {
+        val old = try { JSONArray(SecureApiKeyStore.get(context, ALL_NOTIFICATIONS).ifBlank { "[]" }) } catch (_: Exception) { JSONArray() }
+        val next = JSONArray()
+        for (i in 0 until old.length()) {
+            val item = old.optJSONObject(i) ?: continue
+            if (item.optString("id") != id) next.put(item)
+        }
+        SecureApiKeyStore.put(context, ALL_NOTIFICATIONS, next.toString())
+    }
+
+    fun notificationSnapshot(context: Context): String =
+        SecureApiKeyStore.get(context, ALL_NOTIFICATIONS).ifBlank { "[]" }
 
     fun autoRead(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("auto_read", false)
@@ -34,7 +63,16 @@ internal object RuminPhoneEventStore {
         return flat.split(':').any { ComponentName.unflattenFromString(it)?.packageName == context.packageName }
     }
 
+    fun recordLatestCall(context: Context, event: JSONObject) {
+        if (event.optString("type") == "call" || event.optString("type") == "missed_call") {
+            SecureApiKeyStore.put(context, LATEST_CALL, event.toString())
+        }
+    }
+
+    fun latestCall(context: Context): String = SecureApiKeyStore.get(context, LATEST_CALL)
+
     fun enqueue(context: Context, event: JSONObject) {
+        recordLatestCall(context, event)
         val old = try { JSONArray(SecureApiKeyStore.get(context, EVENTS).ifBlank { "[]" }) } catch (_: Exception) { JSONArray() }
         val next = JSONArray()
         for (i in maxOf(0, old.length() - 19) until old.length()) next.put(old.get(i))
@@ -125,6 +163,23 @@ class RuminNotificationListenerService : NotificationListenerService() {
         try {
             RuminQuickReplyStore.reset()
             activeNotifications.orEmpty().sortedBy { it.postTime }.forEach { sbn ->
+                val activeNotification = sbn.notification
+                if (activeNotification != null) {
+                    val extras = activeNotification.extras
+                    val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
+                    val body = sequenceOf(
+                        extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
+                        extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+                    ).filterNotNull().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
+                    val sensitive = Regex("(?i)(otp|one.?time|verification code|verify code|যাচাইকরণ কোড|ওটিপি)").containsMatchIn(title + " " + body)
+                    val appLabel = try {
+                        packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
+                    } catch (_: Exception) { sbn.packageName }
+                    RuminPhoneEventStore.recordNotification(this@RuminNotificationListenerService, JSONObject()
+                        .put("id", sbn.key).put("app", appLabel).put("package", sbn.packageName)
+                        .put("title", title).put("body", if (sensitive) "[নিরাপত্তার কারণে গোপন কোড লুকানো]" else body)
+                        .put("time", sbn.postTime))
+                }
                 val pkg = sbn.packageName.lowercase(Locale.ROOT)
                 if (!(pkg.contains("messag") || pkg.contains("sms") || pkg.contains("mms"))) return@forEach
                 val notification = sbn.notification ?: return@forEach
@@ -185,6 +240,22 @@ class RuminNotificationListenerService : NotificationListenerService() {
         if (sbn == null) return
         try {
             val n = sbn.notification ?: return
+            val rawTitle = n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
+            val rawBody = sequenceOf(
+                n.extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
+                n.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+            ).filterNotNull().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
+            val sensitive = Regex("(?i)(otp|one.?time|verification code|verify code|যাচাইকরণ কোড|ওটিপি)").containsMatchIn(rawTitle + " " + rawBody)
+            val appLabel = try {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
+            } catch (_: Exception) { sbn.packageName }
+            RuminPhoneEventStore.recordNotification(this, JSONObject()
+                .put("id", sbn.key)
+                .put("app", appLabel)
+                .put("package", sbn.packageName)
+                .put("title", rawTitle)
+                .put("body", if (sensitive) "[নিরাপত্তার কারণে গোপন কোড লুকানো]" else rawBody)
+                .put("time", sbn.postTime))
             if (sbn.isOngoing && n.category != Notification.CATEGORY_CALL) return
             val pkg = sbn.packageName.lowercase(Locale.ROOT)
             val category = n.category.orEmpty()
@@ -234,6 +305,7 @@ class RuminNotificationListenerService : NotificationListenerService() {
                 .put("package", pkg)
                 .put("time", sbn.postTime)
                 .put("sensitive", looksLikeOtp)
+            RuminPhoneEventStore.recordLatestCall(this@RuminNotificationListenerService, event)
 
             val replyAction = n.actions?.firstOrNull { action ->
                 val inputs = action.remoteInputs
@@ -284,7 +356,9 @@ class RuminNotificationListenerService : NotificationListenerService() {
         }
     }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) = Unit
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        if (sbn != null) RuminPhoneEventStore.removeNotification(this, sbn.key)
+    }
 
     override fun onDestroy() {
         tts?.stop()

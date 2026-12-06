@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.ContactsContract
 import android.os.Bundle
 import android.provider.Settings
 import android.content.ComponentName
@@ -419,13 +420,13 @@ class MainActivity : ComponentActivity() {
                         return@execute
                     }
                     val p = provider.trim().lowercase()
-                    val isGemini = p == "gemini"
+                    val isGemini = p == "gemini" || p == "gemini-lite"
                     val baseUrl = when (p) {
                         "grok" -> "https://api.x.ai/v1/chat/completions"
                         "groq" -> "https://api.groq.com/openai/v1/chat/completions"
                         "openai" -> "https://api.openai.com/v1/chat/completions"
                         "muse" -> "https://api.meta.ai/v1/chat/completions"
-                        "gemini" -> "https://generativelanguage.googleapis.com/v1beta/interactions"
+                        "gemini", "gemini-lite" -> "https://generativelanguage.googleapis.com/v1beta/interactions"
                         else -> throw IllegalArgumentException("অসমর্থিত AI Provider: $provider")
                     }
                     val history = JSONArray(historyJson)
@@ -443,7 +444,8 @@ class MainActivity : ComponentActivity() {
                             lines.add(label + item.optString("content"))
                         }
                         lines.add("ব্যবহারকারী: " + currentText)
-                        body = JSONObject().put("model", "gemini-3.8-flash").put("input", lines.joinToString("\n"))
+                        val selectedGeminiModel = if (p == "gemini-lite") "gemini-3.5-flash-lite" else "gemini-3.8-flash"
+                        body = JSONObject().put("model", selectedGeminiModel).put("input", lines.joinToString("\n"))
                     } else {
                         val messages = JSONArray()
                         messages.put(JSONObject().put("role", "system").put("content", "তুমি Rumin AI-এর Task Agent Planner। ব্যবহারকারীর লক্ষ্য, স্ক্রিন ও আগের ধাপ দেখে পরবর্তী একটি নিরাপদ Android tool action বেছে নাও। শুধু বৈধ JSON দাও; ফোনে কাজ Native Android bridge করবে, তুমি নিজে ফোন নিয়ন্ত্রণ করো না। কাজ শেষ না হলে done:true দেবে না।"))
@@ -718,6 +720,65 @@ class MainActivity : ComponentActivity() {
                             needed.add(Manifest.permission.POST_NOTIFICATIONS)
                         }
                         phonePermissions.launch(needed.distinct().toTypedArray())
+                        deliverCommandResult(false, "Android-এর অনুমতি চাওয়া হয়েছে। সিস্টেমের prompt-এ যেগুলো দরকার সেগুলো অনুমোদন করুন; অনুমতি না দিলে সংশ্লিষ্ট কাজ চালানো যাবে না।", taskId)
+                        return@runOnUiThread
+                    }
+                    if (action == "list_notifications") {
+                        try {
+                            if (!RuminPhoneEventStore.isAccessEnabled(this@MainActivity)) {
+                                deliverCommandResult(false, "Notification Access চালু নেই। Settings থেকে RUMIN AI-কে Notification Access দিন, তারপর আবার চেষ্টা করুন।", taskId)
+                                return@runOnUiThread
+                            }
+                            val items = org.json.JSONArray(RuminPhoneEventStore.notificationSnapshot(this@MainActivity))
+                            if (items.length() == 0) {
+                                deliverCommandResult(true, "এখন কোনো সক্রিয় নোটিফিকেশনের তথ্য সংরক্ষিত নেই। নতুন নোটিফিকেশন এলে আবার দেখুন।", taskId)
+                            } else {
+                                val lines = mutableListOf<String>()
+                                val start = maxOf(0, items.length() - 20)
+                                for (i in start until items.length()) {
+                                    val item = items.optJSONObject(i) ?: continue
+                                    val app = item.optString("app").ifBlank { item.optString("package") }
+                                    val title = item.optString("title")
+                                    val body = item.optString("body")
+                                    val time = item.optLong("time", 0L)
+                                    val date = if (time > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time)) else "সময় অজানা"
+                                    lines.add("$app — $title" + (if (body.isNotBlank()) ": $body" else "") + " ($date)")
+                                }
+                                deliverCommandResult(true, "সক্রিয়/সাম্প্রতিক নোটিফিকেশন:\\n" + lines.joinToString("\\n"), taskId)
+                            }
+                        } catch (e: Exception) {
+                            deliverCommandResult(false, "নোটিফিকেশন পড়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
+                        }
+                        return@runOnUiThread
+                    }
+                    if (action == "recent_calls") {
+                        try {
+                            val raw = RuminPhoneEventStore.latestCall(this@MainActivity)
+                            if (raw.isBlank()) {
+                                deliverCommandResult(false, "সর্বশেষ কলের notification তথ্য পাওয়া যায়নি। Notification Access চালু থাকলে পরবর্তী কলের notification থেকে তথ্য সংরক্ষণ করতে পারব। এটি পূর্ণ Call History নয়।", taskId)
+                            } else {
+                                val event = JSONObject(raw)
+                                val rawCaller = event.optString("title").ifBlank { "নম্বর/নাম পাওয়া যায়নি" }
+                                val number = rawCaller.filter { it.isDigit() || it == '+' }
+                                val savedContact = if (number.count { it.isDigit() } >= 7) {
+                                    try {
+                                        val lookup = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+                                        contentResolver.query(lookup, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { rows ->
+                                            if (rows.moveToFirst()) rows.getString(0).orEmpty() else ""
+                                        }.orEmpty()
+                                    } catch (_: Exception) { "" }
+                                } else ""
+                                val caller = savedContact.ifBlank { rawCaller }
+                                val kind = if (event.optString("type") == "missed_call") "মিসড কল" else "কল"
+                                val body = event.optString("body").takeIf { it.isNotBlank() }
+                                val time = event.optLong("time", 0L)
+                                val date = if (time > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time)) else "সময় অজানা"
+                                val detail = "সর্বশেষ কল notification: $kind — $caller" + (body?.let { " — $it" } ?: "") + " — $date। এটি notification-এর তথ্য, পূর্ণ Call History নয়।"
+                                deliverCommandResult(true, detail, taskId)
+                            }
+                        } catch (e: Exception) {
+                            deliverCommandResult(false, "সর্বশেষ কল notification পড়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
+                        }
                         return@runOnUiThread
                     }
                     if (action == "reply_sms") {
