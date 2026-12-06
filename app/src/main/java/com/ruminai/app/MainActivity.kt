@@ -982,7 +982,12 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 // Legacy bridge calls lack the structured account/target/content envelope.
                 // Fail closed rather than allowing a generic confirmation for a social publish.
-                if (action == "click_text" && NativeSafetyPolicy.isSocialPublishingTarget(value)) {
+                val legacySocialTarget = when (action) {
+                    "click_text" -> value
+                    "tap", "long_press" -> RuminAccessibilityService.sensitiveTargetAt(value)
+                    else -> ""
+                }
+                if (NativeSafetyPolicy.isSocialPublishingTarget(legacySocialTarget)) {
                     deliverNativeActionResult(false, "সোশ্যাল মিডিয়ার চূড়ান্ত কাজের জন্য structured account/target/content-সহ Universal Agent bridge ব্যবহার করতে হবে।", "")
                     return@runOnUiThread
                 }
