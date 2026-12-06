@@ -176,6 +176,74 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Generate a Bengali audio file and open WhatsApp's share flow; this is not a native voice-note send. */
+    private fun shareWhatsAppVoiceAudio(recipient: String, spokenText: String, taskId: String) {
+        if (recipient.isBlank() || spokenText.isBlank()) {
+            deliverCommandResult(false, "WhatsApp অডিওর প্রাপক ও সম্পূর্ণ বার্তা দুটোই দরকার।", taskId)
+            return
+        }
+        val tts = textToSpeech
+        if (tts == null || !ttsReady) {
+            deliverCommandResult(false, "বাংলা Text-to-Speech প্রস্তুত নয়; অডিও তৈরি করা যায়নি।", taskId)
+            return
+        }
+        try {
+            val language = tts.setLanguage(Locale("bn", "BD"))
+            if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts.setLanguage(Locale("bn", "IN"))
+            }
+            val female = tts.voices?.firstOrNull {
+                it.locale.language == "bn" &&
+                    (it.name.contains("female", true) || it.name.contains("woman", true))
+            }
+            if (female != null) tts.voice = female
+            tts.setSpeechRate(0.94f)
+            tts.setPitch(1.12f)
+            val dir = java.io.File(cacheDir, "whatsapp_voice").apply { mkdirs() }
+            val audio = java.io.File(dir, "rumin_voice_" + System.currentTimeMillis() + ".wav")
+            val utterance = "wa_voice_" + System.currentTimeMillis()
+            tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) = Unit
+                override fun onError(utteranceId: String?) {
+                    runOnUiThread { deliverCommandResult(false, "WhatsApp-এর জন্য বাংলা অডিও তৈরি করা যায়নি।", taskId) }
+                }
+                override fun onDone(utteranceId: String?) {
+                    runOnUiThread {
+                        if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                            audio.delete()
+                            deliverCommandResult(false, "অডিও তৈরির সময় কাজ বাতিল হয়েছে; শেয়ার খোলা হয়নি।", taskId)
+                            return@runOnUiThread
+                        }
+                        try {
+                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                this@MainActivity, packageName + ".fileprovider", audio
+                            )
+                            val share = Intent(Intent.ACTION_SEND).apply {
+                                type = "audio/wav"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                setPackage("com.whatsapp")
+                            }
+                            startActivity(share)
+                            deliverCommandResult(
+                                true,
+                                "বাংলা অডিও তৈরি হয়েছে এবং WhatsApp-এর share screen খোলা হয়েছে। এখন স্ক্রিন দেখে সঠিক প্রাপক নির্বাচন করতে হবে; এখনো পাঠানো হয়নি।",
+                                taskId
+                            )
+                        } catch (e: Exception) {
+                            deliverCommandResult(false, "WhatsApp audio share screen খোলা যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
+                        }
+                    }
+                }
+            })
+            if (tts.synthesizeToFile(spokenText, android.os.Bundle(), audio, utterance) == TextToSpeech.ERROR) {
+                deliverCommandResult(false, "বাংলা অডিও তৈরি শুরু করা যায়নি।", taskId)
+            }
+        } catch (e: Exception) {
+            deliverCommandResult(false, "WhatsApp অডিও তৈরিতে সমস্যা: ${e.message ?: "অজানা সমস্যা"}", taskId)
+        }
+    }
+
     private fun confirmAndSendSms(match: RuminContactMatch, message: String) {
         AlertDialog.Builder(this)
             .setTitle("Rumin AI — SMS পাঠানোর অনুমতি")
@@ -1031,6 +1099,16 @@ class MainActivity : ComponentActivity() {
                             }
                         } catch (e: Exception) {
                             deliverCommandResult(false, "সর্বশেষ কল notification পড়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
+                        }
+                        return@runOnUiThread
+                    }
+                    if (action == "whatsapp_voice") {
+                        val spoken = second.trim().take(1800)
+                        val recipient = first.trim().take(120)
+                        if (recipient.isBlank() || spoken.isBlank()) {
+                            deliverCommandResult(false, "WhatsApp ভয়েসের জন্য প্রাপক ও সম্পূর্ণ বার্তা দরকার।", taskId)
+                        } else {
+                            shareWhatsAppVoiceAudio(recipient, spoken, taskId)
                         }
                         return@runOnUiThread
                     }
