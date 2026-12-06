@@ -135,6 +135,10 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
   <div class="row"><button class="g" id="clr">কথোপকথন মুছুন</button><button id="save">সেভ করুন</button></div>
   <p>ফোন কন্ট্রোলের জন্য: Accessibility সেবা চালু রাখুন। Android 13+ এ সাইডলোড করা অ্যাপে App info → ⋮ → “Allow restricted settings” দিতে হতে পারে।</p>
   <div class="row"><button class="g" id="perm">অনুমতি চালু করুন</button><button class="g" id="close">বন্ধ করুন</button></div>
+  <h3 style="margin-top:18px">Voice Fingerprint — কণ্ঠের পরিচয়</h3>
+  <p id="voiceFingerprintStatus">প্রথম ধাপ: PIN সুরক্ষা সেটআপ করুন। কণ্ঠের আসল biometric matching model পরের ধাপে যুক্ত হবে।</p>
+  <div class="row"><button class="g" id="voiceFingerprintPin">PIN সুরক্ষা সেটআপ করুন</button></div>
+  <p>PIN ছাড়া কেউ Voice Fingerprint-এর enrollment বা security settings পরিবর্তন করতে পারবে না। PIN Android Keystore-এ থাকা গোপন key দিয়ে যাচাই হবে; PIN নিজে সংরক্ষণ করা হবে না।</p>
   <h3 style="margin-top:14px">Phone Awareness — SMS ও কল</h3>
   <p>নোটিফিকেশন অ্যাক্সেস দিলে রুমিন নতুন SMS ও কলের নোটিফিকেশন বুঝবে। SMS নোটিফিকেশনে Quick Reply থাকলে রুমিন তোমার নিশ্চিত অনুমতি নিয়ে উত্তর পাঠাতে পারবে; না থাকলে মেসেজ অ্যাপ থেকে নিজে পাঠাতে হবে।</p>
   <div class="row"><button class="g" id="phoneAccess">নোটিফিকেশন অ্যাক্সেস চালু করুন</button><button class="g" id="phoneAutoRead">Auto Read: বন্ধ</button></div>
@@ -903,6 +907,39 @@ const on=(id,fn)=>{const e=$(id);if(e)e.addEventListener('click',fn)};
 function go(v){document.body.dataset.v=v;['home','chat','act'].forEach(k=>$('v-'+k).classList.toggle('on',k===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='chat')$('log').scrollTop=1e9}
 function sheet(title,build){const b=$('sheetBox');b.innerHTML='';const h=document.createElement('h3');h.textContent=title;b.appendChild(h);build(b);$('sheet').classList.add('open')}
 function closeSheet(){$('sheet').classList.remove('open')}
+
+function updateVoiceFingerprintSettings(){
+  const ready=!!(N&&typeof N.hasVoiceFingerprintPin==='function'&&N.hasVoiceFingerprintPin());
+  $('voiceFingerprintStatus').textContent=ready
+    ? 'PIN সুরক্ষা চালু আছে। কণ্ঠের biometric matching model এখনো যুক্ত হয়নি।'
+    : 'প্রথম ধাপ: PIN সুরক্ষা সেটআপ করুন। কণ্ঠের আসল biometric matching model পরের ধাপে যুক্ত হবে।';
+  $('voiceFingerprintPin').textContent=ready?'PIN পরিবর্তন করুন':'PIN সুরক্ষা সেটআপ করুন';
+}
+function openVoiceFingerprintPinSetup(){
+  if(!N||typeof N.hasVoiceFingerprintPin!=='function'){status('এই সংস্করণে Android PIN সুরক্ষা নেই। অ্যাপ আপডেট দরকার।');return}
+  const exists=N.hasVoiceFingerprintPin();
+  sheet(exists?'Voice Fingerprint PIN পরিবর্তন':'Voice Fingerprint PIN সেটআপ',b=>{
+    const fields=[];
+    const addField=(label,placeholder)=>{
+      const l=document.createElement('label');l.textContent=label;l.style.display='block';l.style.margin='10px 0 5px';b.appendChild(l);
+      const input=document.createElement('input');input.type='password';input.inputMode='numeric';input.autocomplete='off';input.maxLength=12;input.placeholder=placeholder;input.style.cssText='width:100%;height:44px;border-radius:10px;background:#1a2040;padding:0 12px;margin-bottom:8px';
+      b.appendChild(input);fields.push(input);return input;
+    };
+    if(exists)addField('বর্তমান PIN','৬–১২ সংখ্যার PIN');
+    addField(exists?'নতুন PIN':'নতুন PIN তৈরি করুন','৬–১২ সংখ্যার PIN');
+    addField('PIN আবার লিখুন','নিশ্চিত করতে PIN লিখুন');
+    const note=document.createElement('p');note.textContent='PIN ৬–১২ সংখ্যার হতে হবে। পরপর ৫ বার ভুল দিলে ৩০ সেকেন্ডের জন্য যাচাই বন্ধ থাকবে।';b.appendChild(note);
+    const save=document.createElement('button');save.className='opt';save.textContent=exists?'PIN পরিবর্তন করুন':'PIN সেভ করুন';b.appendChild(save);
+    save.onclick=()=>{
+      const values=fields.map(x=>x.value.trim());
+      const next=values[exists?1:0],confirm=values[exists?2:1],old=exists?values[0]:'';
+      if(values.some(x=>!/^\d{6,12}$/.test(x))||next!==confirm){status('PIN ৬–১২ সংখ্যা হতে হবে এবং দুইবার একই PIN লিখতে হবে।');return}
+      const ok=exists?N.changeVoiceFingerprintPin(old,next):N.createVoiceFingerprintPin(next);
+      if(!ok){status(exists?'পুরোনো PIN ভুল, অথবা পরিবর্তন করা যায়নি।':'PIN তৈরি করা যায়নি। আগে থেকেই PIN থাকলে পরিবর্তন অপশন ব্যবহার করুন।');return}
+      closeSheet();updateVoiceFingerprintSettings();status('Voice Fingerprint-এর PIN সুরক্ষা চালু হয়েছে।');
+    };
+  });
+}
 function opt(b,label,fn){const o=document.createElement('button');o.className='opt';o.textContent=label;o.onclick=()=>{closeSheet();fn()};b.appendChild(o)}
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeSheet()});
 function updatePhoneAwarenessSettings(){
@@ -919,6 +956,7 @@ function openSettings(){
   $('km').value=LS.get('rumin_muse_key');
   $('kq').value=LS.get('rumin_groqcloud_key');
   updatePhoneAwarenessSettings();
+  updateVoiceFingerprintSettings();
   $('set').classList.add('open')
 }
 function modeExtra(){return promptMode?'এখন প্রম্পট-লেখক মোড: ব্যবহারকারী যা চায় তার জন্য একটি পেশাদার, স্পষ্ট AI প্রম্পট (ইংরেজিতে) লিখে reply-তে দাও, সাথে এক লাইনে বাংলা ব্যাখ্যা। actions খালি রাখো।':''}
@@ -982,6 +1020,7 @@ async function verifyGeminiKey(){
     status('Gemini API Key যাচাই সফল ✓ এবং নিরাপদে সেভ হয়েছে');
   }catch(e){status('Gemini Key যাচাই হয়নি: '+(e.message||'নেটওয়ার্ক সমস্যা'))}
 }
+on('voiceFingerprintPin',openVoiceFingerprintPinSetup);
 on('verifyGemini',verifyGeminiKey);
 on('clearKeys',()=>{const ok=['rumin_gemini_key','rumin_grok_key','rumin_openai_key','rumin_muse_key','rumin_groqcloud_key'].map(k=>LS.set(k,'')).every(Boolean);['kg','kx','ko','km','kq'].forEach(k=>$(k).value='');status(ok?'সব সংরক্ষিত AI API Key নিরাপদে মুছে ফেলা হয়েছে':'কিছু API Key Android Keystore থেকে মুছতে সমস্যা হয়েছে')});
 on('clr',()=>{hist=[];LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');$('log').innerHTML='';$('set').classList.remove('open')});
