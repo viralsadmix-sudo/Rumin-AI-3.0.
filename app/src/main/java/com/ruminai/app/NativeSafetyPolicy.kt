@@ -29,7 +29,7 @@ internal object NativeSafetyPolicy {
 
     /** Extracts a JSON string field without relying on Android's mocked org.json in local unit tests. */
     private fun socialApprovalField(raw: String, name: String): String? {
-        val pattern = Regex("\\\"\u0024{Regex.escape(name)}\\\"\\s*:\\s*\\\"((?:\\\\\\\\.|[^\\\"\\\\\\\\])*)\\\"")
+        val pattern = Regex("\\"" + Regex.escape(name) + "\\"\\s*:\\s*\\"((?:\\\\.|[^\\"\\\\])*)\\"")
         val encoded = pattern.find(raw)?.groupValues?.getOrNull(1) ?: return null
         return encoded.replace("\\\\n", "\n")
             .replace("\\\\r", "\r")
