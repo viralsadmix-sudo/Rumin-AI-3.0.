@@ -948,6 +948,20 @@ function updateVoiceFingerprintSettings(preserveStatus=false){
   $('voiceFingerprintPin').textContent=ready?'PIN পরিবর্তন করুন':'PIN সুরক্ষা সেটআপ করুন';
   $('voiceFingerprintEnroll').disabled=!ready||voiceFingerprintBusy;$('voiceFingerprintTest').disabled=!ready||!profile||voiceFingerprintBusy;
 }
+function startVoiceFingerprintAction(action,pin){
+  if(!N){const msg='Android Voice Fingerprint সেবা পাওয়া যায়নি। অ্যাপের Native bridge পরীক্ষা করুন।';$('voiceFingerprintStatus').textContent=msg;status(msg);return}
+  const method=action==='enroll'?'enrollVoiceFingerprint':'testVoiceFingerprint';
+  if(typeof N[method]!=='function'){const msg='এই অ্যাপ সংস্করণে '+(action==='enroll'?'কণ্ঠ সংরক্ষণ':'কণ্ঠ পরীক্ষা')+' সেবা নেই। Native bridge আপডেট দরকার।';$('voiceFingerprintStatus').textContent=msg;status(msg);return}
+  voiceFingerprintBusy=true;updateVoiceFingerprintSettings();
+  showVoiceCapture(action==='enroll'?'কণ্ঠ সংযুক্ত ও সংরক্ষণ':'কণ্ঠ মিল পরীক্ষা','মাইক্রোফোন ও Voice Fingerprint সেবার সঙ্গে সংযোগ হচ্ছে…','preparing',0,'শুরু হচ্ছে');
+  $('voiceFingerprintStatus').textContent='কণ্ঠের কাজ শুরু হচ্ছে…';
+  try{N[method](pin)}
+  catch(e){
+    voiceFingerprintBusy=false;hideVoiceCapture();updateVoiceFingerprintSettings();
+    const msg='Voice Fingerprint শুরু করা যায়নি: '+(e.message||'Native bridge error');
+    $('voiceFingerprintStatus').textContent=msg;status(msg);
+  }
+}
 function requestVoiceFingerprintPin(action){
   if(!N){status('Android Voice Fingerprint সেবা পাওয়া যায়নি। অ্যাপ আপডেট/Native bridge পরীক্ষা করুন।');return}
   let hasPin=false;try{hasPin=!!N.hasVoiceFingerprintPin()}catch(e){status('PIN সেবা থেকে উত্তর আসেনি: '+(e.message||'bridge error'));return}
@@ -958,9 +972,7 @@ function requestVoiceFingerprintPin(action){
     const go=document.createElement('button');go.className='opt';go.textContent=action==='enroll'?'রেকর্ডিং শুরু করুন':'মিল পরীক্ষা শুরু করুন';b.appendChild(go);
     const note=document.createElement('p');note.textContent=action==='enroll'?'মডেল প্রস্তুত হলে স্ক্রিনে ৩টি নমুনার কাউন্টডাউন দেখাবে।':'মডেল প্রস্তুত হলে ৫ সেকেন্ডের কণ্ঠ মিল পরীক্ষা হবে।';b.appendChild(note);
     go.onclick=()=>{const pin=input.value.trim();if(!/^\d{6,12}$/.test(pin)){status('সঠিক ৬–১২ সংখ্যার PIN দিন।');return}
-      closeSheet();voiceFingerprintBusy=true;updateVoiceFingerprintSettings();showVoiceCapture(action==='enroll'?'কণ্ঠ সংরক্ষণ':'কণ্ঠ মিল পরীক্ষা','Android সেবার সঙ্গে সংযোগ হচ্ছে…','preparing',0,'শুরু হচ্ছে');$('voiceFingerprintStatus').textContent='কণ্ঠ সংরক্ষণের অনুরোধ পাঠানো হচ্ছে…';
-      try{if(action==='enroll')N.enrollVoiceFingerprint(pin);else N.testVoiceFingerprint(pin);}
-      catch(e){voiceFingerprintBusy=false;hideVoiceCapture();updateVoiceFingerprintSettings();const msg='Voice Fingerprint চালু করা যায়নি: '+(e.message||'Native bridge error');$('voiceFingerprintStatus').textContent=msg;status(msg);}
+      closeSheet();startVoiceFingerprintAction(action,pin);
     };
   });}catch(e){status('ভয়েস PIN উইন্ডো খোলা যায়নি: '+(e.message||'UI error'))}
 }
@@ -992,7 +1004,9 @@ function openVoiceFingerprintPinSetup(){
       if(values.some(x=>!/^\d{6,12}$/.test(x))||next!==confirm){status('PIN ৬–১২ সংখ্যা হতে হবে এবং দুইবার একই PIN লিখতে হবে।');return}
       const ok=exists?N.changeVoiceFingerprintPin(old,next):N.createVoiceFingerprintPin(next);
       if(!ok){status(exists?'পুরোনো PIN ভুল, অথবা পরিবর্তন করা যায়নি।':'PIN তৈরি করা যায়নি। আগে থেকেই PIN থাকলে পরিবর্তন অপশন ব্যবহার করুন।');return}
-      closeSheet();updateVoiceFingerprintSettings();status('Voice Fingerprint-এর PIN সুরক্ষা চালু হয়েছে।');
+      closeSheet();updateVoiceFingerprintSettings();
+      status('PIN তৈরি হয়েছে। এখনই কণ্ঠ সংযুক্ত করার রেকর্ডিং শুরু হচ্ছে।');
+      if(!exists){startVoiceFingerprintAction('enroll',next);return}
     };
   });
 }
