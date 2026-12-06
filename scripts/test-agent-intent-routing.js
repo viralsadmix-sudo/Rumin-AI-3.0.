@@ -55,7 +55,10 @@ if (!plannerRules.includes("whatsapp_voice")) throw new Error("WhatsApp voice mu
 if (!html.includes("socialCommitVerified") || !html.includes("socialCommitActions")) {
   throw new Error("Social publishing must require visible result evidence and block duplicate final submissions");
 }
-if (!html.includes("'whatsapp_voice','alarm'") && !html.includes("'whatsapp_voice','alarm'")) {
+if (!html.includes("'whatsapp_voice','alarm'")) {
   throw new Error("WhatsApp voice must be treated as a non-repeatable side effect");
+}
+if (!html.includes("whatsappAudioEvidence") || !html.includes("socialCommitVerifiedCount===socialCommitActions.size")) {
+  throw new Error("WhatsApp audio and every social commit must have screen-based delivery verification");
 }
 process.stdout.write(`Passed ${utterances.length} semantic-routing, integrated WhatsApp voice, and social-safety planner checks.\\n`);
