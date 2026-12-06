@@ -94,9 +94,9 @@ internal class LiveVoiceOwnerMonitor(
                 if (lastVerdict != matched) {
                     lastVerdict = matched
                     val result = if (matched) {
-                        "Live Voice: কণ্ঠের সঙ্গে সংরক্ষিত মালিকের Voice Profile-এর প্রাথমিক মিল পাওয়া গেছে (${(score * 100).toInt()}%)। এটি পরীক্ষামূলক ফল।"
+                        "Live Voice: সংরক্ষিত Voice Profile-এর সঙ্গে কণ্ঠের প্রাথমিক সাদৃশ্য পাওয়া গেছে (স্কোর ${"%.2f".format(java.util.Locale.US, score)})। এটি পরীক্ষামূলক ফল।"
                     } else {
-                        "Live Voice: বর্তমান কণ্ঠের সঙ্গে সংরক্ষিত মালিকের Voice Profile-এর প্রাথমিক মিল পাওয়া যায়নি (${(score * 100).toInt()}%)।"
+                        "Live Voice: সংরক্ষিত Voice Profile-এর সঙ্গে কণ্ঠের প্রাথমিক সাদৃশ্য মেলেনি (স্কোর ${"%.2f".format(java.util.Locale.US, score)})।"
                     }
                     onResult(result, "listening")
                 }
