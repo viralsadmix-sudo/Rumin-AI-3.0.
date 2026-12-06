@@ -78,6 +78,21 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
 #set input,#set select{width:100%;background:#1a2133;border-radius:10px;height:44px;padding:0 12px}
 #set .row{display:flex;gap:10px;margin-top:18px}#set .row button{flex:1;height:46px;border-radius:12px;background:#3b5bdb}#set .row .g{background:#1a2133}
 #set p{font-size:12px;color:#7d8aa6;margin-top:14px;line-height:1.6}
+
+#voiceCapture{display:none;position:fixed;inset:0;z-index:20;background:radial-gradient(120% 80% at 50% 0,#25145d,#080b20 72%);padding:calc(env(safe-area-inset-top,0px) + 28px) 22px calc(env(safe-area-inset-bottom,0px) + 24px);align-items:center;justify-content:center;text-align:center}
+#voiceCapture.open{display:flex}
+#voiceCapture .vc-card{width:100%;max-width:420px;background:#121936;border:1px solid #8b5cf688;border-radius:24px;padding:26px 20px;box-shadow:0 0 34px #6d28d955}
+#voiceCapture .vc-mic{width:104px;height:104px;border-radius:50%;margin:12px auto 20px;display:grid;place-items:center;font-size:42px;background:radial-gradient(circle at 35% 30%,#c58bff,#6a3df0);box-shadow:0 0 28px #a855f7}
+#voiceCapture.recording .vc-mic{background:radial-gradient(circle at 35% 30%,#ff9a9a,#e03131);animation:vcPulse 1s ease-in-out infinite}
+#voiceCapture.preparing .vc-mic{animation:vcPulse 1.8s ease-in-out infinite}
+@keyframes vcPulse{50%{transform:scale(1.07);box-shadow:0 0 42px #ff2bd6}}
+#voiceCapture h2{font-size:21px;margin-bottom:8px}
+#voiceCapture .vc-message{font-size:14px;color:#c4cbea;line-height:1.6;min-height:48px}
+#voiceCapture .vc-track{height:10px;background:#252d50;border-radius:20px;overflow:hidden;margin:22px 0 10px}
+#voiceCapture .vc-fill{height:100%;width:0;background:linear-gradient(90deg,#ff2bd6,#3b82f6);transition:width .25s}
+#voiceCapture .vc-meta{display:flex;justify-content:space-between;font-size:12px;color:#9da9d0}
+#voiceCapture .vc-timer{font-size:36px;font-weight:700;color:#ff8be8;margin:12px 0}
+#voiceCapture .vc-note{font-size:12px;color:#8995bc;margin-top:18px;line-height:1.6}
 </style>
 <script>window.addEventListener('error',function(e){var d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99;background:#c92a2a;color:#fff;font:12px/1.4 sans-serif;padding:6px 10px';(document.body||document.documentElement).appendChild(d)}d.textContent='JS ত্রুটি: '+e.message+' (লাইন '+e.lineno+')'});</script>
 </head>
@@ -122,6 +137,14 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
   <button data-v="set"><span>⚙</span>Settings</button>
 </nav>
 <div id="sheet"><div id="sheetBox"></div></div>
+<div id="voiceCapture" role="dialog" aria-live="polite" aria-modal="true">
+ <div class="vc-card"><div class="vc-mic">🎙</div><h2 id="vcTitle">কণ্ঠ প্রস্তুত হচ্ছে</h2>
+ <div class="vc-message" id="vcMessage">অনুগ্রহ করে অপেক্ষা করুন…</div>
+ <div class="vc-timer" id="vcTimer">—</div>
+ <div class="vc-track"><div class="vc-fill" id="vcFill"></div></div>
+ <div class="vc-meta"><span id="vcStep">প্রস্তুতি</span><span id="vcPercent">0%</span></div>
+ <div class="vc-note">রেকর্ডিং চলাকালে স্বাভাবিক স্বরে কথা বলুন। কাঁচা অডিও ফাইলে সংরক্ষণ করা হয় না।</div>
+ </div></div>
 <div id="set">
   <h2>সেটিংস</h2>
   <label>Gemini API Key (Live Voice + দ্রুত উত্তর)</label><input id="kg" type="password" autocomplete="off" placeholder="Gemini API Key">
@@ -136,10 +159,10 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
   <p>ফোন কন্ট্রোলের জন্য: Accessibility সেবা চালু রাখুন। Android 13+ এ সাইডলোড করা অ্যাপে App info → ⋮ → “Allow restricted settings” দিতে হতে পারে।</p>
   <div class="row"><button class="g" id="perm">অনুমতি চালু করুন</button><button class="g" id="close">বন্ধ করুন</button></div>
   <h3 style="margin-top:18px">Voice Fingerprint — কণ্ঠের পরিচয়</h3>
-  <p id="voiceFingerprintStatus">প্রথম ধাপ: PIN সুরক্ষা সেটআপ করুন। কণ্ঠের আসল biometric matching model পরের ধাপে যুক্ত হবে।</p>
+  <p id="voiceFingerprintStatus">PIN সেটআপের পর মাইক্রোফোনে ৩টি নমুনা নিয়ে কণ্ঠের প্রোফাইল তৈরি হবে।</p>
   <div class="row"><button class="g" id="voiceFingerprintPin">PIN সুরক্ষা সেটআপ করুন</button></div>
   <div class="row"><button class="g" id="voiceFingerprintEnroll">নিজের কণ্ঠ সংরক্ষণ</button><button class="g" id="voiceFingerprintTest">কণ্ঠ মিল পরীক্ষা</button></div>
-  <p>কণ্ঠের আসল রেকর্ডিং ফাইলে রাখা হবে না; শুধু এনক্রিপ্ট করা voice embedding থাকবে। প্রথমবার মডেল ডাউনলোড হবে। বাংলা কণ্ঠে নির্ভুলতা যাচাই না হওয়া পর্যন্ত এটি পরীক্ষামূলক—সংবেদনশীল কাজের নিরাপত্তা হিসেবে ব্যবহার করবেন না।</p>
+  <p>সংরক্ষণের সময় মডেল প্রথমবার ডাউনলোড হতে পারে, তারপর ৩টি ৫-সেকেন্ডের নমুনা নেবে। কাঁচা অডিও ফাইলে রাখা হয় না; শুধু এনক্রিপ্ট করা voice embedding রাখা হয়। বাংলা কণ্ঠে নির্ভুলতা যাচাই না হওয়া পর্যন্ত এটি পরীক্ষামূলক—সংবেদনশীল কাজের নিরাপত্তা হিসেবে ব্যবহার করবেন না।</p>
   <h3 style="margin-top:14px">Phone Awareness — SMS ও কল</h3>
   <p>নোটিফিকেশন অ্যাক্সেস দিলে রুমিন নতুন SMS ও কলের নোটিফিকেশন বুঝবে। SMS নোটিফিকেশনে Quick Reply থাকলে রুমিন তোমার নিশ্চিত অনুমতি নিয়ে উত্তর পাঠাতে পারবে; না থাকলে মেসেজ অ্যাপ থেকে নিজে পাঠাতে হবে।</p>
   <div class="row"><button class="g" id="phoneAccess">নোটিফিকেশন অ্যাক্সেস চালু করুন</button><button class="g" id="phoneAutoRead">Auto Read: বন্ধ</button></div>
@@ -909,42 +932,45 @@ function go(v){document.body.dataset.v=v;['home','chat','act'].forEach(k=>$('v-'
 function sheet(title,build){const b=$('sheetBox');b.innerHTML='';const h=document.createElement('h3');h.textContent=title;b.appendChild(h);build(b);$('sheet').classList.add('open')}
 function closeSheet(){$('sheet').classList.remove('open')}
 
-function updateVoiceFingerprintSettings(){
-  const ready=!!(N&&typeof N.hasVoiceFingerprintPin==='function'&&N.hasVoiceFingerprintPin());
-  const profile=!!(N&&typeof N.hasVoiceFingerprintProfile==='function'&&N.hasVoiceFingerprintProfile());
-  $('voiceFingerprintStatus').textContent=ready
-    ? (profile?'PIN সুরক্ষা চালু। Voice Profile এনক্রিপ্ট করে সংরক্ষিত আছে।':'PIN সুরক্ষা চালু। এখন নিজের কণ্ঠের নমুনা সংরক্ষণ করুন।')
-    : 'প্রথমে ৬–১২ সংখ্যার PIN সেটআপ করুন।';
+let voiceFingerprintBusy=false;
+function showVoiceCapture(title,message,phase='preparing',progress=0,step='প্রস্তুতি',seconds=null){
+  const panel=$('voiceCapture');panel.classList.add('open');panel.classList.toggle('recording',phase==='recording');panel.classList.toggle('preparing',phase==='preparing');
+  $('vcTitle').textContent=title;$('vcMessage').textContent=message;$('vcStep').textContent=step;
+  const p=Math.max(0,Math.min(100,Number(progress)||0));$('vcFill').style.width=p+'%';$('vcPercent').textContent=Math.round(p)+'%';
+  $('vcTimer').textContent=seconds===null?'…':String(seconds)+'s';
+}
+function hideVoiceCapture(){ $('voiceCapture').classList.remove('open','recording','preparing'); }
+function updateVoiceFingerprintSettings(preserveStatus=false){
+  let ready=false,profile=false;
+  try{ready=!!(N&&typeof N.hasVoiceFingerprintPin==='function'&&N.hasVoiceFingerprintPin());profile=!!(N&&typeof N.hasVoiceFingerprintProfile==='function'&&N.hasVoiceFingerprintProfile());}
+  catch(e){$('voiceFingerprintStatus').textContent='Voice Fingerprint bridge ত্রুটি: '+(e.message||'Android সেবা পড়া যায়নি');}
+  if(!voiceFingerprintBusy&&!preserveStatus){$('voiceFingerprintStatus').textContent=ready?(profile?'PIN চালু এবং কণ্ঠের প্রোফাইল সংরক্ষিত। চাইলে মিল পরীক্ষা করুন।':'PIN চালু। “নিজের কণ্ঠ সংরক্ষণ” চাপুন।'):'প্রথমে ৬–১২ সংখ্যার PIN সেটআপ করুন।';}
   $('voiceFingerprintPin').textContent=ready?'PIN পরিবর্তন করুন':'PIN সুরক্ষা সেটআপ করুন';
-  $('voiceFingerprintEnroll').disabled=!ready;
-  $('voiceFingerprintTest').disabled=!ready||!profile;
+  $('voiceFingerprintEnroll').disabled=!ready||voiceFingerprintBusy;$('voiceFingerprintTest').disabled=!ready||!profile||voiceFingerprintBusy;
 }
 function requestVoiceFingerprintPin(action){
-  if(!N){status('Android Voice Fingerprint সেবা পাওয়া যায়নি।');return}
-  if(!N.hasVoiceFingerprintPin()){status('আগে Voice Fingerprint PIN সেটআপ করুন।');openVoiceFingerprintPinSetup();return}
-  sheet(action==='enroll'?'কণ্ঠের নমুনা সংরক্ষণ':'কণ্ঠ মিল পরীক্ষা',b=>{
+  if(!N){status('Android Voice Fingerprint সেবা পাওয়া যায়নি। অ্যাপ আপডেট/Native bridge পরীক্ষা করুন।');return}
+  let hasPin=false;try{hasPin=!!N.hasVoiceFingerprintPin()}catch(e){status('PIN সেবা থেকে উত্তর আসেনি: '+(e.message||'bridge error'));return}
+  if(!hasPin){status('আগে Voice Fingerprint PIN সেটআপ করুন।');openVoiceFingerprintPinSetup();return}
+  try{sheet(action==='enroll'?'কণ্ঠের নমুনা সংরক্ষণ':'কণ্ঠ মিল পরীক্ষা',b=>{
     const label=document.createElement('label');label.textContent='Voice Fingerprint PIN';b.appendChild(label);
     const input=document.createElement('input');input.type='password';input.inputMode='numeric';input.maxLength=12;input.placeholder='৬–১২ সংখ্যার PIN';b.appendChild(input);
     const go=document.createElement('button');go.className='opt';go.textContent=action==='enroll'?'রেকর্ডিং শুরু করুন':'মিল পরীক্ষা শুরু করুন';b.appendChild(go);
-    const note=document.createElement('p');note.textContent=action==='enroll'?'তিনটি ৫-সেকেন্ডের নমুনা নেওয়া হবে। স্বাভাবিকভাবে একই বাক্য বলুন।':'একটি ৫-সেকেন্ডের নমুনা নেওয়া হবে।';b.appendChild(note);
-    go.onclick=()=>{
-      const pin=input.value.trim();
-      if(!/^\d{6,12}$/.test(pin)){status('সঠিক ৬–১২ সংখ্যার PIN দিন।');return}
-      closeSheet();status('মাইক্রোফোন প্রস্তুত করা হচ্ছে…');
-      if(action==='enroll')N.enrollVoiceFingerprint(pin);else N.testVoiceFingerprint(pin);
+    const note=document.createElement('p');note.textContent=action==='enroll'?'মডেল প্রস্তুত হলে স্ক্রিনে ৩টি নমুনার কাউন্টডাউন দেখাবে।':'মডেল প্রস্তুত হলে ৫ সেকেন্ডের কণ্ঠ মিল পরীক্ষা হবে।';b.appendChild(note);
+    go.onclick=()=>{const pin=input.value.trim();if(!/^\d{6,12}$/.test(pin)){status('সঠিক ৬–১২ সংখ্যার PIN দিন।');return}
+      closeSheet();voiceFingerprintBusy=true;updateVoiceFingerprintSettings();showVoiceCapture(action==='enroll'?'কণ্ঠ সংরক্ষণ':'কণ্ঠ মিল পরীক্ষা','Android সেবার সঙ্গে সংযোগ হচ্ছে…','preparing',0,'শুরু হচ্ছে');$('voiceFingerprintStatus').textContent='কণ্ঠ সংরক্ষণের অনুরোধ পাঠানো হচ্ছে…';
+      try{if(action==='enroll')N.enrollVoiceFingerprint(pin);else N.testVoiceFingerprint(pin);}
+      catch(e){voiceFingerprintBusy=false;hideVoiceCapture();updateVoiceFingerprintSettings();const msg='Voice Fingerprint চালু করা যায়নি: '+(e.message||'Native bridge error');$('voiceFingerprintStatus').textContent=msg;status(msg);}
     };
-  });
+  });}catch(e){status('ভয়েস PIN উইন্ডো খোলা যায়নি: '+(e.message||'UI error'))}
 }
-window.onVoiceFingerprintProgress=message=>{ $('voiceFingerprintStatus').textContent=message; };
-window.onVoiceFingerprintResult=(ok,message,similarity)=>{
-  $('voiceFingerprintStatus').textContent=message;
-  if(ok)updateVoiceFingerprintSettingsAfterResult(message);
-  status(message);
+window.onVoiceFingerprintProgress=(message,phase='preparing',progress=0,step='প্রস্তুতি',seconds=null)=>{
+  $('voiceFingerprintStatus').textContent=message;status(message);
+  showVoiceCapture(phase==='recording'?'মাইক্রোফোনে রেকর্ডিং চলছে':phase==='model'?'ভয়েস মডেল প্রস্তুত হচ্ছে':'কণ্ঠ প্রক্রিয়া চলছে',message,phase,progress,step,seconds);
 };
-function updateVoiceFingerprintSettingsAfterResult(message){
-  const profile=!!(N&&typeof N.hasVoiceFingerprintProfile==='function'&&N.hasVoiceFingerprintProfile());
-  if(profile)$('voiceFingerprintTest').disabled=false;
-}
+window.onVoiceFingerprintResult=(ok,message,similarity)=>{
+  voiceFingerprintBusy=false;hideVoiceCapture();$('voiceFingerprintStatus').textContent=message;updateVoiceFingerprintSettings(true);status(message);
+};
 function openVoiceFingerprintPinSetup(){
   if(!N||typeof N.hasVoiceFingerprintPin!=='function'){status('এই সংস্করণে Android PIN সুরক্ষা নেই। অ্যাপ আপডেট দরকার।');return}
   const exists=N.hasVoiceFingerprintPin();
