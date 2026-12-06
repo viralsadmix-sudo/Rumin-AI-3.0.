@@ -41,4 +41,11 @@ const homeRule = html.split("\n").find(line => line.includes("const asksHome="))
 if (!homeRule.includes("হোম") || /[\u0900-\u097F]/.test(homeRule)) {
   throw new Error("Home fast action must use Bengali/English, not Hindi/Devanagari phrases");
 }
-process.stdout.write(`Passed ${utterances.length} semantic-routing gate cases and Bengali Home-action checks.\\n`);
+const plannerStart = html.indexOf("const AGENT_RULES=`");
+const plannerEnd = html.indexOf("`;", plannerStart);
+if (plannerStart < 0 || plannerEnd < 0) throw new Error("Universal Agent planner rules not found");
+const plannerRules = html.slice(plannerStart, plannerEnd);
+for (const required of ["YouTube", "Facebook", "Instagram", "Native Safety", "সম্পূর্ণ হুবহু লেখা", "account"]) {
+  if (!plannerRules.includes(required)) throw new Error("Social workflow rule missing: " + required);
+}
+process.stdout.write(`Passed ${utterances.length} semantic-routing and social-safety planner checks.\\n`);
