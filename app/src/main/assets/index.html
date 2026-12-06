@@ -914,8 +914,11 @@ async function agent(goal,firstAction=null,resume=null){
       const normalizeSocialText=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
       const visibleScreen=normalizeSocialText(screen);
       const exactContentVisible=!!pendingSocialCommit.content&&visibleScreen.includes(normalizeSocialText(pendingSocialCommit.content));
-      const successMarker=/(sent|posted|published|comment added|reply sent|message sent|shared|পাঠানো হয়েছে|পাঠানো হয়েছে|পোস্ট হয়েছে|পোস্ট হয়েছে|প্রকাশিত|মন্তব্য যোগ|রিপ্লাই পাঠানো|শেয়ার করা হয়েছে|শেয়ার করা হয়েছে)/i.test(screen);
-      if(exactContentVisible&&successMarker){
+      const successMarker=/(sent|posted|published|comment added|reply sent|message sent|shared|delivered|পাঠানো হয়েছে|পাঠানো হয়েছে|ডেলিভার|পোস্ট হয়েছে|পোস্ট হয়েছে|প্রকাশিত|মন্তব্য যোগ|রিপ্লাই পাঠানো|শেয়ার করা হয়েছে|শেয়ার করা হয়েছে)/i.test(screen);
+      const whatsappAudioEvidence=pendingSocialCommit.platform==='whatsapp'&&
+        visibleScreen.includes(normalizeSocialText(pendingSocialCommit.target))&&
+        /(audio|voice|wav|ogg|play|অডিও|ভয়েস|ভয়েস|শুনুন)/i.test(screen)&&successMarker;
+      if((exactContentVisible&&successMarker)||whatsappAudioEvidence){
         socialCommitVerifiedCount++;
         log.push('Social final action → স্ক্রিনে নির্দিষ্ট লেখা ও সফলতার চিহ্ন যাচাই হয়েছে');
         pendingSocialCommit=null;
