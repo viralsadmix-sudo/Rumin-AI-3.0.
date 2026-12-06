@@ -48,4 +48,8 @@ const plannerRules = html.slice(plannerStart, plannerEnd);
 for (const required of ["YouTube", "Facebook", "Instagram", "Native Safety", "সম্পূর্ণ হুবহু লেখা", "account", "whatsapp_voice"]) {
   if (!plannerRules.includes(required)) throw new Error("Social workflow rule missing: " + required);
 }
-process.stdout.write(`Passed ${utterances.length} semantic-routing and social-safety planner checks.\\n`);
+if (html.includes("openWhatsAppVoiceComposer") || html.includes("@waVoice")) {
+  throw new Error("WhatsApp voice must not use a separate sheet, tile, or fixed phrase shortcut");
+}
+if (!plannerRules.includes("whatsapp_voice")) throw new Error("WhatsApp voice must route through the universal Agent tool");
+process.stdout.write(`Passed ${utterances.length} semantic-routing, integrated WhatsApp voice, and social-safety planner checks.\\n`);
