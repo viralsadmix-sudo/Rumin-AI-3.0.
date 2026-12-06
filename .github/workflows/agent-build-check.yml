@@ -31,6 +31,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Download and verify official sherpa-onnx Android AAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/libs
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar" \
+            --output app/libs/sherpa-onnx-2.0.3.aar
+          echo "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50  app/libs/sherpa-onnx-2.0.3.aar" | sha256sum --check
+          test -s app/libs/sherpa-onnx-2.0.3.aar
+          ls -lh app/libs/sherpa-onnx-2.0.3.aar
+
       - name: Validate embedded JavaScript syntax
         shell: bash
         run: |
@@ -49,10 +61,11 @@ jobs:
           node scripts/test-agent-intent-routing.js
 
       - name: Run native safety unit tests and build APK
-        uses: gradle/gradle-build-action@v3
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-          arguments: testDebugUnitTest assembleRelease
+      - name: Run unit tests and build APK
+        run: gradle testDebugUnitTest assembleRelease
 
       - name: Verify APK exists
         run: |
