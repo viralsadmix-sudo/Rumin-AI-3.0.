@@ -10,7 +10,9 @@
 - Adds an Actions tile named Social Agent.
 - Adds preview-and-approval UI for a saved post/Story draft before starting the existing Android screen-aware Agent.
 - Adds read-only workflows for visible comments, reply drafting, Inbox reading, and visible Insights.
+- Stores the exact reply target with each comment/message reply draft.
 - Records draft lifecycle states: draft, approved, in_progress, verified_published, failed.
+- Requires the exact approved content to be visible in returned Facebook screen evidence before marking a task verified.
 - Does not automatically claim success; verified_published is set only when the Agent returns both ok=true and verified=true.
 
 ## Important platform limits
@@ -19,6 +21,9 @@ Meta does not provide a general-purpose API for third-party apps to fully manage
 - Personal Profile comment and Inbox reading is limited to content visibly exposed in the signed-in Facebook app.
 - No background polling or unattended publishing is implemented.
 - No credentials, Facebook password, cookies, or session tokens are collected.
+
+## Current release readiness
+This is an approval-first integration slice, not a claim that every Facebook personal-profile feature is complete. Text drafts and target-bound reply drafts are supported. Photo/video attachment selection, robust comment-thread targeting, Story publish verification, background monitoring, and full profile insights remain dependent on the Facebook UI and require physical-device testing. Unsupported actions must stop safely.
 
 ## Validation still required
 - JavaScript syntax and Agent regression tests in GitHub Actions.
