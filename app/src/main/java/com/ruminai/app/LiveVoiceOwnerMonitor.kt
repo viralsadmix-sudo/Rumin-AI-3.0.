@@ -70,7 +70,12 @@ internal class LiveVoiceOwnerMonitor(
                 for (value in snapshot) sumSquares += value.toDouble() * value
                 val rms = kotlin.math.sqrt(sumSquares / snapshot.size)
                 if (rms >= 0.008 && processing.compareAndSet(false, true)) {
-                    executor.execute { verify(snapshot) }
+                    try {
+                        executor.execute { verify(snapshot) }
+                    } catch (_: Exception) {
+                        processing.set(false)
+                        snapshot.fill(0f)
+                    }
                 } else {
                     snapshot.fill(0f)
                 }
