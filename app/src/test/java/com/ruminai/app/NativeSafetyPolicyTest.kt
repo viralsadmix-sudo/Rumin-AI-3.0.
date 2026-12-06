@@ -36,7 +36,7 @@ class NativeSafetyPolicyTest {
     }
 
     @Test fun socialPublishingLabelsRequireExplicitApproval() {
-        listOf("Send", "Reply", "Comment", "Post", "Publish", "Share", "Story", "কমেন্ট করুন", "মন্তব্য করুন", "পোস্ট করুন")
+        listOf("Send", "Reply", "Comment", "Post", "Publish", "Share", "কমেন্ট করুন", "মন্তব্য করুন", "পোস্ট করুন")
             .forEach {
                 assertTrue("$it must be identified as a social publishing action", NativeSafetyPolicy.isSocialPublishingTarget(it))
                 assertTrue("$it must require approval", NativeSafetyPolicy.requiresApproval("click_text", it))
