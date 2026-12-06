@@ -138,7 +138,8 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
   <h3 style="margin-top:18px">Voice Fingerprint — কণ্ঠের পরিচয়</h3>
   <p id="voiceFingerprintStatus">প্রথম ধাপ: PIN সুরক্ষা সেটআপ করুন। কণ্ঠের আসল biometric matching model পরের ধাপে যুক্ত হবে।</p>
   <div class="row"><button class="g" id="voiceFingerprintPin">PIN সুরক্ষা সেটআপ করুন</button></div>
-  <p>PIN ছাড়া কেউ Voice Fingerprint-এর enrollment বা security settings পরিবর্তন করতে পারবে না। PIN Android Keystore-এ থাকা গোপন key দিয়ে যাচাই হবে; PIN নিজে সংরক্ষণ করা হবে না।</p>
+  <div class="row"><button class="g" id="voiceFingerprintEnroll">নিজের কণ্ঠ সংরক্ষণ</button><button class="g" id="voiceFingerprintTest">কণ্ঠ মিল পরীক্ষা</button></div>
+  <p>কণ্ঠের আসল রেকর্ডিং ফাইলে রাখা হবে না; শুধু এনক্রিপ্ট করা voice embedding থাকবে। প্রথমবার মডেল ডাউনলোড হবে। বাংলা কণ্ঠে নির্ভুলতা যাচাই না হওয়া পর্যন্ত এটি পরীক্ষামূলক—সংবেদনশীল কাজের নিরাপত্তা হিসেবে ব্যবহার করবেন না।</p>
   <h3 style="margin-top:14px">Phone Awareness — SMS ও কল</h3>
   <p>নোটিফিকেশন অ্যাক্সেস দিলে রুমিন নতুন SMS ও কলের নোটিফিকেশন বুঝবে। SMS নোটিফিকেশনে Quick Reply থাকলে রুমিন তোমার নিশ্চিত অনুমতি নিয়ে উত্তর পাঠাতে পারবে; না থাকলে মেসেজ অ্যাপ থেকে নিজে পাঠাতে হবে।</p>
   <div class="row"><button class="g" id="phoneAccess">নোটিফিকেশন অ্যাক্সেস চালু করুন</button><button class="g" id="phoneAutoRead">Auto Read: বন্ধ</button></div>
@@ -910,10 +911,39 @@ function closeSheet(){$('sheet').classList.remove('open')}
 
 function updateVoiceFingerprintSettings(){
   const ready=!!(N&&typeof N.hasVoiceFingerprintPin==='function'&&N.hasVoiceFingerprintPin());
+  const profile=!!(N&&typeof N.hasVoiceFingerprintProfile==='function'&&N.hasVoiceFingerprintProfile());
   $('voiceFingerprintStatus').textContent=ready
-    ? 'PIN সুরক্ষা চালু আছে। কণ্ঠের biometric matching model এখনো যুক্ত হয়নি।'
-    : 'প্রথম ধাপ: PIN সুরক্ষা সেটআপ করুন। কণ্ঠের আসল biometric matching model পরের ধাপে যুক্ত হবে।';
+    ? (profile?'PIN সুরক্ষা চালু। Voice Profile এনক্রিপ্ট করে সংরক্ষিত আছে।':'PIN সুরক্ষা চালু। এখন নিজের কণ্ঠের নমুনা সংরক্ষণ করুন।')
+    : 'প্রথমে ৬–১২ সংখ্যার PIN সেটআপ করুন।';
   $('voiceFingerprintPin').textContent=ready?'PIN পরিবর্তন করুন':'PIN সুরক্ষা সেটআপ করুন';
+  $('voiceFingerprintEnroll').disabled=!ready;
+  $('voiceFingerprintTest').disabled=!ready||!profile;
+}
+function requestVoiceFingerprintPin(action){
+  if(!N){status('Android Voice Fingerprint সেবা পাওয়া যায়নি।');return}
+  if(!N.hasVoiceFingerprintPin()){status('আগে Voice Fingerprint PIN সেটআপ করুন।');openVoiceFingerprintPinSetup();return}
+  sheet(action==='enroll'?'কণ্ঠের নমুনা সংরক্ষণ':'কণ্ঠ মিল পরীক্ষা',b=>{
+    const label=document.createElement('label');label.textContent='Voice Fingerprint PIN';b.appendChild(label);
+    const input=document.createElement('input');input.type='password';input.inputMode='numeric';input.maxLength=12;input.placeholder='৬–১২ সংখ্যার PIN';b.appendChild(input);
+    const go=document.createElement('button');go.className='opt';go.textContent=action==='enroll'?'রেকর্ডিং শুরু করুন':'মিল পরীক্ষা শুরু করুন';b.appendChild(go);
+    const note=document.createElement('p');note.textContent=action==='enroll'?'তিনটি ৫-সেকেন্ডের নমুনা নেওয়া হবে। স্বাভাবিকভাবে একই বাক্য বলুন।':'একটি ৫-সেকেন্ডের নমুনা নেওয়া হবে।';b.appendChild(note);
+    go.onclick=()=>{
+      const pin=input.value.trim();
+      if(!/^\\d{6,12}$/.test(pin)){status('সঠিক ৬–১২ সংখ্যার PIN দিন।');return}
+      closeSheet();status('মাইক্রোফোন প্রস্তুত করা হচ্ছে…');
+      if(action==='enroll')N.enrollVoiceFingerprint(pin);else N.testVoiceFingerprint(pin);
+    };
+  });
+}
+window.onVoiceFingerprintProgress=message=>{ $('voiceFingerprintStatus').textContent=message; };
+window.onVoiceFingerprintResult=(ok,message,similarity)=>{
+  $('voiceFingerprintStatus').textContent=message;
+  if(ok)updateVoiceFingerprintSettingsAfterResult(message);
+  status(message);
+};
+function updateVoiceFingerprintSettingsAfterResult(message){
+  const profile=!!(N&&typeof N.hasVoiceFingerprintProfile==='function'&&N.hasVoiceFingerprintProfile());
+  if(profile)$('voiceFingerprintTest').disabled=false;
 }
 function openVoiceFingerprintPinSetup(){
   if(!N||typeof N.hasVoiceFingerprintPin!=='function'){status('এই সংস্করণে Android PIN সুরক্ষা নেই। অ্যাপ আপডেট দরকার।');return}
@@ -1021,6 +1051,8 @@ async function verifyGeminiKey(){
   }catch(e){status('Gemini Key যাচাই হয়নি: '+(e.message||'নেটওয়ার্ক সমস্যা'))}
 }
 on('voiceFingerprintPin',openVoiceFingerprintPinSetup);
+on('voiceFingerprintEnroll',()=>requestVoiceFingerprintPin('enroll'));
+on('voiceFingerprintTest',()=>requestVoiceFingerprintPin('verify'));
 on('verifyGemini',verifyGeminiKey);
 on('clearKeys',()=>{const ok=['rumin_gemini_key','rumin_grok_key','rumin_openai_key','rumin_muse_key','rumin_groqcloud_key'].map(k=>LS.set(k,'')).every(Boolean);['kg','kx','ko','km','kq'].forEach(k=>$(k).value='');status(ok?'সব সংরক্ষিত AI API Key নিরাপদে মুছে ফেলা হয়েছে':'কিছু API Key Android Keystore থেকে মুছতে সমস্যা হয়েছে')});
 on('clr',()=>{hist=[];LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');$('log').innerHTML='';$('set').classList.remove('open')});
