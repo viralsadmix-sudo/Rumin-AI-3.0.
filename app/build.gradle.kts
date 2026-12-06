@@ -57,7 +57,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    // On-device speaker embeddings and speaker verification (CPU / Android).
-    implementation("com.github.k2-fsa:sherpa-onnx:v2.0.3")
+    // Official sherpa-onnx Android AAR is downloaded and SHA-256 verified in CI.
+    // For a local build, place the official v2.0.3 AAR at app/libs/sherpa-onnx-2.0.3.aar.
+    implementation(files("libs/sherpa-onnx-2.0.3.aar"))
     testImplementation("junit:junit:4.13.2")
 }
