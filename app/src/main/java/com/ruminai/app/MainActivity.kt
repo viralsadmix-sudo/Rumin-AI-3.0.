@@ -39,6 +39,8 @@ class MainActivity : ComponentActivity() {
     private var continuousRecognizer: SpeechRecognizer? = null
     private var continuousListening = false
     private var pendingLiveKey: String? = null
+    private var pendingFingerprintAction: String? = null
+    private val voiceFingerprintExecutor = Executors.newSingleThreadExecutor()
     private val nativeApprovalTokens = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val activeAiConnections = java.util.concurrent.ConcurrentHashMap<String, HttpURLConnection>()
     private val cancelledAiRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -74,6 +76,12 @@ class MainActivity : ComponentActivity() {
         if (liveKey != null) {
             if (granted) startLiveVoiceInternal(liveKey)
             else reportLiveVoice("মাইক্রোফোনের অনুমতি দিন", "stopped")
+        }
+        val fingerprintAction = pendingFingerprintAction
+        pendingFingerprintAction = null
+        if (fingerprintAction != null) {
+            if (granted) runVoiceFingerprintWork(fingerprintAction)
+            else notifyVoiceFingerprint(false, "মাইক্রোফোনের অনুমতি দেওয়া হয়নি।")
         }
     }
 
@@ -137,6 +145,115 @@ class MainActivity : ComponentActivity() {
             }
         }
         webView.loadUrl("file:///android_asset/index.html")
+    }
+
+    private fun notifyVoiceFingerprint(ok: Boolean, message: String, similarity: Float? = null) {
+        val score = similarity?.takeIf { it.isFinite() }?.toString() ?: "null"
+        val script = "window.onVoiceFingerprintResult && window.onVoiceFingerprintResult($ok, \${JSONObject.quote(message)}, $score)"
+        runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(script, null) }
+    }
+
+    private fun notifyVoiceFingerprintProgress(message: String) {
+        val script = "window.onVoiceFingerprintProgress && window.onVoiceFingerprintProgress(\${JSONObject.quote(message)})"
+        runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(script, null) }
+    }
+
+    private fun requestVoiceFingerprintWork(action: String, pin: String) {
+        runOnUiThread {
+            if (action !in setOf("enroll", "verify")) {
+                notifyVoiceFingerprint(false, "অনুরোধটি গ্রহণ করা যায়নি।")
+                return@runOnUiThread
+            }
+            if (!VoiceFingerprintPinStore.hasPin(this@MainActivity)) {
+                notifyVoiceFingerprint(false, "আগে Voice Fingerprint PIN সেটআপ করুন।")
+                return@runOnUiThread
+            }
+            if (!VoiceFingerprintPinStore.verifyPin(this@MainActivity, pin)) {
+                notifyVoiceFingerprint(false, "PIN ভুল অথবা সাময়িকভাবে লক হয়েছে।")
+                return@runOnUiThread
+            }
+            if (action == "verify" && !VoiceFingerprintProfileStore.hasEmbedding(this@MainActivity)) {
+                notifyVoiceFingerprint(false, "কোনো Voice Profile নেই। আগে কণ্ঠের নমুনা সংরক্ষণ করুন।")
+                return@runOnUiThread
+            }
+            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                pendingFingerprintAction = action
+                micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                return@runOnUiThread
+            }
+            runVoiceFingerprintWork(action)
+        }
+    }
+
+    private fun runVoiceFingerprintWork(action: String) {
+        voiceFingerprintExecutor.execute {
+            try {
+                notifyVoiceFingerprintProgress("কণ্ঠ শনাক্তকরণ মডেল প্রস্তুত হচ্ছে…")
+                if (!VoiceFingerprintModel.ensureReady(this@MainActivity)) {
+                    notifyVoiceFingerprint(false, "Voice model ডাউনলোড বা চালু করা যায়নি। ইন্টারনেট ও স্টোরেজ পরীক্ষা করুন।")
+                    return@execute
+                }
+                if (action == "enroll") {
+                    val embeddings = mutableListOf<FloatArray>()
+                    for (sampleIndex in 1..3) {
+                        notifyVoiceFingerprintProgress("নমুনা $sampleIndex/3: স্বাভাবিক স্বরে ৫ সেকেন্ড কথা বলুন…")
+                        val audio = VoiceFingerprintAudioRecorder.record(this@MainActivity, 5)
+                        if (audio == null) {
+                            notifyVoiceFingerprint(false, "পরিষ্কার কণ্ঠ পাওয়া যায়নি। ফোনের মাইক্রোফোনের কাছে স্বাভাবিক স্বরে আবার চেষ্টা করুন।")
+                            return@execute
+                        }
+                        val embedding = VoiceFingerprintModel.createEmbedding(audio)
+                        audio.fill(0f)
+                        if (embedding == null) {
+                            notifyVoiceFingerprint(false, "এই নমুনা থেকে কণ্ঠের বৈশিষ্ট্য তৈরি হয়নি। আবার চেষ্টা করুন।")
+                            return@execute
+                        }
+                        embeddings.add(embedding)
+                    }
+                    val profile = VoiceFingerprintVerifier.aggregate(embeddings)
+                    embeddings.forEach { it.fill(0f) }
+                    if (profile == null || !VoiceFingerprintProfileStore.saveEmbedding(this@MainActivity, profile)) {
+                        profile?.fill(0f)
+                        notifyVoiceFingerprint(false, "Voice Profile এনক্রিপ্ট করে সংরক্ষণ করা যায়নি।")
+                        return@execute
+                    }
+                    profile.fill(0f)
+                    notifyVoiceFingerprint(true, "তোমার Voice Profile এনক্রিপ্ট করে সংরক্ষণ হয়েছে। এখন আলাদা নমুনা দিয়ে মিল পরীক্ষা করো।")
+                } else {
+                    val enrolled = VoiceFingerprintProfileStore.loadEmbedding(this@MainActivity)
+                    if (enrolled == null) {
+                        notifyVoiceFingerprint(false, "সংরক্ষিত Voice Profile পড়া যায়নি। PIN/Keystore বা Profile পরীক্ষা করুন।")
+                        return@execute
+                    }
+                    notifyVoiceFingerprintProgress("মিল পরীক্ষা: ৫ সেকেন্ড স্বাভাবিক স্বরে কথা বলুন…")
+                    val audio = VoiceFingerprintAudioRecorder.record(this@MainActivity, 5)
+                    if (audio == null) {
+                        enrolled.fill(0f)
+                        notifyVoiceFingerprint(false, "পরিষ্কার কণ্ঠ পাওয়া যায়নি। আবার চেষ্টা করুন।")
+                        return@execute
+                    }
+                    val candidate = VoiceFingerprintModel.createEmbedding(audio)
+                    audio.fill(0f)
+                    if (candidate == null) {
+                        enrolled.fill(0f)
+                        notifyVoiceFingerprint(false, "কণ্ঠের বৈশিষ্ট্য তৈরি করা যায়নি।")
+                        return@execute
+                    }
+                    val score = VoiceFingerprintVerifier.cosineSimilarity(enrolled, candidate)
+                    enrolled.fill(0f)
+                    candidate.fill(0f)
+                    if (score == null) {
+                        notifyVoiceFingerprint(false, "কণ্ঠের নমুনা তুলনা করা যায়নি।")
+                    } else {
+                        val provisionalMatch = score >= 0.75f
+                        val verdict = if (provisionalMatch) "প্রাথমিকভাবে মিল পাওয়া গেছে" else "প্রাথমিকভাবে মিল পাওয়া যায়নি"
+                        notifyVoiceFingerprint(true, "$verdict (স্কোর \${(score * 100).toInt()}%)। এটি পরীক্ষামূলক ফল; বাংলা কণ্ঠে threshold ক্যালিব্রেট করা হয়নি, তাই নিরাপত্তা যাচাই হিসেবে ব্যবহার করবেন না।", score)
+                    }
+                }
+            } catch (e: Exception) {
+                notifyVoiceFingerprint(false, "Voice Fingerprint পরীক্ষা ব্যর্থ: " + (e.message ?: "অজানা ত্রুটি"))
+            }
+        }
     }
 
     private fun startContinuousListening() {
@@ -288,6 +405,17 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun verifyVoiceFingerprintPin(pin: String): Boolean =
             VoiceFingerprintPinStore.verifyPin(this@MainActivity, pin)
+
+        @JavascriptInterface fun hasVoiceFingerprintProfile(): Boolean =
+            VoiceFingerprintProfileStore.hasEmbedding(this@MainActivity)
+
+        @JavascriptInterface fun enrollVoiceFingerprint(pin: String) {
+            requestVoiceFingerprintWork("enroll", pin)
+        }
+
+        @JavascriptInterface fun testVoiceFingerprint(pin: String) {
+            requestVoiceFingerprintWork("verify", pin)
+        }
 
         /** Sends only through an inline-reply action supplied by the original notification. */
         @JavascriptInterface fun sendPhoneQuickReply(eventId: String, message: String) {
