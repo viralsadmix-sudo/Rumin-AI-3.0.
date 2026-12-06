@@ -865,10 +865,31 @@ class MainActivity : ComponentActivity() {
                 accessibility && (actualAction == "tap" || actualAction == "long_press") -> RuminAccessibilityService.sensitiveTargetAt(first)
                 else -> ""
             }
+            val structuredSocialCommit = accessibility &&
+                (actualAction == "tap" || actualAction == "long_press") &&
+                NativeSafetyPolicy.hasCompleteSocialApprovalDetails(second)
             if (socialCommitTarget.isNotBlank() &&
                 NativeSafetyPolicy.isSocialPublishingTarget(socialCommitTarget) && !NativeSafetyPolicy.hasCompleteSocialApprovalDetails(second)) {
                 deliverNativeActionResult(false, "সোশ্যাল মিডিয়ায় পাঠানো/প্রকাশের আগে সঠিক অ্যাকাউন্ট, প্রাপক ও সম্পূর্ণ লেখা Native অনুমতি-সংলাপে দেখানো জরুরি। Planner সেই বিবরণ দেয়নি; তাই কোনো কিছু পাঠানো হয়নি।", taskId)
                 return
+            }
+            // Coordinate-based final actions may have no readable button label.
+            // A complete social approval envelope therefore triggers the same native gate.
+            if (structuredSocialCommit) {
+                val token = approvalToken(actualAction, "social-final", first + "|" + second)
+                if (nativeApprovalTokens.remove(token) != true) {
+                    runOnUiThread {
+                        confirmNativeAction(
+                            "click_text", "সোশ্যাল মিডিয়ার চূড়ান্ত বোতাম", second,
+                            onApprove = {
+                                nativeApprovalTokens[token] = true
+                                executeAgentTool(action, first, second, taskId)
+                            },
+                            onCancel = { deliverNativeActionResult(false, "বস অনুমতি দেননি; সোশ্যাল মিডিয়ার চূড়ান্ত কাজটি করা হয়নি।", taskId) }
+                        )
+                    }
+                    return
+                }
             }
             if (accessibility && actualAction == "click_text" && sensitiveTarget(first)) {
                 val token = approvalToken(actualAction, first, second)
@@ -895,7 +916,7 @@ class MainActivity : ComponentActivity() {
                     deliverNativeActionResult(false, "কাজ বাতিল করা হয়েছে; Native action চালানো হয়নি।", taskId)
                     return@runOnUiThread
                 }
-                if (accessibility && (actualAction == "tap" || actualAction == "long_press")) {
+                if (accessibility && !structuredSocialCommit && (actualAction == "tap" || actualAction == "long_press")) {
                     val sensitiveTarget = RuminAccessibilityService.sensitiveTargetAt(first)
                     if (sensitiveTarget.isNotBlank()) {
                         val token = approvalToken(actualAction, sensitiveTarget, first)
@@ -959,6 +980,12 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun performNativeAction(action: String, value: String) {
             runOnUiThread {
+                // Legacy bridge calls lack the structured account/target/content envelope.
+                // Fail closed rather than allowing a generic confirmation for a social publish.
+                if (action == "click_text" && NativeSafetyPolicy.isSocialPublishingTarget(value)) {
+                    deliverNativeActionResult(false, "সোশ্যাল মিডিয়ার চূড়ান্ত কাজের জন্য structured account/target/content-সহ Universal Agent bridge ব্যবহার করতে হবে।", "")
+                    return@runOnUiThread
+                }
                 if (NativeSafetyPolicy.requiresApproval(action, value)) {
                     val token = approvalToken(action, value, "")
                     if (nativeApprovalTokens.remove(token) != true) {
