@@ -5,6 +5,7 @@ on:
     branches: ["main", "fix/hindi-home-and-gemini-503-failover"]
     paths:
       - "app/**"
+      - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - ".github/workflows/agent-build-check.yml"
@@ -60,7 +61,7 @@ jobs:
           node --check /tmp/rumin-inline.js
           node scripts/test-agent-intent-routing.js
 
-      - name: Run native safety unit tests and build APK
+      - name: Configure Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
