@@ -16,15 +16,16 @@ internal object RuminSocialDraftStore {
     private val allowedTypes = setOf("post", "story", "comment_reply", "message")
     private val allowedStatuses = setOf("draft", "approved", "in_progress", "verified_published", "failed")
 
-    fun save(context: Context, type: String, content: String): JSONObject? {
+    fun save(context: Context, type: String, content: String, target: String = ""): JSONObject? {
         val normalizedType = type.trim().lowercase()
         val clean = content.trim()
-        if (normalizedType !in allowedTypes || clean.isBlank() || clean.length > 10000) return null
+        if (normalizedType !in allowedTypes || clean.isBlank() || clean.length > 10000 || target.length > 5000) return null
         val id = UUID.randomUUID().toString()
         val item = JSONObject()
             .put("id", id)
             .put("type", normalizedType)
             .put("content", clean)
+            .put("target", target.trim())
             .put("status", "draft")
             .put("createdAt", System.currentTimeMillis())
             .put("updatedAt", System.currentTimeMillis())
