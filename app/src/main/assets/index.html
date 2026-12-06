@@ -1114,7 +1114,12 @@ function reviewSocialDraft(draft){
       const goal='ব্যবহারকারী এই নির্দিষ্ট '+kind+'-এর '+verb+' স্পষ্টভাবে অনুমোদন করেছেন। Facebook ব্যক্তিগত Profile খুলে শুধু এই কনটেন্ট ব্যবহার করো: '+draft.content+'।'+targetClause+' কাজের আগে স্ক্রিনে সঠিক ব্যক্তিগত Profile, নির্দিষ্ট পোস্ট/কমেন্ট/মেসেজ থ্রেড এবং সম্পূর্ণ অনুমোদিত লেখা মিলিয়ে দেখো। অন্য কোনো কনটেন্ট, Profile, Page, comment বা message পরিবর্তন করবে না। Reply/Message পাঠানোর আগে target-এর লেখা বা থ্রেড স্পষ্টভাবে মিলতে হবে; target মেলেনি/একাধিক সম্ভাবনা/অনিশ্চয়তা হলে থেমে জিজ্ঞেস করো। শেষ Publish/Reply/Send action-এর আগে স্ক্রিনে যা পাঠানো হবে তা অনুমোদিত কনটেন্টের সঙ্গে হুবহু মিলিয়ে নিশ্চিত করো; কোনো অমিল হলে থামো। কেবল Android UI-তে সমর্থিত ধাপ করো; কাজের পর দৃশ্যমান প্রমাণ না পাওয়া পর্যন্ত সফল বলবে না.';
       status('অনুমোদিত খসড়া নিয়ে Facebook UI task শুরু হচ্ছে…');
       agent(goal).then(result=>{
-        if(result&&result.ok&&result.verified){N.updateSocialDraftStatus(draft.id,'verified_published');status(kind+' প্রকাশিত হয়েছে—স্ক্রিনে যাচাই করা হয়েছে।')}
+        const evidence=String(result.screen_evidence||'').replace(/\\s+/g,' ').trim().toLocaleLowerCase();
+        const exactContent=String(draft.content||'').replace(/\\s+/g,' ').trim().toLocaleLowerCase();
+        const visibleExactContent=exactContent.length>=3&&evidence.includes(exactContent);
+        if(result&&result.ok&&result.verified&&visibleExactContent){N.updateSocialDraftStatus(draft.id,'verified_published');status(kind+' সম্পন্ন—অনুমোদিত লেখা Facebook স্ক্রিনে মিলেছে।')}
+        else if(result&&result.ok===false){N.updateSocialDraftStatus(draft.id,'failed');status('কাজ সম্পন্ন হয়নি: '+(result.message||'Agent ব্যর্থ হয়েছে।'))}
+        else{N.updateSocialDraftStatus(draft.id,'in_progress');status('Facebook-এ কাজের অবস্থা নিশ্চিত নয়। অনুমোদিত লেখা দৃশ্যমান স্ক্রিনে না মেলা পর্যন্ত সফল ধরা হবে না।')}
         else if(result&&result.ok===false){N.updateSocialDraftStatus(draft.id,'failed');status('প্রকাশ সম্পন্ন হয়নি: '+(result.message||'Agent ব্যর্থ হয়েছে।'))}
         else{N.updateSocialDraftStatus(draft.id,'in_progress');status('কাজের ফল নিশ্চিত নয়। Facebook-এ নিজে যাচাই না করা পর্যন্ত প্রকাশিত ধরা হবে না।')}
       }).catch(e=>{N.updateSocialDraftStatus(draft.id,'failed');status('Facebook task ব্যর্থ: '+(e.message||'অজানা সমস্যা'))});
