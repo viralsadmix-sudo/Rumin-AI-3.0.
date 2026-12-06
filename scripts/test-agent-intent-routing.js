@@ -3,8 +3,8 @@ const vm = require("node:vm");
 
 const html = fs.readFileSync("app/src/main/assets/index.html", "utf8");
 const start = html.indexOf("function looksLikePhoneTask(raw){");
-const end = html.indexOf("\nasync function think(text,hidden){", start);
-if (start < 0 || end < 0) throw new Error("Could not locate the production phone-task detector");
+const end = html.indexOf("async function think(text,hidden){", start);
+if (start < 0 || end < 0) throw new Error("Could not locate the production intent gate");
 
 const detector = html.slice(start, end) + "\nthis.detectPhoneTask = looksLikePhoneTask;";
 const context = {
@@ -12,33 +12,33 @@ const context = {
 };
 vm.runInNewContext(detector, context);
 
-const cases = [
-  ["Notion অ্যাপে নতুন একটা নোট বানিয়ে দাও", true],
-  ["Spotify-তে আমার playlist shuffle করে দাও", true],
-  ["আমার ফোনে hotspot অন করো", true],
-  ["ফোনের brightness ৫০% করো", true],
-  ["Open Obsidian and find my project note", true],
-  ["হোম স্ক্রিনে নিয়ে যাও", true],
-  ["আমাকে হোমে ফিরিয়ে দাও", true],
-  ["Organize my downloads by size", true],
-  ["Take a screenshot", true],
-  ["Long press the item", true],
-  ["Drag this item to the folder", true],
-  ["একটা গান প্লে করো", true],
-
-  ["একটা কবিতা লিখে দাও", false],
-  ["একটা গান সাজেস্ট করো", false],
-  ["কীভাবে hotspot চালু করব?", false],
-  ["Explain how to set up a timer", false],
+// No fixed phrase list may decide whether speech is a phone command.
+// The semantic intent router must classify intent from the complete utterance and context.
+const utterances = [
+  "হোম স্ক্রিনে নিয়ে যাও",
+  "Notion অ্যাপে একটা নোট বানিয়ে দাও",
+  "আমার ফোনের আলোটা একটু কমাও",
+  "Spotify-তে আমার পছন্দের গান চালাও",
+  "একটা কবিতা লিখে দাও",
+  "আজ আমার মন খারাপ",
+  "কীভাবে hotspot চালু করব?",
+  "Open an unfamiliar app and find my document",
 ];
+for (const input of utterances) {
+  if (context.detectPhoneTask(input) !== false) {
+    throw new Error("Fixed keyword gate intercepted utterance: " + input);
+  }
+}
 
-const failures = [];
-for (const [input, expected] of cases) {
-  const actual = context.detectPhoneTask(input);
-  if (actual !== expected) failures.push({ input, expected, actual });
+const routerStart = html.indexOf("const intentRules = `");
+const routerEnd = html.indexOf("`;", routerStart);
+if (routerStart < 0 || routerEnd < 0) throw new Error("Semantic intent router prompt not found");
+const router = html.slice(routerStart, routerEnd);
+if (!router.includes("কোনো fixed keyword") || !router.includes("অ্যাপের নাম") || !router.includes("শুধু লেখা/ব্যাখ্যা/সাধারণ আলাপ")) {
+  throw new Error("Semantic router must support arbitrary phone tasks while protecting ordinary conversation");
 }
-if (failures.length) {
-  process.stderr.write(JSON.stringify(failures, null, 2) + "\n");
-  process.exit(1);
+const homeRule = html.split("\n").find(line => line.includes("const asksHome=")) || "";
+if (!homeRule.includes("হোম") || /[\\u0900-\\u097F]/.test(homeRule)) {
+  throw new Error("Home fast action must use Bengali/English, not Hindi/Devanagari phrases");
 }
-process.stdout.write(`Passed ${cases.length} natural-language intent routing cases.\n`);
+process.stdout.write(`Passed ${utterances.length} semantic-routing gate cases and Bengali Home-action checks.\\n`);
