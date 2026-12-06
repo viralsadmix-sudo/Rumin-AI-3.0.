@@ -494,6 +494,44 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        /** Generate Bengali voice audio and share to WhatsApp after explicit approval. */
+        @JavascriptInterface fun sendWhatsAppVoice(recipient: String, message: String) {
+            val cleanRecipient = recipient.trim().take(120)
+            val cleanMessage = message.trim().take(1800)
+            if (cleanRecipient.isBlank() || cleanMessage.isBlank()) return
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Rumin AI — WhatsApp Voice")
+                    .setMessage("প্রাপক: $cleanRecipient\\n\\nরুমিনের মেয়েলি কণ্ঠে বলা হবে:\\n\\n$cleanMessage\\n\\nঅডিও তৈরি করে WhatsApp-এ শেয়ার করবেন? WhatsApp-এ প্রাপক নির্বাচন করে Send চাপতে হবে।")
+                    .setNegativeButton("বাতিল") { _, _ -> webView.evaluateJavascript("window.onWhatsAppVoiceResult && window.onWhatsAppVoiceResult(false, 'ভয়েস পাঠানো বাতিল হয়েছে।')", null) }
+                    .setPositiveButton("অডিও তৈরি করুন") { _, _ ->
+                        val tts = textToSpeech
+                        if (tts == null || !ttsReady) { webView.evaluateJavascript("window.onWhatsAppVoiceResult && window.onWhatsAppVoiceResult(false, 'বাংলা TTS প্রস্তুত নয়।')", null); return@setPositiveButton }
+                        try {
+                            val female = tts.voices?.firstOrNull { it.locale.language == "bn" && (it.name.contains("female", true) || it.name.contains("woman", true)) }
+                            if (female != null) tts.voice = female
+                            tts.setLanguage(Locale("bn", "BD")); tts.setSpeechRate(0.94f); tts.setPitch(1.16f)
+                            val dir = java.io.File(cacheDir, "whatsapp_voice").apply { mkdirs() }
+                            val audio = java.io.File(dir, "rumin_voice_" + System.currentTimeMillis() + ".wav")
+                            val utterance = "wa_voice_" + System.currentTimeMillis()
+                            tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                                override fun onStart(utteranceId: String?) {}
+                                override fun onError(utteranceId: String?) { runOnUiThread { webView.evaluateJavascript("window.onWhatsAppVoiceResult && window.onWhatsAppVoiceResult(false, 'অডিও তৈরি করা যায়নি।')", null) } }
+                                override fun onDone(utteranceId: String?) { runOnUiThread {
+                                    try {
+                                        val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, packageName + ".fileprovider", audio)
+                                        val share = Intent(Intent.ACTION_SEND).apply { type = "audio/wav"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); setPackage("com.whatsapp") }
+                                        startActivity(share)
+                                        webView.evaluateJavascript("window.onWhatsAppVoiceResult && window.onWhatsAppVoiceResult(true, 'অডিও তৈরি হয়েছে। WhatsApp-এ প্রাপক নির্বাচন করে Send চাপুন।')", null)
+                                    } catch (e: Exception) { webView.evaluateJavascript("window.onWhatsAppVoiceResult && window.onWhatsAppVoiceResult(false, " + JSONObject.quote(e.message ?: "WhatsApp খোলা যায়নি") + ")", null) }
+                                } }
+                            })
+                            if (tts.synthesizeToFile(cleanMessage, android.os.Bundle(), audio, utterance) == TextToSpeech.ERROR) webView.evaluateJavascript("window.onWhatsAppVoiceResult && window.onWhatsAppVoiceResult(false, 'অডিও তৈরি শুরু করা যায়নি।')", null)
+                        } catch (e: Exception) { webView.evaluateJavascript("window.onWhatsAppVoiceResult && window.onWhatsAppVoiceResult(false, " + JSONObject.quote(e.message ?: "অডিও তৈরিতে সমস্যা") + ")", null) }
+                    }
+                    .setCancelable(true).show()
+            }
+        }
         @JavascriptInterface fun speakText(text: String) {
             runOnUiThread {
                 val tts = textToSpeech
