@@ -1044,10 +1044,77 @@ function startVoice(){
 }
 function openUrl(u){u=/^https?:\/\//i.test(u)?u:'https://'+u;try{if(N&&typeof N.openUrl==='function'){N.openUrl(u);return}}catch(e){}add('লিংক খুলতে অ্যাপের Kotlin অংশে openUrl যোগ করতে হবে। লিংক: '+u,'s');go('chat')}
 
+
+/* ---------- Social Agent: personal Facebook profile, approval-first ---------- */
+function openSocialAgent(){
+  const bridgeReady=!!(N&&typeof N.loadSocialDrafts==='function'&&typeof N.saveSocialDraft==='function');
+  let drafts=[];try{if(bridgeReady)drafts=JSON.parse(N.loadSocialDrafts()||'[]')}catch(e){}
+  sheet('Rumin Social Agent — ব্যক্তিগত Profile',b=>{
+    const intro=document.createElement('p');
+    intro.textContent='সব কাজ তোমার ব্যক্তিগত Facebook Profile-এর জন্য। পোস্ট/Story/Reply পাঠানোর আগে নির্দিষ্ট কনটেন্ট দেখে তুমি অনুমতি দেবে। ব্যক্তিগত Profile-এর সব কাজের জন্য Meta-র পূর্ণাঙ্গ প্রকাশ API নেই; তাই ফোনের Facebook UI-তে যা বাস্তবে সমর্থিত, শুধু সেটাই করা হবে।';
+    b.appendChild(intro);
+    const action=(label,fn)=>{const x=document.createElement('button');x.className='opt';x.textContent=label;x.onclick=()=>{closeSheet();fn()};b.appendChild(x)};
+    action('✍️ নতুন পোস্ট তৈরি',()=>composeSocialDraft('post'));
+    action('📖 Story তৈরি',()=>composeSocialDraft('story'));
+    action('💬 নতুন কমেন্ট পড়ো (উত্তর পাঠাবে না)',()=>{go('chat');agent('Facebook ব্যক্তিগত Profile খুলে আমার সাম্প্রতিক নিজের পোস্টের দৃশ্যমান নতুন কমেন্টগুলো পড়ে তালিকা করো। শুধু পড়বে ও সারাংশ দেবে; কোনো কমেন্টে Reply, Like, Delete বা অন্য পরিবর্তন করবে না। যদি সব কমেন্ট দেখা না যায়, সীমাবদ্ধতা স্পষ্ট করে বলবে।')});
+    action('🧠 কমেন্টের উত্তরের খসড়া তৈরি',()=>{go('chat');agent('Facebook ব্যক্তিগত Profile-এ আমার সাম্প্রতিক নিজের পোস্টের দৃশ্যমান কমেন্টগুলো পড়ে প্রতিটির জন্য স্বাভাবিক বাংলাদেশি বাংলায় উপযুক্ত Reply-এর খসড়া তৈরি করো। এখন কোনো Reply পাঠাবে না, কোনো Like/Delete করবে না। কমেন্ট ও প্রস্তাবিত উত্তর আলাদা করে দেখাও; সব কমেন্ট দেখা না গেলে তা জানাও।')});
+    action('📥 Inbox-এর মেসেজ পড়ে উত্তর প্রস্তুত',()=>{go('chat');agent('Facebook ব্যক্তিগত Profile-এর দৃশ্যমান Inbox/Message পড়ে গুরুত্বপূর্ণ মেসেজগুলোর সারাংশ ও উত্তর-খসড়া তৈরি করো। এখন কোনো মেসেজ পাঠাবে না, কোনো কথোপকথন Delete/Archive করবে না।')});
+    action('📊 Profile/Post Insights দেখো',()=>{go('chat');agent('Facebook ব্যক্তিগত Profile-এ দৃশ্যমান সাম্প্রতিক পোস্টের Insights/engagement তথ্য দেখো। কেবল স্ক্রিনে যা দেখা যায় তাই রিপোর্ট করবে; অনুমান করে reach বা view সংখ্যা বলবে না। কোনো কিছু পরিবর্তন করবে না।')});
+    const heading=document.createElement('h4');heading.textContent='সংরক্ষিত খসড়া ('+drafts.length+')';b.appendChild(heading);
+    if(!bridgeReady){const warn=document.createElement('p');warn.textContent='এই অ্যাপ সংস্করণে Social Draft native bridge নেই। অ্যাপ আপডেট প্রয়োজন।';b.appendChild(warn);return}
+    drafts.slice().reverse().forEach(d=>{
+      const card=document.createElement('div');card.style.cssText='border:1px solid #394365;border-radius:12px;padding:10px;margin:8px 0';
+      const title=document.createElement('b');title.textContent=(d.type==='story'?'Story':'Post')+' · '+(d.status||'draft');card.appendChild(title);
+      const body=document.createElement('p');body.textContent=String(d.content||'').slice(0,500);card.appendChild(body);
+      const use=document.createElement('button');use.className='opt';use.textContent='পর্যালোচনা ও অনুমোদন';use.onclick=()=>{closeSheet();reviewSocialDraft(d)};card.appendChild(use);
+      const del=document.createElement('button');del.className='opt';del.textContent='খসড়া মুছুন';del.onclick=()=>{if(N.deleteSocialDraft(d.id)){status('খসড়া মুছে ফেলা হয়েছে');openSocialAgent()}else status('খসড়া মুছতে সমস্যা হয়েছে')};card.appendChild(del);
+      b.appendChild(card);
+    });
+  });
+}
+function composeSocialDraft(type){
+  sheet(type==='story'?'Facebook Story খসড়া':'Facebook পোস্টের খসড়া',b=>{
+    const note=document.createElement('p');note.textContent=type==='story'?'এখানে Story-এর লেখা প্রস্তুত করো। ছবি/ভিডিও যোগ করতে Facebook UI-তে পরের ধাপে নিজে নির্বাচন করতে হবে।':'পোস্টের ক্যাপশন বা সম্পূর্ণ লেখা লিখো। ছবি/ভিডিও সংযুক্তি Facebook UI-তে আলাদাভাবে নির্বাচন করতে হবে।';b.appendChild(note);
+    const input=document.createElement('textarea');input.rows=6;input.maxLength=10000;input.placeholder='বাংলায় তোমার কনটেন্ট লিখো…';input.style.cssText='width:100%;box-sizing:border-box;background:#111936;color:#fff;border:1px solid #53618a;border-radius:12px;padding:12px;font:inherit';b.appendChild(input);
+    const save=document.createElement('button');save.className='opt';save.textContent='খসড়া সংরক্ষণ';b.appendChild(save);
+    save.onclick=()=>{
+      const content=input.value.trim();if(!content){status('আগে পোস্ট বা Story-এর লেখা লিখো।');return}
+      if(!N||typeof N.saveSocialDraft!=='function'){status('Social Draft bridge পাওয়া যায়নি। অ্যাপ আপডেট দরকার।');return}
+      let draft=null;try{draft=JSON.parse(N.saveSocialDraft(type,content)||'null')}catch(e){}
+      if(!draft||!draft.id){status('খসড়া সংরক্ষণ ব্যর্থ হয়েছে।');return}
+      closeSheet();status('খসড়া ফোনে সংরক্ষিত হয়েছে। এখন পর্যালোচনা ও অনুমোদন করতে পারো।');reviewSocialDraft(draft);
+    };
+  });
+}
+function reviewSocialDraft(draft){
+  sheet('প্রকাশের আগে চূড়ান্ত অনুমতি',b=>{
+    const label=document.createElement('p');label.textContent=(draft.type==='story'?'Facebook Story':'Facebook Post')+' — নিচের লেখা Facebook-এ ব্যবহারের জন্য প্রস্তুত:';b.appendChild(label);
+    const preview=document.createElement('div');preview.style.cssText='white-space:pre-wrap;background:#111936;border:1px solid #53618a;border-radius:12px;padding:12px;margin:8px 0';preview.textContent=draft.content;b.appendChild(preview);
+    const warning=document.createElement('p');warning.textContent='“অনুমতি দিয়ে Facebook খুলুন” চাপলে Rumin এই নির্দিষ্ট লেখা ব্যবহার করে Facebook UI-তে কাজ শুরু করবে। ছবি/ভিডিও নির্বাচন, Story/Post type এবং শেষ Publish/Share বোতাম স্ক্রিনে মিলিয়ে দেখবে। কাজ যাচাই না হওয়া পর্যন্ত প্রকাশিত বলবে না।';b.appendChild(warning);
+    const approve=document.createElement('button');approve.className='opt';approve.textContent='আমি অনুমতি দিচ্ছি — Facebook খুলুন';b.appendChild(approve);
+    const cancel=document.createElement('button');cancel.className='opt';cancel.textContent='এখন নয়';b.appendChild(cancel);
+    cancel.onclick=()=>closeSheet();
+    approve.onclick=()=>{
+      if(!N||typeof N.updateSocialDraftStatus!=='function'){status('Approval bridge পাওয়া যায়নি।');return}
+      if(!N.updateSocialDraftStatus(draft.id,'approved')){status('অনুমোদনের অবস্থা সংরক্ষণ করা যায়নি।');return}
+      closeSheet();go('chat');
+      const kind=draft.type==='story'?'Story':'Post';
+      const goal='ব্যবহারকারী এই নির্দিষ্ট '+kind+'-এর লেখা স্পষ্টভাবে অনুমোদন করেছেন। Facebook ব্যক্তিগত Profile খুলে শুধু এই কনটেন্ট ব্যবহার করো: """'+draft.content+'"""। যদি ছবি/ভিডিও চাওয়া হয়, ব্যবহারকারীকে নিজে মিডিয়া নির্বাচন করতে দাও। প্রকাশের আগে স্ক্রিনে সঠিক Profile, '+kind+' composer এবং সম্পূর্ণ লেখা যাচাই করো। অন্য কোনো কনটেন্ট, Profile, Page, comment বা message পরিবর্তন করবে না। শেষ Publish/Share action-এর আগে স্ক্রিনে যা প্রকাশ হবে তা এই অনুমোদিত কনটেন্টের সঙ্গে হুবহু মিলিয়ে নিশ্চিত করো; কোনো অমিল/অনিশ্চয়তা হলে থেমে ব্যবহারকারীকে জিজ্ঞেস করো। কেবল Android UI-তে সমর্থিত ধাপ করো; সম্পূর্ণ প্রকাশের পর নতুন স্ক্রিনে পোস্ট/Story দৃশ্যমান হলে তবেই সফল বলবে।';
+      status('অনুমোদিত খসড়া নিয়ে Facebook UI task শুরু হচ্ছে…');
+      agent(goal).then(result=>{
+        if(result&&result.ok&&result.verified){N.updateSocialDraftStatus(draft.id,'verified_published');status(kind+' প্রকাশিত হয়েছে—স্ক্রিনে যাচাই করা হয়েছে।')}
+        else if(result&&result.ok===false){N.updateSocialDraftStatus(draft.id,'failed');status('প্রকাশ সম্পন্ন হয়নি: '+(result.message||'Agent ব্যর্থ হয়েছে।'))}
+        else{N.updateSocialDraftStatus(draft.id,'in_progress');status('কাজের ফল নিশ্চিত নয়। Facebook-এ নিজে যাচাই না করা পর্যন্ত প্রকাশিত ধরা হবে না।')}
+      }).catch(e=>{N.updateSocialDraftStatus(draft.id,'failed');status('Facebook task ব্যর্থ: '+(e.message||'অজানা সমস্যা'))});
+    };
+  });
+}
+
 const QUICK=['হোম স্ক্রিনে কী আছে বলো','এই স্ক্রিনে কী লেখা আছে বলো','ভলিউম বাড়াও','ভলিউম কমাও','৫ মিনিটের টাইমার দাও','আমার অ্যালার্মগুলো দেখাও','আমার মন ভালো করার মতো কিছু বলো'];
-const TILES=[['▶','YouTube','youtube'],['📘','Facebook','facebook'],['💬','WhatsApp','whatsapp'],['📸','Instagram','instagram'],['✉','Gmail','gmail'],['🛍','Play Store','playstore'],['🗺','Maps','maps'],['📷','ক্যামেরা','camera'],['🌐','ব্রাউজার','browser'],['⚙','সেটিংস','settings'],['📶','Wi-Fi','wifi'],['🔵','ব্লুটুথ','bluetooth'],['🔊','ভলিউম +','volumeup'],['🔉','ভলিউম −','volumedown'],['🔇','মিউট','volumemute'],['🏠','হোম','home'],['↩','ব্যাক','back'],['🔔','নোটিফিকেশন','notifications'],['👁','স্ক্রিন পড়ো','@screen'],['🧭','হোম স্ক্রিন পড়ো','@home']];
+const TILES=[['📣','Social Agent','@social'],['▶','YouTube','youtube'],['📘','Facebook','facebook'],['💬','WhatsApp','whatsapp'],['📸','Instagram','instagram'],['✉','Gmail','gmail'],['🛍','Play Store','playstore'],['🗺','Maps','maps'],['📷','ক্যামেরা','camera'],['🌐','ব্রাউজার','browser'],['⚙','সেটিংস','settings'],['📶','Wi-Fi','wifi'],['🔵','ব্লুটুথ','bluetooth'],['🔊','ভলিউম +','volumeup'],['🔉','ভলিউম −','volumedown'],['🔇','মিউট','volumemute'],['🏠','হোম','home'],['↩','ব্যাক','back'],['🔔','নোটিফিকেশন','notifications'],['👁','স্ক্রিন পড়ো','@screen'],['🧭','হোম স্ক্রিন পড়ো','@home']];
 TILES.forEach(([ic,nm,t])=>{const b=document.createElement('button');b.className='tl';b.innerHTML='<span>'+ic+'</span>'+nm;b.onclick=()=>{
-  if(t==='@screen')runTool('inspect_screen');
+  if(t==='@social')openSocialAgent();
+  else if(t==='@screen')runTool('inspect_screen');
   else if(t==='@home')agent('হোম স্ক্রিনে যাও এবং দেখে বলো কোন অ্যাপ, ফোল্ডার ও উইজেট আছে');
   else{runTool(t);status(nm+'…')}};$('grid').appendChild(b)});
 
