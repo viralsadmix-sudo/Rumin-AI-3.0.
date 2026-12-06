@@ -929,7 +929,7 @@ function requestVoiceFingerprintPin(action){
     const note=document.createElement('p');note.textContent=action==='enroll'?'তিনটি ৫-সেকেন্ডের নমুনা নেওয়া হবে। স্বাভাবিকভাবে একই বাক্য বলুন।':'একটি ৫-সেকেন্ডের নমুনা নেওয়া হবে।';b.appendChild(note);
     go.onclick=()=>{
       const pin=input.value.trim();
-      if(!/^\\d{6,12}$/.test(pin)){status('সঠিক ৬–১২ সংখ্যার PIN দিন।');return}
+      if(!/^\d{6,12}$/.test(pin)){status('সঠিক ৬–১২ সংখ্যার PIN দিন।');return}
       closeSheet();status('মাইক্রোফোন প্রস্তুত করা হচ্ছে…');
       if(action==='enroll')N.enrollVoiceFingerprint(pin);else N.testVoiceFingerprint(pin);
     };
