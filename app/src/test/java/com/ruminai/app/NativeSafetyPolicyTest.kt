@@ -1,5 +1,6 @@
 package com.ruminai.app
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +16,13 @@ class NativeSafetyPolicyTest {
         ).forEach {
             assertTrue("$it must require approval", NativeSafetyPolicy.requiresApproval(it))
         }
+    }
+
+    @Test fun whatsappVoiceAlwaysUsesTheRequiredIntroExactlyOnce() {
+        val intro = "আসসালামু আলাইকুম। আমি সাব্বির আহমেদ রুবেলের পক্ষ থেকে বলছি।"
+        assertEquals("$intro কাল দেখা হবে।", NativeSafetyPolicy.whatsappSpokenText("কাল দেখা হবে।"))
+        assertEquals("$intro কাল দেখা হবে।", NativeSafetyPolicy.whatsappSpokenText("$intro কাল দেখা হবে।"))
+        assertEquals(intro, NativeSafetyPolicy.whatsappSpokenText(""))
     }
 
     @Test fun ordinaryNavigationDoesNotRequireApproval() {
