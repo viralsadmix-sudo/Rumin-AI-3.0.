@@ -276,6 +276,19 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun setSecureApiKey(name: String, value: String): Boolean =
             SecureApiKeyStore.put(this@MainActivity, name, value)
 
+        /** Voice Fingerprint enrollment/settings are protected by a device-local PIN. */
+        @JavascriptInterface fun hasVoiceFingerprintPin(): Boolean =
+            VoiceFingerprintPinStore.hasPin(this@MainActivity)
+
+        @JavascriptInterface fun createVoiceFingerprintPin(pin: String): Boolean =
+            VoiceFingerprintPinStore.createPin(this@MainActivity, pin)
+
+        @JavascriptInterface fun changeVoiceFingerprintPin(oldPin: String, newPin: String): Boolean =
+            VoiceFingerprintPinStore.changePin(this@MainActivity, oldPin, newPin)
+
+        @JavascriptInterface fun verifyVoiceFingerprintPin(pin: String): Boolean =
+            VoiceFingerprintPinStore.verifyPin(this@MainActivity, pin)
+
         /** Sends only through an inline-reply action supplied by the original notification. */
         @JavascriptInterface fun sendPhoneQuickReply(eventId: String, message: String) {
             if (eventId.isBlank() || message.isBlank() || message.length > 2000) return
