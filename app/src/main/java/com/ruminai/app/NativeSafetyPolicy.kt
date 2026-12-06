@@ -27,15 +27,46 @@ internal object NativeSafetyPolicy {
     fun isSocialPublishingTarget(value: String): Boolean =
         value.isNotBlank() && socialCommitText.containsMatchIn(value)
 
-    /** Extracts a JSON string field without relying on Android's mocked org.json in local unit tests. */
+    /** Reads one JSON string field, including escaped quotes and newlines, without Android org.json. */
     private fun socialApprovalField(raw: String, name: String): String? {
-        val pattern = Regex("\\"" + Regex.escape(name) + "\\"\\s*:\\s*\\"((?:\\\\.|[^\\"\\\\])*)\\"")
-        val encoded = pattern.find(raw)?.groupValues?.getOrNull(1) ?: return null
-        return encoded.replace("\\\\n", "\n")
-            .replace("\\\\r", "\r")
-            .replace("\\\\t", "\t")
-            .replace("\\\\\"", "\"")
-            .replace("\\\\\\\\", "\\\\")
+        val key = "\"$name\""
+        var index = raw.indexOf(key)
+        if (index < 0) return null
+        index += key.length
+        while (index < raw.length && raw[index].isWhitespace()) index++
+        if (index >= raw.length || raw[index++] != ':') return null
+        while (index < raw.length && raw[index].isWhitespace()) index++
+        if (index >= raw.length || raw[index++] != '"') return null
+
+        val value = StringBuilder()
+        while (index < raw.length) {
+            val char = raw[index++]
+            when (char) {
+                '"' -> return value.toString()
+                '\\' -> {
+                    if (index >= raw.length) return null
+                    when (val escaped = raw[index++]) {
+                        '"' -> value.append('"')
+                        '\\' -> value.append('\\')
+                        '/' -> value.append('/')
+                        'b' -> value.append('\b')
+                        'f' -> value.append('\u000C')
+                        'n' -> value.append('\n')
+                        'r' -> value.append('\r')
+                        't' -> value.append('\t')
+                        'u' -> {
+                            if (index + 4 > raw.length) return null
+                            val code = raw.substring(index, index + 4).toIntOrNull(16) ?: return null
+                            value.append(code.toChar())
+                            index += 4
+                        }
+                        else -> return null
+                    }
+                }
+                else -> value.append(char)
+            }
+        }
+        return null
     }
 
     /** Requires a structured, inspectable account/target/content envelope for every social commit. */
