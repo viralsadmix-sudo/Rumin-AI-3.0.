@@ -149,12 +149,12 @@ class MainActivity : ComponentActivity() {
 
     private fun notifyVoiceFingerprint(ok: Boolean, message: String, similarity: Float? = null) {
         val score = similarity?.takeIf { it.isFinite() }?.toString() ?: "null"
-        val script = "window.onVoiceFingerprintResult && window.onVoiceFingerprintResult($ok, \${JSONObject.quote(message)}, $score)"
+        val script = "window.onVoiceFingerprintResult && window.onVoiceFingerprintResult($ok, ${JSONObject.quote(message)}, $score)"
         runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(script, null) }
     }
 
     private fun notifyVoiceFingerprintProgress(message: String) {
-        val script = "window.onVoiceFingerprintProgress && window.onVoiceFingerprintProgress(\${JSONObject.quote(message)})"
+        val script = "window.onVoiceFingerprintProgress && window.onVoiceFingerprintProgress(${JSONObject.quote(message)})"
         runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(script, null) }
     }
 
