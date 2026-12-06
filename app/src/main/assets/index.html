@@ -819,8 +819,11 @@ async function agent(goal,firstAction=null,resume=null){
       const expected=expectedPackages.find(([pattern])=>pattern.test(goal));
       const homeRequested=/(হোম.?স্ক্রিন|home.?screen|হোম পেজ)/i.test(goal);
       const targetVerified=expected?screenPackage===expected[1]:(homeRequested?!!screenPackage&&screenPackage!=='com.ruminai.app':true);
-      const socialCommitVerified=!socialCommitVerificationFailed&&socialCommitVerifiedCount===socialCommitActions.size;
-      if(!socialCommitVerified)message='সোশ্যাল মিডিয়ার চূড়ান্ত কাজের পর নির্দিষ্ট লেখা ও সফলতার প্রমাণ যাচাই সম্পূর্ণ হয়নি। তাই পাঠানো/প্রকাশ সম্পন্ন হয়েছে বলে নিশ্চিত করছি না।';
+      const socialPlatformPackages={youtube:'com.google.android.youtube',facebook:'com.facebook.katana',instagram:'com.instagram.android',whatsapp:'com.whatsapp'};
+      const expectedSocialPackages=Array.from(socialCommitActions).map(key=>key.split('|')[0].toLowerCase()).map(platform=>socialPlatformPackages[platform]).filter(Boolean);
+      const socialAppMatches=expectedSocialPackages.every(pkg=>screenPackage===pkg);
+      const socialCommitVerified=!socialCommitVerificationFailed&&socialCommitVerifiedCount===socialCommitActions.size&&socialAppMatches;
+      if(!socialCommitVerified)message='সোশ্যাল মিডিয়ার চূড়ান্ত কাজের পর সঠিক অ্যাপ, নির্দিষ্ট লেখা ও সফলতার প্রমাণ যাচাই সম্পূর্ণ হয়নি। তাই পাঠানো/প্রকাশ সম্পন্ন হয়েছে বলে নিশ্চিত করছি না।';
       const verified=o.verified===true&&screenVerified&&targetVerified&&socialCommitVerified;
       const ok=verified&&failedSteps.length===0;
       finished=true;busy=false;agentRun=false;
@@ -915,10 +918,13 @@ async function agent(goal,firstAction=null,resume=null){
       const visibleScreen=normalizeSocialText(screen);
       const exactContentVisible=!!pendingSocialCommit.content&&visibleScreen.includes(normalizeSocialText(pendingSocialCommit.content));
       const successMarker=/(sent|posted|published|comment added|reply sent|message sent|shared|delivered|পাঠানো হয়েছে|পাঠানো হয়েছে|ডেলিভার|পোস্ট হয়েছে|পোস্ট হয়েছে|প্রকাশিত|মন্তব্য যোগ|রিপ্লাই পাঠানো|শেয়ার করা হয়েছে|শেয়ার করা হয়েছে)/i.test(screen);
+      const socialPlatformPackages={youtube:'com.google.android.youtube',facebook:'com.facebook.katana',instagram:'com.instagram.android',whatsapp:'com.whatsapp'};
+      const currentSocialPackage=(screen.match(/PACKAGE=([a-zA-Z0-9._]+)/)||[])[1]||'';
+      const socialAppMatches=currentSocialPackage===socialPlatformPackages[pendingSocialCommit.platform];
       const whatsappAudioEvidence=pendingSocialCommit.platform==='whatsapp'&&
         visibleScreen.includes(normalizeSocialText(pendingSocialCommit.target))&&
         /(audio|voice|wav|ogg|play|অডিও|ভয়েস|ভয়েস|শুনুন)/i.test(screen)&&successMarker;
-      if((exactContentVisible&&successMarker)||whatsappAudioEvidence){
+      if(socialAppMatches&&((exactContentVisible&&successMarker)||whatsappAudioEvidence)){
         socialCommitVerifiedCount++;
         log.push('Social final action → স্ক্রিনে নির্দিষ্ট লেখা ও সফলতার চিহ্ন যাচাই হয়েছে');
         pendingSocialCommit=null;
