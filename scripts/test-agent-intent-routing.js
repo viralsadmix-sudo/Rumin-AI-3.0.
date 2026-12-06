@@ -38,7 +38,7 @@ if (!router.includes("কোনো fixed keyword") || !router.includes("অ্�
   throw new Error("Semantic router must support arbitrary phone tasks while protecting ordinary conversation");
 }
 const homeRule = html.split("\n").find(line => line.includes("const asksHome=")) || "";
-if (!homeRule.includes("হোম") || /[\\u0900-\\u097F]/.test(homeRule)) {
+if (!homeRule.includes("হোম") || /[\u0900-\u097F]/.test(homeRule)) {
   throw new Error("Home fast action must use Bengali/English, not Hindi/Devanagari phrases");
 }
 process.stdout.write(`Passed ${utterances.length} semantic-routing gate cases and Bengali Home-action checks.\\n`);
