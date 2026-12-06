@@ -88,6 +88,17 @@ internal object NativeSafetyPolicy {
         return "প্ল্যাটফর্ম: $platform\nঅ্যাকাউন্ট: $account\nলক্ষ্য/প্রাপক: $target\nসম্পূর্ণ পাঠ্য:\n$content"
     }
 
+    /** Enforces the requested Rumin introduction exactly once for every WhatsApp audio message. */
+    fun whatsappSpokenText(message: String): String {
+        val intro = "আসসালামু আলাইকুম। আমি সাব্বির আহমেদ রুবেলের পক্ষ থেকে বলছি।"
+        val body = message.trim()
+        return when {
+            body.isBlank() -> intro
+            body.startsWith(intro) -> body
+            else -> "$intro $body"
+        }
+    }
+
     fun requiresApproval(action: String, target: String = ""): Boolean {
         val normalized = action.trim().lowercase()
             .replace('-', '_')
