@@ -925,6 +925,22 @@ const on=(id,fn)=>{const e=$(id);if(e)e.addEventListener('click',fn)};
 function go(v){document.body.dataset.v=v;['home','chat','act'].forEach(k=>$('v-'+k).classList.toggle('on',k===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='chat')$('log').scrollTop=1e9}
 function sheet(title,build){const b=$('sheetBox');b.innerHTML='';const h=document.createElement('h3');h.textContent=title;b.appendChild(h);build(b);$('sheet').classList.add('open')}
 function closeSheet(){$('sheet').classList.remove('open')}
+function openWhatsAppVoiceComposer(prefillRecipient='',prefillMessage=''){
+  sheet('WhatsApp Voice — Rumin-এর মেয়েলি কণ্ঠ',box=>{
+    const hint=document.createElement('p');hint.textContent='প্রাপক ও বার্তা লিখুন। Rumin পরিচয় দিয়ে আপনার কথাটি বাংলা কণ্ঠে অডিও করবে।';box.appendChild(hint);
+    const recipient=document.createElement('input');recipient.placeholder='WhatsApp কন্ট্যাক্টের নাম';recipient.value=prefillRecipient;recipient.maxLength=120;box.appendChild(recipient);
+    const message=document.createElement('textarea');message.placeholder='যে কথাটি Rumin বলবে';message.value=prefillMessage;message.rows=4;box.appendChild(message);
+    opt(box,'অডিও তৈরি ও WhatsApp-এ শেয়ার',()=>{
+      const who=recipient.value.trim(),what=message.value.trim();
+      if(!who||!what){status('প্রাপক ও বার্তা লিখুন।');return}
+      if(!N||typeof N.sendWhatsAppVoice!=='function'){status('এই ফিচারের Native অংশ ইনস্টল করা নেই।');return}
+      const spoken='আসসালামু আলাইকুম। আমি সাব্বির আহমেদ রুবেলের পক্ষ থেকে বলছি। '+what;
+      status('ভয়েস অডিও তৈরির অনুমতি চাইছে…');N.sendWhatsAppVoice(who,spoken);
+    });
+  });
+}
+window.onWhatsAppVoiceResult=(ok,message)=>{status(message||'WhatsApp Voice প্রক্রিয়া শেষ');add(message||'',ok?'s':'b')};
+
 
 let voiceFingerprintBusy=false;
 function showVoiceCapture(title,message,phase='preparing',progress=0,step='প্রস্তুতি',seconds=null){
@@ -1045,9 +1061,10 @@ function startVoice(){
 function openUrl(u){u=/^https?:\/\//i.test(u)?u:'https://'+u;try{if(N&&typeof N.openUrl==='function'){N.openUrl(u);return}}catch(e){}add('লিংক খুলতে অ্যাপের Kotlin অংশে openUrl যোগ করতে হবে। লিংক: '+u,'s');go('chat')}
 
 const QUICK=['হোম স্ক্রিনে কী আছে বলো','এই স্ক্রিনে কী লেখা আছে বলো','ভলিউম বাড়াও','ভলিউম কমাও','৫ মিনিটের টাইমার দাও','আমার অ্যালার্মগুলো দেখাও','আমার মন ভালো করার মতো কিছু বলো'];
-const TILES=[['▶','YouTube','youtube'],['📘','Facebook','facebook'],['💬','WhatsApp','whatsapp'],['📸','Instagram','instagram'],['✉','Gmail','gmail'],['🛍','Play Store','playstore'],['🗺','Maps','maps'],['📷','ক্যামেরা','camera'],['🌐','ব্রাউজার','browser'],['⚙','সেটিংস','settings'],['📶','Wi-Fi','wifi'],['🔵','ব্লুটুথ','bluetooth'],['🔊','ভলিউম +','volumeup'],['🔉','ভলিউম −','volumedown'],['🔇','মিউট','volumemute'],['🏠','হোম','home'],['↩','ব্যাক','back'],['🔔','নোটিফিকেশন','notifications'],['👁','স্ক্রিন পড়ো','@screen'],['🧭','হোম স্ক্রিন পড়ো','@home']];
+const TILES=[['🎙','WhatsApp Voice','@waVoice'],['▶','YouTube','youtube'],['📘','Facebook','facebook'],['💬','WhatsApp','whatsapp'],['📸','Instagram','instagram'],['✉','Gmail','gmail'],['🛍','Play Store','playstore'],['🗺','Maps','maps'],['📷','ক্যামেরা','camera'],['🌐','ব্রাউজার','browser'],['⚙','সেটিংস','settings'],['📶','Wi-Fi','wifi'],['🔵','ব্লুটুথ','bluetooth'],['🔊','ভলিউম +','volumeup'],['🔉','ভলিউম −','volumedown'],['🔇','মিউট','volumemute'],['🏠','হোম','home'],['↩','ব্যাক','back'],['🔔','নোটিফিকেশন','notifications'],['👁','স্ক্রিন পড়ো','@screen'],['🧭','হোম স্ক্রিন পড়ো','@home']];
 TILES.forEach(([ic,nm,t])=>{const b=document.createElement('button');b.className='tl';b.innerHTML='<span>'+ic+'</span>'+nm;b.onclick=()=>{
-  if(t==='@screen')runTool('inspect_screen');
+  if(t==='@waVoice')openWhatsAppVoiceComposer();
+  else if(t==='@screen')runTool('inspect_screen');
   else if(t==='@home')agent('হোম স্ক্রিনে যাও এবং দেখে বলো কোন অ্যাপ, ফোল্ডার ও উইজেট আছে');
   else{runTool(t);status(nm+'…')}};$('grid').appendChild(b)});
 
