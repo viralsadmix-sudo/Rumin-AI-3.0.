@@ -6,19 +6,26 @@ package com.ruminai.app
  */
 internal object NativeSafetyPolicy {
     private val sensitiveText = Regex(
-        "(?i)(send(?:\\s+money|\\s+message)?|পাঠান|পাঠাও|সেন্ড|call|কল|ডায়াল|ডায়াল|pay|payment|পেমেন্ট|purchase|buy|কিনুন|কেনাকাটা|delete|মুছ|ডিলিট|remove|রিমুভ|post|পোস্ট|publish|পাবলিশ|শেয়ার|শেয়ার|share|submit|সাবমিট|confirm|নিশ্চিত|approve|অনুমোদন|প্রকাশ|transfer|ট্রান্সফার|লেনদেন)"
+        "(?i)(send(?:\\s+money|\\s+message)?|পাঠান|পাঠাও|সেন্ড|call|কল|ডায়াল|ডায়াল|pay|payment|পেমেন্ট|purchase|buy|কিনুন|কেনাকাটা|delete|মুছ|ডিলিট|remove|রিমুভ|post|পোস্ট|publish|পাবলিশ|শেয়ার|শেয়ার|share|submit|সাবমিট|confirm|নিশ্চিত|approve|অনুমোদন|প্রকাশ|transfer|ট্রান্সফার|লেনদেন|reply|comment|send|message|story|রিপ্লাই|প্রতিউত্তর|কমেন্ট|মন্তব্য|স্টোরি|বার্তা পাঠান|মন্তব্য করুন|কমেন্ট করুন)"
     )
 
     private val approvalActions = setOf(
         "call", "make_call", "place_call",
-        "sms", "send_sms", "send_message", "reply_sms",
+        "sms", "send_sms", "send_message", "reply_sms", "send_dm", "reply_comment", "post_comment", "publish_story", "social_post",
         "power", "writesettings", "write_settings",
         "payment", "purchase", "transfer", "send_money", "bank_transfer",
         "delete", "delete_file", "post", "publish", "share"
     )
 
+    private val socialCommitText = Regex(
+        "(?i)(^|\\b)(send|reply|comment|post|publish|share|story|submit)(\\b|$)|পাঠাও|পাঠান|রিপ্লাই|প্রতিউত্তর|কমেন্ট করুন|মন্তব্য করুন|পোস্ট করুন|প্রকাশ করুন|শেয়ার করুন|শেয়ার করুন|স্টোরি দিন|বার্তা পাঠান"
+    )
+
     fun isSensitiveTarget(value: String): Boolean =
         value.isNotBlank() && sensitiveText.containsMatchIn(value)
+
+    fun isSocialPublishingTarget(value: String): Boolean =
+        value.isNotBlank() && socialCommitText.containsMatchIn(value)
 
     fun requiresApproval(action: String, target: String = ""): Boolean {
         val normalized = action.trim().lowercase()
