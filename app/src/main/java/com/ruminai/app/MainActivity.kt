@@ -1123,7 +1123,7 @@ class MainActivity : ComponentActivity() {
                     if (action == "whatsapp_voice") {
                         val spoken = voiceMessage.trim().take(1800)
                         val recipient = first.trim().take(120)
-                        if (recipient.isBlank() || spoken.isBlank()) {
+                        if (recipient.isBlank() || second.isBlank()) {
                             deliverCommandResult(false, "WhatsApp ভয়েসের জন্য প্রাপক ও সম্পূর্ণ বার্তা দরকার।", taskId)
                         } else {
                             shareWhatsAppVoiceAudio(recipient, spoken, taskId)
