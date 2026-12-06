@@ -387,6 +387,9 @@ class MainActivity : ComponentActivity() {
             "reply_sms" -> "প্রাপক: ${RuminQuickReplyStore.sender(first).ifBlank { "অজানা প্রাপক" }}\nবার্তা: $second\n\nএই SMS-এর notification Quick Reply দিয়ে উত্তর পাঠানো হবে। তুমি কি এই সম্পূর্ণ বার্তাটি পাঠাতে অনুমতি দিচ্ছ?"
             "call" -> "নম্বর: $first\n\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
             "type_text" -> "এই ইনপুট ঘরটি পাসওয়ার্ড, PIN, OTP বা নিরাপত্তা কোডের মতো সংবেদনশীল হতে পারে। কোনো গোপন লেখা দেখানো হচ্ছে না।\n\nতুমি কি এই ঘরে লেখা দেওয়ার অনুমতি দিচ্ছ?"
+            "click_text" -> if (NativeSafetyPolicy.isSocialPublishingTarget(first)) {
+                "সোশ্যাল মিডিয়ায় চূড়ান্তভাবে পাঠানো/প্রকাশের অনুমতি চাইছি.\n\nবোতাম: $first\n\nঅ্যাকাউন্ট/প্রাপক ও সম্পূর্ণ বিষয়বস্তু:\n$second\n\nসবকিছু ঠিক আছে কি না যাচাই করে তবেই অনুমতি দিন."
+            } else "স্ক্রিনের সংবেদনশীল বোতাম: $first\n\nএই কাজটি চালাতে তুমি কি স্পষ্ট অনুমতি দিচ্ছ?"
             else -> "স্ক্রিনের সংবেদনশীল বোতাম: $first\n\nএই কাজটি চালাতে তুমি কি স্পষ্ট অনুমতি দিচ্ছ?"
         }
         AlertDialog.Builder(this)
@@ -807,6 +810,16 @@ class MainActivity : ComponentActivity() {
             val accessibility = action.startsWith("accessibility:")
             val actualAction = if (accessibility) action.removePrefix("accessibility:") else action
             val category = if (accessibility) "accessibility" else "command"
+            val socialCommitTarget = when {
+                accessibility && actualAction == "click_text" -> first
+                accessibility && (actualAction == "tap" || actualAction == "long_press") -> RuminAccessibilityService.sensitiveTargetAt(first)
+                else -> ""
+            }
+            if (socialCommitTarget.isNotBlank() &&
+                NativeSafetyPolicy.isSocialPublishingTarget(socialCommitTarget) && second.isBlank()) {
+                deliverNativeActionResult(false, "সোশ্যাল মিডিয়ায় পাঠানো/প্রকাশের আগে সঠিক অ্যাকাউন্ট, প্রাপক ও সম্পূর্ণ লেখা Native অনুমতি-সংলাপে দেখানো জরুরি। Planner সেই বিবরণ দেয়নি; তাই কোনো কিছু পাঠানো হয়নি।", taskId)
+                return
+            }
             if (accessibility && actualAction == "click_text" && sensitiveTarget(first)) {
                 val token = approvalToken(actualAction, first, second)
                 if (nativeApprovalTokens.remove(token) != true) {
@@ -838,7 +851,7 @@ class MainActivity : ComponentActivity() {
                         val token = approvalToken(actualAction, sensitiveTarget, first)
                         if (nativeApprovalTokens.remove(token) != true) {
                             confirmNativeAction(
-                                "click_text", sensitiveTarget, "",
+                                "click_text", sensitiveTarget, second,
                                 onApprove = {
                                     nativeApprovalTokens[token] = true
                                     executeAgentTool(action, first, second, taskId)
