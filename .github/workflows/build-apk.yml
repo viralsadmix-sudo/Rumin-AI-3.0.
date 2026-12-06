@@ -33,6 +33,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Download and verify official sherpa-onnx Android AAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/libs
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar" \
+            --output app/libs/sherpa-onnx-2.0.3.aar
+          echo "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50  app/libs/sherpa-onnx-2.0.3.aar" | sha256sum --check
+          test -s app/libs/sherpa-onnx-2.0.3.aar
+          ls -lh app/libs/sherpa-onnx-2.0.3.aar
+
       - name: Validate and prepare existing release keystore
         if: github.event_name != 'pull_request'
         shell: bash
@@ -64,7 +76,6 @@ jobs:
           echo "Decoded keystore byte count: $(wc -c < "$RUMIN_KEYSTORE_FILE")"
           echo "Decoded keystore SHA-256: $(sha256sum "$RUMIN_KEYSTORE_FILE" | cut -d " " -f 1)"
 
-          # First test the store password without specifying an alias.
           if ! STORE_LIST="$(keytool -list -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" 2>&1)"; then
             echo "STORE_PASSWORD_CHECK_FAILED: keytool could not open the decoded keystore. The GitHub RUMIN_KEYSTORE_PASSWORD value does not match this file, or the decoded file is not the expected keystore."
             echo "$STORE_LIST"
@@ -74,7 +85,6 @@ jobs:
           echo "Keystore aliases available (names only):"
           printf '%s\n' "$STORE_LIST" | grep -E '^[[:space:]]*[^[:space:]]+[[:space:]]*,[[:space:]]*[0-9]{1,2}' || true
 
-          # Then test the configured alias independently.
           if ! ALIAS_CHECK="$(keytool -list -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" 2>&1)"; then
             echo "KEY_ALIAS_CHECK_FAILED: store password is valid, but RUMIN_KEY_ALIAS does not identify an entry in this keystore."
             echo "$ALIAS_CHECK"
@@ -126,7 +136,6 @@ jobs:
           generate_release_notes: true
           make_latest: true
 
-      # Pull-request builds use the debug-signing fallback and must never be offered as update APKs.
       - name: Upload installable APK artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
