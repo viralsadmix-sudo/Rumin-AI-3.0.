@@ -910,6 +910,18 @@ function handle(text){
   add(text,'u');if(!live){const th=JSON.parse(LS.get('rumin_text_history','[]'));th.push({r:'u',t:text});LS.set('rumin_text_history',JSON.stringify(th.slice(-80)))}$('txt').value='';stopSpeaking();
   const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim());
   if(cancelText){pendingConfirm=null;cancelAgentTask();reply('ঠিক আছে বস, আগের কাজটি বাতিল করেছি। এখন নতুন নির্দেশ দিতে পারেন।','calm');return}
+  const smsMatch=text.match(/^(.+?)কে\\s+(?:একটা\\s+)?(?:এসএমএস|sms|মেসেজ)\\s+(?:পাঠাও|দাও|করো)\\s*(?:যে\\s*)?(.+)$/i);
+  if(smsMatch){
+    if(!N||typeof N.sendSmsToRecipient!=='function'){reply('এই সংস্করণে সরাসরি SMS পাঠানোর Native সেবা নেই।','sad');return}
+    status('কন্ট্যাক্ট খুঁজছি এবং SMS পাঠানোর অনুমতি চাইব…');
+    N.sendSmsToRecipient(smsMatch[1].trim(),smsMatch[2].trim());return;
+  }
+  const directSmsMatch=text.match(/^(?:এই\\s*)?(?:নম্বর|নাম্বারে)\\s*(\\+?[\\d\\s-]{7,})\\s*(?:এ|তে)?\\s*(?:এসএমএস|sms|মেসেজ)\\s+(?:পাঠাও|দাও)\\s*(.+)$/i);
+  if(directSmsMatch){
+    if(!N||typeof N.sendSmsToRecipient!=='function'){reply('এই সংস্করণে সরাসরি SMS পাঠানোর Native সেবা নেই।','sad');return}
+    status('নম্বর যাচাই করছি এবং SMS পাঠানোর অনুমতি চাইব…');
+    N.sendSmsToRecipient(directSmsMatch[1].trim(),directSmsMatch[2].trim());return;
+  }
   const waVoiceMatch=text.match(/^(?:হোয়াটসঅ্যাপে\s*)?(.+?)কে\s+(?:(?:একটা\s+)?(?:ভয়েস(?:\s+মেসেজ)?\s*)?(?:বলো|জানাও|পাঠাও|বলে দাও)|ফোন\s+দিয়ে\s+বলো)\s*(?:যে\s*)?(.+)$/i);
   if(waVoiceMatch){openWhatsAppVoiceComposer(waVoiceMatch[1].trim(),waVoiceMatch[2].trim());return}
   if(pendingConfirm){
