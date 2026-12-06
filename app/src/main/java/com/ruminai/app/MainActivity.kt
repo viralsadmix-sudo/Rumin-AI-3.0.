@@ -454,6 +454,7 @@ class MainActivity : ComponentActivity() {
             "sms" -> "প্রাপক: $first\nবার্তা: $second\n\nঅনুমতি দিলে শুধু মেসেজ compose screen খুলবে। Send বোতাম তোমাকেই চাপতে হবে।"
             "reply_sms" -> "প্রাপক: ${RuminQuickReplyStore.sender(first).ifBlank { "অজানা প্রাপক" }}\nবার্তা: $second\n\nএই SMS-এর notification Quick Reply দিয়ে উত্তর পাঠানো হবে। তুমি কি এই সম্পূর্ণ বার্তাটি পাঠাতে অনুমতি দিচ্ছ?"
             "call" -> "নম্বর: $first\n\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
+            "whatsapp_voice" -> "WhatsApp অডিও শেয়ারের অনুমতি চাইছি।\n\nপ্রাপক/কন্ট্যাক্ট: $first\n\nরুমিনের কণ্ঠে বলা হবে:\n$second\n\nঅনুমতি দিলে অডিও তৈরি করে WhatsApp share screen খুলবে; চ্যাট নির্বাচন ও Send করার আগে আবার যাচাই করা হবে। এখনো কোনো বার্তা পাঠানো হবে না।"
             "type_text" -> "এই ইনপুট ঘরটি পাসওয়ার্ড, PIN, OTP বা নিরাপত্তা কোডের মতো সংবেদনশীল হতে পারে। কোনো গোপন লেখা দেখানো হচ্ছে না।\n\nতুমি কি এই ঘরে লেখা দেওয়ার অনুমতি দিচ্ছ?"
             "click_text" -> if (NativeSafetyPolicy.isSocialPublishingTarget(first)) {
                 "সোশ্যাল মিডিয়ায় চূড়ান্তভাবে পাঠানো/প্রকাশের অনুমতি চাইছি.\n\nবোতাম: $first\n\nঅ্যাকাউন্ট/প্রাপক ও সম্পূর্ণ বিষয়বস্তু:\n$second\n\nসবকিছু ঠিক আছে কি না যাচাই করে তবেই অনুমতি দিন."
