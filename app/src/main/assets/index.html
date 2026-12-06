@@ -197,7 +197,7 @@ const SkillVault={
   key:'rumin_agent_skills_v1',
   list(){try{const v=JSON.parse(LS.get(this.key,'[]'));return Array.isArray(v)?v.filter(x=>x&&typeof x.name==='string'&&Array.isArray(x.steps)):[]}catch(e){return[]}},
   save(name,description,steps){
-    const allowed=new Set(['open_app','home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','recent_calls','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up']);
+    const allowed=new Set(['open_app','whatsapp_voice','home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','recent_calls','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up']);
     if(!name||name.length>60||!Array.isArray(steps)||steps.length<1||steps.length>12)return false;
     const clean=[];
     for(const s of steps){if(!s||!allowed.has(String(s.tool))||['call','sms','power'].includes(String(s.tool)))return false;clean.push({tool:String(s.tool),a:String(s.a||'').slice(0,500),b:String(s.b||'').slice(0,500)})}
@@ -209,7 +209,7 @@ const SkillVault={
 };
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল—Sabbir Rubel Tech-এর প্রতিষ্ঠাতা। আমি রুমিন AI।';
-const TOOLS=['open_app','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
+const TOOLS=['open_app','whatsapp_voice','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 const ACC=['inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
@@ -719,6 +719,7 @@ const AGENT_RULES=`তুমি এখন Rumin-এর autonomous task planner�
 পদ্ধতি: (১) কাজের জন্য কোন অ্যাপ/স্ক্রিন দরকার তা নির্ধারণ করো। (২) দরকার হলে home বা উপযুক্ত app tool দিয়ে খোলো। (৩) inspect_screen দিয়ে বর্তমান স্ক্রিন পড়ো; সেখানে UI উপাদানের text, description, viewId, clickable, editable, bounds এবং অবস্থান থাকবে—এসব দেখে লক্ষ্য বেছে নাও। (৪) click_text দিয়ে দৃশ্যমান label বা viewId মিলিয়ে চাপ দাও; লেখা না থাকা clickable উপাদান হলে inspect_screen-এর x,y ব্যবহার করে tap tool চালাও, যুক্তি হবে 'x,y'। (৫) type_text দৃশ্যমান editable field নিজে খুঁজে focus করে লেখা বসানোর চেষ্টা করে; (৫ক) প্রসঙ্গ মেনু বা long-press দরকার হলে long_press tool-এ স্ক্রিনের x,y দেবে; একাধিক ইনপুট থাকলে আগে সঠিক field-এ click_text করো। (৬) scroll action-এ node scroll ব্যর্থ হলে swipe tool ব্যবহার করো; এর যুক্তি হবে 'x1,y1,x2,y2'। (৭) প্রতিটি action-এর পর inspect_screen চালিয়ে নতুন স্ক্রিন ও UI উপাদান দেখে পরের ধাপ বেছে নাও। (৮) ব্যর্থ হলে error string মুখস্থ করে বলবে না; স্ক্রিন আবার পড়ে ভিন্ন নিরাপদ পদ্ধতি চেষ্টা করো। একই ব্যর্থ action ও একই arguments অন্ধভাবে পুনরাবৃত্তি করবে না।
 যে অ্যাপ সরাসরি tool তালিকায় নেই, আগে open_app tool দিয়ে a-তে ব্যবহারকারীর বলা অ্যাপের নাম পাঠিয়ে খোলার চেষ্টা করো; open_app-এর ফলাফল না পেলে হোম/অ্যাপ ড্রয়ার/সার্চ থেকে খোঁজো। স্ক্রিনে নেই এমন বোতাম, লেখা, ফলাফল বা কাজ কল্পনা করবে না। ব্যবহারকারী শুধু প্রশ্ন/কথা বলতে চাইলে কোনো ফোন action নিও না, done:true দিয়ে উত্তর দাও।
 কলের ক্ষেত্রে শুধু ডায়ালার খুলবে; প্রকৃত কল ব্যবহারকারী করবেন। SMS-এর উত্তর চাইলে সর্বশেষ SMS notification-এ Quick Reply থাকলে reply_sms tool ব্যবহার করবে; a='latest' এবং b-তে সম্পূর্ণ উত্তর লিখবে, অন্য প্রাপক অনুমান করবে না। প্রাপক ও সম্পূর্ণ বার্তা দেখিয়ে Native Confirmation বাধ্যতামূলক। Quick Reply না থাকলে sms tool দিয়ে compose screen খুলবে, Send ব্যবহারকারী করবেন। পেমেন্ট/কেনাকাটা, পোস্ট/শেয়ার, ডিলিট, নিরাপত্তা বা গোপনীয়তা পরিবর্তন, power action নিজে থেকে চালাবে না; আগে স্পষ্ট অনুমতি ও নিরাপদ যাচাই দরকার হলে থামবে। OTP/পাসওয়ার্ড কখনো সংগ্রহ করবে না। সোশ্যাল মিডিয়া কাজ (YouTube, Facebook, Instagram, WhatsApp):
+- WhatsApp-এ ভয়েস/অডিও বার্তা চাইলে whatsapp_voice tool ব্যবহার করবে: a-তে ব্যবহারকারীর বলা যেকোনো contact name বা phone number, b-তে সম্পূর্ণ বার্তা। বার্তার আগে ঠিক এই পরিচয় যোগ করবে: ‘আসসালামু আলাইকুম। আমি সাব্বির আহমেদ রুবেলের পক্ষ থেকে বলছি।’ Native confirmation-এ প্রাপক ও সম্পূর্ণ spoken text দেখানো হবে। অডিও share screen খুললে inspect_screen দিয়ে WhatsApp contact/chat নির্বাচন করবে; সঠিক chat যাচাই না করে Send চাপবে না। WhatsApp voice note হিসেবে পাঠানো হয়েছে বলবে না—এটি audio-file share, যদি না WhatsApp-এর UI-তে পাঠানো বার্তা বাস্তবে দেখা যায়।
 - ব্যবহারকারী যখন কমেন্ট পড়া, নির্দিষ্ট কমেন্টের উত্তর লেখা, DM পাঠানো, Story বা Post প্রকাশের কাজ বলবেন, তখন তাঁর ফোনে আগে থেকে লগ-ইন করা অফিসিয়াল অ্যাপের UI ব্যবহার করবে। কোনো OAuth/API token আছে বলে ধরে নেবে না, কোনো token চাইবে না, এবং API দিয়ে কাজ হয়েছে দাবি করবে না।
 - প্রথমে সঠিক অ্যাপ ও লগ-ইন করা account শনাক্ত করবে। তারপর সঠিক ভিডিও/পোস্ট/কমেন্ট/কথোপকথন খুলে বাস্তব স্ক্রিন দেখে প্রাসঙ্গিক তথ্য পড়বে। অন্য account বা ভুল conversation হলে থামবে।
 - উত্তর/DM/Post/Story-এর সম্পূর্ণ লেখা আগে তৈরি করে সঠিক composer-এ বসাবে। চূড়ান্ত Send/Reply/Comment/Post/Publish/Share বোতামে চাপার আগে inspect_screen দিয়ে যাচাই করবে যে account, recipient বা target post এবং সম্পূর্ণ লেখা সঠিক।
@@ -930,8 +931,6 @@ function handle(text){
     status('নম্বর যাচাই করছি এবং SMS পাঠানোর অনুমতি চাইব…');
     N.sendSmsToRecipient(directSmsMatch[1].trim(),directSmsMatch[2].trim());return;
   }
-  const waVoiceMatch=text.match(/^(?:হোয়াটসঅ্যাপে\s*)?(.+?)কে\s+(?:(?:একটা\s+)?(?:ভয়েস(?:\s+মেসেজ)?\s*)?(?:বলো|জানাও|পাঠাও|বলে দাও)|ফোন\s+দিয়ে\s+বলো)\s*(?:যে\s*)?(.+)$/i);
-  if(waVoiceMatch){openWhatsAppVoiceComposer(waVoiceMatch[1].trim(),waVoiceMatch[2].trim());return}
   if(pendingConfirm){
     const p=pendingConfirm;pendingConfirm=null;const n=bn2en(text).toLowerCase();
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
@@ -947,23 +946,6 @@ const on=(id,fn)=>{const e=$(id);if(e)e.addEventListener('click',fn)};
 function go(v){document.body.dataset.v=v;['home','chat','act'].forEach(k=>$('v-'+k).classList.toggle('on',k===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='chat')$('log').scrollTop=1e9}
 function sheet(title,build){const b=$('sheetBox');b.innerHTML='';const h=document.createElement('h3');h.textContent=title;b.appendChild(h);build(b);$('sheet').classList.add('open')}
 function closeSheet(){$('sheet').classList.remove('open')}
-// WhatsApp voice sharing is approval-gated; the user selects the recipient and sends in WhatsApp.
-function openWhatsAppVoiceComposer(prefillRecipient='',prefillMessage=''){
-  sheet('WhatsApp Voice — Rumin-এর মেয়েলি কণ্ঠ',box=>{
-    const hint=document.createElement('p');hint.textContent='যেকোনো WhatsApp কন্ট্যাক্টের নাম ও বার্তা দিন। প্রতিবার আপনার বলা নামটাই প্রাপক হিসেবে ব্যবহার হবে; কোনো নাম আগে থেকে নির্দিষ্ট করা নেই। Rumin নিজের বাংলা কণ্ঠে পরিচয় দিয়ে বার্তাটি অডিও করবে।';box.appendChild(hint);
-    const recipient=document.createElement('input');recipient.placeholder='WhatsApp কন্ট্যাক্টের নাম';recipient.value=prefillRecipient;recipient.maxLength=120;box.appendChild(recipient);
-    const message=document.createElement('textarea');message.placeholder='যে কথাটি Rumin বলবে';message.value=prefillMessage;message.rows=4;box.appendChild(message);
-    opt(box,'অডিও তৈরি ও WhatsApp-এ শেয়ার',()=>{
-      const who=recipient.value.trim(),what=message.value.trim();
-      if(!who||!what){status('প্রাপক ও বার্তা লিখুন।');return}
-      if(!N||typeof N.sendWhatsAppVoice!=='function'){status('এই ফিচারের Native অংশ ইনস্টল করা নেই।');return}
-      const spoken='আসসালামু আলাইকুম। আমি সাব্বির আহমেদ রুবেলের পক্ষ থেকে বলছি। '+what;
-      status('ভয়েস অডিও তৈরির অনুমতি চাইছে…');N.sendWhatsAppVoice(who,spoken);
-    });
-  });
-}
-window.onWhatsAppVoiceResult=(ok,message)=>{status(message||'WhatsApp Voice প্রক্রিয়া শেষ');add(message||'',ok?'s':'b')};
-
 
 let voiceFingerprintBusy=false;
 function showVoiceCapture(title,message,phase='preparing',progress=0,step='প্রস্তুতি',seconds=null){
