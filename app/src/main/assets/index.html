@@ -768,7 +768,7 @@ async function agent(goal,firstAction=null,resume=null){
   const log=Array.isArray(resume?.log)?resume.log.slice(-30):[];
   const recipe=Array.isArray(resume?.recipe)?resume.recipe.slice(-12):[];
   const executedActions=new Set(),failedActions=new Set(),socialCommitActions=new Set();
-  let pendingSocialCommit=null,socialCommitVerifiedCount=0,socialCommitVerificationFailed=false;
+  let pendingSocialCommit=null,lastVerifiedSocialPlatform=null,socialCommitVerifiedCount=0,socialCommitVerificationFailed=false;
   let screen=String(resume?.screen||''),finished=false,lastError='';
   let checkpointStep=Number(resume?.step||0);
   try{if(N&&typeof N.startAgentExecution==='function')N.startAgentExecution(goal)}catch(e){}
@@ -820,8 +820,8 @@ async function agent(goal,firstAction=null,resume=null){
       const homeRequested=/(হোম.?স্ক্রিন|home.?screen|হোম পেজ)/i.test(goal);
       const targetVerified=expected?screenPackage===expected[1]:(homeRequested?!!screenPackage&&screenPackage!=='com.ruminai.app':true);
       const socialPlatformPackages={youtube:'com.google.android.youtube',facebook:'com.facebook.katana',instagram:'com.instagram.android',whatsapp:'com.whatsapp'};
-      const expectedSocialPackages=Array.from(socialCommitActions).map(key=>key.split('|')[0].toLowerCase()).map(platform=>socialPlatformPackages[platform]).filter(Boolean);
-      const socialAppMatches=expectedSocialPackages.every(pkg=>screenPackage===pkg);
+      const expectedSocialPackage=lastVerifiedSocialPlatform?socialPlatformPackages[lastVerifiedSocialPlatform]:null;
+      const socialAppMatches=!expectedSocialPackage||screenPackage===expectedSocialPackage;
       const socialCommitVerified=!socialCommitVerificationFailed&&socialCommitVerifiedCount===socialCommitActions.size&&socialAppMatches;
       if(!socialCommitVerified)message='সোশ্যাল মিডিয়ার চূড়ান্ত কাজের পর সঠিক অ্যাপ, নির্দিষ্ট লেখা ও সফলতার প্রমাণ যাচাই সম্পূর্ণ হয়নি। তাই পাঠানো/প্রকাশ সম্পন্ন হয়েছে বলে নিশ্চিত করছি না।';
       const verified=o.verified===true&&screenVerified&&targetVerified&&socialCommitVerified;
@@ -925,6 +925,7 @@ async function agent(goal,firstAction=null,resume=null){
         visibleScreen.includes(normalizeSocialText(pendingSocialCommit.target))&&
         /(audio|voice|wav|ogg|play|অডিও|ভয়েস|ভয়েস|শুনুন)/i.test(screen)&&successMarker;
       if(socialAppMatches&&((exactContentVisible&&successMarker)||whatsappAudioEvidence)){
+        lastVerifiedSocialPlatform=pendingSocialCommit.platform;
         socialCommitVerifiedCount++;
         log.push('Social final action → স্ক্রিনে নির্দিষ্ট লেখা ও সফলতার চিহ্ন যাচাই হয়েছে');
         pendingSocialCommit=null;
