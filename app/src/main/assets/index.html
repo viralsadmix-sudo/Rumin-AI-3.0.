@@ -1120,9 +1120,7 @@ function reviewSocialDraft(draft){
         if(result&&result.ok&&result.verified&&visibleExactContent){N.updateSocialDraftStatus(draft.id,'verified_published');status(kind+' সম্পন্ন—অনুমোদিত লেখা Facebook স্ক্রিনে মিলেছে।')}
         else if(result&&result.ok===false){N.updateSocialDraftStatus(draft.id,'failed');status('কাজ সম্পন্ন হয়নি: '+(result.message||'Agent ব্যর্থ হয়েছে।'))}
         else{N.updateSocialDraftStatus(draft.id,'in_progress');status('Facebook-এ কাজের অবস্থা নিশ্চিত নয়। অনুমোদিত লেখা দৃশ্যমান স্ক্রিনে না মেলা পর্যন্ত সফল ধরা হবে না।')}
-        else if(result&&result.ok===false){N.updateSocialDraftStatus(draft.id,'failed');status('প্রকাশ সম্পন্ন হয়নি: '+(result.message||'Agent ব্যর্থ হয়েছে।'))}
-        else{N.updateSocialDraftStatus(draft.id,'in_progress');status('কাজের ফল নিশ্চিত নয়। Facebook-এ নিজে যাচাই না করা পর্যন্ত প্রকাশিত ধরা হবে না।')}
-      }).catch(e=>{N.updateSocialDraftStatus(draft.id,'failed');status('Facebook task ব্যর্থ: '+(e.message||'অজানা সমস্যা'))});
+              }).catch(e=>{N.updateSocialDraftStatus(draft.id,'failed');status('Facebook task ব্যর্থ: '+(e.message||'অজানা সমস্যা'))});
     };
   });
 }
