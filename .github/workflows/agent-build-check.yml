@@ -2,7 +2,7 @@ name: Rumin Agent APK Validation
 
 on:
   pull_request:
-    branches: ["main"]
+    branches: ["main", "fix/hindi-home-and-gemini-503-failover"]
     paths:
       - "app/**"
       - "build.gradle.kts"
