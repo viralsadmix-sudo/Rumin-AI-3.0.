@@ -940,7 +940,7 @@ function requestVoiceFingerprintPin(action){
       const note=document.createElement('p');note.textContent=action==='enroll'?'তিনটি ৫-সেকেন্ডের নমুনা নেওয়া হবে। রেকর্ডিং শুরু হলে স্ক্রিনে নির্দেশনা দেখুন।':'একটি ৫-সেকেন্ডের নমুনা নেওয়া হবে।';b.appendChild(note);
       go.onclick=()=>{
         const pin=input.value.trim();
-        if(!/^\\d{6,12}$/.test(pin)){status('সঠিক ৬–১২ সংখ্যার PIN দিন।');return}
+        if(!/^\d{6,12}$/.test(pin)){status('সঠিক ৬–১২ সংখ্যার PIN দিন।');return}
         closeSheet();voiceFingerprintBusy=true;updateVoiceFingerprintSettings();
         $('voiceFingerprintStatus').textContent='অনুরোধ Android-এ পাঠানো হচ্ছে…';
         status('ভয়েস সংরক্ষণের অনুরোধ পাঠানো হয়েছে…');
