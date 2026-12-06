@@ -23,6 +23,8 @@ const cases = [
   ["Long press the item", true],
   ["Drag this item to the folder", true],
   ["একটা গান প্লে করো", true],
+  ["होम स्क्रीन पर जाओ", true],
+  ["होम स्क्रीन में जाओ", true],
   ["একটা কবিতা লিখে দাও", false],
   ["একটা গান সাজেস্ট করো", false],
   ["কীভাবে hotspot চালু করব?", false],
