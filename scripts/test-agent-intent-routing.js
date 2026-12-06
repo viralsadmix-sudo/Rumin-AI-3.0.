@@ -45,7 +45,7 @@ const plannerStart = html.indexOf("const AGENT_RULES=`");
 const plannerEnd = html.indexOf("`;", plannerStart);
 if (plannerStart < 0 || plannerEnd < 0) throw new Error("Universal Agent planner rules not found");
 const plannerRules = html.slice(plannerStart, plannerEnd);
-for (const required of ["YouTube", "Facebook", "Instagram", "Native Safety", "সম্পূর্ণ হুবহু লেখা", "account"]) {
+for (const required of ["YouTube", "Facebook", "Instagram", "Native Safety", "সম্পূর্ণ হুবহু লেখা", "account", "whatsapp_voice"]) {
   if (!plannerRules.includes(required)) throw new Error("Social workflow rule missing: " + required);
 }
 process.stdout.write(`Passed ${utterances.length} semantic-routing and social-safety planner checks.\\n`);
