@@ -768,7 +768,7 @@ async function agent(goal,firstAction=null,resume=null){
   const log=Array.isArray(resume?.log)?resume.log.slice(-30):[];
   const recipe=Array.isArray(resume?.recipe)?resume.recipe.slice(-12):[];
   const executedActions=new Set(),failedActions=new Set(),socialCommitActions=new Set();
-  let pendingSocialCommit=null;
+  let pendingSocialCommit=null,socialCommitVerifiedCount=0,socialCommitVerificationFailed=false;
   let screen=String(resume?.screen||''),finished=false,lastError='';
   let checkpointStep=Number(resume?.step||0);
   try{if(N&&typeof N.startAgentExecution==='function')N.startAgentExecution(goal)}catch(e){}
@@ -819,15 +819,8 @@ async function agent(goal,firstAction=null,resume=null){
       const expected=expectedPackages.find(([pattern])=>pattern.test(goal));
       const homeRequested=/(হোম.?স্ক্রিন|home.?screen|হোম পেজ)/i.test(goal);
       const targetVerified=expected?screenPackage===expected[1]:(homeRequested?!!screenPackage&&screenPackage!=='com.ruminai.app':true);
-      let socialCommitVerified=true;
-      if(pendingSocialCommit){
-        const normalizeSocialText=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\\s+/g,'');
-        const visibleScreen=normalizeSocialText(screen);
-        const exactContentVisible=!!pendingSocialCommit.content&&visibleScreen.includes(normalizeSocialText(pendingSocialCommit.content));
-        const successMarker=/(sent|posted|published|comment added|reply sent|message sent|shared|পাঠানো হয়েছে|পাঠানো হয়েছে|পোস্ট হয়েছে|পোস্ট হয়েছে|প্রকাশিত|মন্তব্য যোগ|রিপ্লাই পাঠানো|শেয়ার করা হয়েছে|শেয়ার করা হয়েছে)/i.test(screen);
-        socialCommitVerified=exactContentVisible&&successMarker;
-        if(!socialCommitVerified)message='চূড়ান্ত বোতাম চাপার পরও স্ক্রিনে নির্দিষ্ট লেখা ও সফলতার নিশ্চিত চিহ্ন একসঙ্গে পাওয়া যায়নি। তাই পাঠানো/প্রকাশ সম্পন্ন হয়েছে বলে নিশ্চিত করছি না।';
-      }
+      const socialCommitVerified=!socialCommitVerificationFailed&&socialCommitVerifiedCount===socialCommitActions.size;
+      if(!socialCommitVerified)message='সোশ্যাল মিডিয়ার চূড়ান্ত কাজের পর নির্দিষ্ট লেখা ও সফলতার প্রমাণ যাচাই সম্পূর্ণ হয়নি। তাই পাঠানো/প্রকাশ সম্পন্ন হয়েছে বলে নিশ্চিত করছি না।';
       const verified=o.verified===true&&screenVerified&&targetVerified&&socialCommitVerified;
       const ok=verified&&failedSteps.length===0;
       finished=true;busy=false;agentRun=false;
@@ -873,7 +866,7 @@ async function agent(goal,firstAction=null,resume=null){
             continue;
           }
           socialCommitActions.add(commitKey);
-          pendingSocialCommit={platform:String(meta.platform).toLowerCase(),account:String(meta.account),target:String(meta.target),content:String(meta.content)};
+          pendingSocialCommit={key:commitKey,step:n,platform:String(meta.platform).toLowerCase(),account:String(meta.account),target:String(meta.target),content:String(meta.content)};
         }
       }catch(e){}
     }
@@ -917,6 +910,24 @@ async function agent(goal,firstAction=null,resume=null){
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=screenEvidence(sc);
     if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
+    if(pendingSocialCommit&&pendingSocialCommit.step===n){
+      const normalizeSocialText=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+      const visibleScreen=normalizeSocialText(screen);
+      const exactContentVisible=!!pendingSocialCommit.content&&visibleScreen.includes(normalizeSocialText(pendingSocialCommit.content));
+      const successMarker=/(sent|posted|published|comment added|reply sent|message sent|shared|পাঠানো হয়েছে|পাঠানো হয়েছে|পোস্ট হয়েছে|পোস্ট হয়েছে|প্রকাশিত|মন্তব্য যোগ|রিপ্লাই পাঠানো|শেয়ার করা হয়েছে|শেয়ার করা হয়েছে)/i.test(screen);
+      if(exactContentVisible&&successMarker){
+        socialCommitVerifiedCount++;
+        log.push('Social final action → স্ক্রিনে নির্দিষ্ট লেখা ও সফলতার চিহ্ন যাচাই হয়েছে');
+        pendingSocialCommit=null;
+      }else{
+        socialCommitVerificationFailed=true;
+        lastError='চূড়ান্ত social action-এর পর স্ক্রিনে নির্দিষ্ট লেখা ও সফলতার চিহ্ন একসঙ্গে পাওয়া যায়নি; পুনরায় পাঠানো বন্ধ রাখা হয়েছে।';
+        log.push(lastError);
+        checkpointStep=n;
+        persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
+        break;
+      }
+    }
     checkpointStep=n;
     persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
   }
