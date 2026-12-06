@@ -32,15 +32,17 @@ internal object VoiceFingerprintModel {
     private const val MIN_SAMPLE_COUNT = SAMPLE_RATE * 3
 
     @Volatile private var extractor: SpeakerEmbeddingExtractor? = null
+    @Volatile var lastError: String? = null
+        private set
 
     @Synchronized
-    fun ensureReady(context: Context): Boolean {
+    fun ensureReady(context: Context, onProgress: (Long, Long) -> Unit = { _, _ -> }): Boolean {
         if (extractor != null) return true
         return try {
             val model = File(context.filesDir, MODEL_FILE)
             if (!model.isFile || !hasExpectedDigest(model)) {
                 model.delete()
-                downloadModel(model)
+                downloadModel(model, onProgress)
             }
             if (!model.isFile || !hasExpectedDigest(model)) return false
             extractor = SpeakerEmbeddingExtractor(
@@ -52,7 +54,8 @@ internal object VoiceFingerprintModel {
                 )
             )
             true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            lastError = e.message ?: e.javaClass.simpleName
             extractor = null
             false
         }
@@ -81,7 +84,8 @@ internal object VoiceFingerprintModel {
         extractor = null
     }
 
-    private fun downloadModel(destination: File) {
+    private fun downloadModel(destination: File, onProgress: (Long, Long) -> Unit) {
+        lastError = null
         val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
             readTimeout = 120_000
@@ -105,6 +109,7 @@ internal object VoiceFingerprintModel {
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
+                        onProgress(total, declaredLength)
                         if (total > MAX_MODEL_BYTES) throw IllegalStateException("Speaker model too large")
                         digest.update(buffer, 0, count)
                         output.write(buffer, 0, count)
