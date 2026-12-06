@@ -1019,15 +1019,21 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     val effectiveFirst = if (action == "reply_sms" && first == "latest") RuminQuickReplyStore.latestEventId() else first
+                    val voiceIntro = "আসসালামু আলাইকুম। আমি সাব্বির আহমেদ রুবেলের পক্ষ থেকে বলছি।"
+                    val voiceMessage = if (action == "whatsapp_voice") {
+                        val body = second.trim()
+                        if (body.startsWith(voiceIntro)) body else "$voiceIntro $body"
+                    } else second
+                    val approvalSecond = if (action == "whatsapp_voice") voiceMessage else second
                     if (action == "reply_sms" && !RuminQuickReplyStore.has(effectiveFirst)) {
                         deliverCommandResult(false, "সর্বশেষ SMS notification-এ ব্যবহারযোগ্য Quick Reply নেই। মেসেজ অ্যাপ খুলে নিজে উত্তর পাঠান।", taskId)
                         return@runOnUiThread
                     }
                     if (NativeSafetyPolicy.requiresApproval(action, effectiveFirst)) {
-                        val token = approvalToken(action, effectiveFirst, second)
+                        val token = approvalToken(action, effectiveFirst, approvalSecond)
                         if (nativeApprovalTokens.remove(token) != true) {
                             confirmNativeAction(
-                                action, effectiveFirst, second,
+                                action, effectiveFirst, approvalSecond,
                                 onApprove = {
                                     nativeApprovalTokens[token] = true
                                     performCommand(action, effectiveFirst, second, taskId)
@@ -1117,7 +1123,7 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     if (action == "whatsapp_voice") {
-                        val spoken = second.trim().take(1800)
+                        val spoken = voiceMessage.trim().take(1800)
                         val recipient = first.trim().take(120)
                         if (recipient.isBlank() || spoken.isBlank()) {
                             deliverCommandResult(false, "WhatsApp ভয়েসের জন্য প্রাপক ও সম্পূর্ণ বার্তা দরকার।", taskId)
