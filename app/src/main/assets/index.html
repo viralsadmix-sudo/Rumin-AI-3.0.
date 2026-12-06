@@ -946,7 +946,9 @@ function updateVoiceFingerprintSettings(preserveStatus=false){
   catch(e){$('voiceFingerprintStatus').textContent='Voice Fingerprint bridge ত্রুটি: '+(e.message||'Android সেবা পড়া যায়নি');}
   if(!voiceFingerprintBusy&&!preserveStatus){$('voiceFingerprintStatus').textContent=ready?(profile?'PIN চালু এবং কণ্ঠের প্রোফাইল সংরক্ষিত। চাইলে মিল পরীক্ষা করুন।':'PIN চালু। “নিজের কণ্ঠ সংরক্ষণ” চাপুন।'):'প্রথমে ৬–১২ সংখ্যার PIN সেটআপ করুন।';}
   $('voiceFingerprintPin').textContent=ready?'PIN পরিবর্তন করুন':'PIN সুরক্ষা সেটআপ করুন';
-  $('voiceFingerprintEnroll').disabled=!ready||voiceFingerprintBusy;$('voiceFingerprintTest').disabled=!ready||!profile||voiceFingerprintBusy;
+  // Keep both actions tappable so the UI can explain missing prerequisites instead of silently disabling them.
+  $('voiceFingerprintEnroll').disabled=voiceFingerprintBusy;
+  $('voiceFingerprintTest').disabled=voiceFingerprintBusy;
 }
 function startVoiceFingerprintAction(action,pin){
   if(!N){const msg='Android Voice Fingerprint সেবা পাওয়া যায়নি। অ্যাপের Native bridge পরীক্ষা করুন।';$('voiceFingerprintStatus').textContent=msg;status(msg);return}
@@ -964,8 +966,13 @@ function startVoiceFingerprintAction(action,pin){
 }
 function requestVoiceFingerprintPin(action){
   if(!N){status('Android Voice Fingerprint সেবা পাওয়া যায়নি। অ্যাপ আপডেট/Native bridge পরীক্ষা করুন।');return}
+  if(typeof N.hasVoiceFingerprintPin!=='function'){status('এই অ্যাপ সংস্করণে PIN সেবা নেই। অ্যাপ আপডেট দরকার।');return}
   let hasPin=false;try{hasPin=!!N.hasVoiceFingerprintPin()}catch(e){status('PIN সেবা থেকে উত্তর আসেনি: '+(e.message||'bridge error'));return}
-  if(!hasPin){status('আগে Voice Fingerprint PIN সেটআপ করুন।');openVoiceFingerprintPinSetup();return}
+  if(!hasPin){status('আগে PIN সেটআপ করুন। PIN সংরক্ষণের পর কণ্ঠ রেকর্ডিং শুরু হবে।');openVoiceFingerprintPinSetup();return}
+  if(action==='verify'&&typeof N.hasVoiceFingerprintProfile==='function'&&!N.hasVoiceFingerprintProfile()){
+    const msg='এখনো কণ্ঠের প্রোফাইল সংরক্ষণ করা হয়নি। আগে “নিজের কণ্ঠ সংরক্ষণ” চাপুন।';
+    $('voiceFingerprintStatus').textContent=msg;status(msg);return;
+  }
   try{sheet(action==='enroll'?'কণ্ঠের নমুনা সংরক্ষণ':'কণ্ঠ মিল পরীক্ষা',b=>{
     const label=document.createElement('label');label.textContent='Voice Fingerprint PIN';b.appendChild(label);
     const input=document.createElement('input');input.type='password';input.inputMode='numeric';input.maxLength=12;input.placeholder='৬–১২ সংখ্যার PIN';b.appendChild(input);
