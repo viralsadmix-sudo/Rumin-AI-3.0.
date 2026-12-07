@@ -1138,6 +1138,7 @@ on('driveRestoreNow',()=>{
 });
 window.onRuminDriveBackupResult=(ok,message)=>{
   $('driveBackupStatus').textContent=message|| (ok?'Backup সম্পন্ন':'Backup ব্যর্থ');
+  if(ok)$('driveBackupPassword').value='';
 };
 window.onRuminDriveBackupRestored=(raw)=>{
   try{
