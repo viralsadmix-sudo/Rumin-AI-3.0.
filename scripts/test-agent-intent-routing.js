@@ -101,6 +101,14 @@ if (providerStart < 0 || providerEnd < 0 ||
     !providerFlow.includes("পরের Agent চেষ্টা করছি")) {
   throw new Error("Universal planner provider failover/cooldown path is incomplete");
 }
+const cooldownStart = html.indexOf("function markProviderCooldown(");
+const cooldownEnd = html.indexOf("function isTransientProviderError(", cooldownStart);
+const cooldownFlow = html.slice(cooldownStart, cooldownEnd);
+if (cooldownStart < 0 || cooldownEnd < 0 ||
+    !cooldownFlow.includes("state[provider]=Date.now()+60*1000") ||
+    cooldownFlow.includes("if(provider!=='gemini'&&provider!=='gemini-lite')return")) {
+  throw new Error("Rate-limited non-Gemini providers must receive their own cooldown");
+}
 const cancelStart = html.indexOf("function cancelAgentTask(");
 const cancelEnd = html.indexOf("function screenEvidence(", cancelStart);
 const cancelFlow = html.slice(cancelStart, cancelEnd);
