@@ -144,7 +144,7 @@ const appCases=[
   ["হোয়াটসঅ্যাপ ওপেন করো",[],"whatsapp"],
   ["Open WhatsApp",[],"whatsapp"],
   ["ইউটিউব খোলো",[],"youtube"],
-  ["Open Notion",[],"Notion"],
+  ["Open Notion",[],"notion"],
   ["Open karo",[{r:"b",t:"বস, আপনি কি চান আমি এখন WhatsApp ওপেন করি?"}],"whatsapp"],
   ["কীভাবে WhatsApp খুলব?",[],""]
 ];
