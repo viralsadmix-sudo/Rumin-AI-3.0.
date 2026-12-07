@@ -32,6 +32,7 @@ assert.match(html, /Publish\/Upload এখনো সম্পন্ন নয়
 assert.match(html, /Instagram Personal ও Facebook Personal Profile-এ official publishing API নেই/, 'personal-account API limitations must be explicit');
 assert.match(html, /structured Native Safety envelope/, 'social final actions must carry a structured approval envelope');
 assert.match(html, /SOCIAL_PACKAGE_NAMES/, 'platform app mapping must be explicit');
+assert.match(html, /facebook_message:'com\.facebook\.orca'/, 'Facebook personal inbox must route through Messenger');
 assert.match(html, /visibleExactContent/, 'completion must require exact visible content evidence');
 assert.match(html, /visibleExactTarget/, 'completion must require exact visible target evidence');
 assert.match(html, /খসড়া ও অনুমোদন নিরাপদে রাখা হয়েছে/, 'provider cooldown must preserve an approved draft without claiming it was sent');
