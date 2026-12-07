@@ -60,7 +60,7 @@ object RuminMessaging {
         val value = raw.trim()
         if (value.isBlank()) return null
         val digits = value.filter { it.isDigit() }
-        if (digits.length !in 8..15) return null
+        if (digits.length !in 8..17) return null
         val international = when {
             value.startsWith("+") -> digits
             value.startsWith("00") -> digits.drop(2)
