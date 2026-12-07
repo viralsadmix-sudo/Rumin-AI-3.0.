@@ -129,8 +129,10 @@ jobs:
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           EXPECTED_CERT="$(keytool -list -v -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':')"
-          ACTUAL_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -nE 's/.*certificate SHA-256 digest: ([0-9A-Fa-f:]+).*/\\1/p' | head -n 1 | tr -d ':')"
+          ACTUAL_CERT="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/{print $NF; exit}' | tr -d ':')"
           test -n "$EXPECTED_CERT" && test -n "$ACTUAL_CERT"
+          echo "Keystore certificate SHA-256: $EXPECTED_CERT"
+          echo "APK certificate SHA-256: $ACTUAL_CERT"
           [[ "\${EXPECTED_CERT,,}" == "\${ACTUAL_CERT,,}" ]] || { echo "::error::APK certificate does not match the configured permanent keystore."; exit 1; }
           echo "APK signature and permanent certificate fingerprint verification passed."
 
