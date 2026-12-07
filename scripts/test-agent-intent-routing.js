@@ -152,6 +152,12 @@ for(const [utterance,history,expected] of appCases){
   const actual=appContext.resolveAppLaunch(utterance,history);
   if(actual!==expected)throw new Error("Native app launch routing mismatch for "+utterance+": "+actual);
 }
+const localStart=html.indexOf("function local(raw){");
+const localEnd=html.indexOf("async function runNativeFastAction(",localStart);
+const localFlow=html.slice(localStart,localEnd);
+if(!localFlow.includes("appLaunchTarget(raw,hist)")||!localFlow.includes("runNativeFastAction('open_app',directAppTarget)")){
+  throw new Error("Explicit app launches must be routed through the local native lane before any AI provider call");
+}
 const directLaunchBlock=html.slice(html.indexOf("async function think(text,hidden){"),html.indexOf("/* ---------- Agent:",html.indexOf("async function think(text,hidden){")));
 if(!directLaunchBlock.includes("callTool('open_app',directApp")||!directLaunchBlock.includes("appLaunchTarget(text,hist.slice(0,-1))")){
   throw new Error("App launch must call Native open_app before any AI request");
