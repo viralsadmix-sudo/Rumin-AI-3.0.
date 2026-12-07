@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
     private var pendingSocialMediaPlatform: String = ""
     private var pendingSocialMediaType: String = ""
     private var selectedSocialMediaPlatform: String = ""
+    private var selectedSocialMediaType: String = ""
     private var selectedSocialMediaUri: Uri? = null
     private var selectedSocialMediaMime: String = ""
 
@@ -124,6 +125,7 @@ class MainActivity : ComponentActivity() {
             val valid = RuminSocialMediaPolicy.acceptsMime(platform, type, mime)
             if (valid) {
                 selectedSocialMediaPlatform = platform
+                selectedSocialMediaType = type
                 selectedSocialMediaUri = uri
                 selectedSocialMediaMime = mime
                 if (::webView.isInitialized) webView.evaluateJavascript(
@@ -143,6 +145,7 @@ class MainActivity : ComponentActivity() {
         pendingSocialMediaType = t
         selectedSocialMediaUri = null
         selectedSocialMediaMime = ""
+        selectedSocialMediaType = ""
         runOnUiThread { socialMediaPicker.launch(accepted) }
         return true
     }
@@ -524,6 +527,12 @@ class MainActivity : ComponentActivity() {
         /** Shares the selected media and caption into the matching official app composer. */
         @JavascriptInterface fun shareSelectedSocialMedia(platform: String, caption: String): Boolean =
             this@MainActivity.shareSelectedSocialMedia(platform, caption)
+
+        /** True only when the selected file belongs to this exact platform/action pair. */
+        @JavascriptInterface fun hasSelectedSocialMedia(platform: String, type: String): Boolean =
+            selectedSocialMediaUri != null &&
+                selectedSocialMediaPlatform == platform.trim().lowercase() &&
+                selectedSocialMediaType == type.trim().lowercase()
 
         @JavascriptInterface fun hasPhoneNotificationAccess(): Boolean =
             RuminPhoneEventStore.isAccessEnabled(this@MainActivity)
