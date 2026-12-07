@@ -24,6 +24,12 @@ for (const action of ['video_upload', 'short_upload', 'media_post', 'pickSocialM
 assert.match(activity, /RuminSocialMediaPolicy\.acceptsMime/, 'native picker must validate selected media MIME type');
 assert.match(activity, /Intent\.ACTION_SEND/, 'media handoff must use Android ACTION_SEND');
 assert.match(activity, /setPackage\(packageName\)/, 'media handoff must target the selected official platform app');
+assert.match(activity, /hasSelectedSocialMedia\(platform: String, type: String\)/, 'media approval must be bound to exact selected platform/action');
+assert.match(store, /handoff_started/, 'draft store must distinguish official-app handoff from publishing');
+assert.match(store, /user_reported_published/, 'user-reported publishing must remain distinct from independently verified publishing');
+assert.match(html, /এই খসড়ার জন্য মিডিয়া নির্বাচন করা নেই/, 'media draft approval must fail closed when no matching media is selected');
+assert.match(html, /Publish\/Upload এখনো সম্পন্ন নয়/, 'handoff must never be represented as completed publishing');
+assert.match(html, /Instagram Personal ও Facebook Personal Profile-এ official publishing API নেই/, 'personal-account API limitations must be explicit');
 assert.match(html, /structured Native Safety envelope/, 'social final actions must carry a structured approval envelope');
 assert.match(html, /SOCIAL_PACKAGE_NAMES/, 'platform app mapping must be explicit');
 assert.match(html, /visibleExactContent/, 'completion must require exact visible content evidence');
