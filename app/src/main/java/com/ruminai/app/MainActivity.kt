@@ -1322,7 +1322,7 @@ class MainActivity : ComponentActivity() {
                         RuminAccessibilityService.inspectWithOcr { result ->
                             runOnUiThread {
                                 if (AgentTaskCancellation.isCancelled(taskId)) {
-                                    agentCore.cancel(taskId)
+                                    agentCore.complete(taskId, false, "Native screen inspection cancelled")
                                     AgentTaskCancellation.finish(taskId)
                                     return@runOnUiThread
                                 }
