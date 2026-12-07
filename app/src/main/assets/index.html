@@ -197,7 +197,7 @@ const SkillVault={
   key:'rumin_agent_skills_v1',
   list(){try{const v=JSON.parse(LS.get(this.key,'[]'));return Array.isArray(v)?v.filter(x=>x&&typeof x.name==='string'&&Array.isArray(x.steps)):[]}catch(e){return[]}},
   save(name,description,steps){
-    const allowed=new Set(['open_app','home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','recent_calls','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up']);
+    const allowed=new Set(['open_app','whatsapp_voice','home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','recent_calls','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up']);
     if(!name||name.length>60||!Array.isArray(steps)||steps.length<1||steps.length>12)return false;
     const clean=[];
     for(const s of steps){if(!s||!allowed.has(String(s.tool))||['call','sms','power'].includes(String(s.tool)))return false;clean.push({tool:String(s.tool),a:String(s.a||'').slice(0,500),b:String(s.b||'').slice(0,500)})}
@@ -209,7 +209,7 @@ const SkillVault={
 };
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল—Sabbir Rubel Tech-এর প্রতিষ্ঠাতা। আমি রুমিন AI।';
-const TOOLS=['open_app','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
+const TOOLS=['open_app','whatsapp_text','whatsapp_voice','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 const ACC=['inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
@@ -509,19 +509,20 @@ function providerCoolingDown(provider){
   return until>Date.now();
 }
 function markProviderCooldown(provider,error){
-  if(provider!=='gemini'&&provider!=='gemini-lite')return;
   const detail=String(error&&error.message||error||'');
-  let duration=0;
   const quotaError=/HTTP 429|RESOURCE_EXHAUSTED|rate.?limit|quota exceeded/i.test(detail);
   const overloadError=/HTTP 503|high demand|overloaded|unavailable/i.test(detail);
   if(!quotaError&&!overloadError)return;
   const state=providerCooldowns();
-  if(quotaError){
-    // A quota exhaustion applies to the shared Gemini API key, so cool both model routes.
+  if(quotaError&&(provider==='gemini'||provider==='gemini-lite')){
+    // Gemini model routes share one API key and quota.
     const until=Date.now()+24*60*60*1000;
     state.gemini=until;state['gemini-lite']=until;
+  }else if(quotaError){
+    // Rate-limit the exhausted provider briefly, but keep other configured providers available.
+    state[provider]=Date.now()+60*1000;
   }else{
-    // HTTP 503 high demand is often model-specific; keep the other Gemini model available as fallback.
+    // High demand/unavailable responses are usually temporary and provider-specific.
     state[provider]=Date.now()+2*60*1000;
   }
   LS.set(PROVIDER_COOLDOWN_KEY,JSON.stringify(state));
@@ -577,7 +578,7 @@ async function askAI(msgs=hist,extra='',role='answer'){
 async function askAgentAI(msgs=hist,extra='',role='planner'){
   // Reuse the user's existing Gemini key first: no separate Grok/OpenAI/Muse key is required for the core task planner.
   // This is the Gemini API planner lane; Gemini Live remains the voice/conversation lane.
-  const providers=[
+  const configuredProviders=[
     ['gemini',LS.get('rumin_gemini_key')],
     ['gemini-lite',LS.get('rumin_gemini_key')],
     ['groq',LS.get('rumin_groqcloud_key')],
@@ -585,10 +586,11 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     ['openai',LS.get('rumin_openai_key')],
     ['muse',LS.get('rumin_muse_key')]
   ].filter(x=>x[1]);
-  if(!providers.length)throw new Error('কোনো AI Provider এখন প্রস্তুত নেই। Gemini quota/সার্ভার সীমার cooldown চললে কিছুক্ষণ পরে চেষ্টা করুন, অথবা অন্য Provider Key দিন।');
+  if(!configuredProviders.length)throw new Error('কোনো AI Provider Key সেভ করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');
+  const providers=configuredProviders.filter(x=>!providerCoolingDown(x[0]));
+  if(!providers.length)throw new Error('সব সংরক্ষিত AI Provider সাময়িক cooldown-এ আছে। নির্ধারিত সময় শেষ হলে আবার চেষ্টা করুন।');
   let last='';
   for(const [provider,key] of providers){
-    if(providerCoolingDown(provider))continue;
     try{
       status('Task Agent: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
       const plannerTimeout=provider==='gemini'?18000:(provider==='gemini-lite'?12000:25000);
@@ -718,7 +720,20 @@ const AGENT_RULES=`তুমি এখন Rumin-এর autonomous task planner�
 সংরক্ষিত Skill: ${JSON.stringify(SkillVault.context())}। প্রাসঙ্গিক হলে ধাপগুলো বর্তমান স্ক্রিন দেখে মানিয়ে নেবে।\nউপলভ্য tool: ${TOOLS.join(', ')}। এগুলো ছাড়া tool বানিয়ে ডাকবে না। ব্যবহারকারীর উদ্দেশ্য থেকে tool ও arguments নিজে নির্বাচন করবে; fixed command phrase/keyword matching করবে না।
 পদ্ধতি: (১) কাজের জন্য কোন অ্যাপ/স্ক্রিন দরকার তা নির্ধারণ করো। (২) দরকার হলে home বা উপযুক্ত app tool দিয়ে খোলো। (৩) inspect_screen দিয়ে বর্তমান স্ক্রিন পড়ো; সেখানে UI উপাদানের text, description, viewId, clickable, editable, bounds এবং অবস্থান থাকবে—এসব দেখে লক্ষ্য বেছে নাও। (৪) click_text দিয়ে দৃশ্যমান label বা viewId মিলিয়ে চাপ দাও; লেখা না থাকা clickable উপাদান হলে inspect_screen-এর x,y ব্যবহার করে tap tool চালাও, যুক্তি হবে 'x,y'। (৫) type_text দৃশ্যমান editable field নিজে খুঁজে focus করে লেখা বসানোর চেষ্টা করে; (৫ক) প্রসঙ্গ মেনু বা long-press দরকার হলে long_press tool-এ স্ক্রিনের x,y দেবে; একাধিক ইনপুট থাকলে আগে সঠিক field-এ click_text করো। (৬) scroll action-এ node scroll ব্যর্থ হলে swipe tool ব্যবহার করো; এর যুক্তি হবে 'x1,y1,x2,y2'। (৭) প্রতিটি action-এর পর inspect_screen চালিয়ে নতুন স্ক্রিন ও UI উপাদান দেখে পরের ধাপ বেছে নাও। (৮) ব্যর্থ হলে error string মুখস্থ করে বলবে না; স্ক্রিন আবার পড়ে ভিন্ন নিরাপদ পদ্ধতি চেষ্টা করো। একই ব্যর্থ action ও একই arguments অন্ধভাবে পুনরাবৃত্তি করবে না।
 যে অ্যাপ সরাসরি tool তালিকায় নেই, আগে open_app tool দিয়ে a-তে ব্যবহারকারীর বলা অ্যাপের নাম পাঠিয়ে খোলার চেষ্টা করো; open_app-এর ফলাফল না পেলে হোম/অ্যাপ ড্রয়ার/সার্চ থেকে খোঁজো। স্ক্রিনে নেই এমন বোতাম, লেখা, ফলাফল বা কাজ কল্পনা করবে না। ব্যবহারকারী শুধু প্রশ্ন/কথা বলতে চাইলে কোনো ফোন action নিও না, done:true দিয়ে উত্তর দাও।
-কলের ক্ষেত্রে শুধু ডায়ালার খুলবে; প্রকৃত কল ব্যবহারকারী করবেন। SMS-এর উত্তর চাইলে সর্বশেষ SMS notification-এ Quick Reply থাকলে reply_sms tool ব্যবহার করবে; a='latest' এবং b-তে সম্পূর্ণ উত্তর লিখবে, অন্য প্রাপক অনুমান করবে না। প্রাপক ও সম্পূর্ণ বার্তা দেখিয়ে Native Confirmation বাধ্যতামূলক। Quick Reply না থাকলে sms tool দিয়ে compose screen খুলবে, Send ব্যবহারকারী করবেন। পেমেন্ট/কেনাকাটা, পোস্ট/শেয়ার, ডিলিট, নিরাপত্তা বা গোপনীয়তা পরিবর্তন, power action নিজে থেকে চালাবে না; আগে স্পষ্ট অনুমতি ও নিরাপদ যাচাই দরকার হলে থামবে। OTP/পাসওয়ার্ড কখনো সংগ্রহ করবে না। সর্বোচ্চ 20টি ধাপ; কাজ সম্ভব না হলে কারণ জানিয়ে থামো.`;
+কলের ক্ষেত্রে শুধু ডায়ালার খুলবে; প্রকৃত কল ব্যবহারকারী করবেন। SMS-এর উত্তর চাইলে সর্বশেষ SMS notification-এ Quick Reply থাকলে reply_sms tool ব্যবহার করবে; a='latest' এবং b-তে সম্পূর্ণ উত্তর লিখবে, অন্য প্রাপক অনুমান করবে না। প্রাপক ও সম্পূর্ণ বার্তা দেখিয়ে Native Confirmation বাধ্যতামূলক। Quick Reply না থাকলে sms tool দিয়ে compose screen খুলবে, Send ব্যবহারকারী করবেন। পেমেন্ট/কেনাকাটা, পোস্ট/শেয়ার, ডিলিট, নিরাপত্তা বা গোপনীয়তা পরিবর্তন, power action নিজে থেকে চালাবে না; আগে স্পষ্ট অনুমতি ও নিরাপদ যাচাই দরকার হলে থামবে। OTP/পাসওয়ার্ড কখনো সংগ্রহ করবে না। সোশ্যাল মিডিয়া কাজ (YouTube, Facebook, Instagram, WhatsApp):
+- ব্যবহারকারীর স্বাভাবিক ভাষার উদ্দেশ্য বুঝবে; fixed command phrase বা fixed contact/platform ধরে কাজ করবে না। ব্যবহারকারী যে প্ল্যাটফর্ম, account, target, format ও কাজের ধরন বলেছেন, সেটাই অনুসরণ করবে। অস্পষ্ট হলে একটি দরকারি প্রশ্ন করবে; নিজের থেকে text-কে voice বা voice-কে text-এ বদলাবে না।
+- বার্তার ধরন: “লিখে/টেক্সট/মেসেজ করে পাঠাও” বললে সাধারণ text message লিখবে; “ভয়েস/ভয়েস নোট/অডিও করে পাঠাও” বললে voice/audio পথ নেবে। দুটোই বললে আগে কোনটি পাঠাতে হবে তা জিজ্ঞেস করবে। WhatsApp text পাঠাতে whatsapp_text tool ব্যবহার করবে: a-তে contact name বা phone number, b-তে সম্পূর্ণ হুবহু বার্তা। Native approval-এ প্রাপক ও লেখা দেখিয়ে তারপর সঠিক chat-এ prefilled composer খুলবে; এখনো পাঠানো হয়েছে বলবে না। এরপর inspect_screen দিয়ে chat/recipient ও সম্পূর্ণ লেখা যাচাই করে চূড়ান্ত Send-এর আগে structured Native Safety approval নিতে হবে। whatsapp_voice কখনো text message-এর জন্য ব্যবহার করবে না। Voice চাইলে কেবল voice/audio route ব্যবহার করবে এবং সেটি আসল voice note না audio file share তা সত্যভাবে জানাবে।
+- ব্যবহারকারী “এটা সাজিয়ে পোস্ট করো”, “আমার কথাগুলো দিয়ে Facebook পোস্ট বানাও” বা অনুরূপ বললে তাঁর বলা বিষয়বস্তু থেকে স্বাভাবিক, প্রাসঙ্গিক ও পাঠযোগ্য পোস্টের খসড়া তৈরি করবে; মূল বক্তব্য অক্ষুণ্ণ রাখবে, নতুন ঘটনা/দাবি/ব্যক্তিগত তথ্য বানাবে না। “খসড়া/লিখে দাও” বললে publish করবে না; “পোস্ট করো/প্রকাশ করো” বললে সম্পূর্ণ পোস্টের লেখা, সঠিক Facebook account ও composer যাচাই করে final Native Safety approval নিয়ে তারপর publish করবে। ব্যবহারকারী প্ল্যাটফর্ম না বললে Facebook ধরে নেবে না—প্রশ্ন করবে।
+- একই নিয়ম YouTube, Facebook, Instagram ও WhatsApp-এ প্রযোজ্য: natural language থেকে লক্ষ্য নির্ধারণ, সঠিক অ্যাপ/account/recipient/content নির্বাচন, তারপরই কাজ।
+- WhatsApp-এ ভয়েস/অডিও বার্তা চাইলে whatsapp_voice tool ব্যবহার করবে: a-তে ব্যবহারকারীর বলা যেকোনো contact name বা phone number, b-তে সম্পূর্ণ বার্তা। বার্তার আগে ঠিক এই পরিচয় যোগ করবে: ‘আসসালামু আলাইকুম। আমি সাব্বির আহমেদ রুবেলের পক্ষ থেকে বলছি।’ Native confirmation-এ প্রাপক ও সম্পূর্ণ spoken text দেখানো হবে। অডিও share screen খুললে inspect_screen দিয়ে WhatsApp contact/chat নির্বাচন করবে; সঠিক chat যাচাই না করে Send চাপবে না। WhatsApp voice note হিসেবে পাঠানো হয়েছে বলবে না—এটি audio-file share, যদি না WhatsApp-এর UI-তে পাঠানো বার্তা বাস্তবে দেখা যায়।
+- ব্যবহারকারী যখন কমেন্ট পড়া, নির্দিষ্ট কমেন্টের উত্তর লেখা, DM পাঠানো, Story বা Post প্রকাশের কাজ বলবেন, তখন তাঁর ফোনে আগে থেকে লগ-ইন করা অফিসিয়াল অ্যাপের UI ব্যবহার করবে। কোনো OAuth/API token আছে বলে ধরে নেবে না, কোনো token চাইবে না, এবং API দিয়ে কাজ হয়েছে দাবি করবে না।
+- প্রথমে সঠিক অ্যাপ ও লগ-ইন করা account শনাক্ত করবে। তারপর সঠিক ভিডিও/পোস্ট/কমেন্ট/কথোপকথন খুলে বাস্তব স্ক্রিন দেখে প্রাসঙ্গিক তথ্য পড়বে। অন্য account বা ভুল conversation হলে থামবে।
+- উত্তর/DM/Post/Story-এর সম্পূর্ণ লেখা আগে তৈরি করে সঠিক composer-এ বসাবে। চূড়ান্ত Send/Reply/Comment/Post/Publish/Share বোতামে চাপার আগে inspect_screen দিয়ে যাচাই করবে যে account, recipient বা target post এবং সম্পূর্ণ লেখা সঠিক।
+- চূড়ান্ত বোতামে click_text ব্যবহার করলে a-তে দৃশ্যমান বোতামের label এবং b-তে JSON দেবে: {"platform":"youtube|facebook|instagram|whatsapp","account":"স্ক্রিনে দেখা সক্রিয় অ্যাকাউন্ট","target":"সঠিক পোস্ট/কমেন্ট/চ্যাট/প্রাপক বা URL","content":"পাঠানোর সম্পূর্ণ হুবহু লেখা"}। coordinate দিয়ে tap করতে হলেও b-তে একই JSON দেবে। Native Safety এই চারটি non-empty field যাচাই করে অনুমতি চাইবে; অনুমতি না পাওয়া পর্যন্ত চূড়ান্ত বোতাম চাপবে না। অ্যাকাউন্ট/target/content স্ক্রিন থেকে নিশ্চিত না হলে থামবে।
+- কমেন্ট/DM/Story/Post সফল হয়েছে বলার আগে পাঠানোর পরের স্ক্রিনে সেই নির্দিষ্ট লেখা বা প্রকাশিত আইটেম দৃশ্যমান কি না আবার inspect_screen দিয়ে যাচাই করবে। শুধু Send বোতাম চাপা বা অ্যাপ খোলা সফলতার প্রমাণ নয়।
+- ব্যবহারকারী শুধু কমেন্ট পড়তে বললে কোনো উত্তর/post করবে না। একাধিক কমেন্টে উত্তর বা একাধিক প্ল্যাটফর্মে পোস্ট কেবল ব্যবহারকারী স্পষ্টভাবে চাইলে করবে। অপ্রাসঙ্গিক bulk reply, spam, follow/unfollow বা account setting পরিবর্তন করবে না।
+- কোনো অ্যাপে লগ-ইন না থাকলে, permission/2FA/captcha চাইলে, UI পড়া না গেলে বা প্ল্যাটফর্মের বাধা এলে থামবে; ব্যবহারকারীকে নিজে নিরাপদে সম্পন্ন করতে বলবে। গোপন OTP/password চাইবে না।
+সর্বোচ্চ 20টি ধাপ; কাজ সম্ভব না হলে কারণ জানিয়ে থামো.`;
 function cancelAgentTask(reason='ব্যবহারকারীর নির্দেশে কাজ বাতিল'){
   agentGeneration++;
   agentRun=false;
@@ -758,7 +773,8 @@ async function agent(goal,firstAction=null,resume=null){
   agentRun=true;busy=true;
   const log=Array.isArray(resume?.log)?resume.log.slice(-30):[];
   const recipe=Array.isArray(resume?.recipe)?resume.recipe.slice(-12):[];
-  const executedActions=new Set(),failedActions=new Set();
+  const executedActions=new Set(),failedActions=new Set(),socialCommitActions=new Set();
+  let pendingSocialCommit=null,socialCommitVerifiedCount=0,socialCommitVerificationFailed=false;
   let screen=String(resume?.screen||''),finished=false,lastError='';
   let checkpointStep=Number(resume?.step||0);
   try{if(N&&typeof N.startAgentExecution==='function')N.startAgentExecution(goal)}catch(e){}
@@ -781,7 +797,7 @@ async function agent(goal,firstAction=null,resume=null){
   for(let n=(Number(resume?.step||0)+1);n<=20&&isCurrent();n++){
     status('কাজ চলছে… ধাপ '+n);mood('thinking',true);
     let o=null;
-    for(let attempt=0;attempt<1&&!o;attempt++){
+    for(let attempt=0;attempt<2&&!o;attempt++){
       try{
         const retryNote=attempt?'\\nআগের উত্তরে সমস্যা হয়েছিল। এবার অবশ্যই বৈধ JSON দাও; action না থাকলে done:true শুধু তখনই দেবে যখন লক্ষ্য সত্যিই পূরণ হয়েছে।':'';
         const latestSms=window.__ruminLatestPhoneEvent;
@@ -809,7 +825,9 @@ async function agent(goal,firstAction=null,resume=null){
       const expected=expectedPackages.find(([pattern])=>pattern.test(goal));
       const homeRequested=/(হোম.?স্ক্রিন|home.?screen|হোম পেজ)/i.test(goal);
       const targetVerified=expected?screenPackage===expected[1]:(homeRequested?!!screenPackage&&screenPackage!=='com.ruminai.app':true);
-      const verified=o.verified===true&&screenVerified&&targetVerified;
+      const socialCommitVerified=!socialCommitVerificationFailed&&socialCommitVerifiedCount===socialCommitActions.size;
+      if(!socialCommitVerified)message='সোশ্যাল মিডিয়ার চূড়ান্ত কাজের পর সঠিক অ্যাপ, নির্দিষ্ট লেখা ও সফলতার প্রমাণ যাচাই সম্পূর্ণ হয়নি। তাই পাঠানো/প্রকাশ সম্পন্ন হয়েছে বলে নিশ্চিত করছি না।';
+      const verified=o.verified===true&&screenVerified&&targetVerified&&socialCommitVerified;
       const ok=verified&&failedSteps.length===0;
       finished=true;busy=false;agentRun=false;
       if(ok){
@@ -841,7 +859,24 @@ async function agent(goal,firstAction=null,resume=null){
       continue;
     }
     const actionKey=[x.tool,String(x.a||''),String(x.b||'')].join('|');
-    const nonRepeatable=['call','sms','alarm','timer'];
+    // A social commit is non-repeatable: an uncertain result must be inspected,
+    // never blindly submitted a second time.
+    if(['click_text','tap','long_press'].includes(x.tool)){
+      try{
+        const meta=JSON.parse(String(x.b||''));
+        if(['youtube','facebook','instagram','whatsapp'].includes(String(meta.platform||'').toLowerCase())&&meta.account&&meta.target&&meta.content){
+          const commitKey=[meta.platform,meta.account,meta.target,meta.content].join('|');
+          if(socialCommitActions.has(commitKey)){
+            lastError='একই social publish/reply action পুনরায় চালানো বন্ধ করা হয়েছে; আগে ফলাফল যাচাই করতে হবে।';
+            log.push(lastError);
+            continue;
+          }
+          socialCommitActions.add(commitKey);
+          pendingSocialCommit={key:commitKey,step:n,platform:String(meta.platform).toLowerCase(),account:String(meta.account),target:String(meta.target),content:String(meta.content)};
+        }
+      }catch(e){}
+    }
+    const nonRepeatable=['call','sms','reply_sms','whatsapp_voice','alarm','timer'];
     if(nonRepeatable.includes(x.tool)&&executedActions.has(actionKey)){
       lastError='একই side-effect action দ্বিতীয়বার চালানো বন্ধ করা হয়েছে: '+x.tool;
       log.push(lastError);
@@ -881,6 +916,30 @@ async function agent(goal,firstAction=null,resume=null){
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=screenEvidence(sc);
     if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
+    if(pendingSocialCommit&&pendingSocialCommit.step===n){
+      const normalizeSocialText=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+      const visibleScreen=normalizeSocialText(screen);
+      const exactContentVisible=!!pendingSocialCommit.content&&visibleScreen.includes(normalizeSocialText(pendingSocialCommit.content));
+      const successMarker=/(sent|posted|published|comment added|reply sent|message sent|shared|delivered|পাঠানো হয়েছে|পাঠানো হয়েছে|ডেলিভার|পোস্ট হয়েছে|পোস্ট হয়েছে|প্রকাশিত|মন্তব্য যোগ|রিপ্লাই পাঠানো|শেয়ার করা হয়েছে|শেয়ার করা হয়েছে)/i.test(screen);
+      const socialPlatformPackages={youtube:'com.google.android.youtube',facebook:'com.facebook.katana',instagram:'com.instagram.android',whatsapp:'com.whatsapp'};
+      const currentSocialPackage=(screen.match(/PACKAGE=([a-zA-Z0-9._]+)/)||[])[1]||'';
+      const socialAppMatches=currentSocialPackage===socialPlatformPackages[pendingSocialCommit.platform];
+      const whatsappAudioEvidence=pendingSocialCommit.platform==='whatsapp'&&
+        visibleScreen.includes(normalizeSocialText(pendingSocialCommit.target))&&
+        /(audio|voice|wav|ogg|play|অডিও|ভয়েস|ভয়েস|শুনুন)/i.test(screen)&&successMarker;
+      if(socialAppMatches&&((exactContentVisible&&successMarker)||whatsappAudioEvidence)){
+        socialCommitVerifiedCount++;
+        log.push('Social final action → স্ক্রিনে নির্দিষ্ট লেখা ও সফলতার চিহ্ন যাচাই হয়েছে');
+        pendingSocialCommit=null;
+      }else{
+        socialCommitVerificationFailed=true;
+        lastError='চূড়ান্ত social action-এর পর স্ক্রিনে নির্দিষ্ট লেখা ও সফলতার চিহ্ন একসঙ্গে পাওয়া যায়নি; পুনরায় পাঠানো বন্ধ রাখা হয়েছে।';
+        log.push(lastError);
+        checkpointStep=n;
+        persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
+        break;
+      }
+    }
     checkpointStep=n;
     persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
   }
@@ -910,6 +969,18 @@ function handle(text){
   add(text,'u');if(!live){const th=JSON.parse(LS.get('rumin_text_history','[]'));th.push({r:'u',t:text});LS.set('rumin_text_history',JSON.stringify(th.slice(-80)))}$('txt').value='';stopSpeaking();
   const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim());
   if(cancelText){pendingConfirm=null;cancelAgentTask();reply('ঠিক আছে বস, আগের কাজটি বাতিল করেছি। এখন নতুন নির্দেশ দিতে পারেন।','calm');return}
+  const smsMatch=text.match(/^(.+?)কে\\s+(?:একটা\\s+)?(?:এসএমএস|sms|মেসেজ)\\s+(?:পাঠাও|দাও|করো)\\s*(?:যে\\s*)?(.+)$/i);
+  if(smsMatch){
+    if(!N||typeof N.sendSmsToRecipient!=='function'){reply('এই সংস্করণে সরাসরি SMS পাঠানোর Native সেবা নেই।','sad');return}
+    status('কন্ট্যাক্ট খুঁজছি এবং SMS পাঠানোর অনুমতি চাইব…');
+    N.sendSmsToRecipient(smsMatch[1].trim(),smsMatch[2].trim());return;
+  }
+  const directSmsMatch=text.match(/^(?:এই\\s*)?(?:নম্বর|নাম্বারে)\\s*(\\+?[\\d\\s-]{7,})\\s*(?:এ|তে)?\\s*(?:এসএমএস|sms|মেসেজ)\\s+(?:পাঠাও|দাও)\\s*(.+)$/i);
+  if(directSmsMatch){
+    if(!N||typeof N.sendSmsToRecipient!=='function'){reply('এই সংস্করণে সরাসরি SMS পাঠানোর Native সেবা নেই।','sad');return}
+    status('নম্বর যাচাই করছি এবং SMS পাঠানোর অনুমতি চাইব…');
+    N.sendSmsToRecipient(directSmsMatch[1].trim(),directSmsMatch[2].trim());return;
+  }
   if(pendingConfirm){
     const p=pendingConfirm;pendingConfirm=null;const n=bn2en(text).toLowerCase();
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}

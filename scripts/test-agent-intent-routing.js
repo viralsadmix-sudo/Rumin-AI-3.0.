@@ -41,4 +41,97 @@ const homeRule = html.split("\n").find(line => line.includes("const asksHome="))
 if (!homeRule.includes("হোম") || /[\u0900-\u097F]/.test(homeRule)) {
   throw new Error("Home fast action must use Bengali/English, not Hindi/Devanagari phrases");
 }
-process.stdout.write(`Passed ${utterances.length} semantic-routing gate cases and Bengali Home-action checks.\\n`);
+const plannerStart = html.indexOf("const AGENT_RULES=`");
+const plannerEnd = html.indexOf("`;", plannerStart);
+if (plannerStart < 0 || plannerEnd < 0) throw new Error("Universal Agent planner rules not found");
+const plannerRules = html.slice(plannerStart, plannerEnd);
+for (const required of ["YouTube", "Facebook", "Instagram", "Native Safety", "সম্পূর্ণ হুবহু লেখা", "account", "whatsapp_voice", "whatsapp_text"]) {
+  if (!plannerRules.includes(required)) throw new Error("Social workflow rule missing: " + required);
+}
+if (html.includes("openWhatsAppVoiceComposer") || html.includes("@waVoice")) {
+  throw new Error("WhatsApp voice must not use a separate sheet, tile, or fixed phrase shortcut");
+}
+if (!plannerRules.includes("whatsapp_voice")) throw new Error("WhatsApp voice must route through the universal Agent tool");
+if (!plannerRules.includes("whatsapp_text")) throw new Error("WhatsApp text must route through the universal Agent tool");
+if (!plannerRules.includes("লিখে/টেক্সট/মেসেজ করে পাঠাও") || !plannerRules.includes("ভয়েস/ভয়েস নোট/অডিও করে পাঠাও")) throw new Error("Text-versus-voice intent must be explicit");
+if (!plannerRules.includes("খসড়া/লিখে দাও") || !plannerRules.includes("পোস্ট করো/প্রকাশ করো")) throw new Error("Draft-versus-publish intent must be explicit");
+if (!plannerRules.includes("ব্যবহারকারী প্ল্যাটফর্ম না বললে Facebook ধরে নেবে না")) throw new Error("Agent must not assume a social platform");
+if (!plannerRules.includes("Native Safety approval")) throw new Error("Social final actions must retain Native Safety approval");
+if (!html.includes("for(let attempt=0;attempt<2&&!o;attempt++)")) {
+  throw new Error("Agent planner must retry once when a provider request fails");
+}
+if (!html.includes("whatsapp_text")) throw new Error("WhatsApp text native tool must be registered");
+if (!html.includes("socialCommitVerified") || !html.includes("socialCommitActions")) {
+  throw new Error("Social publishing must require visible result evidence and block duplicate final submissions");
+}
+if (!html.includes("'whatsapp_voice','alarm'")) {
+  throw new Error("WhatsApp voice must be treated as a non-repeatable side effect");
+}
+if (!html.includes("whatsappAudioEvidence") || !html.includes("socialCommitVerifiedCount===socialCommitActions.size")) {
+  throw new Error("WhatsApp audio and every social commit must have screen-based delivery verification");
+}
+
+const mainActivity = fs.readFileSync("app/src/main/java/com/ruminai/app/MainActivity.kt", "utf8");
+const reliability = fs.readFileSync("app/src/main/java/com/ruminai/app/AgentReliability.kt", "utf8");
+const requestAiStart = mainActivity.indexOf("fun requestAi(");
+const requestAiQueueStart = requestAiStart < 0 ? -1 : mainActivity.indexOf("aiExecutor.execute", requestAiStart);
+const requestAiQueueHeader = requestAiStart < 0 || requestAiQueueStart < 0
+  ? ""
+  : mainActivity.slice(requestAiStart, requestAiQueueStart);
+if (!requestAiQueueHeader || requestAiQueueHeader.includes("cancelledAiRequests.remove(requestId)")) {
+  throw new Error("Queued AI cancellation race: requestAi must not clear a cancellation token after enqueue");
+}
+if (!mainActivity.includes("AgentTaskStore.claimSideEffect") ||
+    !mainActivity.includes("nonRepeatableNativeAction")) {
+  throw new Error("Native non-repeatable actions must be claimed before dispatch");
+}
+const whatsappVoiceStart = mainActivity.indexOf("private fun shareWhatsAppVoiceAudio(");
+const whatsappVoiceEnd = mainActivity.indexOf("@JavascriptInterface fun speakText(", whatsappVoiceStart);
+const whatsappVoice = mainActivity.slice(whatsappVoiceStart, whatsappVoiceEnd);
+if (whatsappVoiceStart < 0 || whatsappVoiceEnd < 0 ||
+    !whatsappVoice.includes("LANG_NOT_SUPPORTED") ||
+    !whatsappVoice.includes("audio.length() <= 44L") ||
+    !whatsappVoice.includes("audio.delete()")) {
+  throw new Error("WhatsApp voice must verify Bengali TTS support and a non-empty completed WAV before sharing");
+}
+if (!reliability.includes("MessageDigest.getInstance(\"SHA-256\")") ||
+    !reliability.includes("SIDE_EFFECT_LEDGER") ||
+    !reliability.includes("@Synchronized fun cancel")) {
+  throw new Error("Persistent privacy-preserving side-effect ledger or synchronized cancellation is missing");
+}
+const providerStart = html.indexOf("async function askAgentAI(");
+const providerEnd = html.indexOf("function parse(", providerStart);
+const providerFlow = html.slice(providerStart, providerEnd);
+if (providerStart < 0 || providerEnd < 0 ||
+    !providerFlow.includes("providerCoolingDown") ||
+    !providerFlow.includes("markProviderCooldown") ||
+    !providerFlow.includes("পরের Agent চেষ্টা করছি")) {
+  throw new Error("Universal planner provider failover/cooldown path is incomplete");
+}
+if (!providerFlow.includes("configuredProviders.filter(x=>!providerCoolingDown(x[0]))") ||
+    !providerFlow.includes("সব সংরক্ষিত AI Provider সাময়িক cooldown-এ আছে")) {
+  throw new Error("Planner must distinguish missing API keys from all providers being in cooldown");
+}
+const cooldownStart = html.indexOf("function markProviderCooldown(");
+const cooldownEnd = html.indexOf("function isTransientProviderError(", cooldownStart);
+const cooldownFlow = html.slice(cooldownStart, cooldownEnd);
+if (cooldownStart < 0 || cooldownEnd < 0 ||
+    !cooldownFlow.includes("state[provider]=Date.now()+60*1000") ||
+    cooldownFlow.includes("if(provider!=='gemini'&&provider!=='gemini-lite')return")) {
+  throw new Error("Rate-limited non-Gemini providers must receive their own cooldown");
+}
+const cancelStart = html.indexOf("function cancelAgentTask(");
+const cancelEnd = html.indexOf("function screenEvidence(", cancelStart);
+const cancelFlow = html.slice(cancelStart, cancelEnd);
+if (!cancelFlow.includes("N.cancelAiRequest") ||
+    !cancelFlow.includes("N.cancelAgentTask") ||
+    !cancelFlow.includes("N.stopAgentExecution")) {
+  throw new Error("Cancel must abort provider requests, queued native actions, and the foreground agent service");
+}
+if (!html.includes("window.onNativeAgentCheckpoint") ||
+    !html.includes("resume_pending:true") ||
+    !html.includes("if(resume?.inFlight)")) {
+  throw new Error("Checkpoint restore and screen-first resume path is incomplete");
+}
+
+process.stdout.write(`Passed ${utterances.length} semantic-routing, social workflow, cancellation, provider recovery, checkpoint resume, and native idempotency checks.\\n`);

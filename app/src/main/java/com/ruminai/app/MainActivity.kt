@@ -85,6 +85,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var pendingSmsPhone: String? = null
+    private var pendingSmsBody: String? = null
+
+    private val smsPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val phone = pendingSmsPhone
+        val body = pendingSmsBody
+        pendingSmsPhone = null
+        pendingSmsBody = null
+        if (granted && phone != null && body != null) sendApprovedSms(phone, body)
+        else if (::webView.isInitialized) webView.evaluateJavascript(
+            "window.onRuminSmsResult && window.onRuminSmsResult(false, ${JSONObject.quote("SMS পাঠানোর অনুমতি দেওয়া হয়নি।")})", null
+        )
+    }
+
     private val speechLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
         val text = matches?.firstOrNull().orEmpty()
@@ -145,6 +159,66 @@ class MainActivity : ComponentActivity() {
             }
         }
         webView.loadUrl("file:///android_asset/index.html")
+    }
+
+    private fun smsResult(ok: Boolean, message: String) {
+        if (::webView.isInitialized) webView.evaluateJavascript(
+            "window.onRuminSmsResult && window.onRuminSmsResult($ok, ${JSONObject.quote(message)})", null
+        )
+    }
+
+    private fun sendApprovedSms(phone: String, message: String) {
+        try {
+            val result = RuminMessaging.sendSms(this, phone, message)
+            smsResult(true, "$result নম্বর: $phone")
+        } catch (e: Exception) {
+            smsResult(false, "SMS পাঠানো যায়নি: ${e.message ?: "অজানা সমস্যা"}")
+        }
+    }
+
+    private fun confirmAndSendSms(match: RuminContactMatch, message: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Rumin AI — SMS পাঠানোর অনুমতি")
+            .setMessage("প্রাপক: ${match.name}\nনম্বর: ${match.number}\n\nসম্পূর্ণ SMS:\n$message\n\nএই নম্বরে এখনই SMS পাঠাবেন?")
+            .setNegativeButton("বাতিল") { _, _ -> smsResult(false, "SMS পাঠানো বাতিল হয়েছে।") }
+            .setPositiveButton("SMS পাঠান") { _, _ ->
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
+                    sendApprovedSms(match.number, message)
+                } else {
+                    pendingSmsPhone = match.number
+                    pendingSmsBody = message
+                    smsPermission.launch(Manifest.permission.SEND_SMS)
+                }
+            }
+            .setCancelable(true)
+            .show()
+    }
+
+    private fun resolveAndConfirmSms(recipient: String, message: String) {
+        if (recipient.isBlank() || message.isBlank()) { smsResult(false, "প্রাপক ও SMS বার্তা দুটোই দরকার।"); return }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED &&
+            recipient.filter { it.isDigit() }.length < 7) {
+            phonePermissions.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+            smsResult(false, "কন্ট্যাক্ট খুঁজতে Contacts permission চাওয়া হয়েছে। অনুমতি দিয়ে একই নির্দেশ আবার বলুন।")
+            return
+        }
+        try {
+            val matches = RuminMessaging.resolveRecipient(this, recipient)
+            when {
+                matches.isEmpty() -> smsResult(false, "এই নামে কোনো কন্ট্যাক্ট/ফোন নম্বর পাওয়া যায়নি। নামটি বা নম্বরটি যাচাই করুন।")
+                matches.size == 1 -> confirmAndSendSms(matches.first(), message)
+                else -> runOnUiThread {
+                    val labels = matches.map { "${it.name} — ${it.number}" }.toTypedArray()
+                    AlertDialog.Builder(this)
+                        .setTitle("কোন কন্ট্যাক্টে SMS পাঠাব?")
+                        .setItems(labels) { _, which -> confirmAndSendSms(matches[which], message) }
+                        .setNegativeButton("বাতিল") { _, _ -> smsResult(false, "প্রাপক নির্বাচন বাতিল হয়েছে।") }
+                        .show()
+                }
+            }
+        } catch (e: Exception) {
+            smsResult(false, "কন্ট্যাক্ট খুঁজতে সমস্যা হয়েছে: ${e.message ?: "অজানা সমস্যা"}")
+        }
     }
 
     private fun notifyVoiceFingerprint(ok: Boolean, message: String, similarity: Float? = null) {
@@ -312,7 +386,12 @@ class MainActivity : ComponentActivity() {
             "sms" -> "প্রাপক: $first\nবার্তা: $second\n\nঅনুমতি দিলে শুধু মেসেজ compose screen খুলবে। Send বোতাম তোমাকেই চাপতে হবে।"
             "reply_sms" -> "প্রাপক: ${RuminQuickReplyStore.sender(first).ifBlank { "অজানা প্রাপক" }}\nবার্তা: $second\n\nএই SMS-এর notification Quick Reply দিয়ে উত্তর পাঠানো হবে। তুমি কি এই সম্পূর্ণ বার্তাটি পাঠাতে অনুমতি দিচ্ছ?"
             "call" -> "নম্বর: $first\n\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
+            "whatsapp_text" -> "WhatsApp টেক্সট খোলার অনুমতি চাইছি।\n\nপ্রাপক: $first\nসম্পূর্ণ লেখা:\n$second\n\nঅনুমতি দিলে chat-এ prefill হবে; এখনো Send হবে না."
+            "whatsapp_voice" -> "WhatsApp অডিও শেয়ারের অনুমতি চাইছি।\n\nপ্রাপক/কন্ট্যাক্ট: $first\n\nরুমিনের কণ্ঠে বলা হবে:\n$second\n\nঅনুমতি দিলে অডিও তৈরি করে WhatsApp share screen খুলবে; চ্যাট নির্বাচন ও Send করার আগে আবার যাচাই করা হবে। এখনো কোনো বার্তা পাঠানো হবে না।"
             "type_text" -> "এই ইনপুট ঘরটি পাসওয়ার্ড, PIN, OTP বা নিরাপত্তা কোডের মতো সংবেদনশীল হতে পারে। কোনো গোপন লেখা দেখানো হচ্ছে না।\n\nতুমি কি এই ঘরে লেখা দেওয়ার অনুমতি দিচ্ছ?"
+            "click_text" -> if (NativeSafetyPolicy.isSocialPublishingTarget(first)) {
+                "সোশ্যাল মিডিয়ায় চূড়ান্তভাবে পাঠানো/প্রকাশের অনুমতি চাইছি.\n\nবোতাম: $first\n\n${NativeSafetyPolicy.socialApprovalSummary(second) ?: "অ্যাকাউন্ট/প্রাপক ও সম্পূর্ণ বিষয়বস্তুর বিবরণ অসম্পূর্ণ।"}\n\nসবকিছু ঠিক আছে কি না যাচাই করে তবেই অনুমতি দিন."
+            } else "স্ক্রিনের সংবেদনশীল বোতাম: $first\n\nএই কাজটি চালাতে তুমি কি স্পষ্ট অনুমতি দিচ্ছ?"
             else -> "স্ক্রিনের সংবেদনশীল বোতাম: $first\n\nএই কাজটি চালাতে তুমি কি স্পষ্ট অনুমতি দিচ্ছ?"
         }
         AlertDialog.Builder(this)
@@ -494,6 +573,199 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        /** Resolve any contact name or raw phone number, then request explicit approval before sending SMS. */
+        @JavascriptInterface fun sendSmsToRecipient(recipient: String, message: String) {
+            val cleanRecipient = recipient.trim().take(120)
+            val cleanMessage = message.trim().take(4000)
+            runOnUiThread { resolveAndConfirmSms(cleanRecipient, cleanMessage) }
+        }
+
+        /** Resolve and confirm a WhatsApp text recipient before opening a prefilled chat. */
+        private fun resolveAndConfirmWhatsAppText(recipient: String, message: String, taskId: String) {
+            if (recipient.isBlank() || message.isBlank()) { deliverCommandResult(false, "WhatsApp টেক্সটের প্রাপক ও বার্তা দরকার।", taskId); return }
+            val looksLikePhone = recipient.filter { it.isDigit() }.length >= 7
+            if (!looksLikePhone && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                phonePermissions.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+                deliverCommandResult(false, "কন্ট্যাক্ট খুঁজতে Contacts permission চাওয়া হয়েছে। অনুমতি দিয়ে আবার বলুন।", taskId)
+                return
+            }
+            val matches = try { RuminMessaging.resolveRecipient(this@MainActivity, recipient) } catch (e: Exception) {
+                deliverCommandResult(false, "প্রাপক খুঁজতে সমস্যা: ${e.message ?: "অজানা সমস্যা"}", taskId); return
+            }
+            when {
+                matches.isEmpty() -> deliverCommandResult(false, "‘$recipient’ নামে কোনো কন্ট্যাক্ট পাওয়া যায়নি।", taskId)
+                matches.size == 1 -> confirmWhatsAppTextContact(matches.first(), message, taskId)
+                else -> runOnUiThread {
+                    val labels = matches.map { "${it.name} — ${it.number}" }.toTypedArray()
+                    AlertDialog.Builder(this@MainActivity).setTitle("কোন WhatsApp কন্ট্যাক্ট?")
+                        .setItems(labels) { _, which -> confirmWhatsAppTextContact(matches[which], message, taskId) }
+                        .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "প্রাপক নির্বাচন বাতিল হয়েছে।", taskId) }.show()
+                }
+            }
+        }
+
+        private fun confirmWhatsAppTextContact(match: RuminContactMatch, message: String, taskId: String) {
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity).setTitle("WhatsApp টেক্সট নিশ্চিত করুন")
+                    .setMessage("প্রাপক: ${match.name}\nনম্বর: ${match.number}\n\nসম্পূর্ণ বার্তা:\n$message\n\nঅনুমতি দিলে chat খুলে বার্তাটি prefill হবে; এখনো পাঠানো হবে না।")
+                    .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "WhatsApp টেক্সট বাতিল হয়েছে।", taskId) }
+                    .setPositiveButton("প্রাপক ও লেখা ঠিক আছে") { _, _ -> openWhatsAppTextComposer(match, message, taskId) }
+                    .setCancelable(false).show()
+            }
+        }
+
+        private fun openWhatsAppTextComposer(match: RuminContactMatch, message: String, taskId: String) {
+            val phone = RuminMessaging.whatsappNumberForLink(match.number)
+            if (phone == null) { deliverCommandResult(false, "নম্বরের country code বোঝা যায়নি; +country code-সহ নম্বর দিন।", taskId); return }
+            try {
+                val uri = Uri.parse("https://wa.me/$phone?text=${Uri.encode(message)}")
+                startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.whatsapp"))
+                deliverCommandResult(true, "WhatsApp chat ও prefilled বার্তা খোলা হয়েছে। এখনো পাঠানো হয়নি; স্ক্রিন যাচাই করে চূড়ান্ত অনুমতি নিয়ে Send করতে হবে।", taskId)
+            } catch (e: Exception) { deliverCommandResult(false, "WhatsApp chat খোলা যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId) }
+        }
+
+        /** Resolve a dynamic phone contact and make the chosen identity explicit before creating the WhatsApp audio share. */
+        private fun resolveAndConfirmWhatsAppVoice(recipient: String, spokenText: String, taskId: String) {
+            if (recipient.isBlank() || spokenText.isBlank()) {
+                deliverCommandResult(false, "WhatsApp ভয়েসের জন্য প্রাপক ও সম্পূর্ণ বার্তা দরকার।", taskId)
+                return
+            }
+            val looksLikePhone = recipient.filter { it.isDigit() }.length >= 7
+            if (!looksLikePhone && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                phonePermissions.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+                deliverCommandResult(false, "কন্ট্যাক্ট খুঁজতে Contacts permission চাওয়া হয়েছে। অনুমতি দিয়ে একই নির্দেশ আবার বলুন।", taskId)
+                return
+            }
+            val matches = try { RuminMessaging.resolveRecipient(this@MainActivity, recipient) }
+            catch (e: Exception) {
+                deliverCommandResult(false, "WhatsApp প্রাপক খুঁজতে সমস্যা হয়েছে: ${e.message ?: "অজানা সমস্যা"}", taskId)
+                return
+            }
+            when {
+                matches.isEmpty() -> deliverCommandResult(false, "‘$recipient’ নামে কোনো কন্ট্যাক্ট/ফোন নম্বর পাওয়া যায়নি। নাম বা নম্বর যাচাই করুন।", taskId)
+                matches.size == 1 -> confirmWhatsAppVoiceContact(matches.first(), spokenText, taskId)
+                else -> runOnUiThread {
+                    val labels = matches.map { "${it.name} — ${it.number}" }.toTypedArray()
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("কোন WhatsApp কন্ট্যাক্টে পাঠাব?")
+                        .setItems(labels) { _, which -> confirmWhatsAppVoiceContact(matches[which], spokenText, taskId) }
+                        .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "WhatsApp প্রাপক নির্বাচন বাতিল হয়েছে; কোনো অডিও শেয়ার করা হয়নি।", taskId) }
+                        .setCancelable(true)
+                        .show()
+                }
+            }
+        }
+
+        private fun confirmWhatsAppVoiceContact(match: RuminContactMatch, spokenText: String, taskId: String) {
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("WhatsApp প্রাপক নিশ্চিত করুন")
+                    .setMessage("নির্বাচিত কন্ট্যাক্ট: ${match.name}\nনম্বর: ${match.number}\n\nসম্পূর্ণ অডিও বক্তব্য:\n$spokenText\n\nঅনুমতি দিলে অডিও তৈরি হবে। WhatsApp share screen-এ একই চ্যাট আবার মিলিয়ে Send করার আগে যাচাই করতে হবে।")
+                    .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "WhatsApp অডিও তৈরি বাতিল হয়েছে।", taskId) }
+                    .setPositiveButton("এই প্রাপক ঠিক আছে") { _, _ -> shareWhatsAppVoiceAudio("${match.name} — ${match.number}", spokenText, taskId) }
+                    .setCancelable(false)
+                    .show()
+            }
+        }
+
+        /** Generate Bengali audio with a dedicated TTS engine; never treat opening Share as delivery. */
+        private fun shareWhatsAppVoiceAudio(recipient: String, spokenText: String, taskId: String) {
+            if (recipient.isBlank() || spokenText.isBlank()) {
+                deliverCommandResult(false, "WhatsApp অডিওর প্রাপক ও সম্পূর্ণ বার্তা দুটোই দরকার।", taskId)
+                return
+            }
+            lateinit var voiceEngine: TextToSpeech
+            try {
+                voiceEngine = TextToSpeech(this@MainActivity) { status ->
+                    runOnUiThread {
+                        if (status != TextToSpeech.SUCCESS) {
+                            deliverCommandResult(false, "বাংলা নারী কণ্ঠের TTS engine চালু হয়নি।", taskId)
+                            return@runOnUiThread
+                        }
+                        try {
+                            var language = voiceEngine.setLanguage(Locale("bn", "BD"))
+                            if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                language = voiceEngine.setLanguage(Locale("bn", "IN"))
+                            }
+                            if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                voiceEngine.shutdown()
+                                deliverCommandResult(false, "এই ফোনে বাংলা TTS voice data ইনস্টল নেই। বাংলা voice data ইনস্টল না হওয়া পর্যন্ত WhatsApp অডিও তৈরি করিনি।", taskId)
+                                return@runOnUiThread
+                            }
+                            val female = voiceEngine.voices?.firstOrNull {
+                                it.locale.language == "bn" &&
+                                    (it.name.contains("female", true) || it.name.contains("woman", true))
+                            }
+                            if (female == null) {
+                                voiceEngine.shutdown()
+                                deliverCommandResult(false, "এই ফোনের TTS engine-এ শনাক্তযোগ্য বাংলা নারী কণ্ঠ পাওয়া যায়নি। কোনো পুরুষ/অজানা কণ্ঠ দিয়ে অডিও বানাইনি।", taskId)
+                                return@runOnUiThread
+                            }
+                            voiceEngine.voice = female
+                            voiceEngine.setSpeechRate(0.94f)
+                            voiceEngine.setPitch(1.08f)
+                            val dir = java.io.File(cacheDir, "whatsapp_voice").apply { mkdirs() }
+                            val audio = java.io.File(dir, "rumin_voice_" + System.currentTimeMillis() + ".wav")
+                            val utterance = "wa_voice_" + System.currentTimeMillis()
+                            voiceEngine.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                                override fun onStart(utteranceId: String?) = Unit
+                                override fun onError(utteranceId: String?) {
+                                    runOnUiThread {
+                                        voiceEngine.shutdown()
+                                        audio.delete()
+                                        deliverCommandResult(false, "WhatsApp-এর জন্য বাংলা নারী কণ্ঠের অডিও তৈরি করা যায়নি।", taskId)
+                                    }
+                                }
+                                override fun onDone(utteranceId: String?) {
+                                    runOnUiThread {
+                                        voiceEngine.shutdown()
+                                        if (!audio.isFile || audio.length() <= 44L) {
+                                            audio.delete()
+                                            deliverCommandResult(false, "TTS থেকে বৈধ WAV অডিও তৈরি হয়নি; ফাঁকা/অসম্পূর্ণ ফাইল WhatsApp-এ শেয়ার করিনি।", taskId)
+                                            return@runOnUiThread
+                                        }
+                                        if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                                            audio.delete()
+                                            deliverCommandResult(false, "অডিও তৈরির সময় কাজ বাতিল হয়েছে; শেয়ার খোলা হয়নি।", taskId)
+                                            return@runOnUiThread
+                                        }
+                                        try {
+                                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                                this@MainActivity, packageName + ".fileprovider", audio
+                                            )
+                                            val share = Intent(Intent.ACTION_SEND).apply {
+                                                type = "audio/wav"
+                                                putExtra(Intent.EXTRA_STREAM, uri)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                setPackage("com.whatsapp")
+                                            }
+                                            startActivity(share)
+                                            deliverCommandResult(
+                                                true,
+                                                "বাংলা নারী কণ্ঠের অডিও তৈরি হয়েছে এবং WhatsApp share screen খোলা হয়েছে। এখন স্ক্রিন দেখে সঠিক প্রাপক নির্বাচন করতে হবে; এখনো পাঠানো হয়নি।",
+                                                taskId
+                                            )
+                                        } catch (e: Exception) {
+                                            deliverCommandResult(false, "WhatsApp audio share screen খোলা যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
+                                        }
+                                    }
+                                }
+                            })
+                            if (voiceEngine.synthesizeToFile(spokenText, android.os.Bundle(), audio, utterance) == TextToSpeech.ERROR) {
+                                voiceEngine.shutdown()
+                                deliverCommandResult(false, "বাংলা নারী কণ্ঠের অডিও তৈরি শুরু করা যায়নি।", taskId)
+                            }
+                        } catch (e: Exception) {
+                            voiceEngine.shutdown()
+                            deliverCommandResult(false, "WhatsApp অডিও তৈরিতে সমস্যা: ${e.message ?: "অজানা সমস্যা"}", taskId)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                deliverCommandResult(false, "বাংলা TTS engine চালু করা যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
+            }
+        }
+
         @JavascriptInterface fun speakText(text: String) {
             runOnUiThread {
                 val tts = textToSpeech
@@ -528,7 +800,8 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {
-            cancelledAiRequests.remove(requestId)
+            // Request IDs are unique. Do not clear a cancellation token here:
+            // cancelAiRequest may run after enqueue but before this executor starts.
             if (key.isBlank()) {
                 deliverAiResult(requestId, false, "API Key ফাঁকা")
                 return
@@ -688,6 +961,37 @@ class MainActivity : ComponentActivity() {
             val accessibility = action.startsWith("accessibility:")
             val actualAction = if (accessibility) action.removePrefix("accessibility:") else action
             val category = if (accessibility) "accessibility" else "command"
+            val socialCommitTarget = when {
+                accessibility && actualAction == "click_text" -> first
+                accessibility && (actualAction == "tap" || actualAction == "long_press") -> RuminAccessibilityService.sensitiveTargetAt(first)
+                else -> ""
+            }
+            val structuredSocialCommit = accessibility &&
+                (actualAction == "tap" || actualAction == "long_press") &&
+                NativeSafetyPolicy.hasCompleteSocialApprovalDetails(second)
+            if (socialCommitTarget.isNotBlank() &&
+                NativeSafetyPolicy.isSocialPublishingTarget(socialCommitTarget) && !NativeSafetyPolicy.hasCompleteSocialApprovalDetails(second)) {
+                deliverNativeActionResult(false, "সোশ্যাল মিডিয়ায় পাঠানো/প্রকাশের আগে সঠিক অ্যাকাউন্ট, প্রাপক ও সম্পূর্ণ লেখা Native অনুমতি-সংলাপে দেখানো জরুরি। Planner সেই বিবরণ দেয়নি; তাই কোনো কিছু পাঠানো হয়নি।", taskId)
+                return
+            }
+            // Coordinate-based final actions may have no readable button label.
+            // A complete social approval envelope therefore triggers the same native gate.
+            if (structuredSocialCommit) {
+                val token = approvalToken(actualAction, "social-final", first + "|" + second)
+                if (nativeApprovalTokens.remove(token) != true) {
+                    runOnUiThread {
+                        confirmNativeAction(
+                            "click_text", "সোশ্যাল মিডিয়ার চূড়ান্ত বোতাম", second,
+                            onApprove = {
+                                nativeApprovalTokens[token] = true
+                                executeAgentTool(action, first, second, taskId)
+                            },
+                            onCancel = { deliverNativeActionResult(false, "বস অনুমতি দেননি; সোশ্যাল মিডিয়ার চূড়ান্ত কাজটি করা হয়নি।", taskId) }
+                        )
+                    }
+                    return
+                }
+            }
             if (accessibility && actualAction == "click_text" && sensitiveTarget(first)) {
                 val token = approvalToken(actualAction, first, second)
                 if (nativeApprovalTokens.remove(token) != true) {
@@ -713,13 +1017,13 @@ class MainActivity : ComponentActivity() {
                     deliverNativeActionResult(false, "কাজ বাতিল করা হয়েছে; Native action চালানো হয়নি।", taskId)
                     return@runOnUiThread
                 }
-                if (accessibility && (actualAction == "tap" || actualAction == "long_press")) {
+                if (accessibility && !structuredSocialCommit && (actualAction == "tap" || actualAction == "long_press")) {
                     val sensitiveTarget = RuminAccessibilityService.sensitiveTargetAt(first)
                     if (sensitiveTarget.isNotBlank()) {
                         val token = approvalToken(actualAction, sensitiveTarget, first)
                         if (nativeApprovalTokens.remove(token) != true) {
                             confirmNativeAction(
-                                "click_text", sensitiveTarget, "",
+                                "click_text", sensitiveTarget, second,
                                 onApprove = {
                                     nativeApprovalTokens[token] = true
                                     executeAgentTool(action, first, second, taskId)
@@ -743,6 +1047,25 @@ class MainActivity : ComponentActivity() {
                         )
                         return@runOnUiThread
                     }
+                }
+                val socialCommitAction = accessibility && when (actualAction) {
+                    "click_text" -> NativeSafetyPolicy.isSocialPublishingTarget(first) &&
+                        NativeSafetyPolicy.hasCompleteSocialApprovalDetails(second)
+                    "tap", "long_press" -> NativeSafetyPolicy.hasCompleteSocialApprovalDetails(second)
+                    else -> false
+                }
+                val nonRepeatableNativeAction = socialCommitAction ||
+                    (!accessibility && actualAction in setOf(
+                        "call", "sms", "reply_sms", "whatsapp_text", "whatsapp_voice"
+                    ))
+                if (taskId.isNotBlank() && nonRepeatableNativeAction &&
+                    !AgentTaskStore.claimSideEffect(this@MainActivity, taskId, actualAction, first, second)) {
+                    deliverNativeActionResult(
+                        false,
+                        "এই কাজের একই চূড়ান্ত action আগে থেকেই dispatch/claim করা হয়েছে। ডুপ্লিকেট পাঠানো ঠেকাতে আবার চালাইনি; আগে সংশ্লিষ্ট অ্যাপের স্ক্রিন যাচাই করুন।",
+                        taskId
+                    )
+                    return@runOnUiThread
                 }
                 if (!agentCore.begin(actualAction, first, second, category, taskId)) {
                     deliverCommandResult(false, "এই Tool Registry-তে কমান্ডটি নেই: $actualAction", taskId)
@@ -777,6 +1100,17 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun performNativeAction(action: String, value: String) {
             runOnUiThread {
+                // Legacy bridge calls lack the structured account/target/content envelope.
+                // Fail closed rather than allowing a generic confirmation for a social publish.
+                val legacySocialTarget = when (action) {
+                    "click_text" -> value
+                    "tap", "long_press" -> RuminAccessibilityService.sensitiveTargetAt(value)
+                    else -> ""
+                }
+                if (NativeSafetyPolicy.isSocialPublishingTarget(legacySocialTarget)) {
+                    deliverNativeActionResult(false, "সোশ্যাল মিডিয়ার চূড়ান্ত কাজের জন্য structured account/target/content-সহ Universal Agent bridge ব্যবহার করতে হবে।", "")
+                    return@runOnUiThread
+                }
                 if (NativeSafetyPolicy.requiresApproval(action, value)) {
                     val token = approvalToken(action, value, "")
                     if (nativeApprovalTokens.remove(token) != true) {
@@ -805,15 +1139,19 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     val effectiveFirst = if (action == "reply_sms" && first == "latest") RuminQuickReplyStore.latestEventId() else first
+                    val voiceMessage = if (action == "whatsapp_voice") {
+                        NativeSafetyPolicy.whatsappSpokenText(second)
+                    } else second
+                    val approvalSecond = if (action == "whatsapp_voice") voiceMessage else second
                     if (action == "reply_sms" && !RuminQuickReplyStore.has(effectiveFirst)) {
                         deliverCommandResult(false, "সর্বশেষ SMS notification-এ ব্যবহারযোগ্য Quick Reply নেই। মেসেজ অ্যাপ খুলে নিজে উত্তর পাঠান।", taskId)
                         return@runOnUiThread
                     }
                     if (NativeSafetyPolicy.requiresApproval(action, effectiveFirst)) {
-                        val token = approvalToken(action, effectiveFirst, second)
+                        val token = approvalToken(action, effectiveFirst, approvalSecond)
                         if (nativeApprovalTokens.remove(token) != true) {
                             confirmNativeAction(
-                                action, effectiveFirst, second,
+                                action, effectiveFirst, approvalSecond,
                                 onApprove = {
                                     nativeApprovalTokens[token] = true
                                     performCommand(action, effectiveFirst, second, taskId)
@@ -899,6 +1237,20 @@ class MainActivity : ComponentActivity() {
                             }
                         } catch (e: Exception) {
                             deliverCommandResult(false, "সর্বশেষ কল notification পড়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
+                        }
+                        return@runOnUiThread
+                    }
+                    if (action == "whatsapp_text") {
+                        resolveAndConfirmWhatsAppText(first.trim().take(120), second.trim().take(4000), taskId)
+                        return@runOnUiThread
+                    }
+                    if (action == "whatsapp_voice") {
+                        val spoken = voiceMessage.trim().take(1800)
+                        val recipient = first.trim().take(120)
+                        if (recipient.isBlank() || second.isBlank()) {
+                            deliverCommandResult(false, "WhatsApp ভয়েসের জন্য প্রাপক ও সম্পূর্ণ বার্তা দরকার।", taskId)
+                        } else {
+                            resolveAndConfirmWhatsAppVoice(recipient, spoken, taskId)
                         }
                         return@runOnUiThread
                     }
