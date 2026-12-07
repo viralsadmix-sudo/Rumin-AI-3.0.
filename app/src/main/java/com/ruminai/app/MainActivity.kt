@@ -262,7 +262,7 @@ class MainActivity : ComponentActivity() {
     private fun confirmAndSendSms(match: RuminContactMatch, message: String, taskId: String = "") {
         AlertDialog.Builder(this)
             .setTitle("Rumin AI — SMS পাঠানোর চূড়ান্ত অনুমতি")
-            .setMessage("প্রাপক: ${match.name}\\nনম্বর: ${match.number}\\n\\nসম্পূর্ণ SMS:\\n$message\\n\\nএই নম্বরে এখনই SMS পাঠাবেন?")
+            .setMessage("প্রাপক: ${match.name}\nনম্বর: ${match.number}\n\nসম্পূর্ণ SMS:\n$message\n\nএই নম্বরে এখনই SMS পাঠাবেন?")
             .setNegativeButton("বাতিল") { _, _ -> smsResult(false, "SMS পাঠানো বাতিল হয়েছে।", taskId) }
             .setPositiveButton("SMS পাঠান") { _, _ ->
                 if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
