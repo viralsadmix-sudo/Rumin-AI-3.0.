@@ -10,6 +10,7 @@
 - Device-local drafts now persist platform, action type, exact content, target/account label, status and timestamps.
 - Platform/action validation: Facebook supports post, story, comment reply and message reply; Instagram supports post, story, comment reply and DM reply; YouTube supports Community Post and comment reply.
 - Dedicated Social Agent UI entries for Facebook, Instagram and YouTube.
+- Facebook Personal Profile inbox/DM read and reply preparation is explicitly routed to the signed-in Messenger app (`com.facebook.orca`); the Facebook app remains the target for profile posts and comments. The active account and exact conversation must still be checked on-device.
 - Read-only visible UI workflows for Facebook comments/inbox/insights, Instagram comments/DMs, and YouTube comments/Studio analytics.
 - Per-item preview, explicit user approval, native final-action confirmation envelope, duplicate commit protection and post-action visible evidence check.
 - Existing generic natural-language planner rules cover the signed-in app UI and require account/target/content verification before the final action.
