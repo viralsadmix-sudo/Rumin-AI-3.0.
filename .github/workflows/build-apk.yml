@@ -3,7 +3,9 @@ name: Build Rumin AI 3.0 APK
 on:
   workflow_dispatch:
   push:
-    branches: ["main"]
+    branches:
+      - "main"
+      - "feature/social-whatsapp-unified-integration"
   pull_request:
     branches: ["main"]
 
