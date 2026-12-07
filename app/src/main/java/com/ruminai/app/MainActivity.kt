@@ -106,6 +106,83 @@ class MainActivity : ComponentActivity() {
         webView.evaluateJavascript("window.onNativeSpeechResult && window.onNativeSpeechResult($safe)", null)
     }
 
+    private var pendingSocialMediaPlatform: String = ""
+    private var pendingSocialMediaType: String = ""
+    private var selectedSocialMediaPlatform: String = ""
+    private var selectedSocialMediaUri: Uri? = null
+    private var selectedSocialMediaMime: String = ""
+
+    /** User-selected media is handed to the official app; Rumin never taps Publish itself here. */
+    private val socialMediaPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            if (::webView.isInitialized) webView.evaluateJavascript("window.onSocialMediaPicked && window.onSocialMediaPicked(false, '', 'মিডিয়া নির্বাচন বাতিল হয়েছে।')", null)
+        } else {
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            val mime = contentResolver.getType(uri).orEmpty()
+            val platform = pendingSocialMediaPlatform
+            val type = pendingSocialMediaType
+            val valid = when (platform to type) {
+                "youtube" to "video_upload", "youtube" to "short_upload" -> mime.startsWith("video/")
+                "instagram" to "media_post", "instagram" to "story", "instagram" to "reel",
+                "facebook" to "post", "facebook" to "story" -> mime.startsWith("image/") || mime.startsWith("video/")
+                else -> false
+            }
+            if (valid) {
+                selectedSocialMediaPlatform = platform
+                selectedSocialMediaUri = uri
+                selectedSocialMediaMime = mime
+                if (::webView.isInitialized) webView.evaluateJavascript(
+                    "window.onSocialMediaPicked && window.onSocialMediaPicked(true, ${JSONObject.quote(mime)}, ${JSONObject.quote("মিডিয়া নির্বাচন হয়েছে। এখন চাইলে official app-এ পাঠাতে পারেন.")})", null
+                )
+            } else if (::webView.isInitialized) {
+                webView.evaluateJavascript("window.onSocialMediaPicked && window.onSocialMediaPicked(false, '', 'এই কাজের জন্য নির্বাচিত ফাইলের ধরন সমর্থিত নয়।')", null)
+            }
+        }
+    }
+
+    private fun launchSocialMediaPicker(platform: String, type: String): Boolean {
+        val p = platform.trim().lowercase()
+        val t = type.trim().lowercase()
+        val accepted = when (p to t) {
+            "youtube" to "video_upload", "youtube" to "short_upload" -> arrayOf("video/*")
+            "instagram" to "media_post", "instagram" to "story", "instagram" to "reel",
+            "facebook" to "post", "facebook" to "story" -> arrayOf("image/*", "video/*")
+            else -> return false
+        }
+        pendingSocialMediaPlatform = p
+        pendingSocialMediaType = t
+        selectedSocialMediaUri = null
+        selectedSocialMediaMime = ""
+        runOnUiThread { socialMediaPicker.launch(accepted) }
+        return true
+    }
+
+    private fun shareSelectedSocialMedia(platform: String, caption: String): Boolean {
+        val p = platform.trim().lowercase()
+        val uri = selectedSocialMediaUri ?: return false
+        if (p != selectedSocialMediaPlatform || caption.length > 10000) return false
+        val packageName = when (p) {
+            "instagram" -> "com.instagram.android"
+            "youtube" -> "com.google.android.youtube"
+            "facebook" -> "com.facebook.katana"
+            else -> return false
+        }
+        return try {
+            val mime = selectedSocialMediaMime.ifBlank { contentResolver.getType(uri) ?: "application/octet-stream" }
+            val share = Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                if (caption.isNotBlank()) putExtra(Intent.EXTRA_TEXT, caption)
+                clipData = android.content.ClipData.newUri(contentResolver, "Rumin selected social media", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                setPackage(packageName)
+            }
+            if (share.resolveActivity(packageManager) == null) return false
+            runOnUiThread { startActivity(share) }
+            true
+        } catch (_: Exception) { false }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         textToSpeech = TextToSpeech(this) { status ->
@@ -443,6 +520,14 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun deleteSocialDraft(id: String): Boolean =
             RuminSocialDraftStore.delete(this@MainActivity, id)
+
+        /** Opens Android's system document picker for one user-selected social media file. */
+        @JavascriptInterface fun pickSocialMedia(platform: String, type: String): Boolean =
+            launchSocialMediaPicker(platform, type)
+
+        /** Shares the selected media and caption into the matching official app composer. */
+        @JavascriptInterface fun shareSelectedSocialMedia(platform: String, caption: String): Boolean =
+            shareSelectedSocialMedia(platform, caption)
 
         @JavascriptInterface fun hasPhoneNotificationAccess(): Boolean =
             RuminPhoneEventStore.isAccessEnabled(this@MainActivity)
