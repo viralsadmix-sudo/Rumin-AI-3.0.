@@ -21,5 +21,6 @@ assert.ok(paths.includes('path="updates/"'), 'scoped FileProvider cache path mis
 assert.ok(gradle.includes('RUMIN_VERSION_CODE') && gradle.includes('RUMIN_VERSION_NAME'), 'Gradle version injection missing');
 assert.ok(workflow.includes('RUMIN_KEYSTORE_BASE64') && workflow.includes('RUMIN_KEY_ALIAS'), 'protected release secrets validation missing');
 assert.ok(workflow.includes('EXPECTED_CERT') && workflow.includes('ACTUAL_CERT'), 'APK certificate pin missing');
+assert.ok(workflow.includes('[[ "${EXPECTED_CERT,,}" == "${ACTUAL_CERT,,}" ]]'), 'Bash must compare expanded certificate fingerprints, not escaped literals');
 assert.ok(workflow.includes('RUMIN_VERSION_CODE=') && workflow.includes('RUMIN_VERSION_NAME='), 'monotonic CI versioning missing');
 console.log('Signed updater contract passed: metadata, package/version guard, SHA-256 signing certificate, scoped FileProvider, and installer permission resume.');
