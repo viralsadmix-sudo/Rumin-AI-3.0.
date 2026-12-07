@@ -13,7 +13,6 @@ import java.util.UUID
 internal object RuminSocialDraftStore {
     private const val PREFS = "rumin_social_drafts"
     private const val KEY = "items"
-    private val allowedPlatforms = setOf("facebook", "instagram", "youtube")
     private val allowedTypesByPlatform = mapOf(
         "facebook" to setOf("post", "story", "comment_reply", "message"),
         "instagram" to setOf("post", "story", "comment_reply", "message"),
@@ -21,19 +20,22 @@ internal object RuminSocialDraftStore {
     )
     private val allowedStatuses = setOf("draft", "approved", "in_progress", "verified_published", "failed")
 
-    fun save(context: Context, type: String, content: String, target: String = ""): JSONObject? {
+    fun save(context: Context, platform: String, type: String, content: String, target: String = ""): JSONObject? {
+        val normalizedPlatform = platform.trim().lowercase()
         val normalizedType = type.trim().lowercase()
         val clean = content.trim()
-        if (normalizedType !in allowedTypes || clean.isBlank() || clean.length > 10000 || target.length > 5000) return null
-        val id = UUID.randomUUID().toString()
+        if (normalizedType !in allowedTypesByPlatform[normalizedPlatform].orEmpty() ||
+            clean.isBlank() || clean.length > 10000 || target.length > 5000) return null
+        val now = System.currentTimeMillis()
         val item = JSONObject()
-            .put("id", id)
-            .put("platform", normalizedPlatform)\n            .put("type", normalizedType)
+            .put("id", UUID.randomUUID().toString())
+            .put("platform", normalizedPlatform)
+            .put("type", normalizedType)
             .put("content", clean)
             .put("target", target.trim())
             .put("status", "draft")
-            .put("createdAt", System.currentTimeMillis())
-            .put("updatedAt", System.currentTimeMillis())
+            .put("createdAt", now)
+            .put("updatedAt", now)
         val all = read(context)
         all.put(item)
         write(context, all)
