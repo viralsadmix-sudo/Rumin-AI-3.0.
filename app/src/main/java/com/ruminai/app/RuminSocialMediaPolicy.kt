@@ -2,11 +2,17 @@ package com.ruminai.app
 
 /** Whitelist for user-mediated media handoff into supported official social apps. */
 internal object RuminSocialMediaPolicy {
-    fun acceptedMimeTypes(platform: String, type: String): Array<String>? = when (platform.trim().lowercase() to type.trim().lowercase()) {
-        "youtube" to "video_upload", "youtube" to "short_upload" -> arrayOf("video/*")
-        "instagram" to "media_post", "instagram" to "story", "instagram" to "reel",
-        "facebook" to "post", "facebook" to "story" -> arrayOf("image/*", "video/*")
-        else -> null
+    fun acceptedMimeTypes(platform: String, type: String): Array<String>? {
+        val p = platform.trim().lowercase()
+        val t = type.trim().lowercase()
+        return when {
+            p == "youtube" && (t == "video_upload" || t == "short_upload") -> arrayOf("video/*")
+            p == "instagram" && (t == "media_post" || t == "story" || t == "reel") ->
+                arrayOf("image/*", "video/*")
+            p == "facebook" && (t == "post" || t == "story") ->
+                arrayOf("image/*", "video/*")
+            else -> null
+        }
     }
 
     fun acceptsMime(platform: String, type: String, mime: String): Boolean {
