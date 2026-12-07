@@ -530,7 +530,7 @@ function markProviderCooldown(provider,error){
   // Model routes can have separate quota pools even when they share an API key.
   // Cool only the model/provider that failed; never disable Gemini Flash-Lite just
   // because Gemini 3.8 was rate-limited.
-  const retryMatch=detail.match(/(?:retryDelay|retry[- ]after)[^0-9]{0,24}(\\d+(?:\\.\\d+)?)\\s*s?/i);
+  const retryMatch=detail.match(/(?:retryDelay|retry[- ]after)[^0-9]{0,24}(\d+(?:\.\d+)?)\s*s?/i);
   const dailyQuota=/per[_ -]?day|daily quota|requests per day|quota.*day/i.test(detail);
   const requested=retryMatch?Math.ceil(Number(retryMatch[1])*1000):0;
   const duration=quotaError?(requested|| (dailyQuota?15*60*1000:60*1000)):(requested||45*1000);
