@@ -204,7 +204,7 @@ const SkillVault={
   key:'rumin_agent_skills_v1',
   list(){try{const v=JSON.parse(LS.get(this.key,'[]'));return Array.isArray(v)?v.filter(x=>x&&typeof x.name==='string'&&Array.isArray(x.steps)):[]}catch(e){return[]}},
   save(name,description,steps){
-    const allowed=new Set(['open_app','whatsapp_voice','home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','recent_calls','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up']);
+    const allowed=new Set(['open_app','list_apps','whatsapp_voice','home','back','recents','notifications','quicksettings','volumeup','volumedown','alarm','timer','showalarms','showtimers','recent_calls','dialer','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up']);
     if(!name||name.length>60||!Array.isArray(steps)||steps.length<1||steps.length>12)return false;
     const clean=[];
     for(const s of steps){if(!s||!allowed.has(String(s.tool))||['call','sms','power'].includes(String(s.tool)))return false;clean.push({tool:String(s.tool),a:String(s.a||'').slice(0,500),b:String(s.b||'').slice(0,500)})}
@@ -216,7 +216,7 @@ const SkillVault={
 };
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল—Sabbir Rubel Tech-এর প্রতিষ্ঠাতা। আমি রুমিন AI।';
-const TOOLS=['open_app','whatsapp_text','whatsapp_voice','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
+const TOOLS=['open_app','list_apps','whatsapp_text','whatsapp_voice','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 const ACC=['inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
@@ -699,6 +699,7 @@ window.onLiveVoiceTurn=(userText,assistantText,audioReceived)=>{
 };
 /* Local app launch never depends on an AI provider. */
 const APP_ALIASES=[
+ ['whatsappbusiness','whatsapp business','wa business','wabusiness','হোয়াটসঅ্যাপ বিজনেস','হোয়াটসঅ্যাপ বিজনেস'],
  ['whatsapp','whatsapp','হোয়াটসঅ্যাপ','হোয়াটসঅ্যাপ'],['youtube','youtube','ইউটিউব'],
  ['chrome','chrome','ক্রোম'],['facebook','facebook','ফেসবুক'],['instagram','instagram','ইনস্টাগ্রাম'],
  ['messenger','messenger','মেসেঞ্জার'],['gallery','gallery','গ্যালারি'],['camera','camera','ক্যামেরা'],
@@ -727,6 +728,45 @@ function looksLikePhoneTask(raw){return false;}
 async function think(text,hidden){
   if(busy)return;busy=true;status('ভাবছি…');mood('thinking',true);
   hist.push({r:'u',t:text});hist=hist.slice(-14);
+  // Screen visibility and home-screen app questions require live native evidence, never a chat-model guess.
+  const mentionsHomeScreen=/(হোম.?স্ক্রিন|হোমে|home.?screen)/i.test(text);
+  const asksHomeApps=mentionsHomeScreen&&/(অ্যাপ|আইকন|কি কি|কী কী|কোন কোন|দেখাও|বল)/i.test(text);
+  const asksScreenStatus=mentionsHomeScreen&&/(দেখ|পাচ্ছ|পারো|পড়|পড়|see|view)/i.test(text);
+  const asksInstalledApps=/(ইনস্টল করা অ্যাপ|ইনস্টলড অ্যাপ|installed apps|অ্যাপের তালিকা|সব অ্যাপের নাম)/i.test(text);
+  if(asksHomeApps||asksScreenStatus||asksInstalledApps){
+    try{
+      let result;
+      if(asksInstalledApps&&!asksHomeApps){
+        result=await callTool('list_apps','','',12000);
+        busy=false;
+        if(result&&result.ok)reply(result.message,'calm');
+        else reply('বস, Android থেকে অ্যাপের তালিকা পাওয়া যায়নি। '+((result&&result.message)||'Native App Discovery ব্যর্থ হয়েছে।'),'sad');
+      }else{
+        status('হোম স্ক্রিনের বাস্তব তথ্য পড়ছি…');
+        const home=await callTool('home','','',9000);
+        if(!home||!home.ok){
+          busy=false;reply('বস, হোম স্ক্রিনে যেতে পারিনি, তাই সেখানে কী অ্যাপ আছে তা নিশ্চিত করে বলতে পারছি না। '+((home&&home.message)||''),'sad');idle();return;
+        }
+        await new Promise(resolve=>setTimeout(resolve,650));
+        result=await callTool('inspect_screen','','',15000);
+        busy=false;
+        if(!result||!result.ok||!result.packageName){
+          reply('বস, Accessibility থেকে হোম স্ক্রিনের তথ্য পড়া যায়নি। তাই কী কী অ্যাপ আছে তা অনুমান করে বলছি না। '+((result&&result.message)||''),'sad');
+        }else{
+          const labels=[...new Set([...(result.items||[]),...(result.ocrText||'').split(/\n+/)].map(x=>String(x||'').trim()).filter(Boolean))].slice(0,30);
+          if(asksHomeApps){
+            reply(labels.length?'বস, হোম স্ক্রিনের যে লেবেলগুলো পড়তে পেরেছি: '+labels.join('، ')+'. এগুলোই শুধু শনাক্ত হয়েছে; সব আইকন পড়া গেছে এমন নিশ্চয়তা নেই।':'বস, হোম স্ক্রিনের UI পড়েছি, কিন্তু কোনো অ্যাপের নামের লেবেল শনাক্ত করতে পারিনি।','calm');
+          }else{
+            reply('বস, এখনকার স্ক্রিনের তথ্য পড়তে পেরেছি। সক্রিয় অ্যাপ/লঞ্চার প্যাকেজ: '+result.packageName+'. '+(labels.length?'পড়া যায় এমন লেখা: '+labels.slice(0,12).join('، '):'কোনো পাঠযোগ্য লেবেল পাওয়া যায়নি।'),'calm');
+          }
+        }
+      }
+      idle();
+    }catch(e){
+      busy=false;reply('বস, স্ক্রিন/অ্যাপের তথ্য পড়া যায়নি: '+(e.message||'অজানা সমস্যা'),'sad');idle();
+    }
+    return;
+  }
   // Native app launch bypasses the AI planner and provider cooldown entirely.
   const directApp=appLaunchTarget(text,hist.slice(0,-1));
   if(directApp){
@@ -774,7 +814,7 @@ async function think(text,hidden){
 
 /* ---------- Agent: multi-step phone tasks ---------- */
 const OPENERS=['open_app','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','camera','browser','settings','wifi','bluetooth','display','sound','contacts','dialer'];
-const AGENT_RULES=`তুমি এখন Rumin-এর autonomous task planner। বসের স্বাভাবিক ভাষার লক্ষ্য পূরণে নিজে ধাপে ধাপে পরিকল্পনা তৈরি করো; ব্যবহারকারীকে command syntax শেখাবে না বা নির্দিষ্ট phrase চাইবে না। প্রতিবার বর্তমান স্ক্রিন ও আগের ফলাফল দেখে সবচেয়ে যুক্তিসঙ্গত পরবর্তী একটি কাজ বেছে নাও। ব্যবহারকারীর লক্ষ্য যদি একটিমাত্র কাজ হয় এবং সেই কাজ সফলভাবে সম্পন্ন হয়, তাহলে সঙ্গে সঙ্গে done:true দাও; নিজের থেকে দ্বিতীয় কাজ যোগ করবে না, একই কাজ পুনরাবৃত্তি করবে না, বা একটি নির্দেশকে একাধিক উদ্দেশ্যে ভাগ করবে না। স্ক্রিন পড়ার ব্যর্থতাকে ফোনের action ব্যর্থতা হিসেবে গণ্য করবে না; action result সফল হলে সেটি আলাদা করে বিবেচনা করবে। শুধু JSON দাও: {"reply":"এখন কী করছ এক লাইনে","done":false,"action":{"tool":"উপলভ্য tool-এর নাম","a":"প্রথম যুক্তি","b":"দ্বিতীয় যুক্তি"}}। কাজ সম্পূর্ণ হলে {"reply":"যাচাইকৃত ফলাফল","done":true,"verified":true} দাও। verified:true শুধু তখনই দেবে যখন শেষ স্ক্রিনের বাস্তব প্রমাণে ব্যবহারকারীর লক্ষ্য পূরণ স্পষ্ট। শুধু অ্যাপ খুলেছে বা স্ক্রিনে লেখা আছে—এটুকু দিয়ে বড় কাজ সফল বলবে না।
+const AGENT_RULES=`তুমি এখন Rumin-এর autonomous task planner। স্ক্রিন সম্পর্কে কখনো অনুমান করবে না: এই turn-এ inspect_screen tool-এর সফল ফলাফল (ok:true, packageName এবং UI items) না পেলে ‘আমি স্ক্রিন দেখতে পাচ্ছি’ বা কোনো app/icon-এর নাম বলবে না; ব্যর্থ/ফাঁকা ফল হলে স্পষ্টভাবে বলবে স্ক্রিন পড়া যায়নি। ‘হোম স্ক্রিনে কী কী অ্যাপ আছে’ প্রশ্নে আগে home, তারপর inspect_screen চালিয়ে শুধু শনাক্ত হওয়া UI label-গুলো বলবে; installed-app তালিকা চাইলে list_apps ব্যবহার করবে। বসের স্বাভাবিক ভাষার লক্ষ্য পূরণে নিজে ধাপে ধাপে পরিকল্পনা তৈরি করো; ব্যবহারকারীকে command syntax শেখাবে না বা নির্দিষ্ট phrase চাইবে না। প্রতিবার বর্তমান স্ক্রিন ও আগের ফলাফল দেখে সবচেয়ে যুক্তিসঙ্গত পরবর্তী একটি কাজ বেছে নাও। ব্যবহারকারীর লক্ষ্য যদি একটিমাত্র কাজ হয় এবং সেই কাজ সফলভাবে সম্পন্ন হয়, তাহলে সঙ্গে সঙ্গে done:true দাও; নিজের থেকে দ্বিতীয় কাজ যোগ করবে না, একই কাজ পুনরাবৃত্তি করবে না, বা একটি নির্দেশকে একাধিক উদ্দেশ্যে ভাগ করবে না। স্ক্রিন পড়ার ব্যর্থতাকে ফোনের action ব্যর্থতা হিসেবে গণ্য করবে না; action result সফল হলে সেটি আলাদা করে বিবেচনা করবে। শুধু JSON দাও: {"reply":"এখন কী করছ এক লাইনে","done":false,"action":{"tool":"উপলভ্য tool-এর নাম","a":"প্রথম যুক্তি","b":"দ্বিতীয় যুক্তি"}}। কাজ সম্পূর্ণ হলে {"reply":"যাচাইকৃত ফলাফল","done":true,"verified":true} দাও। verified:true শুধু তখনই দেবে যখন শেষ স্ক্রিনের বাস্তব প্রমাণে ব্যবহারকারীর লক্ষ্য পূরণ স্পষ্ট। শুধু অ্যাপ খুলেছে বা স্ক্রিনে লেখা আছে—এটুকু দিয়ে বড় কাজ সফল বলবে না।
 সংরক্ষিত Skill: ${JSON.stringify(SkillVault.context())}। প্রাসঙ্গিক হলে ধাপগুলো বর্তমান স্ক্রিন দেখে মানিয়ে নেবে।\nউপলভ্য tool: ${TOOLS.join(', ')}। এগুলো ছাড়া tool বানিয়ে ডাকবে না। ব্যবহারকারীর উদ্দেশ্য থেকে tool ও arguments নিজে নির্বাচন করবে; fixed command phrase/keyword matching করবে না।
 পদ্ধতি: (১) কাজের জন্য কোন অ্যাপ/স্ক্রিন দরকার তা নির্ধারণ করো। (২) দরকার হলে home বা উপযুক্ত app tool দিয়ে খোলো। (৩) inspect_screen দিয়ে বর্তমান স্ক্রিন পড়ো; সেখানে UI উপাদানের text, description, viewId, clickable, editable, bounds এবং অবস্থান থাকবে—এসব দেখে লক্ষ্য বেছে নাও। (৪) click_text দিয়ে দৃশ্যমান label বা viewId মিলিয়ে চাপ দাও; লেখা না থাকা clickable উপাদান হলে inspect_screen-এর x,y ব্যবহার করে tap tool চালাও, যুক্তি হবে 'x,y'। (৫) type_text দৃশ্যমান editable field নিজে খুঁজে focus করে লেখা বসানোর চেষ্টা করে; (৫ক) প্রসঙ্গ মেনু বা long-press দরকার হলে long_press tool-এ স্ক্রিনের x,y দেবে; একাধিক ইনপুট থাকলে আগে সঠিক field-এ click_text করো। (৬) scroll action-এ node scroll ব্যর্থ হলে swipe tool ব্যবহার করো; এর যুক্তি হবে 'x1,y1,x2,y2'। (৭) প্রতিটি action-এর পর inspect_screen চালিয়ে নতুন স্ক্রিন ও UI উপাদান দেখে পরের ধাপ বেছে নাও। (৮) ব্যর্থ হলে error string মুখস্থ করে বলবে না; স্ক্রিন আবার পড়ে ভিন্ন নিরাপদ পদ্ধতি চেষ্টা করো। একই ব্যর্থ action ও একই arguments অন্ধভাবে পুনরাবৃত্তি করবে না।
 যে অ্যাপ সরাসরি tool তালিকায় নেই, আগে open_app tool দিয়ে a-তে ব্যবহারকারীর বলা অ্যাপের নাম পাঠিয়ে খোলার চেষ্টা করো; open_app-এর ফলাফল না পেলে হোম/অ্যাপ ড্রয়ার/সার্চ থেকে খোঁজো। স্ক্রিনে নেই এমন বোতাম, লেখা, ফলাফল বা কাজ কল্পনা করবে না। ব্যবহারকারী শুধু প্রশ্ন/কথা বলতে চাইলে কোনো ফোন action নিও না, done:true দিয়ে উত্তর দাও।
@@ -822,7 +862,7 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
 }
 function screenEvidence(result){
   if(!result||!result.ok)return '(স্ক্রিন পড়া যায়নি: '+(result&&result.message||'অজানা সমস্যা')+')';
-  return 'PACKAGE='+(result.packageName||'')+'\\nUI উপাদান: '+JSON.stringify({windowClass:result.windowClass||'',items:Array.from(result.items||[]).slice(0,90),elements:Array.from(result.elements||[]).slice(0,100)});
+  return 'PACKAGE='+(result.packageName||'')+'\\nUI উপাদান: '+JSON.stringify({windowClass:result.windowClass||'',items:Array.from(result.items||[]).slice(0,90),elements:Array.from(result.elements||[]).slice(0,100),ocrText:result.ocrText||''});
 }
 async function agent(goal,firstAction=null,resume=null){
   if(agentRun)cancelAgentTask('নতুন Agent নির্দেশ এসেছে; আগের কাজ থামানো হয়েছে।');

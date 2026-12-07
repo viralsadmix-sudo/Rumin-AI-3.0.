@@ -3,7 +3,13 @@ package com.ruminai.app
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.graphics.Bitmap
 import android.graphics.Rect
+import android.hardware.HardwareBuffer
+import android.view.Display
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
@@ -17,6 +23,72 @@ class RuminAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
     override fun onServiceConnected() { super.onServiceConnected(); instance = this }
     override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
+
+    /**
+     * Reads the Accessibility tree first, then supplements it with screenshot OCR.
+     * The bundled ML Kit recognizer reads Latin script; Bengali labels are read
+     * from Accessibility nodes when the launcher exposes them.
+     */
+    fun inspectScreenWithOcr(callback: (JSONObject) -> Unit) {
+        val base = runNativeAction("inspect_screen", "")
+        if (Build.VERSION.SDK_INT < 30) {
+            base.put("ocrAvailable", false).put("ocrError", "স্ক্রিনশট OCR-এর জন্য Android 11 বা নতুন সংস্করণ দরকার।")
+            callback(base)
+            return
+        }
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(screenshot: ScreenshotResult) {
+                    var hardwareBuffer: HardwareBuffer? = null
+                    try {
+                        val buffer = screenshot.hardwareBuffer
+                        hardwareBuffer = buffer
+                        val hardwareBitmap = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                        val softwareBitmap = hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                        buffer.close()
+                        hardwareBuffer = null
+                        if (softwareBitmap == null) {
+                            base.put("ocrAvailable", false).put("ocrError", "স্ক্রিনশট থেকে ছবি তৈরি করা যায়নি।")
+                            callback(base)
+                            return
+                        }
+                        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                        recognizer.process(InputImage.fromBitmap(softwareBitmap, 0))
+                            .addOnSuccessListener { visionText ->
+                                val text = visionText.text.trim().take(8000)
+                                base.put("ocrAvailable", true).put("ocrText", text)
+                                if (text.isNotBlank()) {
+                                    base.put("ok", true)
+                                    base.put("message", base.optString("message") + " স্ক্রিনশট OCR-এ অতিরিক্ত লেখা পাওয়া গেছে।")
+                                }
+                                callback(base)
+                            }
+                            .addOnFailureListener { error ->
+                                base.put("ocrAvailable", false).put("ocrError", error.message ?: "OCR পড়া যায়নি।")
+                                callback(base)
+                            }
+                            .addOnCompleteListener {
+                                softwareBitmap.recycle()
+                                recognizer.close()
+                            }
+                    } catch (error: Exception) {
+                        try { hardwareBuffer?.close() } catch (_: Exception) {}
+                        base.put("ocrAvailable", false).put("ocrError", error.message ?: "OCR ব্যর্থ হয়েছে।")
+                        callback(base)
+                    }
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    base.put("ocrAvailable", false).put("ocrError", "Android স্ক্রিনশট নিতে পারেনি (কোড $errorCode)।")
+                    callback(base)
+                }
+            })
+        } catch (error: Exception) {
+            base.put("ocrAvailable", false).put("ocrError", error.message ?: "স্ক্রিনশট OCR চালু করা যায়নি।")
+            callback(base)
+        }
+    }
+
 
     fun sensitiveTargetAt(value: String): String {
         val coordinates = value.split(",").map { it.trim().toIntOrNull() }
@@ -257,5 +329,10 @@ class RuminAccessibilityService : AccessibilityService() {
         fun nativeAction(name: String, value: String): JSONObject =
             instance?.runNativeAction(name, value)
                 ?: JSONObject().put("ok", false).put("message", "RUMIN AI Accessibility Service চালু নেই।")
+        fun inspectWithOcr(callback: (JSONObject) -> Unit) {
+            val service = instance
+            if (service == null) callback(JSONObject().put("ok", false).put("message", "RUMIN AI Accessibility Service চালু নেই।"))
+            else service.inspectScreenWithOcr(callback)
+        }
     }
 }
