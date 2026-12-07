@@ -18,6 +18,12 @@ class AgentCoreTest {
         assertTrue(core.complete("whatsapp-voice-test", true, "অডিও share screen খোলা হয়েছে; এখনো পাঠানো হয়নি।"))
     }
 
+    @Test fun whatsappTextIsRegisteredInTheUniversalAgent() {
+        val core = AgentCore()
+        assertTrue(core.begin("whatsapp_text", "Rahim", "কাল দেখা হবে।", "command", "whatsapp-text-test"))
+        assertTrue(core.complete("whatsapp-text-test", true, "WhatsApp composer খোলা হয়েছে; এখনো পাঠানো হয়নি।"))
+    }
+
     @Test fun unknownNativeCommandIsRejected() {
         val core = AgentCore()
         assertFalse(core.begin("read_private_database", "", "", "command", "unknown-tool-test"))
