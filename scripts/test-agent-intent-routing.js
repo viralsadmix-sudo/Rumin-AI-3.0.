@@ -57,6 +57,9 @@ if (!plannerRules.includes("লিখে/টেক্সট/মেসেজ ক�
 if (!plannerRules.includes("খসড়া/লিখে দাও") || !plannerRules.includes("পোস্ট করো/প্রকাশ করো")) throw new Error("Draft-versus-publish intent must be explicit");
 if (!plannerRules.includes("ব্যবহারকারী প্ল্যাটফর্ম না বললে Facebook ধরে নেবে না")) throw new Error("Agent must not assume a social platform");
 if (!plannerRules.includes("Native Safety approval")) throw new Error("Social final actions must retain Native Safety approval");
+if (!html.includes("for(let attempt=0;attempt<2&&!o;attempt++)")) {
+  throw new Error("Agent planner must retry once when a provider request fails");
+}
 if (!html.includes("whatsapp_text")) throw new Error("WhatsApp text native tool must be registered");
 if (!html.includes("socialCommitVerified") || !html.includes("socialCommitActions")) {
   throw new Error("Social publishing must require visible result evidence and block duplicate final submissions");
