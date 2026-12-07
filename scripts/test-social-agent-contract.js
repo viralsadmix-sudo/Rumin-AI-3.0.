@@ -20,6 +20,7 @@ for (const platform of ['facebook', 'instagram', 'youtube']) {
 assert.match(html, /structured Native Safety envelope/, 'social final actions must carry a structured approval envelope');
 assert.match(html, /SOCIAL_PACKAGE_NAMES/, 'platform app mapping must be explicit');
 assert.match(html, /visibleExactContent/, 'completion must require exact visible content evidence');
+assert.match(html, /খসড়া ও অনুমোদন নিরাপদে রাখা হয়েছে/, 'provider cooldown must preserve an approved draft without claiming it was sent');
 assert.match(html, /Facebook ব্যক্তিগত Profile/, 'scope must remain personal-profile-only');
 assert.match(html, /এই নির্দিষ্ট/, 'every mutating action must carry explicit per-item approval');
 assert.match(html, /কোনো Reply, Like, Delete বা পরিবর্তন করবে না/, 'comment discovery action must remain read-only');
