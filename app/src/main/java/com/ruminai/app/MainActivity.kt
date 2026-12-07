@@ -101,7 +101,9 @@ class MainActivity : ComponentActivity() {
         pendingSmsPhone = null
         pendingSmsBody = null
         pendingSmsTaskId = ""
-        if (granted && phone != null && body != null) sendApprovedSms(phone, body, taskId)
+        if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+            smsResult(false, "SMS পাঠানোর আগে কাজ বাতিল হয়েছে; কোনো SMS পাঠানো হয়নি।", taskId)
+        } else if (granted && phone != null && body != null) sendApprovedSms(phone, body, taskId)
         else smsResult(false, "SMS পাঠানোর অনুমতি দেওয়া হয়নি।", taskId)
     }
 
@@ -251,6 +253,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun sendApprovedSms(phone: String, message: String, taskId: String = "") {
+        if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+            smsResult(false, "SMS পাঠানোর আগে কাজ বাতিল হয়েছে; কোনো SMS পাঠানো হয়নি।", taskId)
+            return
+        }
         try {
             val result = RuminMessaging.sendSms(this, phone, message)
             smsResult(true, "$result নম্বর: $phone", taskId)
