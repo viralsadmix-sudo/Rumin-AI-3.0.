@@ -1510,6 +1510,26 @@ class MainActivity : ComponentActivity() {
                         deliverCommandResult(sent, message, taskId)
                         return@runOnUiThread
                     }
+                    if (action == "list_apps") {
+                        val launcherQuery = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        val apps = packageManager.queryIntentActivities(launcherQuery, 0)
+                            .mapNotNull { resolved ->
+                                val info = resolved.activityInfo ?: return@mapNotNull null
+                                Triple(info.packageName, resolved.loadLabel(packageManager).toString(), info.name)
+                            }
+                            .distinctBy { it.first }
+                            .sortedBy { it.second.lowercase(java.util.Locale.ROOT) }
+                        if (apps.isEmpty()) {
+                            deliverCommandResult(false, "Android থেকে কোনো launchable app-এর তালিকা পাওয়া যায়নি। Package visibility বা launcher access পরীক্ষা করুন।", taskId)
+                        } else {
+                            val lines = apps.take(100).mapIndexed { index, app ->
+                                "${index + 1}. ${app.second} (${app.first})"
+                            }
+                            val suffix = if (apps.size > 100) "\\nআরও ${apps.size - 100}টি অ্যাপ তালিকায় আছে।" else ""
+                            deliverCommandResult(true, "ফোনে চালু করা যায় এমন ${apps.size}টি অ্যাপ পেয়েছি:\\n" + lines.joinToString("\\n") + suffix, taskId)
+                        }
+                        return@runOnUiThread
+                    }
                     if (action == "open_app") {
                         val requested = first.trim()
                         if (requested.isBlank()) {
@@ -1529,7 +1549,9 @@ class MainActivity : ComponentActivity() {
                             "ঘড়ি" to "clock",
                             "ক্যালেন্ডার" to "calendar",
                             "নোট" to "notes",
-                            "রেকর্ডার" to "recorder"
+                            "রেকর্ডার" to "recorder",
+                            "wabusiness" to "whatsappbusiness",
+                            "whatsappbusiness" to "wabusiness"
                         )
                         val terms = listOfNotNull(normalized, aliases[normalized]?.let { normalizeAppName(it) }).distinct()
                         val launcherQuery = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
