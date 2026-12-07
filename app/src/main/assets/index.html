@@ -1200,7 +1200,7 @@ function openSocialAgent(){
     action('↩️ Facebook Comment Reply খসড়া',()=>composeSocialDraft('facebook','comment_reply'));
     action('✉️ Facebook Inbox Reply খসড়া',()=>composeSocialDraft('facebook','message'));
     action('💬 Facebook-এর দৃশ্যমান কমেন্ট পড়ো',()=>{go('chat');agent('Facebook ব্যক্তিগত Profile খুলে আমার সাম্প্রতিক নিজের পোস্টের দৃশ্যমান নতুন কমেন্টগুলো পড়ে তালিকা করো। শুধু পড়বে; কোনো Reply, Like, Delete বা পরিবর্তন করবে না।')});
-    action('📥 Facebook Inbox পড়ে উত্তর প্রস্তুত',()=>{go('chat');agent('Facebook ব্যক্তিগত Profile-এর দৃশ্যমান Inbox পড়ে গুরুত্বপূর্ণ মেসেজের সারাংশ ও উত্তর-খসড়া তৈরি করো। কোনো মেসেজ পাঠাবে না বা কথোপকথন পরিবর্তন করবে না।')});
+    action('📥 Messenger Inbox পড়ে উত্তর প্রস্তুত',()=>{go('chat');agent('Messenger official app (package com.facebook.orca) খুলে Facebook Personal Profile-এর সাথে যুক্ত দৃশ্যমান Inbox পড়ে গুরুত্বপূর্ণ মেসেজের সারাংশ ও উত্তর-খসড়া তৈরি করো। active Messenger account ও conversation target যাচাই করো। শুধু পড়বে; কোনো মেসেজ পাঠাবে না বা কথোপকথন পরিবর্তন করবে না।')});
     action('📊 Facebook Profile/Post Insights পড়ো',()=>{go('chat');agent('Facebook ব্যক্তিগত Profile-এর দৃশ্যমান সাম্প্রতিক পোস্টের Insights দেখো। শুধু স্ক্রিনে দেখা তথ্য রিপোর্ট করো; কিছু পরিবর্তন করবে না।')});
     const ih=document.createElement('h4');ih.textContent='Instagram — সক্রিয় Profile';b.appendChild(ih);
     action('✍️ Instagram Post/Caption খসড়া',()=>composeSocialDraft('instagram','post'));
