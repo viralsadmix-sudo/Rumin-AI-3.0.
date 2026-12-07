@@ -924,18 +924,15 @@ class MainActivity : ComponentActivity() {
                                 deliverCommandResult(false, "এই ফোনে বাংলা TTS voice data ইনস্টল নেই। বাংলা voice data ইনস্টল না হওয়া পর্যন্ত WhatsApp অডিও তৈরি করিনি।", taskId)
                                 return@runOnUiThread
                             }
-                            val female = voiceEngine.voices?.firstOrNull {
-                                it.locale.language == "bn" &&
-                                    (it.name.contains("female", true) || it.name.contains("woman", true))
-                            }
-                            if (female == null) {
-                                voiceEngine.shutdown()
-                                deliverCommandResult(false, "এই ফোনের TTS engine-এ শনাক্তযোগ্য বাংলা নারী কণ্ঠ পাওয়া যায়নি। কোনো পুরুষ/অজানা কণ্ঠ দিয়ে অডিও বানাইনি।", taskId)
-                                return@runOnUiThread
-                            }
-                            voiceEngine.voice = female
+                            // Prefer a clearly labelled Bengali female voice when the device exposes one.
+                            // Otherwise use the device's selected Bengali voice so the feature remains usable.
+                            val bengaliVoices = voiceEngine.voices?.filter { it.locale.language == "bn" }.orEmpty()
+                            val preferredVoice = bengaliVoices.firstOrNull {
+                                it.name.contains("female", true) || it.name.contains("woman", true)
+                            } ?: voiceEngine.voice?.takeIf { it.locale.language == "bn" }
+                            if (preferredVoice != null) voiceEngine.voice = preferredVoice
                             voiceEngine.setSpeechRate(0.94f)
-                            voiceEngine.setPitch(1.08f)
+                            voiceEngine.setPitch(1.05f)
                             val dir = java.io.File(cacheDir, "whatsapp_voice").apply { mkdirs() }
                             val audio = java.io.File(dir, "rumin_voice_" + System.currentTimeMillis() + ".wav")
                             val utterance = "wa_voice_" + System.currentTimeMillis()
@@ -945,7 +942,7 @@ class MainActivity : ComponentActivity() {
                                     runOnUiThread {
                                         voiceEngine.shutdown()
                                         audio.delete()
-                                        deliverCommandResult(false, "WhatsApp-এর জন্য বাংলা নারী কণ্ঠের অডিও তৈরি করা যায়নি।", taskId)
+                                        deliverCommandResult(false, "WhatsApp-এর জন্য বাংলা অডিও তৈরি করা যায়নি।", taskId)
                                     }
                                 }
                                 override fun onDone(utteranceId: String?) {
@@ -965,16 +962,22 @@ class MainActivity : ComponentActivity() {
                                             val uri = androidx.core.content.FileProvider.getUriForFile(
                                                 this@MainActivity, packageName + ".fileprovider", audio
                                             )
+                                            if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                                                audio.delete()
+                                                deliverCommandResult(false, "WhatsApp অডিও শেয়ারের আগে কাজ বাতিল হয়েছে; কোনো ফাইল পাঠানো হয়নি।", taskId)
+                                                return@runOnUiThread
+                                            }
                                             val share = Intent(Intent.ACTION_SEND).apply {
-                                                type = "audio/wav"
+                                                type = "audio/*"
                                                 putExtra(Intent.EXTRA_STREAM, uri)
+                                                clipData = android.content.ClipData.newUri(contentResolver, "Rumin বাংলা অডিও", uri)
                                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                 setPackage("com.whatsapp")
                                             }
                                             startActivity(share)
                                             deliverCommandResult(
                                                 true,
-                                                "বাংলা নারী কণ্ঠের অডিও তৈরি হয়েছে এবং WhatsApp share screen খোলা হয়েছে। এখন স্ক্রিন দেখে সঠিক প্রাপক নির্বাচন করতে হবে; এখনো পাঠানো হয়নি।",
+                                                "বাংলা অডিও তৈরি হয়েছে এবং WhatsApp-এর share screen খোলা হয়েছে। এখন সঠিক চ্যাট নির্বাচন করে Send চাপুন। Rumin এখনো নিজে পাঠায়নি।",
                                                 taskId
                                             )
                                         } catch (e: Exception) {
