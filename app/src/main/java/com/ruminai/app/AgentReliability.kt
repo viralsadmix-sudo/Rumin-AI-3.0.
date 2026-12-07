@@ -25,31 +25,73 @@ internal object AgentTaskCancellation {
     private val active = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val cancelled = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
-    fun register(taskId: String) {
+    @Synchronized fun register(taskId: String) {
         if (taskId.isBlank()) return
         // Approval callbacks re-enter executeAgentTool with the same ID. Never
-        // clear a cancellation token for a task that is already active.
+        // clear a cancellation token for a task that is already active. Synchronize
+        // registration with cancel() so a concurrent cancel cannot be lost.
         if (active.add(taskId)) cancelled.remove(taskId)
     }
 
-    fun cancel(taskId: String = "") {
+    @Synchronized fun cancel(taskId: String = "") {
         if (taskId.isBlank()) cancelled.addAll(active) else cancelled.add(taskId)
     }
 
-    fun isCancelled(taskId: String): Boolean = taskId.isNotBlank() && cancelled.contains(taskId)
+    @Synchronized fun isCancelled(taskId: String): Boolean =
+        taskId.isNotBlank() && cancelled.contains(taskId)
 
-    fun finish(taskId: String) {
+    @Synchronized fun finish(taskId: String) {
         if (taskId.isBlank()) return
         active.remove(taskId)
         cancelled.remove(taskId)
     }
 
-    fun activeCount(): Int = active.size
+    @Synchronized fun activeCount(): Int = active.size
+}
+
+/** Stable one-way fingerprint; raw recipient/message text is never written to the ledger. */
+internal object AgentActionFingerprint {
+    fun create(taskId: String, action: String, first: String, second: String): String {
+        val canonical = listOf(taskId, action, first, second).joinToString("\u0000")
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(canonical.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    }
 }
 
 internal object AgentTaskStore {
     private const val PREFS = "rumin_agent_reliability"
     private const val CHECKPOINT = "checkpoint"
+    private const val SIDE_EFFECT_LEDGER = "side_effect_ledger"
+
+    /**
+     * Atomically claims a non-repeatable side effect before dispatch. A duplicate
+     * task/action tuple is rejected even if the WebView retries after a late callback.
+     * Only a SHA-256 fingerprint is stored, never message or contact text.
+     */
+    @Synchronized fun claimSideEffect(
+        context: Context,
+        taskId: String,
+        action: String,
+        first: String,
+        second: String
+    ): Boolean {
+        if (taskId.isBlank() || action.isBlank()) return false
+        return try {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val old = try { JSONArray(prefs.getString(SIDE_EFFECT_LEDGER, "[]").orEmpty()) }
+                catch (_: Exception) { JSONArray() }
+            val fingerprint = AgentActionFingerprint.create(taskId, action, first, second)
+            for (i in 0 until old.length()) {
+                if (old.optString(i) == fingerprint) return false
+            }
+            val next = JSONArray()
+            val start = maxOf(0, old.length() - 199)
+            for (i in start until old.length()) next.put(old.optString(i))
+            next.put(fingerprint)
+            prefs.edit().putString(SIDE_EFFECT_LEDGER, next.toString()).commit()
+        } catch (_: Exception) { false }
+    }
 
     fun save(context: Context, raw: String): Boolean {
         return try {
