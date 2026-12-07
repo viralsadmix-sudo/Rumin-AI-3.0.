@@ -578,7 +578,7 @@ async function askAI(msgs=hist,extra='',role='answer'){
 async function askAgentAI(msgs=hist,extra='',role='planner'){
   // Reuse the user's existing Gemini key first: no separate Grok/OpenAI/Muse key is required for the core task planner.
   // This is the Gemini API planner lane; Gemini Live remains the voice/conversation lane.
-  const providers=[
+  const configuredProviders=[
     ['gemini',LS.get('rumin_gemini_key')],
     ['gemini-lite',LS.get('rumin_gemini_key')],
     ['groq',LS.get('rumin_groqcloud_key')],
@@ -586,10 +586,11 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     ['openai',LS.get('rumin_openai_key')],
     ['muse',LS.get('rumin_muse_key')]
   ].filter(x=>x[1]);
-  if(!providers.length)throw new Error('কোনো AI Provider এখন প্রস্তুত নেই। Gemini quota/সার্ভার সীমার cooldown চললে কিছুক্ষণ পরে চেষ্টা করুন, অথবা অন্য Provider Key দিন।');
+  if(!configuredProviders.length)throw new Error('কোনো AI Provider Key সেভ করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');
+  const providers=configuredProviders.filter(x=>!providerCoolingDown(x[0]));
+  if(!providers.length)throw new Error('সব সংরক্ষিত AI Provider সাময়িক cooldown-এ আছে। নির্ধারিত সময় শেষ হলে আবার চেষ্টা করুন।');
   let last='';
   for(const [provider,key] of providers){
-    if(providerCoolingDown(provider))continue;
     try{
       status('Task Agent: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
       const plannerTimeout=provider==='gemini'?18000:(provider==='gemini-lite'?12000:25000);
