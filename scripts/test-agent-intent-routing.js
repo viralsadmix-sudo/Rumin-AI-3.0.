@@ -78,6 +78,15 @@ if (!mainActivity.includes("AgentTaskStore.claimSideEffect") ||
     !mainActivity.includes("nonRepeatableNativeAction")) {
   throw new Error("Native non-repeatable actions must be claimed before dispatch");
 }
+const whatsappVoiceStart = mainActivity.indexOf("private fun shareWhatsAppVoiceAudio(");
+const whatsappVoiceEnd = mainActivity.indexOf("@JavascriptInterface fun speakText(", whatsappVoiceStart);
+const whatsappVoice = mainActivity.slice(whatsappVoiceStart, whatsappVoiceEnd);
+if (whatsappVoiceStart < 0 || whatsappVoiceEnd < 0 ||
+    !whatsappVoice.includes("LANG_NOT_SUPPORTED") ||
+    !whatsappVoice.includes("audio.length() <= 44L") ||
+    !whatsappVoice.includes("audio.delete()")) {
+  throw new Error("WhatsApp voice must verify Bengali TTS support and a non-empty completed WAV before sharing");
+}
 if (!reliability.includes("MessageDigest.getInstance(\"SHA-256\")") ||
     !reliability.includes("SIDE_EFFECT_LEDGER") ||
     !reliability.includes("@Synchronized fun cancel")) {
