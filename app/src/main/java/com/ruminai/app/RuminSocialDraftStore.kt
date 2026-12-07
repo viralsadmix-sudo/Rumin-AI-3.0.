@@ -25,7 +25,7 @@ internal object RuminSocialDraftStore {
         val normalizedType = type.trim().lowercase()
         val clean = content.trim()
         if (normalizedType !in allowedTypesByPlatform[normalizedPlatform].orEmpty() ||
-            clean.isBlank() || clean.length > 10000 || target.length > 5000) return null
+            clean.isBlank() || target.isBlank() || clean.length > 10000 || target.length > 5000) return null
         val now = System.currentTimeMillis()
         val item = JSONObject()
             .put("id", UUID.randomUUID().toString())
