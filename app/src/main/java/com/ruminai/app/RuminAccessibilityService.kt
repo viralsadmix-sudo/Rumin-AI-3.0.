@@ -208,6 +208,29 @@ class RuminAccessibilityService : AccessibilityService() {
         listOf(node.text?.toString(), node.contentDescription?.toString())
             .filterNotNull().map { it.trim() }.filter { it.isNotBlank() }.distinct().joinToString(" ")
 
+    /** Maps a collector index back to the live node using the collector's exact inclusion rules. */
+    private fun nodeAtSnapshotIndex(root: AccessibilityNodeInfo, wantedIndex: Int): AccessibilityNodeInfo? {
+        var index = 0
+        var found: AccessibilityNodeInfo? = null
+        fun visit(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 22 || found != null) return
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            val label = nodeLabel(node)
+            if (bounds.width() > 0 && bounds.height() > 0 &&
+                (label.isNotBlank() || node.isClickable || node.isEditable || node.isScrollable)) {
+                if (index == wantedIndex) {
+                    found = node
+                    return
+                }
+                index++
+            }
+            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+        }
+        visit(root, 0)
+        return found
+    }
+
     private fun nodeJson(node: AccessibilityNodeInfo, index: Int): JSONObject {
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
@@ -257,27 +280,41 @@ class RuminAccessibilityService : AccessibilityService() {
                 }
                 "click_text" -> {
                     val root = rootInActiveWindow
-                    val wanted = value.trim().lowercase()
-                    val matched = walk(root) { node ->
-                        val label = nodeLabel(node).lowercase()
-                        val id = node.viewIdResourceName.orEmpty().lowercase()
-                        wanted.isNotBlank() && (label.contains(wanted) || id.contains(wanted))
+                    if (root == null) {
+                        JSONObject().put("ok", false).put("message", "সক্রিয় স্ক্রিন পড়া যাচ্ছে না।")
+                    } else {
+                        val snapshot = AccessibilitySnapshotCollector.collect(root)
+                        val resolution = UiTargetResolver.resolve(snapshot, value)
+                        if (resolution.status == TargetStatus.AMBIGUOUS) {
+                            JSONObject().put("ok", false)
+                                .put("status", "AMBIGUOUS")
+                                .put("candidates", JSONArray(resolution.candidateIndices))
+                                .put("message", "‘$value’ নামে একাধিক মিল আছে। ভুল উপাদানে চাপ না দিতে কাজটি থামানো হয়েছে।")
+                        } else if (resolution.status == TargetStatus.NOT_FOUND || resolution.node == null) {
+                            JSONObject().put("ok", false).put("status", "NOT_FOUND")
+                                .put("message", "‘$value’ নামে দৃশ্যমান উপাদান পাওয়া যায়নি।")
+                        } else {
+                            val matched = nodeAtSnapshotIndex(root, resolution.node.index)
+                            var target = matched
+                            var climbed = 0
+                            while (target != null && !target.isClickable && climbed < 14) {
+                                target = target.parent
+                                climbed++
+                            }
+                            var dispatched = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                            if (!dispatched && matched != null) {
+                                val bounds = Rect()
+                                matched.getBoundsInScreen(bounds)
+                                if (bounds.width() > 0 && bounds.height() > 0) {
+                                    dispatched = gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))
+                                }
+                            }
+                            JSONObject().put("ok", dispatched)
+                                .put("status", if (dispatched) "ACTION_DISPATCHED" else "ACTION_FAILED")
+                                .put("verificationRequired", dispatched)
+                                .put("message", if (dispatched) "‘$value’ উপাদানে action পাঠানো হয়েছে। ফল নিশ্চিত করতে নতুন স্ক্রিন পর্যবেক্ষণ করতে হবে।" else "‘$value’ উপাদানে action পাঠানো যায়নি।")
+                        }
                     }
-                    var target = matched
-                    var climbed = 0
-                    while (target != null && !target.isClickable && climbed < 14) {
-                        target = target.parent; climbed++
-                    }
-                    var ok = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                    if (!ok && matched != null) {
-                        val bounds = Rect(); matched.getBoundsInScreen(bounds)
-                        if (bounds.width() > 0 && bounds.height() > 0) ok = gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))
-                    }
-                    JSONObject().put("ok", ok).put("message", when {
-                        ok -> "‘$value’ উপাদানে চাপ দেওয়া হয়েছে।"
-                        matched == null -> "‘$value’ নামে লেখা বা উপাদান স্ক্রিনে পাওয়া যায়নি।"
-                        else -> "উপাদানটি পাওয়া গেছে, কিন্তু ট্যাপ করা যায়নি।"
-                    })
                 }
                 "long_press" -> {
                     val parts = value.split(",").map { it.trim().toFloatOrNull() }
