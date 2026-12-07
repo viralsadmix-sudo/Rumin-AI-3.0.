@@ -11,7 +11,7 @@ Provider API keys are deliberately excluded. They remain protected by Android Ke
 
 The current source does not contain a persistent Rumin reminder/schedule database. Android alarm/timer actions currently open the system Clock UI; they are not a Rumin-owned schedule store. Therefore this backup version does not claim to back up system Clock alarms or reminders.
 
-## Google Cloud setup required
+## Android compatibility\n\nThis Drive authorization build currently requires Android 7.0 (API 24) or newer because the selected Google Play services Auth dependency declares minSdk 24. Devices below Android 7.0 cannot install this build.\n\n## Google Cloud setup required
 
 1. Open Google Cloud Console and create/select a project.
 2. Enable **Google Drive API** for that project.
