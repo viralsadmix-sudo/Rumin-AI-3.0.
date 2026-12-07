@@ -14,6 +14,21 @@ for (const type of ['post', 'story', 'comment_reply', 'message']) {
 assert.match(store, /put\("target", target\.trim\(\)\)/, 'reply target must be persisted with its draft');
 assert.match(activity, /saveSocialDraftForPlatform\(platform: String, type: String, content: String, target: String\)/, 'native bridge must persist platform and exact target');
 assert.match(html, /N\.saveSocialDraftForPlatform\(platform,type,content,target\)/, 'UI must persist platform and target-bound drafts');
+const plannerStart = html.indexOf("const AGENT_RULES=`");
+const plannerEnd = html.indexOf("`;", plannerStart);
+const planner = html.slice(plannerStart, plannerEnd);
+for (const required of [
+  "Facebook/YouTube Search workflow",
+  "read-only search task",
+  "type_text",
+  "Search/অনুসন্ধান",
+  "query হুবহু",
+  "search query এবং বাস্তবে দৃশ্যমান result list",
+  "কোনো result open, follow, like, subscribe, message",
+  "ফলাফল কল্পনা করবে না"
+]) {
+  assert.ok(planner.includes(required), "Social search planner rule missing: " + required);
+}
 for (const platform of ['facebook', 'instagram', 'youtube']) {
   assert.ok(html.includes("composeSocialDraft('"+platform+"'"), 'Social Agent must expose '+platform+' workflows');
 }
