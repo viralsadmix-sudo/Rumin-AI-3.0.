@@ -527,7 +527,7 @@ class MainActivity : ComponentActivity() {
 
         /** Shares the selected media and caption into the matching official app composer. */
         @JavascriptInterface fun shareSelectedSocialMedia(platform: String, caption: String): Boolean =
-            shareSelectedSocialMedia(platform, caption)
+            this@MainActivity.shareSelectedSocialMedia(platform, caption)
 
         @JavascriptInterface fun hasPhoneNotificationAccess(): Boolean =
             RuminPhoneEventStore.isAccessEnabled(this@MainActivity)
