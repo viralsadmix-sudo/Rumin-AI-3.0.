@@ -28,9 +28,9 @@ class AgentActionFingerprintTest {
     @Test fun sideEffectLedgerRejectsDuplicatesAndRetainsOnlyRecentClaims() {
         val first = AgentActionFingerprint.create("task-1", "sms", "01700000000", "hello")
         val second = AgentActionFingerprint.create("task-2", "whatsapp_text", "Rahim", "hi")
-        val initial = AgentSideEffectLedger.claim(emptyList(), first)
+        val initial = AgentSideEffectLedger.claim(emptyList(), first) ?: error("first claim should be accepted")
         assertEquals(listOf(first), initial)
-        assertEquals(null, AgentSideEffectLedger.claim(initial!!, first))
+        assertEquals(null, AgentSideEffectLedger.claim(initial, first))
         assertEquals(listOf(first, second), AgentSideEffectLedger.claim(initial, second))
         assertEquals(null, AgentSideEffectLedger.claim(emptyList(), "", 10))
         assertEquals(null, AgentSideEffectLedger.claim(emptyList(), second, 0))
