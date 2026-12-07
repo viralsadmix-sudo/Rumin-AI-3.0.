@@ -37,6 +37,7 @@ internal object RuminSocialDraftStore {
             .put("createdAt", now)
             .put("updatedAt", now)
         val all = read(context)
+        while (all.length() >= 100) all.remove(0)
         all.put(item)
         write(context, all)
         return JSONObject(item.toString())
