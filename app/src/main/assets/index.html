@@ -1296,7 +1296,7 @@ function reviewSocialDraft(draft){
         const evidence=String(result&&result.screen_evidence||'').replace(/\s+/g,' ').trim().toLocaleLowerCase();
         const exactContent=String(draft.content||'').replace(/\s+/g,' ').trim().toLocaleLowerCase();
         const visibleExactContent=exactContent.length>=3&&evidence.includes(exactContent);
-        const exactTarget=String(draft.target||'').replace(/\\s+/g,' ').trim().toLocaleLowerCase();
+        const exactTarget=String(draft.target||'').replace(/\s+/g,' ').trim().toLocaleLowerCase();
         const visibleExactTarget=exactTarget.length>=3&&evidence.includes(exactTarget);
         if(result&&result.ok&&result.verified&&visibleExactContent&&visibleExactTarget){N.updateSocialDraftStatus(draft.id,'verified_published');status(kind+' সম্পন্ন—অনুমোদিত লেখা ও নির্দিষ্ট target screen evidence-এ মিলেছে।')}
         else if(result&&result.ok===false&&/cooldown|AI Provider|Planner paused/i.test(result.message||'')){N.updateSocialDraftStatus(draft.id,'approved');status('AI Provider cooldown-এর কারণে এখন কাজ শুরু করা যায়নি। খসড়া ও অনুমোদন নিরাপদে রাখা হয়েছে; কোনো Post/Reply পাঠানো হয়নি।')}
