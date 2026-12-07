@@ -1179,15 +1179,19 @@ window.onSocialMediaPicked=function(ok,mime,message){
   if(ok)status('মিডিয়া নির্বাচন হয়েছে ('+String(mime||'ফাইল')+')। '+detail);
   else status(detail||'মিডিয়া নির্বাচন হয়নি।');
 };
+window.pendingSocialMediaDraftId='';
 window.onSocialMediaShareLaunched=function(ok,message){
-  status(String(message|| (ok?'Official app খুলেছে।':'মিডিয়া পাঠানো যায়নি।')));
+  const id=window.pendingSocialMediaDraftId;
+  if(id&&N&&typeof N.updateSocialDraftStatus==='function')N.updateSocialDraftStatus(id,ok?'handoff_started':'failed');
+  status(String(message|| (ok?'Official app খুলেছে; Publish এখনো নিশ্চিত নয়।':'মিডিয়া পাঠানো যায়নি।')));
+  window.pendingSocialMediaDraftId='';
 };
 function openSocialAgent(){
   const bridgeReady=!!(N&&typeof N.loadSocialDrafts==='function'&&typeof N.saveSocialDraftForPlatform==='function');
   let drafts=[];try{if(bridgeReady)drafts=JSON.parse(N.loadSocialDrafts()||'[]')}catch(e){}
   sheet('Rumin Social Agent — Social Media',b=>{
     const intro=document.createElement('p');
-    intro.textContent='Facebook ব্যক্তিগত Profile, Instagram Profile ও YouTube Channel-এর জন্য draft, comment/reply এবং supported UI action। প্রতিটি final Post/Reply/Story-এর আগে exact account, target ও লেখা দেখিয়ে আলাদা Native অনুমতি নেওয়া হবে। Login, CAPTCHA, 2FA বা UI বাধা এড়ানো হবে না।';
+    intro.textContent='Facebook Personal Profile, Instagram Personal Account ও YouTube Channel-এর জন্য approval-first workflow। Instagram Personal ও Facebook Personal Profile-এ official publishing API নেই; তাই Rumin media/লেখা official app-এ handoff করবে, final Publish/Send তুমি নিজে করবে। Comment/DM action-এ exact account ও thread না মিললে থামবে। Login, CAPTCHA বা 2FA কখনো bypass করবে না।';
     b.appendChild(intro);
     const action=(label,fn)=>{const x=document.createElement('button');x.className='opt';x.textContent=label;x.onclick=()=>{closeSheet();fn()};b.appendChild(x)};
     const heading=document.createElement('h4');heading.textContent='Facebook — ব্যক্তিগত Profile';b.appendChild(heading);
@@ -1255,12 +1259,7 @@ function composeSocialDraft(platform,type){
         if(!ok)status('এই Platform/Action-এর জন্য Media Picker সমর্থিত নয়।');
         else mediaStatus.textContent='Android-এর নিরাপদ File Picker খুলছে…';
       };
-      const share=document.createElement('button');share.className='opt';share.textContent='২. Official App-এ মিডিয়া পাঠাও';b.appendChild(share);
-      share.onclick=()=>{
-        if(!N||typeof N.shareSelectedSocialMedia!=='function'){status('Native Media Share bridge নেই; অ্যাপ আপডেট দরকার।');return}
-        if(!N.shareSelectedSocialMedia(platform,input.value.trim())){status('মিডিয়া পাঠানো যায়নি। আগে সঠিক ফাইল নির্বাচন করুন এবং সংশ্লিষ্ট Official App ইনস্টল আছে কি না দেখুন।');return}
-        status(platformName+'-এর Official App খোলার অনুরোধ পাঠানো হয়েছে; app launch-এর ফলাফল আসা পর্যন্ত অপেক্ষা করুন।');
-      };
+      const mediaHint=document.createElement('p');mediaHint.textContent='মিডিয়া খসড়ার সঙ্গে রাখা হবে না; এই স্ক্রিনে নির্বাচিত ফাইলটি পরের অনুমোদন ধাপে official app-এ পাঠানো হবে।';b.appendChild(mediaHint);
     }
     const save=document.createElement('button');save.className='opt';save.textContent='খসড়া সংরক্ষণ ও Preview';b.appendChild(save);
     save.onclick=()=>{
@@ -1282,12 +1281,22 @@ function reviewSocialDraft(draft){
     const label=document.createElement('p');label.textContent=platformName+' — '+(kinds[draft.type]||'content')+'; নিচের নির্দিষ্ট Account/Target ও লেখা যাচাই করুন:';b.appendChild(label);
     const target=document.createElement('div');target.style.cssText='white-space:pre-wrap;background:#18213e;border:1px solid #53618a;border-radius:12px;padding:10px;margin:8px 0';target.textContent='সঠিক Account/Channel/Target:\n'+String(draft.target||'');b.appendChild(target);
     const preview=document.createElement('div');preview.style.cssText='white-space:pre-wrap;background:#111936;border:1px solid #53618a;border-radius:12px;padding:12px;margin:8px 0';preview.textContent=draft.content;b.appendChild(preview);
-    const warning=document.createElement('p');warning.textContent='অনুমতি দিলে Rumin শুধু নির্বাচিত official app খুলে এই Account/Target ও হুবহু লেখা ব্যবহার করবে। ছবি/ভিডিও/thumbnail আপনাকে UI-তে নিজে নির্বাচন করতে হতে পারে। Login, CAPTCHA, 2FA বা unsupported screen এলে কাজ থামবে। Final Publish/Reply/Send-এর আগে আবার Native অনুমতি নেওয়া হবে।';b.appendChild(warning);
+    const warning=document.createElement('p');warning.textContent='অনুমতি দিলে Rumin শুধু নির্বাচিত official app খুলবে। Instagram Personal ও Facebook Personal Profile-এর জন্য API দিয়ে স্বয়ংক্রিয় প্রকাশ সমর্থিত নয়। Media action হলে নির্বাচিত ফাইল ও লেখা official app-এ পাঠানো হবে; final Publish/Upload তুমি নিজে করবে। Comment/DM Reply হলে Rumin UI দিয়ে target শনাক্ত করার চেষ্টা করবে, কিন্তু final Send-এর আগে আবার Native অনুমতি লাগবে। Login, CAPTCHA, 2FA বা unsupported screen এলে থামবে।';b.appendChild(warning);
     const approve=document.createElement('button');approve.className='opt';approve.textContent='আমি অনুমতি দিচ্ছি — '+platformName+' খুলুন';b.appendChild(approve);
     const cancel=document.createElement('button');cancel.className='opt';cancel.textContent='এখন নয়';b.appendChild(cancel);
     cancel.onclick=()=>closeSheet();
     approve.onclick=()=>{
       if(!N||typeof N.updateSocialDraftStatus!=='function'){status('Approval bridge পাওয়া যায়নি।');return}
+      const mediaAction=(platform==='youtube'&&['video_upload','short_upload'].includes(draft.type))||(platform==='instagram'&&['media_post','reel','story'].includes(draft.type))||(platform==='facebook'&&['post','story'].includes(draft.type));
+      if(mediaAction){
+        if(typeof N.hasSelectedSocialMedia!=='function'||!N.hasSelectedSocialMedia(platform,draft.type)){status('এই খসড়ার জন্য মিডিয়া নির্বাচন করা নেই। ফিরে গিয়ে সঠিক ছবি/ভিডিও নির্বাচন করুন।');return}
+        if(!N.updateSocialDraftStatus(draft.id,'approved')){status('অনুমোদনের অবস্থা সংরক্ষণ করা যায়নি।');return}
+        window.pendingSocialMediaDraftId=draft.id;
+        const launched=N.shareSelectedSocialMedia(platform,draft.content);
+        if(!launched){window.pendingSocialMediaDraftId='';N.updateSocialDraftStatus(draft.id,'failed');status('Official App-এ মিডিয়া পাঠানোর অনুরোধ ব্যর্থ হয়েছে।');return}
+        closeSheet();status('তোমার অনুমোদনে মিডিয়া Official App-এ পাঠানো হচ্ছে। Publish/Upload এখনো সম্পন্ন নয়; অ্যাপে দেখে নিজে চূড়ান্ত করো।');
+        return;
+      }
       if(!N.updateSocialDraftStatus(draft.id,'approved')){status('অনুমোদনের অবস্থা সংরক্ষণ করা যায়নি।');return}
       closeSheet();go('chat');
       const targetClause=' ব্যবহারকারীর নির্দিষ্ট Account/Channel/Target: '+draft.target+'। স্ক্রিনে active account ও target হুবহু না মিললে থামবে।';
