@@ -163,7 +163,18 @@ class MainActivity : ComponentActivity() {
                 setPackage(packageName)
             }
             if (share.resolveActivity(packageManager) == null) return false
-            runOnUiThread { startActivity(share) }
+            runOnUiThread {
+                try {
+                    startActivity(share)
+                    if (::webView.isInitialized) webView.evaluateJavascript(
+                        "window.onSocialMediaShareLaunched && window.onSocialMediaShareLaunched(true, ${JSONObject.quote("নির্বাচিত মিডিয়া official app-এ পাঠানো হয়েছে। এখন app-এর upload screen-এ যাচাই করুন।")})", null
+                    )
+                } catch (e: Exception) {
+                    if (::webView.isInitialized) webView.evaluateJavascript(
+                        "window.onSocialMediaShareLaunched && window.onSocialMediaShareLaunched(false, ${JSONObject.quote("Official app-এ মিডিয়া খোলা যায়নি: ${e.message ?: "অজানা সমস্যা"}")})", null
+                    )
+                }
+            }
             true
         } catch (_: Exception) { false }
     }
