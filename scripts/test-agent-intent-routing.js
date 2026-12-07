@@ -109,16 +109,16 @@ if (providerStart < 0 || providerEnd < 0 ||
   throw new Error("Universal planner provider failover/cooldown path is incomplete");
 }
 if (!providerFlow.includes("configuredProviders.filter(x=>!providerCoolingDown(x[0]))") ||
-    !providerFlow.includes("সব সংরক্ষিত AI Provider সাময়িক cooldown-এ আছে")) {
+    !providerFlow.includes("সব সংরক্ষিত AI Provider cooldown-এ আছে")) {
   throw new Error("Planner must distinguish missing API keys from all providers being in cooldown");
 }
 const cooldownStart = html.indexOf("function markProviderCooldown(");
 const cooldownEnd = html.indexOf("function isTransientProviderError(", cooldownStart);
 const cooldownFlow = html.slice(cooldownStart, cooldownEnd);
 if (cooldownStart < 0 || cooldownEnd < 0 ||
-    !cooldownFlow.includes("state[provider]=Date.now()+60*1000") ||
-    cooldownFlow.includes("if(provider!=='gemini'&&provider!=='gemini-lite')return")) {
-  throw new Error("Rate-limited non-Gemini providers must receive their own cooldown");
+    !cooldownFlow.includes("state[provider]=Date.now()+Math.max(15*1000") ||
+    cooldownFlow.includes("state.gemini=until;state['gemini-lite']=until")) {
+  throw new Error("Cooldowns must be provider/model-specific and bounded");
 }
 const cancelStart = html.indexOf("function cancelAgentTask(");
 const cancelEnd = html.indexOf("function screenEvidence(", cancelStart);
