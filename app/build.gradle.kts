@@ -24,37 +24,62 @@ android {
         versionName = "3.0.30"
     }
 
-    // A release APK must always use the persistent release key.
-    // Never silently fall back to Android's debug certificate: doing so
-    // creates APKs that cannot update an installation signed by the release key.
+    // Configure a release signer only when the protected keystore is present.
+    // This lets PR jobs compile/test debug variants without release secrets.
+    // Release tasks are separately guarded below and can never silently ship
+    // an unsigned or debug-signed APK.
     val releaseKeystorePath = System.getenv("RUMIN_KEYSTORE_FILE")
-        ?: throw GradleException("Release signing is required: RUMIN_KEYSTORE_FILE is missing.")
-    val releaseKeystore = file(releaseKeystorePath)
-    if (!releaseKeystore.isFile) {
-        throw GradleException("Release signing is required: keystore file does not exist at $releaseKeystorePath.")
-    }
-
+    val releaseKeystore = releaseKeystorePath?.takeIf { it.isNotBlank() }?.let { file(it) }
     val releaseStorePassword = System.getenv("RUMIN_KEYSTORE_PASSWORD")
-        ?: throw GradleException("Release signing is required: RUMIN_KEYSTORE_PASSWORD is missing.")
     val releaseKeyAlias = System.getenv("RUMIN_KEY_ALIAS")
-        ?: throw GradleException("Release signing is required: RUMIN_KEY_ALIAS is missing.")
     val releaseKeyPassword = System.getenv("RUMIN_KEY_PASSWORD")
-        ?: throw GradleException("Release signing is required: RUMIN_KEY_PASSWORD is missing.")
+    val releaseCredentialsReady = releaseKeystore?.isFile == true &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
 
     signingConfigs {
         create("release") {
-            storeFile = releaseKeystore
-            storePassword = releaseStorePassword
-            keyAlias = releaseKeyAlias
-            keyPassword = releaseKeyPassword
+            if (releaseCredentialsReady) {
+                storeFile = releaseKeystore
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (releaseCredentialsReady) {
+                signingConfigs.getByName("release")
+            } else {
+                null
+            }
             isMinifyEnabled = false
         }
+    }
+}
+
+val requireReleaseSigning = tasks.register("requireReleaseSigning") {
+    doLast {
+        val path = System.getenv("RUMIN_KEYSTORE_FILE")
+            ?: throw GradleException("Release signing is required: RUMIN_KEYSTORE_FILE is missing.")
+        val keystore = file(path)
+        if (!keystore.isFile) {
+            throw GradleException("Release signing is required: keystore file does not exist at $path.")
+        }
+        listOf("RUMIN_KEYSTORE_PASSWORD", "RUMIN_KEY_ALIAS", "RUMIN_KEY_PASSWORD").forEach { key ->
+            if (System.getenv(key).isNullOrBlank()) {
+                throw GradleException("Release signing is required: $key is missing.")
+            }
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name in setOf("assembleRelease", "bundleRelease", "packageRelease")) {
+        dependsOn(requireReleaseSigning)
     }
 }
 
