@@ -18,7 +18,7 @@ internal object RuminSocialDraftStore {
         "instagram" to setOf("post", "story", "reel", "media_post", "comment_reply", "message"),
         "youtube" to setOf("post", "video_upload", "short_upload", "comment_reply")
     )
-    private val allowedStatuses = setOf("draft", "approved", "in_progress", "verified_published", "failed")
+    private val allowedStatuses = setOf("draft", "approved", "handoff_started", "user_reported_published", "in_progress", "verified_published", "failed")
 
     fun save(context: Context, platform: String, type: String, content: String, target: String = ""): JSONObject? {
         val normalizedPlatform = platform.trim().lowercase()
