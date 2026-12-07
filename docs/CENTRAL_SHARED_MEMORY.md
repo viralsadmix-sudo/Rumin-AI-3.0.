@@ -4,7 +4,7 @@
 
 Rumin installations share one centrally managed knowledge base owned by the Rumin administrator. A skill or command procedure taught on one enrolled device can be retrieved by another device and executed through that device's existing native safety and approval layer.
 
-The administrator's Google Drive is the durable archive/object store. It is not a database query engine; Appwrite remains the authentication, metadata and index layer, and an Appwrite server-side Function brokers access to the administrator-owned Drive.
+The administrator's Google Drive is the durable archive/object store. It is not a database query engine. Appwrite is the intended authentication, metadata and index layer (preserving the project's prior Appwrite decision), with an Appwrite server-side Function brokering access to the administrator-owned Drive. Repository inspection of the current Android branch did not find an active Appwrite SDK/configuration, so that backend integration must be verified/configured before claiming it is connected.
 
 ## Three separate data classes
 
@@ -15,8 +15,8 @@ The administrator's Google Drive is the durable archive/object store. It is not 
 ## Architecture
 
 - Android app: authenticates the enrolled installation; submits opted-in conversation archive events and knowledge proposals; retrieves shared knowledge; runs returned procedures only through the existing Agent Planner and Native Safety confirmations.
-- Appwrite Auth/Database: user/device identity, consent state and timestamp, device revocation, knowledge metadata, search index, review state, versioning, rate limits and audit metadata. Keep the existing Appwrite integration; do not replace it.
-- Appwrite Function (server-side): validates Appwrite JWT/session and device enrollment; performs redaction/normalization; writes encrypted archive objects and shared-knowledge objects to the admin's Drive using the administrator's OAuth refresh token stored only as a server secret; returns authorized API responses.
+- Appwrite Auth/Database (backend work required): user/device identity, consent state and timestamp, device revocation, knowledge metadata, search index, review state, versioning, rate limits and audit metadata. Preserve Appwrite as the selected backend; first verify the active Appwrite project and credentials rather than inventing configuration.
+- Appwrite Function (server-side, to be configured): validates Appwrite JWT/session and device enrollment; performs redaction/normalization; writes encrypted archive objects and shared-knowledge objects to the admin's Drive using the administrator's OAuth refresh token stored only as a server secret; returns authorized API responses.
 - Administrator Google Drive: private root folder Rumin Central Memory/, with conversation-archive/<opaque-user-id>/, shared-knowledge/, private-memory/<opaque-user-id>/, and manifests/. Never expose the Drive folder or OAuth credentials to client devices.
 
 ## Google Drive ownership and 5 TB capacity
@@ -80,4 +80,4 @@ The example is illustrative only. Actual procedures must be validated against th
 
 ## Current implementation status
 
-This document defines the target architecture and contract only. The existing PR #69 is manual per-user Drive backup/restore. Central Appwrite-to-admin-Drive sync, cross-device shared retrieval, OAuth server setup, and two-device tests are not implemented by this document. Do not release or claim the central brain feature until phases 2-5 pass.
+This document defines the target architecture and contract only. The existing PR #69 is manual per-user Drive backup/restore. Central Appwrite-to-admin-Drive sync, active Appwrite backend configuration, cross-device shared retrieval, OAuth server setup, and two-device tests are not implemented by this document. Do not release or claim the central brain feature until phases 2-5 pass.
