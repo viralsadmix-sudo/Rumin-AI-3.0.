@@ -535,7 +535,7 @@ function markProviderCooldown(provider,error){
   const requested=retryMatch?Math.ceil(Number(retryMatch[1])*1000):0;
   const duration=quotaError?(requested|| (dailyQuota?15*60*1000:60*1000)):(requested||45*1000);
   const state=providerCooldowns();
-  state[provider]=Date.now()+Math.max(15*1000,Math.min(duration,6*60*60*1000));
+  state[provider]=Date.now()+Math.max(1000,Math.min(duration,6*60*60*1000));
   LS.set(PROVIDER_COOLDOWN_KEY,JSON.stringify(state));
 }
 function isTransientProviderError(error){
