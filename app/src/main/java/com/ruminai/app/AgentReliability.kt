@@ -59,6 +59,14 @@ internal object AgentActionFingerprint {
     }
 }
 
+internal object AgentSideEffectLedger {
+    /** Returns the bounded updated ledger, or null when the fingerprint was already claimed. */
+    fun claim(existing: List<String>, fingerprint: String, capacity: Int = 200): List<String>? {
+        if (fingerprint.isBlank() || capacity < 1 || existing.contains(fingerprint)) return null
+        return (existing + fingerprint).takeLast(capacity)
+    }
+}
+
 internal object AgentTaskStore {
     private const val PREFS = "rumin_agent_reliability"
     private const val CHECKPOINT = "checkpoint"
@@ -81,14 +89,12 @@ internal object AgentTaskStore {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val old = try { JSONArray(prefs.getString(SIDE_EFFECT_LEDGER, "[]").orEmpty()) }
                 catch (_: Exception) { JSONArray() }
+            val existing = mutableListOf<String>()
+            for (i in 0 until old.length()) existing.add(old.optString(i))
             val fingerprint = AgentActionFingerprint.create(taskId, action, first, second)
-            for (i in 0 until old.length()) {
-                if (old.optString(i) == fingerprint) return false
-            }
+            val claimed = AgentSideEffectLedger.claim(existing, fingerprint) ?: return false
             val next = JSONArray()
-            val start = maxOf(0, old.length() - 199)
-            for (i in start until old.length()) next.put(old.optString(i))
-            next.put(fingerprint)
+            claimed.forEach { next.put(it) }
             prefs.edit().putString(SIDE_EFFECT_LEDGER, next.toString()).commit()
         } catch (_: Exception) { false }
     }
