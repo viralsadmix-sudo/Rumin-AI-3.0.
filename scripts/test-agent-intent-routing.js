@@ -70,8 +70,12 @@ if (!html.includes("whatsappAudioEvidence") || !html.includes("socialCommitVerif
 
 const mainActivity = fs.readFileSync("app/src/main/java/com/ruminai/app/MainActivity.kt", "utf8");
 const reliability = fs.readFileSync("app/src/main/java/com/ruminai/app/AgentReliability.kt", "utf8");
-const requestAiStart = mainActivity.indexOf("@JavascriptInterface fun requestAi(");
-if (requestAiStart < 0 || mainActivity.slice(requestAiStart, requestAiStart + 500).includes("cancelledAiRequests.remove(requestId)")) {
+const requestAiStart = mainActivity.indexOf("fun requestAi(");
+const requestAiQueueStart = requestAiStart < 0 ? -1 : mainActivity.indexOf("aiExecutor.execute", requestAiStart);
+const requestAiQueueHeader = requestAiStart < 0 || requestAiQueueStart < 0
+  ? ""
+  : mainActivity.slice(requestAiStart, requestAiQueueStart);
+if (!requestAiQueueHeader || requestAiQueueHeader.includes("cancelledAiRequests.remove(requestId)")) {
   throw new Error("Queued AI cancellation race: requestAi must not clear a cancellation token after enqueue");
 }
 if (!mainActivity.includes("AgentTaskStore.claimSideEffect") ||
