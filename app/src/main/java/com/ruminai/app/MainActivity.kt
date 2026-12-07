@@ -20,7 +20,11 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -44,6 +48,23 @@ class MainActivity : ComponentActivity() {
     private val nativeApprovalTokens = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val activeAiConnections = java.util.concurrent.ConcurrentHashMap<String, HttpURLConnection>()
     private val cancelledAiRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val driveExecutor = Executors.newSingleThreadExecutor()
+    private var pendingDriveMode = ""
+    private var pendingDriveSnapshot = ""
+    private var pendingDrivePassphrase = ""
+
+    private val driveAuthorizationLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == RESULT_OK) {
+            try {
+                val authorization = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(result.data)
+                executeDriveOperation(authorization.accessToken.orEmpty())
+            } catch (e: Exception) {
+                notifyDriveBackup(false, "Google Drive অনুমতি সম্পন্ন হয়নি: ${e.message ?: "অজানা সমস্যা"}")
+            }
+        } else {
+            notifyDriveBackup(false, "Google Drive অনুমতি বাতিল করা হয়েছে।")
+        }
+    }
 
     private val phonePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         val granted = results.filterValues { it }.keys
@@ -145,6 +166,81 @@ class MainActivity : ComponentActivity() {
             }
         }
         webView.loadUrl("file:///android_asset/index.html")
+    }
+
+
+    private fun authorizeDrive(mode: String, snapshot: String, passphrase: String) {
+        runOnUiThread {
+            pendingDriveMode = mode
+            pendingDriveSnapshot = snapshot
+            pendingDrivePassphrase = passphrase
+            val request = AuthorizationRequest.builder()
+                .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.file")))
+                .build()
+            Identity.getAuthorizationClient(this)
+                .authorize(request)
+                .addOnSuccessListener { authorization ->
+                    if (authorization.hasResolution()) {
+                        val pendingIntent = authorization.pendingIntent
+                        if (pendingIntent == null) {
+                            notifyDriveBackup(false, "Google Drive অনুমতির অনুরোধ পাওয়া যায়নি।")
+                        } else {
+                            driveAuthorizationLauncher.launch(
+                                IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+                            )
+                        }
+                    } else {
+                        executeDriveOperation(authorization.accessToken.orEmpty())
+                    }
+                }
+                .addOnFailureListener { error ->
+                    notifyDriveBackup(false, "Google Drive সংযোগ ব্যর্থ: ${error.message ?: "অনুমতি পাওয়া যায়নি"}")
+                }
+        }
+    }
+
+    private fun executeDriveOperation(accessToken: String) {
+        if (accessToken.isBlank()) {
+            notifyDriveBackup(false, "Google Drive থেকে Access Token পাওয়া যায়নি।")
+            return
+        }
+        val mode = pendingDriveMode
+        val snapshot = pendingDriveSnapshot
+        val passphrase = pendingDrivePassphrase
+        driveExecutor.execute {
+            try {
+                if (mode == "backup") {
+                    val name = DriveBackupManager.upload(accessToken, snapshot, passphrase)
+                    notifyDriveBackup(true, "Backup সফল হয়েছে: $name")
+                } else if (mode == "restore") {
+                    val restored = DriveBackupManager.restore(accessToken, passphrase)
+                    val parsed = JSONObject(restored)
+                    require(parsed.optString("format") == "rumin-ai-backup" && parsed.optInt("version") == 1) {
+                        "Backup ফাইলের format সঠিক নয়।"
+                    }
+                    runOnUiThread {
+                        webView.evaluateJavascript(
+                            "window.onRuminDriveBackupRestored && window.onRuminDriveBackupRestored(${JSONObject.quote(restored)})",
+                            null
+                        )
+                        notifyDriveBackup(true, "Google Drive থেকে Backup Restore সম্পন্ন হয়েছে।")
+                    }
+                } else {
+                    notifyDriveBackup(false, "অজানা Google Drive কাজ।")
+                }
+            } catch (e: Exception) {
+                notifyDriveBackup(false, "Google Drive কাজ ব্যর্থ: ${e.message ?: "অজানা সমস্যা"}")
+            } finally {
+                pendingDriveMode = ""
+                pendingDriveSnapshot = ""
+                pendingDrivePassphrase = ""
+            }
+        }
+    }
+
+    private fun notifyDriveBackup(ok: Boolean, message: String) {
+        val script = "window.onRuminDriveBackupResult && window.onRuminDriveBackupResult($ok, ${JSONObject.quote(message)})"
+        runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(script, null) }
     }
 
     private fun notifyVoiceFingerprint(ok: Boolean, message: String, similarity: Float? = null) {
@@ -336,6 +432,40 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class NativeBridge {
+        @JavascriptInterface fun getAgentBackupSnapshot(): String = JSONObject()
+            .put("checkpoint", AgentTaskStore.load(this@MainActivity))
+            .put("auditLog", AgentTaskStore.auditLog(this@MainActivity)).toString()
+
+        @JavascriptInterface fun restoreAgentBackup(nativeJson: String): Boolean = try {
+            val native = JSONObject(nativeJson)
+            AgentTaskStore.restoreIfEmpty(
+                this@MainActivity,
+                native.optString("checkpoint"),
+                native.optString("auditLog", "[]")
+            )
+        } catch (_: Exception) { false }
+
+        @JavascriptInterface fun startDriveBackup(snapshotJson: String, passphrase: String) {
+            if (passphrase.length < 10) {
+                notifyDriveBackup(false, "Backup password কমপক্ষে ১০ অক্ষরের হতে হবে।")
+                return
+            }
+            try { JSONObject(snapshotJson) } catch (_: Exception) {
+                notifyDriveBackup(false, "Backup data তৈরি করা যায়নি।")
+                return
+            }
+            authorizeDrive("backup", snapshotJson, passphrase)
+        }
+
+        @JavascriptInterface fun startDriveRestore(passphrase: String) {
+            if (passphrase.length < 10) {
+                notifyDriveBackup(false, "Backup password কমপক্ষে ১০ অক্ষরের হতে হবে।")
+                return
+            }
+            authorizeDrive("restore", "", passphrase)
+        }
+
+
         @JavascriptInterface fun saveAgentCheckpoint(checkpointJson: String): Boolean {
             val saved = AgentTaskStore.save(this@MainActivity, checkpointJson)
             if (saved) AgentTaskStore.appendAudit(this@MainActivity, checkpointJson)
