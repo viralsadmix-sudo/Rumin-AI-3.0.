@@ -17,6 +17,13 @@ assert.match(html, /N\.saveSocialDraftForPlatform\(platform,type,content,target\
 for (const platform of ['facebook', 'instagram', 'youtube']) {
   assert.ok(html.includes("composeSocialDraft('"+platform+"'"), 'Social Agent must expose '+platform+' workflows');
 }
+
+for (const action of ['video_upload', 'short_upload', 'media_post', 'pickSocialMedia', 'shareSelectedSocialMedia', 'onSocialMediaPicked']) {
+  assert.ok(html.includes(action) || activity.includes(action), 'Social media media handoff must expose '+action);
+}
+assert.match(activity, /RuminSocialMediaPolicy\.acceptsMime/, 'native picker must validate selected media MIME type');
+assert.match(activity, /Intent\.ACTION_SEND/, 'media handoff must use Android ACTION_SEND');
+assert.match(activity, /setPackage\(packageName\)/, 'media handoff must target the selected official platform app');
 assert.match(html, /structured Native Safety envelope/, 'social final actions must carry a structured approval envelope');
 assert.match(html, /SOCIAL_PACKAGE_NAMES/, 'platform app mapping must be explicit');
 assert.match(html, /visibleExactContent/, 'completion must require exact visible content evidence');
