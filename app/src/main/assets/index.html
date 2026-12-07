@@ -354,6 +354,12 @@ function local(raw){
     runNativeFastAction(tool,tool==='home'?'হোম স্ক্রিন':tool==='back'?'আগের স্ক্রিন':'Recent Apps');
     return true;
   }
+  // App launches are local Android actions; do not spend an AI provider request.
+  const directAppTarget=appLaunchTarget(raw,hist);
+  if(directAppTarget){
+    runNativeFastAction('open_app',directAppTarget);
+    return true;
+  }
   if(/(নোটিফিকেশন|বিজ্ঞপ্তি|notification).*(কি|কী|গুলো|আছে|এসেছে|দেখাও|পড়ে|পড়ো|পড়ো|বল)|^(কি কি নোটিফিকেশন|what notifications|list notifications)$/i.test(t)){
     busy=true;status('নোটিফিকেশন পড়ছি…');mood('thinking',true);
     callTool('list_notifications','','',9000).then(result=>{
