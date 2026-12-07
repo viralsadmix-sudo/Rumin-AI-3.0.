@@ -509,19 +509,20 @@ function providerCoolingDown(provider){
   return until>Date.now();
 }
 function markProviderCooldown(provider,error){
-  if(provider!=='gemini'&&provider!=='gemini-lite')return;
   const detail=String(error&&error.message||error||'');
-  let duration=0;
   const quotaError=/HTTP 429|RESOURCE_EXHAUSTED|rate.?limit|quota exceeded/i.test(detail);
   const overloadError=/HTTP 503|high demand|overloaded|unavailable/i.test(detail);
   if(!quotaError&&!overloadError)return;
   const state=providerCooldowns();
-  if(quotaError){
-    // A quota exhaustion applies to the shared Gemini API key, so cool both model routes.
+  if(quotaError&&(provider==='gemini'||provider==='gemini-lite')){
+    // Gemini model routes share one API key and quota.
     const until=Date.now()+24*60*60*1000;
     state.gemini=until;state['gemini-lite']=until;
+  }else if(quotaError){
+    // Rate-limit the exhausted provider briefly, but keep other configured providers available.
+    state[provider]=Date.now()+60*1000;
   }else{
-    // HTTP 503 high demand is often model-specific; keep the other Gemini model available as fallback.
+    // High demand/unavailable responses are usually temporary and provider-specific.
     state[provider]=Date.now()+2*60*1000;
   }
   LS.set(PROVIDER_COOLDOWN_KEY,JSON.stringify(state));
