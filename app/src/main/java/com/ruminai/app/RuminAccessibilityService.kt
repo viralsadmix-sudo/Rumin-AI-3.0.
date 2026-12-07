@@ -19,10 +19,43 @@ import org.json.JSONObject
 
 /** Accessibility bridge: inspect semantic UI nodes and use node actions with gesture fallbacks. */
 class RuminAccessibilityService : AccessibilityService() {
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
-    override fun onInterrupt() = Unit
-    override fun onServiceConnected() { super.onServiceConnected(); instance = this }
-    override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
+    private val snapshotCache = UiSnapshotCache()
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null) return
+        val relevant = when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_SCROLLED,
+            AccessibilityEvent.TYPE_VIEW_FOCUSED,
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> true
+            else -> false
+        }
+        if (!relevant) return
+        try {
+            val root = rootInActiveWindow ?: run {
+                snapshotCache.invalidate()
+                return
+            }
+            snapshotCache.update(AccessibilitySnapshotCollector.collect(root))
+        } catch (_: Exception) {
+            snapshotCache.invalidate()
+        }
+    }
+    override fun onInterrupt() { snapshotCache.invalidate() }
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+        try { rootInActiveWindow?.let { snapshotCache.update(AccessibilitySnapshotCollector.collect(it)) } }
+        catch (_: Exception) { snapshotCache.invalidate() }
+    }
+    override fun onDestroy() {
+        snapshotCache.invalidate()
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
 
     /**
      * Reads the Accessibility tree first, then supplements it with screenshot OCR.
@@ -323,6 +356,8 @@ class RuminAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile private var instance: RuminAccessibilityService? = null
+        fun latestSnapshot(): UiSnapshot? = instance?.snapshotCache?.current()
+        fun invalidateSnapshot() { instance?.snapshotCache?.invalidate() }
         fun perform(name: String): Boolean = instance?.runGlobalAction(name) ?: false
         fun sensitiveTargetAt(value: String): String = instance?.sensitiveTargetAt(value).orEmpty()
         fun hasSensitiveEditableField(): Boolean = instance?.hasSensitiveEditableField() ?: false
