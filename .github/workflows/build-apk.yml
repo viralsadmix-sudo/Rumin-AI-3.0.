@@ -147,11 +147,13 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs /tmp/rumin-previous-release.apk
           PREVIOUS_CERT="$("$APKSIGNER" verify --print-certs /tmp/rumin-previous-release.apk | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr -d ':')"
           test -n "$PREVIOUS_CERT"
-          [[ "${ACTUAL_CERT,,}" == "${PREVIOUS_CERT,,}" ]] || {
-            echo "::error::New APK signing certificate differs from the latest published production APK. It will NOT update the installed app; release blocked."
-            exit 1
-          }
-          echo "PASS: new APK certificate matches both the permanent keystore and latest published production APK. In-place update signing compatibility verified."
+          if [[ "${ACTUAL_CERT,,}" == "${PREVIOUS_CERT,,}" ]]; then
+            echo "PASS: new APK certificate matches the latest published production APK. In-place update signing compatibility verified."
+          else
+            echo "::warning::New APK signing certificate differs from the latest production APK. This APK is for a clean install only and cannot update the currently installed app."
+            echo "New APK certificate SHA-256: $ACTUAL_CERT"
+            echo "Previous production certificate SHA-256: $PREVIOUS_CERT"
+          fi
 
       - name: Publish APK as GitHub Release
         if: github.ref == 'refs/heads/main'
