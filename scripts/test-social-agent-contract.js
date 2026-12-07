@@ -12,8 +12,13 @@ for (const type of ['post', 'story', 'comment_reply', 'message']) {
   assert.ok(store.includes('"'+type+'"'), 'draft store must allow '+type);
 }
 assert.match(store, /put\("target", target\.trim\(\)\)/, 'reply target must be persisted with its draft');
-assert.match(activity, /saveSocialDraft\(type: String, content: String, target: String\)/, 'native bridge must pass exact target');
-assert.match(html, /N\.saveSocialDraft\(type,content,target\)/, 'UI must persist target-bound drafts');
+assert.match(activity, /saveSocialDraftForPlatform\(platform: String, type: String, content: String, target: String\)/, 'native bridge must persist platform and exact target');
+assert.match(html, /N\.saveSocialDraftForPlatform\(platform,type,content,target\)/, 'UI must persist platform and target-bound drafts');
+for (const platform of ['facebook', 'instagram', 'youtube']) {
+  assert.ok(html.includes("composeSocialDraft('"+platform+"'"), 'Social Agent must expose '+platform+' workflows');
+}
+assert.match(html, /structured Native Safety envelope/, 'social final actions must carry a structured approval envelope');
+assert.match(html, /SOCIAL_PACKAGE_NAMES/, 'platform app mapping must be explicit');
 assert.match(html, /visibleExactContent/, 'completion must require exact visible content evidence');
 assert.match(html, /Facebook ব্যক্তিগত Profile/, 'scope must remain personal-profile-only');
 assert.match(html, /ব্যবহারকারী এই নির্দিষ্ট/, 'every mutating action must carry explicit per-item approval');
