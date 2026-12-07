@@ -13,15 +13,17 @@
 - Read-only visible UI workflows for Facebook comments/inbox/insights, Instagram comments/DMs, and YouTube comments/Studio analytics.
 - Per-item preview, explicit user approval, native final-action confirmation envelope, duplicate commit protection and post-action visible evidence check.
 - Existing generic natural-language planner rules cover the signed-in app UI and require account/target/content verification before the final action.
-- Android system document picker handoff is implemented for Instagram image/video posts, Stories and Reels, Facebook image/video posts and Stories, and YouTube video/Shorts uploads. The selected URI is shared only to the matching official app package with a read grant.
-- This is a user-mediated handoff, not an API publisher: Rumin opens the official app's receive/compose flow and the user must review metadata and tap the platform's final Publish/Upload action. Whether each app/version accepts the intent and opens the desired composer must be physically verified.
+- Android system document picker handoff is implemented for Instagram image/video posts, Stories and Reels, Facebook image/video posts and Stories, and YouTube video/Shorts uploads. The selected URI is bound to the exact platform/action pair and shared only to the matching official app package with a read grant.
+- Media drafts now require a matching selected file at the approval step. The exact caption/title and target are previewed first; only after explicit approval does Rumin send the file to the official app. A missing or mismatched selection fails closed.
+- The handoff status is stored separately from publishing success. Launching an official app never marks a post as published; the user must review metadata and tap the platform's final Publish/Upload action.
 - YouTube Shorts classification is decided by YouTube from the uploaded video's current eligibility rules; selecting “Shorts Upload” does not force a Short or bypass YouTube's requirements.
 - Media handoff does not claim upload completion. It only confirms that Android accepted the handoff request; actual upload/publish success must be read back from the official app/channel.
 
 ## API integration requirements before unattended/verified API execution
-- Instagram API access is limited to Professional accounts (Business/Creator); consumer/personal accounts are not supported by the documented publishing API. Publishing, comment management and messaging require separate Meta app permissions, user consent and any applicable App Review. Messaging is constrained by Meta's conversation policy/window.
+- This user selected an Instagram Personal account. Meta's documented Instagram API does not support consumer/personal accounts; therefore no official API-based publishing, comment or DM integration is available for this account type. The current supported route is user-mediated official-app handoff/UI interaction only. Do not suggest silently converting the account or scraping private app interfaces.
+- If the owner later changes to a Professional account (Business/Creator), a separate opt-in API integration can be designed with Meta OAuth and required permissions; it is not enabled by this implementation.
 - Instagram Login exposes the newer business permissions: instagram_business_basic, instagram_business_content_publishing, instagram_business_manage_comments, instagram_business_manage_messages. Facebook Login-based flows require a linked Page and the corresponding instagram_* and pages_* permissions. The account type and login route must be selected before OAuth is implemented.
-- Facebook Graph API publishing through the Page Feed endpoint is for Pages and requires a Page access token and Page tasks/permissions. It is not a supported personal-profile publishing endpoint; the existing Facebook Personal Profile workflow therefore remains an official-app UI workflow.
+- This user selected a Facebook Personal Profile. The supported Graph API Page Feed publishing endpoint publishes as a Page, not as the user's personal profile. Rumin must use the official Facebook app and user-mediated handoff/UI workflow; it must not attempt to publish as a Page or use unsupported profile endpoints.
 - YouTube Data API upload requires a Google OAuth 2.0 user grant and the youtube.upload scope; resumable upload should be used. Comment replies use comments.insert with youtube.force-ssl. The current Android intent handoff is an interim user-mediated route, not a replacement for OAuth/API upload and post-upload verification.
 - No provider credentials, Meta App ID, Google OAuth client ID, verified redirect configuration, App Review approval or backend token vault are present in this repository. Do not hardcode access tokens or client secrets in the APK. Add OAuth only after these are provisioned and token storage/revocation is designed.
 
@@ -30,7 +32,7 @@
 - Instagram and YouTube operate only on the active signed-in Profile/Channel visible in the official app. The user-supplied account/channel identity must match the UI.
 - YouTube text post means Community Post; this draft composer does not upload a video or Short.
 - Story/Post media attachment, video upload, YouTube Shorts upload, some comment thread navigation, and some inbox screens depend on current app UI and may require user interaction.
-- No API-based publishing, OAuth token collection, credential collection, CAPTCHA/2FA bypass, or unattended background publishing.
+- No API-based publishing for the selected Instagram/Facebook personal accounts, no OAuth token collection, credential collection, CAPTCHA/2FA bypass, private API scraping, or unattended background publishing.
 - If the account, target, composer, exact text, final button or success evidence cannot be verified, the agent must stop and report the limitation. It must never claim success based only on tapping a button.
 
 ## Validation
