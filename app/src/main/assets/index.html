@@ -671,17 +671,49 @@ window.onLiveVoiceTurn=(userText,assistantText,audioReceived)=>{
   hist=hist.slice(-30);
   status(audioReceived?'লাইভ ভয়েসে কথা হচ্ছে…':'উত্তর প্রস্তুত');
 };
-/* Detect natural-language phone actions before the chat-only answer path.
-   This is an intent gate, not an action executor: every matched request still goes
-   through the screen-aware Agent planner and native safety checks. */
-function looksLikePhoneTask(raw){
-   // No fixed multilingual keyword list: semantic intent router distinguishes
-   // phone-operation requests from ordinary conversation, questions, and emotions.
-   return false;
+/* Local app launch never depends on an AI provider. */
+const APP_ALIASES=[
+ ['whatsapp','whatsapp','হোয়াটসঅ্যাপ','হোয়াটসঅ্যাপ'],['youtube','youtube','ইউটিউব'],
+ ['chrome','chrome','ক্রোম'],['facebook','facebook','ফেসবুক'],['instagram','instagram','ইনস্টাগ্রাম'],
+ ['messenger','messenger','মেসেঞ্জার'],['gallery','gallery','গ্যালারি'],['camera','camera','ক্যামেরা'],
+ ['settings','settings','সেটিংস'],['play store','play store','playstore','প্লে স্টোর'],
+ ['gmail','gmail','জিমেইল'],['maps','google maps','maps','গুগল ম্যাপ','ম্যাপস'],
+ ['spotify','spotify','স্পটিফাই'],['telegram','telegram','টেলিগ্রাম'],['imo','imo','ইমো'],
+ ['messages','messages','message','মেসেজ']
+];
+function appLaunchTarget(raw,history){
+ const s=String(raw||'').toLowerCase().replace(/[؟?!.,،।]/g,' ').replace(/\s+/g,' ').trim();
+ if(!s||/কীভাবে|কিভাবে|how to|কেন|why/.test(s))return '';
+ const launch=/খোলো|খুলে দাও|ওপেন|চালু করো|লঞ্চ করো|open|launch|start|khol|kholo|karo|koro/i.test(s);
+ const short=/^(open|open karo|open koro|launch|start|খোলো|ওপেন করো|চালু করো|খুলে দাও|করো)[.! ]*$/i.test(s);
+ const find=value=>{const v=String(value||'').toLowerCase();for(const entry of APP_ALIASES){for(const alias of entry.slice(1)){if(v.includes(alias))return entry[0];}}return '';};
+ if(launch){
+  const known=find(s);if(known)return known;
+  const cleaned=s.replace(/\b(please|open|launch|start|karo|koro|kar|do|app)\b/gi,' ')
+   .replace(/দয়া করে|দয়া করে|একটু|এখন|অ্যাপটি|অ্যাপ|খুলে দাও|খোলো|ওপেন করো|ওপেন|চালু করো|লঞ্চ করো|করো|করুন|খুলুন|দাও/g,' ')
+   .replace(/\s+/g,' ').trim();
+  if(cleaned&&cleaned.length<=80)return cleaned;
  }
- async function think(text,hidden){
+ if(short){for(const item of (Array.isArray(history)?history:[]).slice(-8).reverse()){const found=find(item&&item.t);if(found)return found;}}
+ return '';
+}
+function looksLikePhoneTask(raw){return false;}
+async function think(text,hidden){
   if(busy)return;busy=true;status('ভাবছি…');mood('thinking',true);
   hist.push({r:'u',t:text});hist=hist.slice(-14);
+  // Native app launch bypasses the AI planner and provider cooldown entirely.
+  const directApp=appLaunchTarget(text,hist.slice(0,-1));
+  if(directApp){
+   try{
+    status('Android থেকে '+directApp+' অ্যাপ খোলা হচ্ছে…');
+    const result=await callTool('open_app',directApp,'',12000);
+    busy=false;
+    if(result&&result.ok){reply(result.message||('বস, '+directApp+' অ্যাপ খুলেছি।'),'happy');status('কাজ সম্পন্ন');}
+    else{add('অ্যাপ খোলা যায়নি: '+((result&&result.message)||'Android Native Action ব্যর্থ হয়েছে'),'b');status('Native Action ব্যর্থ');mood('sad',false);}
+   }catch(e){busy=false;add('অ্যাপ খোলা যায়নি: '+(e.message||'Native Action ত্রুটি'),'b');status('Native Action ব্যর্থ');mood('sad',false);}
+   return;
+  }
+
   // Skip the chat classifier for recognizable phone-task language. This avoids
   // a second model round-trip and prevents an ordinary chat reply from swallowing
   // a real device instruction. The planner still verifies every native action.
