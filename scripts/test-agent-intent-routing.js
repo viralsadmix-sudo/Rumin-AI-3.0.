@@ -137,7 +137,7 @@ if (!html.includes("window.onNativeAgentCheckpoint") ||
 const appRouterStart=html.indexOf("const APP_ALIASES=[");
 const appRouterEnd=html.indexOf("function looksLikePhoneTask(raw)",appRouterStart);
 if(appRouterStart<0||appRouterEnd<0)throw new Error("Native app launch router not found");
-const appRouter=html.slice(appRouterStart,appRouterEnd)+"\\nthis.resolveAppLaunch=appLaunchTarget;";
+const appRouter=html.slice(appRouterStart,appRouterEnd)+"\nthis.resolveAppLaunch=appLaunchTarget;";
 const appContext={};
 vm.runInNewContext(appRouter,appContext);
 const appCases=[
