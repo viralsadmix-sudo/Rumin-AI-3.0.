@@ -13,7 +13,10 @@
 - Read-only visible UI workflows for Facebook comments/inbox/insights, Instagram comments/DMs, and YouTube comments/Studio analytics.
 - Per-item preview, explicit user approval, native final-action confirmation envelope, duplicate commit protection and post-action visible evidence check.
 - Existing generic natural-language planner rules cover the signed-in app UI and require account/target/content verification before the final action.
-- Media selection is not silently automated: when the official app requires a photo/video/thumbnail picker, the user must select the media in the app UI.
+- Android system document picker handoff is implemented for Instagram image/video posts, Stories and Reels, Facebook image/video posts and Stories, and YouTube video/Shorts uploads. The selected URI is shared only to the matching official app package with a read grant.
+- This is a user-mediated handoff, not an API publisher: Rumin opens the official app's receive/compose flow and the user must review metadata and tap the platform's final Publish/Upload action. Whether each app/version accepts the intent and opens the desired composer must be physically verified.
+- YouTube Shorts classification is decided by YouTube from the uploaded video's current eligibility rules; selecting “Shorts Upload” does not force a Short or bypass YouTube's requirements.
+- Media handoff does not claim upload completion. It only confirms that Android accepted the handoff request; actual upload/publish success must be read back from the official app/channel.
 
 ## Platform constraints
 - Facebook Personal Profile only for Facebook-specific profile workflows; no Page/Group publishing.
