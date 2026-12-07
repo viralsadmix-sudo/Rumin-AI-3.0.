@@ -110,6 +110,10 @@ if (smsHelpersStart < 0 || smsHelpersEnd < 0 ||
 if (!smsHelpers.includes("SEND_SMS") || !smsHelpers.includes("READ_CONTACTS")) {
   throw new Error("SMS native flow must enforce Android runtime permissions");
 }
+if (!smsHelpers.includes("AgentTaskCancellation.isCancelled(taskId)") ||
+    !smsHelpers.includes("SMS পাঠানোর আগে কাজ বাতিল হয়েছে")) {
+  throw new Error("Cancelled SMS tasks must stop before the native SMS dispatch");
+}
 
 if (!reliability.includes("MessageDigest.getInstance(\"SHA-256\")") ||
     !reliability.includes("SIDE_EFFECT_LEDGER") ||
