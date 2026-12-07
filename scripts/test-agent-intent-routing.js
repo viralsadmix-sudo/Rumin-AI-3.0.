@@ -99,7 +99,7 @@ if (!whatsappVoice.includes("val bengaliVoices") ||
     !whatsappVoice.includes('type = "audio/*"') ||
     !whatsappVoice.includes("clipData = android.content.ClipData.newUri") ||
     !whatsappVoice.includes("AgentTaskCancellation.isCancelled(taskId)") ||
-    !whatsappVoice.includes("এখনো পাঠায়নি")) {
+    !whatsappVoice.includes("Rumin এখনো নিজে পাঠায়নি")) {
   throw new Error("WhatsApp voice must support Bengali device-voice fallback, grant audio URI access, respect cancellation, and clearly require user Send confirmation");
 }
 const smsHelpersStart = mainActivity.indexOf("private fun smsResult(");
