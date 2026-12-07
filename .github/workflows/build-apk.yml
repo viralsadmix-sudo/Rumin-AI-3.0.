@@ -129,7 +129,7 @@ jobs:
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           EXPECTED_CERT="$(keytool -list -v -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" 2>/dev/null | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n 1 | tr -d ':[:space:]')"
-          ACTUAL_CERT="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/(Signer #1|V2 Signer): certificate SHA-256 digest:/{print $2; exit}' | tr -d ':[:space:]')"
+          ACTUAL_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/^[[:space:]]*V2 Signer: certificate SHA-256 digest:[[:space:]]*//p' | head -n 1 | tr -d ':[:space:]')"
           if [[ -z "$EXPECTED_CERT" || -z "$ACTUAL_CERT" ]]; then
             echo "::error::Could not extract signing certificate fingerprints for validation."
             exit 1
@@ -153,7 +153,7 @@ jobs:
           curl --fail --silent --show-error --location "$PREVIOUS_APK_URL" --output /tmp/rumin-previous-release.apk
           test -s /tmp/rumin-previous-release.apk
           "$APKSIGNER" verify --verbose --print-certs /tmp/rumin-previous-release.apk
-          PREVIOUS_CERT="$("$APKSIGNER" verify --print-certs /tmp/rumin-previous-release.apk | awk -F': ' '/(Signer #1|V2 Signer): certificate SHA-256 digest:/{print $2; exit}' | tr -d ':[:space:]')"
+          PREVIOUS_CERT="$("$APKSIGNER" verify --print-certs /tmp/rumin-previous-release.apk | sed -n 's/^[[:space:]]*V2 Signer: certificate SHA-256 digest:[[:space:]]*//p' | head -n 1 | tr -d ':[:space:]')"
           test -n "$PREVIOUS_CERT"
           if [[ "${ACTUAL_CERT,,}" == "${PREVIOUS_CERT,,}" ]]; then
             echo "PASS: new APK certificate matches the latest published production APK. In-place update signing compatibility verified."
