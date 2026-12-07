@@ -4,7 +4,7 @@
 
 Rumin installations share one centrally managed knowledge base owned by the Rumin administrator. A skill or command procedure taught on one enrolled device can be retrieved by another device and executed through that device's existing native safety and approval layer.
 
-The administrator's Google Drive is the durable archive/object store. It is not a database query engine. Appwrite is the intended authentication, metadata and index layer (preserving the project's prior Appwrite decision), with an Appwrite server-side Function brokering access to the administrator-owned Drive. Repository inspection of the current Android branch did not find an active Appwrite SDK/configuration, so that backend integration must be verified/configured before claiming it is connected.
+The administrator's Google Drive is the durable archive and object store. Appwrite is not required and must not be used. Drive is not a database query engine, so the design uses Drive files plus a compact index/manifest stored as files in Drive. A small server-side broker is still required to protect the administrator's OAuth refresh token and enforce user/device authorization; it is not a large database and must not store conversation payloads as a second copy.
 
 ## Three separate data classes
 
@@ -15,17 +15,17 @@ The administrator's Google Drive is the durable archive/object store. It is not 
 ## Architecture
 
 - Android app: authenticates the enrolled installation; submits opted-in conversation archive events and knowledge proposals; retrieves shared knowledge; runs returned procedures only through the existing Agent Planner and Native Safety confirmations.
-- Appwrite Auth/Database (backend work required): user/device identity, consent state and timestamp, device revocation, knowledge metadata, search index, review state, versioning, rate limits and audit metadata. Preserve Appwrite as the selected backend; first verify the active Appwrite project and credentials rather than inventing configuration.
-- Appwrite Function (server-side, to be configured): validates Appwrite JWT/session and device enrollment; performs redaction/normalization; writes encrypted archive objects and shared-knowledge objects to the admin's Drive using the administrator's OAuth refresh token stored only as a server secret; returns authorized API responses.
+- Drive-based metadata/index: manifests and compact JSON index files in the administrator's Drive hold opaque user/device IDs, consent state, knowledge metadata, review state, versions, sync cursors and audit metadata. Index files are partitioned/sharded as they grow; do not scan the entire Drive on every search.
+- Lightweight server-side broker (to be selected and deployed): validates signed user/device credentials, consent and enrollment; performs redaction/normalization; writes encrypted archive objects and shared-knowledge objects to the admin's Drive using the administrator's OAuth refresh token stored only as a server secret; returns authorized API responses. It stores no bulk user conversation content. Do not put the admin refresh token in the APK.
 - Administrator Google Drive: private root folder Rumin Central Memory/, with conversation-archive/<opaque-user-id>/, shared-knowledge/, private-memory/<opaque-user-id>/, and manifests/. Never expose the Drive folder or OAuth credentials to client devices.
 
 ## Google Drive ownership and 5 TB capacity
 
-The administrator's Google account must authorize Drive access once through a secure server-side OAuth setup. The refresh token is stored in Appwrite Function secrets, never in the APK, source code, GitHub Actions logs, or a client preference. The server writes files to that administrator account's Drive. The app's existing per-device drive.file backup flow in PR #69 is a separate user-owned backup and must remain separate; it must not be mistaken for central storage.
+The administrator's Google account must authorize Drive access once through a secure server-side OAuth setup. The refresh token is stored only in the broker's server-side secret manager/environment secret, never in the APK, source code, GitHub Actions logs, or a client preference. The server writes files to that administrator account's Drive. The app's existing per-device drive.file backup flow in PR #69 is a separate user-owned backup and must remain separate; it must not be mistaken for central storage.
 
 The claimed 5 TB is the administrator account's available quota, not a guaranteed application quota. The server must check Drive quota/errors, report storage usage where possible, and handle quota exhaustion without losing queued local events. Do not store indexes or perform full-text search by scanning Drive on every query; keep searchable metadata/indexes in Appwrite and Drive as durable object storage.
 
-## Required API contract (Appwrite Function)
+## Required API contract (lightweight Drive broker)
 
 All endpoints require a valid Appwrite user session/JWT and an enrolled device ID. Never trust a user ID supplied only in request JSON; derive it from the validated token.
 
@@ -73,11 +73,11 @@ The example is illustrative only. Actual procedures must be validated against th
 ## Delivery phases
 
 1. Foundation (current): preserve PR #69 manual encrypted user-owned backup; document the central architecture and API/data contracts; do not claim central sync is live.
-2. Backend: configure Appwrite Function, database collections/indexes, admin Google OAuth consent and server secrets; test writing a sample object to the administrator's Drive.
+2. Backend: choose/deploy a lightweight server-side broker, configure admin Google OAuth consent and server secrets; test writing a sample object and index manifest to the administrator's Drive.
 3. Android integration: add opt-in onboarding, device enrollment, archive queue, knowledge proposal/search/sync client, offline retry and settings controls.
 4. Quality/security: unit and contract tests for tenant isolation, redaction, consent withdrawal, Drive quota/errors, duplicate event handling, malicious skill payloads and native confirmation.
 5. End-to-end validation: two separate phones/accounts; teach on device A, approve/publish, retrieve and safely execute on device B; verify B cannot read A's raw archive; verify admin archive in Drive; test revocation and reinstall.
 
 ## Current implementation status
 
-This document defines the target architecture and contract only. The existing PR #69 is manual per-user Drive backup/restore. Central Appwrite-to-admin-Drive sync, active Appwrite backend configuration, cross-device shared retrieval, OAuth server setup, and two-device tests are not implemented by this document. Do not release or claim the central brain feature until phases 2-5 pass.
+This document defines the target architecture and contract only. The existing PR #69 is manual per-user Drive backup/restore. Central admin-Drive sync, the lightweight broker, OAuth server setup, Drive-based indexing, cross-device shared retrieval, and two-device tests are not implemented by this document. Do not release or claim the central brain feature until phases 2-5 pass.
