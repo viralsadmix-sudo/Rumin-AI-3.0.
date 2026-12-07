@@ -753,7 +753,7 @@ async function think(text,hidden){
         if(!result||!result.ok||!result.packageName){
           reply('বস, Accessibility থেকে হোম স্ক্রিনের তথ্য পড়া যায়নি। তাই কী কী অ্যাপ আছে তা অনুমান করে বলছি না। '+((result&&result.message)||''),'sad');
         }else{
-          const labels=[...new Set((result.items||[]).map(x=>String(x||'').trim()).filter(Boolean))].slice(0,30);
+          const labels=[...new Set([...(result.items||[]),...(result.ocrText||'').split(/\\n+/)].map(x=>String(x||'').trim()).filter(Boolean))].slice(0,30);
           if(asksHomeApps){
             reply(labels.length?'বস, হোম স্ক্রিনের যে লেবেলগুলো পড়তে পেরেছি: '+labels.join('، ')+'. এগুলোই শুধু শনাক্ত হয়েছে; সব আইকন পড়া গেছে এমন নিশ্চয়তা নেই।':'বস, হোম স্ক্রিনের UI পড়েছি, কিন্তু কোনো অ্যাপের নামের লেবেল শনাক্ত করতে পারিনি।','calm');
           }else{
@@ -862,7 +862,7 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
 }
 function screenEvidence(result){
   if(!result||!result.ok)return '(স্ক্রিন পড়া যায়নি: '+(result&&result.message||'অজানা সমস্যা')+')';
-  return 'PACKAGE='+(result.packageName||'')+'\\nUI উপাদান: '+JSON.stringify({windowClass:result.windowClass||'',items:Array.from(result.items||[]).slice(0,90),elements:Array.from(result.elements||[]).slice(0,100)});
+  return 'PACKAGE='+(result.packageName||'')+'\\nUI উপাদান: '+JSON.stringify({windowClass:result.windowClass||'',items:Array.from(result.items||[]).slice(0,90),elements:Array.from(result.elements||[]).slice(0,100),ocrText:result.ocrText||''});
 }
 async function agent(goal,firstAction=null,resume=null){
   if(agentRun)cancelAgentTask('নতুন Agent নির্দেশ এসেছে; আগের কাজ থামানো হয়েছে।');
