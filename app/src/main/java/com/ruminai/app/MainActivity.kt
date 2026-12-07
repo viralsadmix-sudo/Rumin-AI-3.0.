@@ -579,6 +579,50 @@ class MainActivity : ComponentActivity() {
             runOnUiThread { resolveAndConfirmSms(cleanRecipient, cleanMessage) }
         }
 
+        /** Resolve a dynamic phone contact and make the chosen identity explicit before creating the WhatsApp audio share. */
+        private fun resolveAndConfirmWhatsAppVoice(recipient: String, spokenText: String, taskId: String) {
+            if (recipient.isBlank() || spokenText.isBlank()) {
+                deliverCommandResult(false, "WhatsApp ভয়েসের জন্য প্রাপক ও সম্পূর্ণ বার্তা দরকার।", taskId)
+                return
+            }
+            val looksLikePhone = recipient.filter { it.isDigit() }.length >= 7
+            if (!looksLikePhone && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                phonePermissions.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+                deliverCommandResult(false, "কন্ট্যাক্ট খুঁজতে Contacts permission চাওয়া হয়েছে। অনুমতি দিয়ে একই নির্দেশ আবার বলুন।", taskId)
+                return
+            }
+            val matches = try { RuminMessaging.resolveRecipient(this@MainActivity, recipient) }
+            catch (e: Exception) {
+                deliverCommandResult(false, "WhatsApp প্রাপক খুঁজতে সমস্যা হয়েছে: ${e.message ?: "অজানা সমস্যা"}", taskId)
+                return
+            }
+            when {
+                matches.isEmpty() -> deliverCommandResult(false, "‘$recipient’ নামে কোনো কন্ট্যাক্ট/ফোন নম্বর পাওয়া যায়নি। নাম বা নম্বর যাচাই করুন।", taskId)
+                matches.size == 1 -> confirmWhatsAppVoiceContact(matches.first(), spokenText, taskId)
+                else -> runOnUiThread {
+                    val labels = matches.map { "${it.name} — ${it.number}" }.toTypedArray()
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("কোন WhatsApp কন্ট্যাক্টে পাঠাব?")
+                        .setItems(labels) { _, which -> confirmWhatsAppVoiceContact(matches[which], spokenText, taskId) }
+                        .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "WhatsApp প্রাপক নির্বাচন বাতিল হয়েছে; কোনো অডিও শেয়ার করা হয়নি।", taskId) }
+                        .setCancelable(true)
+                        .show()
+                }
+            }
+        }
+
+        private fun confirmWhatsAppVoiceContact(match: RuminContactMatch, spokenText: String, taskId: String) {
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("WhatsApp প্রাপক নিশ্চিত করুন")
+                    .setMessage("নির্বাচিত কন্ট্যাক্ট: ${match.name}\nনম্বর: ${match.number}\n\nসম্পূর্ণ অডিও বক্তব্য:\n$spokenText\n\nঅনুমতি দিলে অডিও তৈরি হবে। WhatsApp share screen-এ একই চ্যাট আবার মিলিয়ে Send করার আগে যাচাই করতে হবে।")
+                    .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "WhatsApp অডিও তৈরি বাতিল হয়েছে।", taskId) }
+                    .setPositiveButton("এই প্রাপক ঠিক আছে") { _, _ -> shareWhatsAppVoiceAudio("${match.name} — ${match.number}", spokenText, taskId) }
+                    .setCancelable(false)
+                    .show()
+            }
+        }
+
         /** Generate Bengali audio with a dedicated TTS engine; never treat opening Share as delivery. */
         private fun shareWhatsAppVoiceAudio(recipient: String, spokenText: String, taskId: String) {
             if (recipient.isBlank() || spokenText.isBlank()) {
@@ -1126,7 +1170,7 @@ class MainActivity : ComponentActivity() {
                         if (recipient.isBlank() || second.isBlank()) {
                             deliverCommandResult(false, "WhatsApp ভয়েসের জন্য প্রাপক ও সম্পূর্ণ বার্তা দরকার।", taskId)
                         } else {
-                            shareWhatsAppVoiceAudio(recipient, spoken, taskId)
+                            resolveAndConfirmWhatsAppVoice(recipient, spoken, taskId)
                         }
                         return@runOnUiThread
                     }
