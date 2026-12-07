@@ -108,6 +108,10 @@ if (providerStart < 0 || providerEnd < 0 ||
     !providerFlow.includes("পরের Agent চেষ্টা করছি")) {
   throw new Error("Universal planner provider failover/cooldown path is incomplete");
 }
+if (!providerFlow.includes("configuredProviders.filter(x=>!providerCoolingDown(x[0]))") ||
+    !providerFlow.includes("সব সংরক্ষিত AI Provider সাময়িক cooldown-এ আছে")) {
+  throw new Error("Planner must distinguish missing API keys from all providers being in cooldown");
+}
 const cooldownStart = html.indexOf("function markProviderCooldown(");
 const cooldownEnd = html.indexOf("function isTransientProviderError(", cooldownStart);
 const cooldownFlow = html.slice(cooldownStart, cooldownEnd);
