@@ -59,6 +59,7 @@ jobs:
           PY
           node --check /tmp/rumin-inline.js
           node scripts/test-agent-intent-routing.js
+          node scripts/test-social-agent-contract.js
 
       - name: Run native safety unit tests and build APK
         uses: gradle/actions/setup-gradle@v4
