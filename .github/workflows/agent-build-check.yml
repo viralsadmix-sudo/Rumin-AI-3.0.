@@ -66,5 +66,20 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Run unit tests (no APK artifact)
-        run: gradle testDebugUnitTest
+      - name: Run unit tests and build validation APK
+        run: gradle testDebugUnitTest assembleRelease
+
+      - name: Verify validation APK exists
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          ls -lh "$APK"
+
+      - name: Upload debug-signed validation APK (not for updating an installed release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rumin-Social-WhatsApp-Validation-DEBUG-DO-NOT-UPDATE
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
