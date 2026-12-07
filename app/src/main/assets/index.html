@@ -147,6 +147,13 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
  </div></div>
 <div id="set">
   <h2>সেটিংস</h2>
+  <section style="margin:12px 0 18px;padding:14px;border:1px solid #51466c;border-radius:14px;background:rgba(28,20,52,.72)">
+    <h3 style="margin:0 0 8px;color:#e0aaff">⬆️ Rumin AI Update</h3>
+    <p style="font-size:12px;opacity:.82">সর্বশেষ Official Release পরীক্ষা করুন। APK ডাউনলোডের পর Package ID, Version ও Signing Certificate মিলিয়ে Android Installer খুলবে। Certificate না মিললে আপডেট বন্ধ থাকবে; অ্যাপ আনইনস্টল করতে হবে না।</p>
+    <div class="row"><button class="g" id="checkRuminUpdate">আপডেট পরীক্ষা</button><button id="downloadRuminUpdate" disabled>ডাউনলোড ও ইনস্টল</button></div>
+    <p id="ruminUpdateStatus" role="status" style="font-size:12px;margin:8px 0 0">এখনো আপডেট পরীক্ষা করা হয়নি।</p>
+    <p id="ruminUpdateNotes" style="font-size:11px;opacity:.75;white-space:pre-wrap"></p>
+  </section>
   <label>Gemini API Key (Live Voice + দ্রুত উত্তর)</label><input id="kg" type="password" autocomplete="off" placeholder="Gemini API Key">
   <label>Grok API Key (Task Agent)</label><input id="kx" type="password" autocomplete="off" placeholder="xAI Grok API Key">
   <label>ChatGPT API Key (Task Agent)</label><input id="ko" type="password" autocomplete="off" placeholder="OpenAI API Key">
@@ -1156,6 +1163,31 @@ function openSettings(){
   updateVoiceFingerprintSettings();
   $('set').classList.add('open')
 }
+(function(){
+  const check=$('checkRuminUpdate'),download=$('downloadRuminUpdate'),statusEl=$('ruminUpdateStatus'),notes=$('ruminUpdateNotes');
+  if(!check||!download||!statusEl)return;
+  check.addEventListener('click',()=>{
+    statusEl.textContent='সর্বশেষ Official Release পরীক্ষা হচ্ছে…';
+    download.disabled=true;notes.textContent='';
+    if(N&&typeof N.checkForAppUpdate==='function')N.checkForAppUpdate();
+    else statusEl.textContent='এই APK-তে Update Bridge নেই।';
+  });
+  download.addEventListener('click',()=>{
+    download.disabled=true;statusEl.textContent='APK ডাউনলোড হচ্ছে এবং Signing Certificate যাচাই হবে…';
+    if(N&&typeof N.downloadAndInstallUpdate==='function')N.downloadAndInstallUpdate();
+    else statusEl.textContent='এই APK-তে Update Bridge নেই।';
+  });
+  window.onRuminUpdateCheck=(ok,available,version,releaseNotes,message)=>{
+    statusEl.textContent=message||'আপডেট পরীক্ষা শেষ';
+    download.disabled=!(ok&&available);notes.textContent=releaseNotes||'';
+    if(ok&&available&&typeof add==='function')add('রুমিন AI-এর নতুন সংস্করণ '+version+' পাওয়া গেছে। Settings থেকে আপডেট করতে পারবেন।','s');
+  };
+  window.onRuminUpdateDownload=(ok,message)=>{
+    statusEl.textContent=message||(ok?'Installer প্রস্তুত':'ডাউনলোড ব্যর্থ');
+    if(!ok)download.disabled=false;
+  };
+})();
+
 function modeExtra(){return promptMode?'এখন প্রম্পট-লেখক মোড: ব্যবহারকারী যা চায় তার জন্য একটি পেশাদার, স্পষ্ট AI প্রম্পট (ইংরেজিতে) লিখে reply-তে দাও, সাথে এক লাইনে বাংলা ব্যাখ্যা। actions খালি রাখো।':''}
 function startVoice(){
   go('home');hist=JSON.parse(LS.get('rumin_voice_history','[]'));stopSpeaking();stopListening();voiceMode=false;
