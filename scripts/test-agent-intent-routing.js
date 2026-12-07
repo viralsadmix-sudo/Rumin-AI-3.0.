@@ -45,13 +45,15 @@ const plannerStart = html.indexOf("const AGENT_RULES=`");
 const plannerEnd = html.indexOf("`;", plannerStart);
 if (plannerStart < 0 || plannerEnd < 0) throw new Error("Universal Agent planner rules not found");
 const plannerRules = html.slice(plannerStart, plannerEnd);
-for (const required of ["YouTube", "Facebook", "Instagram", "Native Safety", "সম্পূর্ণ হুবহু লেখা", "account", "whatsapp_voice"]) {
+for (const required of ["YouTube", "Facebook", "Instagram", "Native Safety", "সম্পূর্ণ হুবহু লেখা", "account", "whatsapp_voice", "whatsapp_text"]) {
   if (!plannerRules.includes(required)) throw new Error("Social workflow rule missing: " + required);
 }
 if (html.includes("openWhatsAppVoiceComposer") || html.includes("@waVoice")) {
   throw new Error("WhatsApp voice must not use a separate sheet, tile, or fixed phrase shortcut");
 }
 if (!plannerRules.includes("whatsapp_voice")) throw new Error("WhatsApp voice must route through the universal Agent tool");
+if (!plannerRules.includes("whatsapp_text")) throw new Error("WhatsApp text must route through the universal Agent tool");
+if (!html.includes("whatsapp_text")) throw new Error("WhatsApp text native tool must be registered");
 if (!html.includes("socialCommitVerified") || !html.includes("socialCommitActions")) {
   throw new Error("Social publishing must require visible result evidence and block duplicate final submissions");
 }
