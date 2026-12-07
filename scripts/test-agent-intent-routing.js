@@ -94,6 +94,23 @@ if (whatsappVoiceStart < 0 || whatsappVoiceEnd < 0 ||
     !whatsappVoice.includes("audio.delete()")) {
   throw new Error("WhatsApp voice must verify Bengali TTS support and a non-empty completed WAV before sharing");
 }
+const smsHelpersStart = mainActivity.indexOf("private fun smsResult(");
+const smsHelpersEnd = mainActivity.indexOf("private fun notifyVoiceFingerprint(", smsHelpersStart);
+const smsHelpers = mainActivity.slice(smsHelpersStart, smsHelpersEnd);
+if (smsHelpersStart < 0 || smsHelpersEnd < 0 ||
+    !mainActivity.includes('if (action == "sms")') ||
+    !mainActivity.includes("resolveAndConfirmSms(effectiveFirst, second.trim().take(4000), taskId)") ||
+    !smsHelpers.includes("RuminMessaging.resolveRecipient") ||
+    !smsHelpers.includes("RuminMessaging.sendSms(this, phone, message)") ||
+    !smsHelpers.includes("SMS পাঠানোর চূড়ান্ত অনুমতি") ||
+    !smsHelpers.includes("pendingSmsTaskId = taskId") ||
+    !smsHelpers.includes("deliverCommandResult(ok, message, taskId)")) {
+  throw new Error("Universal SMS action must resolve the recipient, show final confirmation, send natively, and return the task result");
+}
+if (!smsHelpers.includes("SEND_SMS") || !smsHelpers.includes("READ_CONTACTS")) {
+  throw new Error("SMS native flow must enforce Android runtime permissions");
+}
+
 if (!reliability.includes("MessageDigest.getInstance(\"SHA-256\")") ||
     !reliability.includes("SIDE_EFFECT_LEDGER") ||
     !reliability.includes("@Synchronized fun cancel")) {
