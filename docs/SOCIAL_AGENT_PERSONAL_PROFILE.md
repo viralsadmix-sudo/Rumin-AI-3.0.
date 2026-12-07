@@ -18,6 +18,13 @@
 - YouTube Shorts classification is decided by YouTube from the uploaded video's current eligibility rules; selecting “Shorts Upload” does not force a Short or bypass YouTube's requirements.
 - Media handoff does not claim upload completion. It only confirms that Android accepted the handoff request; actual upload/publish success must be read back from the official app/channel.
 
+## API integration requirements before unattended/verified API execution
+- Instagram API access is limited to Professional accounts (Business/Creator); consumer/personal accounts are not supported by the documented publishing API. Publishing, comment management and messaging require separate Meta app permissions, user consent and any applicable App Review. Messaging is constrained by Meta's conversation policy/window.
+- Instagram Login exposes the newer business permissions: instagram_business_basic, instagram_business_content_publishing, instagram_business_manage_comments, instagram_business_manage_messages. Facebook Login-based flows require a linked Page and the corresponding instagram_* and pages_* permissions. The account type and login route must be selected before OAuth is implemented.
+- Facebook Graph API publishing through the Page Feed endpoint is for Pages and requires a Page access token and Page tasks/permissions. It is not a supported personal-profile publishing endpoint; the existing Facebook Personal Profile workflow therefore remains an official-app UI workflow.
+- YouTube Data API upload requires a Google OAuth 2.0 user grant and the youtube.upload scope; resumable upload should be used. Comment replies use comments.insert with youtube.force-ssl. The current Android intent handoff is an interim user-mediated route, not a replacement for OAuth/API upload and post-upload verification.
+- No provider credentials, Meta App ID, Google OAuth client ID, verified redirect configuration, App Review approval or backend token vault are present in this repository. Do not hardcode access tokens or client secrets in the APK. Add OAuth only after these are provisioned and token storage/revocation is designed.
+
 ## Platform constraints
 - Facebook Personal Profile only for Facebook-specific profile workflows; no Page/Group publishing.
 - Instagram and YouTube operate only on the active signed-in Profile/Channel visible in the official app. The user-supplied account/channel identity must match the UI.
