@@ -386,6 +386,7 @@ class MainActivity : ComponentActivity() {
             "sms" -> "প্রাপক: $first\nবার্তা: $second\n\nঅনুমতি দিলে শুধু মেসেজ compose screen খুলবে। Send বোতাম তোমাকেই চাপতে হবে।"
             "reply_sms" -> "প্রাপক: ${RuminQuickReplyStore.sender(first).ifBlank { "অজানা প্রাপক" }}\nবার্তা: $second\n\nএই SMS-এর notification Quick Reply দিয়ে উত্তর পাঠানো হবে। তুমি কি এই সম্পূর্ণ বার্তাটি পাঠাতে অনুমতি দিচ্ছ?"
             "call" -> "নম্বর: $first\n\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
+            "whatsapp_text" -> "WhatsApp টেক্সট খোলার অনুমতি চাইছি।\\n\\nপ্রাপক: $first\\nসম্পূর্ণ লেখা:\\n$second\\n\\nঅনুমতি দিলে chat-এ prefill হবে; এখনো Send হবে না."
             "whatsapp_voice" -> "WhatsApp অডিও শেয়ারের অনুমতি চাইছি।\n\nপ্রাপক/কন্ট্যাক্ট: $first\n\nরুমিনের কণ্ঠে বলা হবে:\n$second\n\nঅনুমতি দিলে অডিও তৈরি করে WhatsApp share screen খুলবে; চ্যাট নির্বাচন ও Send করার আগে আবার যাচাই করা হবে। এখনো কোনো বার্তা পাঠানো হবে না।"
             "type_text" -> "এই ইনপুট ঘরটি পাসওয়ার্ড, PIN, OTP বা নিরাপত্তা কোডের মতো সংবেদনশীল হতে পারে। কোনো গোপন লেখা দেখানো হচ্ছে না।\n\nতুমি কি এই ঘরে লেখা দেওয়ার অনুমতি দিচ্ছ?"
             "click_text" -> if (NativeSafetyPolicy.isSocialPublishingTarget(first)) {
@@ -577,6 +578,50 @@ class MainActivity : ComponentActivity() {
             val cleanRecipient = recipient.trim().take(120)
             val cleanMessage = message.trim().take(4000)
             runOnUiThread { resolveAndConfirmSms(cleanRecipient, cleanMessage) }
+        }
+
+        /** Resolve and confirm a WhatsApp text recipient before opening a prefilled chat. */
+        private fun resolveAndConfirmWhatsAppText(recipient: String, message: String, taskId: String) {
+            if (recipient.isBlank() || message.isBlank()) { deliverCommandResult(false, "WhatsApp টেক্সটের প্রাপক ও বার্তা দরকার।", taskId); return }
+            val looksLikePhone = recipient.filter { it.isDigit() }.length >= 7
+            if (!looksLikePhone && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                phonePermissions.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+                deliverCommandResult(false, "কন্ট্যাক্ট খুঁজতে Contacts permission চাওয়া হয়েছে। অনুমতি দিয়ে আবার বলুন।", taskId)
+                return
+            }
+            val matches = try { RuminMessaging.resolveRecipient(this@MainActivity, recipient) } catch (e: Exception) {
+                deliverCommandResult(false, "প্রাপক খুঁজতে সমস্যা: ${e.message ?: "অজানা সমস্যা"}", taskId); return
+            }
+            when {
+                matches.isEmpty() -> deliverCommandResult(false, "‘$recipient’ নামে কোনো কন্ট্যাক্ট পাওয়া যায়নি।", taskId)
+                matches.size == 1 -> confirmWhatsAppTextContact(matches.first(), message, taskId)
+                else -> runOnUiThread {
+                    val labels = matches.map { "${it.name} — ${it.number}" }.toTypedArray()
+                    AlertDialog.Builder(this@MainActivity).setTitle("কোন WhatsApp কন্ট্যাক্ট?")
+                        .setItems(labels) { _, which -> confirmWhatsAppTextContact(matches[which], message, taskId) }
+                        .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "প্রাপক নির্বাচন বাতিল হয়েছে।", taskId) }.show()
+                }
+            }
+        }
+
+        private fun confirmWhatsAppTextContact(match: RuminContactMatch, message: String, taskId: String) {
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity).setTitle("WhatsApp টেক্সট নিশ্চিত করুন")
+                    .setMessage("প্রাপক: ${match.name}\\nনম্বর: ${match.number}\\n\\nসম্পূর্ণ বার্তা:\\n$message\\n\\nঅনুমতি দিলে chat খুলে বার্তাটি prefill হবে; এখনো পাঠানো হবে না।")
+                    .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "WhatsApp টেক্সট বাতিল হয়েছে।", taskId) }
+                    .setPositiveButton("প্রাপক ও লেখা ঠিক আছে") { _, _ -> openWhatsAppTextComposer(match, message, taskId) }
+                    .setCancelable(false).show()
+            }
+        }
+
+        private fun openWhatsAppTextComposer(match: RuminContactMatch, message: String, taskId: String) {
+            val phone = RuminMessaging.whatsappNumberForLink(match.number)
+            if (phone == null) { deliverCommandResult(false, "নম্বরের country code বোঝা যায়নি; +country code-সহ নম্বর দিন।", taskId); return }
+            try {
+                val uri = Uri.parse("https://wa.me/$phone?text=${Uri.encode(message)}")
+                startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.whatsapp"))
+                deliverCommandResult(true, "WhatsApp chat ও prefilled বার্তা খোলা হয়েছে। এখনো পাঠানো হয়নি; স্ক্রিন যাচাই করে চূড়ান্ত অনুমতি নিয়ে Send করতে হবে।", taskId)
+            } catch (e: Exception) { deliverCommandResult(false, "WhatsApp chat খোলা যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId) }
         }
 
         /** Resolve a dynamic phone contact and make the chosen identity explicit before creating the WhatsApp audio share. */
@@ -1162,6 +1207,10 @@ class MainActivity : ComponentActivity() {
                         } catch (e: Exception) {
                             deliverCommandResult(false, "সর্বশেষ কল notification পড়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
                         }
+                        return@runOnUiThread
+                    }
+                    if (action == "whatsapp_text") {
+                        resolveAndConfirmWhatsAppText(first.trim().take(120), second.trim().take(4000), taskId)
                         return@runOnUiThread
                     }
                     if (action == "whatsapp_voice") {
