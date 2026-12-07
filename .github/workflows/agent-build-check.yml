@@ -1,4 +1,4 @@
-name: Rumin Agent Code Validation # provider recovery and multi-platform social regression validation
+name: Rumin Agent Code Validation # provider recovery, cooldown and multi-platform social regression validation
 
 on:
   pull_request:
