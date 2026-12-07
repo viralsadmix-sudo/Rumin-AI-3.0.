@@ -15,8 +15,8 @@ internal object RuminSocialDraftStore {
     private const val KEY = "items"
     private val allowedTypesByPlatform = mapOf(
         "facebook" to setOf("post", "story", "comment_reply", "message"),
-        "instagram" to setOf("post", "story", "comment_reply", "message"),
-        "youtube" to setOf("post", "comment_reply")
+        "instagram" to setOf("post", "story", "reel", "media_post", "comment_reply", "message"),
+        "youtube" to setOf("post", "video_upload", "short_upload", "comment_reply")
     )
     private val allowedStatuses = setOf("draft", "approved", "in_progress", "verified_published", "failed")
 
