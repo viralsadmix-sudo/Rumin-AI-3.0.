@@ -1,4 +1,4 @@
-name: Rumin Agent Code Validation
+name: Rumin Agent Code Validation # native app routing regression validation
 
 on:
   pull_request:
