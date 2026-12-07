@@ -56,6 +56,22 @@ object RuminMessaging {
         return found.values.toList()
     }
 
+    fun whatsappNumberForLink(raw: String): String? {
+        val value = raw.trim()
+        if (value.isBlank()) return null
+        val digits = value.filter { it.isDigit() }
+        if (digits.length !in 8..15) return null
+        val international = when {
+            value.startsWith("+") -> digits
+            value.startsWith("00") -> digits.drop(2)
+            digits.startsWith("880") -> digits
+            digits.startsWith("0") -> "88$digits"
+            digits.length == 10 -> "880$digits"
+            else -> digits
+        }
+        return international.takeIf { it.length in 8..15 }
+    }
+
     fun sendSms(context: Context, phone: String, message: String): String {
         require(phone.isNotBlank()) { "প্রাপকের নম্বর ফাঁকা।" }
         require(message.isNotBlank() && message.length <= 4000) { "SMS বার্তার দৈর্ঘ্য গ্রহণযোগ্য নয়।" }
