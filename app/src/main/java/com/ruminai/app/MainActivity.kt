@@ -249,7 +249,13 @@ class MainActivity : ComponentActivity() {
         if (::webView.isInitialized) webView.evaluateJavascript(
             "window.onRuminSmsResult && window.onRuminSmsResult($ok, ${JSONObject.quote(message)})", null
         )
-        if (taskId.isNotBlank()) deliverCommandResult(ok, message, taskId)
+        if (taskId.isNotBlank()) {
+            agentCore.complete(taskId, ok, message)
+            AgentTaskCancellation.finish(taskId)
+        }
+        if (::webView.isInitialized) webView.evaluateJavascript(
+            "window.onNativeCommandResult && window.onNativeCommandResult($ok, ${JSONObject.quote(message)}, ${JSONObject.quote(taskId)})", null
+        )
     }
 
     private fun sendApprovedSms(phone: String, message: String, taskId: String = "") {
