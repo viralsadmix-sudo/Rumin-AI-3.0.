@@ -18,7 +18,8 @@ android {
 
     defaultConfig {
         applicationId = "com.ruminai.app"
-        minSdk = 23
+        // Google Identity authorization dependency requires Android 7.0 (API 24).
+        minSdk = 24
         targetSdk = 35
         versionCode = 30
         versionName = "3.0.30"
