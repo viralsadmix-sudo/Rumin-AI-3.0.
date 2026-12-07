@@ -918,7 +918,12 @@ class MainActivity : ComponentActivity() {
                             ?: response.optString("message").takeIf { it.isNotBlank() }
                             ?: responseText.take(500).takeIf { it.isNotBlank() }
                             ?: "HTTP $status"
-                        throw IllegalStateException("HTTP $status — $message")
+                        val bodyRetry = Regex("\\\"retryDelay\\\"\\s*:\\s*\\\"(\\d+(?:\\.\\d+)?)s\\\"")
+                            .find(responseText)?.groupValues?.getOrNull(1)
+                        val headerRetry = connection.getHeaderField("Retry-After")?.trim()?.takeIf { it.matches(Regex("\\d+(?:\\.\\d+)?")) }
+                        val retrySeconds = headerRetry ?: bodyRetry
+                        val retryHint = retrySeconds?.let { " retry-after: ${it}s" }.orEmpty()
+                        throw IllegalStateException("HTTP $status — $message$retryHint")
                     }
                     val reply = if (isGemini) extractGeminiText(response)
                         else response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
