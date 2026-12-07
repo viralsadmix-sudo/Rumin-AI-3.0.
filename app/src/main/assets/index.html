@@ -1179,6 +1179,9 @@ window.onSocialMediaPicked=function(ok,mime,message){
   if(ok)status('মিডিয়া নির্বাচন হয়েছে ('+String(mime||'ফাইল')+')। '+detail);
   else status(detail||'মিডিয়া নির্বাচন হয়নি।');
 };
+window.onSocialMediaShareLaunched=function(ok,message){
+  status(String(message|| (ok?'Official app খুলেছে।':'মিডিয়া পাঠানো যায়নি।')));
+};
 function openSocialAgent(){
   const bridgeReady=!!(N&&typeof N.loadSocialDrafts==='function'&&typeof N.saveSocialDraftForPlatform==='function');
   let drafts=[];try{if(bridgeReady)drafts=JSON.parse(N.loadSocialDrafts()||'[]')}catch(e){}
@@ -1256,7 +1259,7 @@ function composeSocialDraft(platform,type){
       share.onclick=()=>{
         if(!N||typeof N.shareSelectedSocialMedia!=='function'){status('Native Media Share bridge নেই; অ্যাপ আপডেট দরকার।');return}
         if(!N.shareSelectedSocialMedia(platform,input.value.trim())){status('মিডিয়া পাঠানো যায়নি। আগে সঠিক ফাইল নির্বাচন করুন এবং সংশ্লিষ্ট Official App ইনস্টল আছে কি না দেখুন।');return}
-        status('নির্বাচিত মিডিয়া '+platformName+'-এর Official App-এ পাঠানো হয়েছে। এখন অ্যাপের Upload/Share স্ক্রিনে নিজে যাচাই করে প্রকাশ করুন।');
+        status(platformName+'-এর Official App খোলার অনুরোধ পাঠানো হয়েছে; app launch-এর ফলাফল আসা পর্যন্ত অপেক্ষা করুন।');
       };
     }
     const save=document.createElement('button');save.className='opt';save.textContent='খসড়া সংরক্ষণ ও Preview';b.appendChild(save);
