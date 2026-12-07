@@ -559,17 +559,17 @@ async function requestProviderWithRecovery(provider,key,msgs,extra,label,timeout
 }
 async function askAI(msgs=hist,extra='',role='answer'){
   // Use every configured provider in order; Gemini is preferred, but must not be a single point of failure.
-  const providers=[
+  const configuredProviders=[
     ['gemini',LS.get('rumin_gemini_key')],
     ['gemini-lite',LS.get('rumin_gemini_key')],
     ['groq',LS.get('rumin_groqcloud_key')],
     ['grok',LS.get('rumin_grok_key')],
     ['openai',LS.get('rumin_openai_key')],
     ['muse',LS.get('rumin_muse_key')]
-  ].filter(x=>x[1]&&!providerCoolingDown(x[0]));
-  if(!providers.length)throw new Error('সব সংরক্ষিত AI Provider সাময়িকভাবে cooldown-এ আছে। '+providerCooldownSummary([
-    ['gemini',LS.get('rumin_gemini_key')],['gemini-lite',LS.get('rumin_gemini_key')],['groq',LS.get('rumin_groqcloud_key')],['grok',LS.get('rumin_grok_key')],['openai',LS.get('rumin_openai_key')],['muse',LS.get('rumin_muse_key')]
-  ].filter(x=>x[1]))+'. সাধারণ Native ফোন-কাজ বন্ধ নয়; AI-নির্ভর পরিকল্পনার জন্য Key/Provider সুস্থ হওয়া দরকার।');
+  ].filter(x=>x[1]);
+  if(!configuredProviders.length)throw new Error('কোনো AI Provider Key সেভ করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');
+  const providers=configuredProviders.filter(x=>!providerCoolingDown(x[0]));
+  if(!providers.length)throw new Error('সব সংরক্ষিত AI Provider সাময়িকভাবে cooldown-এ আছে। '+providerCooldownSummary(configuredProviders)+'. সাধারণ Native ফোন-কাজ বন্ধ নয়; AI-নির্ভর পরিকল্পনার জন্য Key/Provider সুস্থ হওয়া দরকার।');
   const failures=[];
   for(const [provider,key] of providers){
     if(providerCoolingDown(provider))continue;
