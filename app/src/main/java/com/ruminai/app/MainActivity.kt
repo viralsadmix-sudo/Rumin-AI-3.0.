@@ -1318,6 +1318,26 @@ class MainActivity : ComponentActivity() {
                     return@runOnUiThread
                 }
                 if (accessibility) {
+                    if (actualAction == "inspect_screen") {
+                        RuminAccessibilityService.inspectWithOcr { result ->
+                            runOnUiThread {
+                                if (AgentTaskCancellation.isCancelled(taskId)) {
+                                    agentCore.cancel(taskId)
+                                    AgentTaskCancellation.finish(taskId)
+                                    return@runOnUiThread
+                                }
+                                val raw = result.toString()
+                                val verified = AgentVerifier.verifyNativeJson(raw)
+                                agentCore.complete(taskId, verified, result.optString("message"))
+                                AgentTaskCancellation.finish(taskId)
+                                webView.evaluateJavascript(
+                                    "window.onNativeActionResult && window.onNativeActionResult(${JSONObject.quote(raw)}, ${JSONObject.quote(taskId)})",
+                                    null
+                                )
+                            }
+                        }
+                        return@runOnUiThread
+                    }
                     val result = RuminAccessibilityService.nativeAction(actualAction, first)
                     val raw = result.toString()
                     val verified = AgentVerifier.verifyNativeJson(raw)
