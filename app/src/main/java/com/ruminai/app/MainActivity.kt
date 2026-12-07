@@ -789,7 +789,8 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {
-            cancelledAiRequests.remove(requestId)
+            // Request IDs are unique. Do not clear a cancellation token here:
+            // cancelAiRequest may run after enqueue but before this executor starts.
             if (key.isBlank()) {
                 deliverAiResult(requestId, false, "API Key ফাঁকা")
                 return
@@ -1035,6 +1036,25 @@ class MainActivity : ComponentActivity() {
                         )
                         return@runOnUiThread
                     }
+                }
+                val socialCommitAction = accessibility && when (actualAction) {
+                    "click_text" -> NativeSafetyPolicy.isSocialPublishingTarget(first) &&
+                        NativeSafetyPolicy.hasCompleteSocialApprovalDetails(second)
+                    "tap", "long_press" -> NativeSafetyPolicy.hasCompleteSocialApprovalDetails(second)
+                    else -> false
+                }
+                val nonRepeatableNativeAction = socialCommitAction ||
+                    (!accessibility && actualAction in setOf(
+                        "call", "sms", "reply_sms", "whatsapp_text", "whatsapp_voice"
+                    ))
+                if (taskId.isNotBlank() && nonRepeatableNativeAction &&
+                    !AgentTaskStore.claimSideEffect(this@MainActivity, taskId, actualAction, first, second)) {
+                    deliverNativeActionResult(
+                        false,
+                        "এই কাজের একই চূড়ান্ত action আগে থেকেই dispatch/claim করা হয়েছে। ডুপ্লিকেট পাঠানো ঠেকাতে আবার চালাইনি; আগে সংশ্লিষ্ট অ্যাপের স্ক্রিন যাচাই করুন।",
+                        taskId
+                    )
+                    return@runOnUiThread
                 }
                 if (!agentCore.begin(actualAction, first, second, category, taskId)) {
                     deliverCommandResult(false, "এই Tool Registry-তে কমান্ডটি নেই: $actualAction", taskId)
