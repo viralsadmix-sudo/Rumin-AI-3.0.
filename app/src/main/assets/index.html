@@ -508,23 +508,34 @@ function providerCoolingDown(provider){
   const until=Number(providerCooldowns()[provider]||0);
   return until>Date.now();
 }
+function providerCooldownUntil(provider){
+  const until=Number(providerCooldowns()[provider]||0);
+  return Number.isFinite(until)?Math.max(0,until):0;
+}
+function providerCooldownRemaining(provider){
+  return Math.max(0,providerCooldownUntil(provider)-Date.now());
+}
+function providerCooldownSummary(providers){
+  const names={gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite',groq:'Groq',grok:'Grok',openai:'ChatGPT',muse:'Muse Spark'};
+  return providers.filter(([provider])=>providerCoolingDown(provider)).map(([provider])=>{
+    const seconds=Math.ceil(providerCooldownRemaining(provider)/1000);
+    return (names[provider]||provider)+' — '+(seconds>=3600?Math.ceil(seconds/3600)+' ঘণ্টা':seconds>=60?Math.ceil(seconds/60)+' মিনিট':seconds+' সেকেন্ড');
+  }).join(' | ');
+}
 function markProviderCooldown(provider,error){
   const detail=String(error&&error.message||error||'');
   const quotaError=/HTTP 429|RESOURCE_EXHAUSTED|rate.?limit|quota exceeded/i.test(detail);
   const overloadError=/HTTP 503|high demand|overloaded|unavailable/i.test(detail);
   if(!quotaError&&!overloadError)return;
+  // Model routes can have separate quota pools even when they share an API key.
+  // Cool only the model/provider that failed; never disable Gemini Flash-Lite just
+  // because Gemini 3.8 was rate-limited.
+  const retryMatch=detail.match(/(?:retryDelay|retry[- ]after)[^0-9]{0,24}(\\d+(?:\\.\\d+)?)\\s*s?/i);
+  const dailyQuota=/per[_ -]?day|daily quota|requests per day|quota.*day/i.test(detail);
+  const requested=retryMatch?Math.ceil(Number(retryMatch[1])*1000):0;
+  const duration=quotaError?(requested|| (dailyQuota?15*60*1000:60*1000)):(requested||45*1000);
   const state=providerCooldowns();
-  if(quotaError&&(provider==='gemini'||provider==='gemini-lite')){
-    // Gemini model routes share one API key and quota.
-    const until=Date.now()+24*60*60*1000;
-    state.gemini=until;state['gemini-lite']=until;
-  }else if(quotaError){
-    // Rate-limit the exhausted provider briefly, but keep other configured providers available.
-    state[provider]=Date.now()+60*1000;
-  }else{
-    // High demand/unavailable responses are usually temporary and provider-specific.
-    state[provider]=Date.now()+2*60*1000;
-  }
+  state[provider]=Date.now()+Math.max(15*1000,Math.min(duration,6*60*60*1000));
   LS.set(PROVIDER_COOLDOWN_KEY,JSON.stringify(state));
 }
 function isTransientProviderError(error){
@@ -556,7 +567,9 @@ async function askAI(msgs=hist,extra='',role='answer'){
     ['openai',LS.get('rumin_openai_key')],
     ['muse',LS.get('rumin_muse_key')]
   ].filter(x=>x[1]&&!providerCoolingDown(x[0]));
-  if(!providers.length)throw new Error('কোনো AI Provider এখন প্রস্তুত নেই। Gemini quota/সার্ভার সীমার cooldown চললে কিছুক্ষণ পরে চেষ্টা করুন, অথবা অন্য Provider Key দিন।');
+  if(!providers.length)throw new Error('সব সংরক্ষিত AI Provider সাময়িকভাবে cooldown-এ আছে। '+providerCooldownSummary([
+    ['gemini',LS.get('rumin_gemini_key')],['gemini-lite',LS.get('rumin_gemini_key')],['groq',LS.get('rumin_groqcloud_key')],['grok',LS.get('rumin_grok_key')],['openai',LS.get('rumin_openai_key')],['muse',LS.get('rumin_muse_key')]
+  ].filter(x=>x[1]))+'. সাধারণ Native ফোন-কাজ বন্ধ নয়; AI-নির্ভর পরিকল্পনার জন্য Key/Provider সুস্থ হওয়া দরকার।');
   const failures=[];
   for(const [provider,key] of providers){
     if(providerCoolingDown(provider))continue;
@@ -588,7 +601,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   ].filter(x=>x[1]);
   if(!configuredProviders.length)throw new Error('কোনো AI Provider Key সেভ করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');
   const providers=configuredProviders.filter(x=>!providerCoolingDown(x[0]));
-  if(!providers.length)throw new Error('সব সংরক্ষিত AI Provider সাময়িক cooldown-এ আছে। নির্ধারিত সময় শেষ হলে আবার চেষ্টা করুন।');
+  if(!providers.length)throw new Error('সব সংরক্ষিত AI Provider cooldown-এ আছে। '+providerCooldownSummary(configuredProviders)+'. অ্যাপ খোলা ও সমর্থিত Native Action চলবে; জটিল AI পরিকল্পনা আপাতত অপেক্ষা করবে।');
   let last='';
   for(const [provider,key] of providers){
     try{
@@ -841,6 +854,10 @@ async function agent(goal,firstAction=null,resume=null){
         o=parse(await askAgentAI([{r:'u',t:'লক্ষ্য: '+goal+'\\nএ পর্যন্ত করা ধাপ: '+(log.join(' ; ')||'কিছু না')+'\\nবর্তমান স্ক্রিনের লেখা: '+(screen||'(এখনো দেখা হয়নি)')+retryNote+callContext}],AGENT_RULES+smsContext,'planner'));
       }catch(e){
         lastError=e.message||'AI Planner-এ সংযোগ ব্যর্থ';
+        if(/সব সংরক্ষিত AI Provider|কোনো AI Provider এখন প্রস্তুত নেই|cooldown-এ আছে/i.test(lastError)){
+          log.push('Planner paused: '+lastError);
+          break;
+        }
         if(attempt===0){await sleep(250);continue}
         log.push('Planner error: '+lastError);
       }
