@@ -1,7 +1,6 @@
 package com.ruminai.app
 
 import android.Manifest
-import android.content.pm.PackageManager
 import androidx.core.content.FileProvider
 import java.io.File
 import android.app.AlertDialog
@@ -1747,7 +1746,7 @@ class MainActivity : ComponentActivity() {
             startActivity(intent)
         } catch (e: Exception) {
             if (::webView.isInitialized) webView.evaluateJavascript(
-                "window.onRuminUpdateDownload && window.onRuminUpdateDownload(false, \${JSONObject.quote(e.message ?: "Installer খুলতে সমস্যা")})", null
+                "window.onRuminUpdateDownload && window.onRuminUpdateDownload(false, ${JSONObject.quote(e.message ?: "Installer খুলতে সমস্যা")})", null
             )
         }
     }
