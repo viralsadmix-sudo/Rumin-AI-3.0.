@@ -134,4 +134,26 @@ if (!html.includes("window.onNativeAgentCheckpoint") ||
   throw new Error("Checkpoint restore and screen-first resume path is incomplete");
 }
 
+const appRouterStart=html.indexOf("const APP_ALIASES=[");
+const appRouterEnd=html.indexOf("function looksLikePhoneTask(raw)",appRouterStart);
+if(appRouterStart<0||appRouterEnd<0)throw new Error("Native app launch router not found");
+const appRouter=html.slice(appRouterStart,appRouterEnd)+"\\nthis.resolveAppLaunch=appLaunchTarget;";
+const appContext={};
+vm.runInNewContext(appRouter,appContext);
+const appCases=[
+  ["হোয়াটসঅ্যাপ ওপেন করো",[],"whatsapp"],
+  ["Open WhatsApp",[],"whatsapp"],
+  ["ইউটিউব খোলো",[],"youtube"],
+  ["Open Notion",[],"Notion"],
+  ["Open karo",[{r:"b",t:"বস, আপনি কি চান আমি এখন WhatsApp ওপেন করি?"}],"whatsapp"],
+  ["কীভাবে WhatsApp খুলব?",[],""]
+];
+for(const [utterance,history,expected] of appCases){
+  const actual=appContext.resolveAppLaunch(utterance,history);
+  if(actual!==expected)throw new Error("Native app launch routing mismatch for "+utterance+": "+actual);
+}
+const directLaunchBlock=html.slice(html.indexOf("async function think(text,hidden){"),html.indexOf("/* ---------- Agent:",html.indexOf("async function think(text,hidden){")));
+if(!directLaunchBlock.includes("callTool('open_app',directApp")||!directLaunchBlock.includes("appLaunchTarget(text,hist.slice(0,-1))")){
+  throw new Error("App launch must call Native open_app before any AI request");
+}
 process.stdout.write(`Passed ${utterances.length} semantic-routing, social workflow, cancellation, provider recovery, checkpoint resume, and native idempotency checks.\\n`);
