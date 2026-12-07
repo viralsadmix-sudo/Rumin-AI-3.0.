@@ -430,7 +430,10 @@ class MainActivity : ComponentActivity() {
 
         /** Social drafts stay local; these methods never publish or send content. */
         @JavascriptInterface fun saveSocialDraft(type: String, content: String, target: String): String =
-            RuminSocialDraftStore.save(this@MainActivity, type, content, target)?.toString() ?: ""
+            RuminSocialDraftStore.save(this@MainActivity, "facebook", type, content, target)?.toString() ?: ""
+
+        @JavascriptInterface fun saveSocialDraftForPlatform(platform: String, type: String, content: String, target: String): String =
+            RuminSocialDraftStore.save(this@MainActivity, platform, type, content, target)?.toString() ?: ""
 
         @JavascriptInterface fun loadSocialDrafts(): String =
             RuminSocialDraftStore.list(this@MainActivity).toString()
