@@ -24,30 +24,35 @@ android {
         versionName = "3.0.30"
     }
 
+    // A release APK must always use the persistent release key.
+    // Never silently fall back to Android's debug certificate: doing so
+    // creates APKs that cannot update an installation signed by the release key.
+    val releaseKeystorePath = System.getenv("RUMIN_KEYSTORE_FILE")
+        ?: throw GradleException("Release signing is required: RUMIN_KEYSTORE_FILE is missing.")
+    val releaseKeystore = file(releaseKeystorePath)
+    if (!releaseKeystore.isFile) {
+        throw GradleException("Release signing is required: keystore file does not exist at $releaseKeystorePath.")
+    }
+
+    val releaseStorePassword = System.getenv("RUMIN_KEYSTORE_PASSWORD")
+        ?: throw GradleException("Release signing is required: RUMIN_KEYSTORE_PASSWORD is missing.")
+    val releaseKeyAlias = System.getenv("RUMIN_KEY_ALIAS")
+        ?: throw GradleException("Release signing is required: RUMIN_KEY_ALIAS is missing.")
+    val releaseKeyPassword = System.getenv("RUMIN_KEY_PASSWORD")
+        ?: throw GradleException("Release signing is required: RUMIN_KEY_PASSWORD is missing.")
+
     signingConfigs {
         create("release") {
-            val keystorePath = System.getenv("RUMIN_KEYSTORE_FILE")
-            if (!keystorePath.isNullOrBlank()) {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("RUMIN_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("RUMIN_KEY_ALIAS")
-                keyPassword = System.getenv("RUMIN_KEY_PASSWORD")
-            }
+            storeFile = releaseKeystore
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
         }
     }
 
     buildTypes {
         getByName("release") {
-            // CI supplies the existing private release keystore. Local builds retain
-            // the previous debug-signing fallback when no release keystore is supplied.
-            val keystorePath = System.getenv("RUMIN_KEYSTORE_FILE")
-            // Pull-request builds do not receive release secrets. Use debug
-            // signing only when the protected release keystore is absent.
-            signingConfig = if (keystorePath.isNullOrBlank() || !file(keystorePath).isFile) {
-                signingConfigs.getByName("debug")
-            } else {
-                signingConfigs.getByName("release")
-            }
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
         }
     }
