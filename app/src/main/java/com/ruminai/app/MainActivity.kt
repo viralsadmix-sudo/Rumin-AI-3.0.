@@ -683,9 +683,14 @@ class MainActivity : ComponentActivity() {
                             return@runOnUiThread
                         }
                         try {
-                            val language = voiceEngine.setLanguage(Locale("bn", "BD"))
+                            var language = voiceEngine.setLanguage(Locale("bn", "BD"))
                             if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
-                                voiceEngine.setLanguage(Locale("bn", "IN"))
+                                language = voiceEngine.setLanguage(Locale("bn", "IN"))
+                            }
+                            if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                voiceEngine.shutdown()
+                                deliverCommandResult(false, "এই ফোনে বাংলা TTS voice data ইনস্টল নেই। বাংলা voice data ইনস্টল না হওয়া পর্যন্ত WhatsApp অডিও তৈরি করিনি।", taskId)
+                                return@runOnUiThread
                             }
                             val female = voiceEngine.voices?.firstOrNull {
                                 it.locale.language == "bn" &&
@@ -707,12 +712,18 @@ class MainActivity : ComponentActivity() {
                                 override fun onError(utteranceId: String?) {
                                     runOnUiThread {
                                         voiceEngine.shutdown()
+                                        audio.delete()
                                         deliverCommandResult(false, "WhatsApp-এর জন্য বাংলা নারী কণ্ঠের অডিও তৈরি করা যায়নি।", taskId)
                                     }
                                 }
                                 override fun onDone(utteranceId: String?) {
                                     runOnUiThread {
                                         voiceEngine.shutdown()
+                                        if (!audio.isFile || audio.length() <= 44L) {
+                                            audio.delete()
+                                            deliverCommandResult(false, "TTS থেকে বৈধ WAV অডিও তৈরি হয়নি; ফাঁকা/অসম্পূর্ণ ফাইল WhatsApp-এ শেয়ার করিনি।", taskId)
+                                            return@runOnUiThread
+                                        }
                                         if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
                                             audio.delete()
                                             deliverCommandResult(false, "অডিও তৈরির সময় কাজ বাতিল হয়েছে; শেয়ার খোলা হয়নি।", taskId)
