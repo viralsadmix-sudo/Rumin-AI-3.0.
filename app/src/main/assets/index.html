@@ -1174,6 +1174,11 @@ function openUrl(u){u=/^https?:\/\//i.test(u)?u:'https://'+u;try{if(N&&typeof N.
 /* ---------- Social Agent: Facebook, Instagram and YouTube; approval-first ---------- */
 const SOCIAL_PLATFORM_NAMES={facebook:'Facebook ব্যক্তিগত Profile',instagram:'Instagram সক্রিয় Profile',youtube:'YouTube সক্রিয় Channel'};
 const SOCIAL_PACKAGE_NAMES={facebook:'com.facebook.katana',instagram:'com.instagram.android',youtube:'com.google.android.youtube'};
+window.onSocialMediaPicked=function(ok,mime,message){
+  const detail=String(message||'');
+  if(ok)status('মিডিয়া নির্বাচন হয়েছে ('+String(mime||'ফাইল')+')। '+detail);
+  else status(detail||'মিডিয়া নির্বাচন হয়নি।');
+};
 function openSocialAgent(){
   const bridgeReady=!!(N&&typeof N.loadSocialDrafts==='function'&&typeof N.saveSocialDraftForPlatform==='function');
   let drafts=[];try{if(bridgeReady)drafts=JSON.parse(N.loadSocialDrafts()||'[]')}catch(e){}
@@ -1193,12 +1198,16 @@ function openSocialAgent(){
     const ih=document.createElement('h4');ih.textContent='Instagram — সক্রিয় Profile';b.appendChild(ih);
     action('✍️ Instagram Post/Caption খসড়া',()=>composeSocialDraft('instagram','post'));
     action('📖 Instagram Story খসড়া',()=>composeSocialDraft('instagram','story'));
+    action('🖼️ Instagram ছবি/ভিডিও Post',()=>composeSocialDraft('instagram','media_post'));
+    action('🎬 Instagram Reel',()=>composeSocialDraft('instagram','reel'));
     action('↩️ Instagram Comment Reply খসড়া',()=>composeSocialDraft('instagram','comment_reply'));
     action('✉️ Instagram DM Reply খসড়া',()=>composeSocialDraft('instagram','message'));
     action('💬 Instagram-এর দৃশ্যমান কমেন্ট পড়ো',()=>{go('chat');agent('Instagram-এ স্ক্রিনে দৃশ্যমান আমার সাম্প্রতিক পোস্টের কমেন্ট পড়ে তালিকা ও সারাংশ দাও। কোনো Like, Reply বা পরিবর্তন করবে না।')});
     action('📥 Instagram DM পড়ে উত্তর প্রস্তুত',()=>{go('chat');agent('Instagram-এর দৃশ্যমান DM/Inbox পড়ে মেসেজের সারাংশ ও উত্তর-খসড়া তৈরি করো। এখন কোনো DM পাঠাবে না, কোনো কথোপকথন পরিবর্তন করবে না।')});
     const yh=document.createElement('h4');yh.textContent='YouTube — সক্রিয় Channel';b.appendChild(yh);
     action('✍️ YouTube Community Post খসড়া',()=>composeSocialDraft('youtube','post'));
+    action('📹 YouTube Video Upload',()=>composeSocialDraft('youtube','video_upload'));
+    action('🎬 YouTube Shorts Upload',()=>composeSocialDraft('youtube','short_upload'));
     action('↩️ YouTube Comment Reply খসড়া',()=>composeSocialDraft('youtube','comment_reply'));
     action('💬 YouTube-এর দৃশ্যমান কমেন্ট পড়ো',()=>{go('chat');agent('YouTube-এ আমার সক্রিয় Channel-এর দৃশ্যমান ভিডিও/Studio comments পড়ে তালিকা ও সারাংশ দাও। কোনো Reply, Like, Delete বা পরিবর্তন করবে না।')});
     action('📊 YouTube Channel Analytics পড়ো',()=>{go('chat');agent('YouTube Studio-তে আমার সক্রিয় Channel-এর দৃশ্যমান Analytics পড়ে রিপোর্ট দাও। কেবল স্ক্রিনে দেখা তথ্য ব্যবহার করবে, কোনো কিছু পরিবর্তন করবে না।')});
@@ -1207,7 +1216,7 @@ function openSocialAgent(){
     drafts.slice().reverse().forEach(d=>{
       const platform=d.platform||'facebook';
       const card=document.createElement('div');card.style.cssText='border:1px solid #394365;border-radius:12px;padding:10px;margin:8px 0';
-      const title=document.createElement('b');title.textContent=(SOCIAL_PLATFORM_NAMES[platform]||platform)+' · '+({story:'Story',post:platform==='youtube'?'Community Post':'Post',comment_reply:'Comment Reply',message:'Message Reply'}[d.type]||d.type)+' · '+(d.status||'draft');card.appendChild(title);
+      const title=document.createElement('b');title.textContent=(SOCIAL_PLATFORM_NAMES[platform]||platform)+' · '+({story:'Story',post:platform==='youtube'?'Community Post':'Post',reel:'Reel',media_post:'Media Post',video_upload:'Video Upload',short_upload:'Shorts Upload',comment_reply:'Comment Reply',message:'Message Reply'}[d.type]||d.type)+' · '+(d.status||'draft');card.appendChild(title);
       if(d.target){const target=document.createElement('p');target.textContent='অ্যাকাউন্ট/টার্গেট: '+String(d.target).slice(0,300);card.appendChild(target)}
       const body=document.createElement('p');body.textContent=String(d.content||'').slice(0,500);card.appendChild(body);
       const use=document.createElement('button');use.className='opt';use.textContent='পর্যালোচনা ও অনুমোদন';use.onclick=()=>{closeSheet();reviewSocialDraft(d)};card.appendChild(use);
@@ -1218,12 +1227,13 @@ function openSocialAgent(){
 }
 function composeSocialDraft(platform,type){
   const platformName=SOCIAL_PLATFORM_NAMES[platform]||platform;
-  const typeName=type==='story'?'Story':type==='comment_reply'?'Comment Reply':type==='message'?'Message/DM Reply':platform==='youtube'?'Community Post':'Post';
+  const typeName=({story:'Story',comment_reply:'Comment Reply',message:'Message/DM Reply',media_post:'Media Post',reel:'Reel',video_upload:'Video Upload',short_upload:'Shorts Upload',post:platform==='youtube'?'Community Post':'Post'}[type]||'Post');
   sheet(platformName+' — '+typeName+' খসড়া',b=>{
     const note=document.createElement('p');
-    note.textContent=(type==='story'||type==='post')
-      ?'কনটেন্ট লিখুন। ছবি/ভিডিও বা thumbnail লাগলে official app UI-তে আপনাকে নিজে নির্বাচন করতে হবে; Rumin কোনো media নিজে থেকে attach করেছে বলে দাবি করবে না। YouTube Post এখানে Community Post-এর text draft।'
-      :'যে নির্দিষ্ট কমেন্ট/মেসেজ/ভিডিওর উত্তর, তার পরিচয় বা দৃশ্যমান target দিন। Rumin target ও উত্তর দুটোই preview করে অনুমতি নেবে।';
+    const mediaCapable=(platform==='youtube'&&['video_upload','short_upload'].includes(type))||(platform==='instagram'&&['media_post','reel','story'].includes(type))||(platform==='facebook'&&['post','story'].includes(type));
+    note.textContent=mediaCapable
+      ?'ক্যাপশন/শিরোনাম লিখুন এবং নিচের সিস্টেম Picker দিয়ে একটি ছবি বা ভিডিও বেছে নিন। “Official app-এ মিডিয়া পাঠাও” শুধু ফাইলটি সংশ্লিষ্ট অ্যাপের composer-এ handoff করবে; Publish/Upload বোতাম আপনাকে official app-এ নিজে নিশ্চিত করতে হবে।'
+      :(type==='post'&&platform==='youtube'?'YouTube Community Post-এর লেখা লিখুন। ভিডিও/Shorts আপলোড আলাদা workflow।':'যে নির্দিষ্ট কমেন্ট/মেসেজ/ভিডিওর উত্তর, তার পরিচয় বা দৃশ্যমান target দিন। Rumin target ও উত্তর দুটোই preview করে অনুমতি নেবে।');
     b.appendChild(note);
     const targetInput=document.createElement('textarea');targetInput.rows=2;targetInput.maxLength=5000;
     targetInput.placeholder=(type==='comment_reply'?'সঠিক পোস্ট/ভিডিও + মূল কমেন্টের পরিচয়':type==='message'?'সঠিক Profile + DM কথোপকথন/প্রাপকের পরিচয়':platform==='youtube'?'আপনার YouTube Channel-এর সঠিক নাম/handle':'আপনার '+platformName+'-এর সঠিক account/profile নাম');
@@ -1233,6 +1243,22 @@ function composeSocialDraft(platform,type){
     input.placeholder=type==='comment_reply'?'কমেন্টের উত্তর লিখুন…':type==='message'?'মেসেজের উত্তর লিখুন…':type==='story'?'Story-এর লেখা লিখুন…':platform==='youtube'?'Community Post-এর লেখা লিখুন…':'Post-এর caption/লেখা লিখুন…';
     input.style.cssText='width:100%;box-sizing:border-box;background:#111936;color:#fff;border:1px solid #53618a;border-radius:12px;padding:12px;font:inherit';
     b.appendChild(input);
+    if(mediaCapable){
+      const mediaStatus=document.createElement('p');mediaStatus.textContent='এখনো কোনো মিডিয়া নির্বাচন করা হয়নি।';b.appendChild(mediaStatus);
+      const pick=document.createElement('button');pick.className='opt';pick.textContent='১. ছবি/ভিডিও নির্বাচন';b.appendChild(pick);
+      pick.onclick=()=>{
+        if(!N||typeof N.pickSocialMedia!=='function'){status('এই build-এ Native Media Picker নেই; আপডেট দরকার।');return}
+        const ok=N.pickSocialMedia(platform,type);
+        if(!ok)status('এই Platform/Action-এর জন্য Media Picker সমর্থিত নয়।');
+        else mediaStatus.textContent='Android-এর নিরাপদ File Picker খুলছে…';
+      };
+      const share=document.createElement('button');share.className='opt';share.textContent='২. Official App-এ মিডিয়া পাঠাও';b.appendChild(share);
+      share.onclick=()=>{
+        if(!N||typeof N.shareSelectedSocialMedia!=='function'){status('Native Media Share bridge নেই; অ্যাপ আপডেট দরকার।');return}
+        if(!N.shareSelectedSocialMedia(platform,input.value.trim())){status('মিডিয়া পাঠানো যায়নি। আগে সঠিক ফাইল নির্বাচন করুন এবং সংশ্লিষ্ট Official App ইনস্টল আছে কি না দেখুন।');return}
+        status('নির্বাচিত মিডিয়া '+platformName+'-এর Official App-এ পাঠানো হয়েছে। এখন অ্যাপের Upload/Share স্ক্রিনে নিজে যাচাই করে প্রকাশ করুন।');
+      };
+    }
     const save=document.createElement('button');save.className='opt';save.textContent='খসড়া সংরক্ষণ ও Preview';b.appendChild(save);
     save.onclick=()=>{
       const content=input.value.trim(),target=targetInput.value.trim();
@@ -1248,7 +1274,7 @@ function composeSocialDraft(platform,type){
 function reviewSocialDraft(draft){
   const platform=draft.platform||'facebook';
   const platformName=SOCIAL_PLATFORM_NAMES[platform]||platform;
-  const kinds={story:'Story',post:platform==='youtube'?'Community Post':'Post',comment_reply:'Comment Reply',message:platform==='instagram'?'Instagram DM Reply':'Message Reply'};
+  const kinds={story:'Story',post:platform==='youtube'?'Community Post':'Post',reel:'Reel',media_post:'Media Post',video_upload:'Video Upload',short_upload:'Shorts Upload',comment_reply:'Comment Reply',message:platform==='instagram'?'Instagram DM Reply':'Message Reply'};
   sheet('প্রকাশ/পাঠানোর আগে চূড়ান্ত অনুমতি',b=>{
     const label=document.createElement('p');label.textContent=platformName+' — '+(kinds[draft.type]||'content')+'; নিচের নির্দিষ্ট Account/Target ও লেখা যাচাই করুন:';b.appendChild(label);
     const target=document.createElement('div');target.style.cssText='white-space:pre-wrap;background:#18213e;border:1px solid #53618a;border-radius:12px;padding:10px;margin:8px 0';target.textContent='সঠিক Account/Channel/Target:\n'+String(draft.target||'');b.appendChild(target);
