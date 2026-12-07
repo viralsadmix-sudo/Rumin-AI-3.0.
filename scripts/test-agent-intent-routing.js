@@ -116,7 +116,7 @@ const cooldownStart = html.indexOf("function markProviderCooldown(");
 const cooldownEnd = html.indexOf("function isTransientProviderError(", cooldownStart);
 const cooldownFlow = html.slice(cooldownStart, cooldownEnd);
 if (cooldownStart < 0 || cooldownEnd < 0 ||
-    !cooldownFlow.includes("state[provider]=Date.now()+Math.max(15*1000") ||
+    !cooldownFlow.includes("state[provider]=Date.now()+Math.max(1000") ||
     cooldownFlow.includes("state.gemini=until;state['gemini-lite']=until")) {
   throw new Error("Cooldowns must be provider/model-specific and bounded");
 }
