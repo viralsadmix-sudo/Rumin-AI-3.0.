@@ -131,7 +131,7 @@ jobs:
           EXPECTED_CERT="$(keytool -list -v -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':')"
           ACTUAL_CERT="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr -d ':')"
           test -n "$EXPECTED_CERT" && test -n "$ACTUAL_CERT"
-          [[ "\${EXPECTED_CERT,,}" == "\${ACTUAL_CERT,,}" ]] || { echo "::error::APK certificate does not match the configured permanent keystore."; exit 1; }
+          [[ "${EXPECTED_CERT,,}" == "\${ACTUAL_CERT,,}" ]] || { echo "::error::APK certificate does not match the configured permanent keystore."; exit 1; }
           echo "APK signature matches the configured permanent keystore."
 
           # Also compare against the most recently published production APK.
