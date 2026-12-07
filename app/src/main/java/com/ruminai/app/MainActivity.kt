@@ -743,7 +743,7 @@ class MainActivity : ComponentActivity() {
                         ?: throw IllegalStateException("ডাউনলোড করা ফাইলটি বৈধ APK নয়")
                     if (archive.packageName != packageName) throw IllegalStateException("APK-টি Rumin AI-এর নয়")
                     fun signerDigests(info: android.content.pm.PackageInfo): Set<String> {
-                        val signatures = if (android.os.Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else info.signatures
+                        val signatures = (if (android.os.Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else info.signatures)
                             ?: throw IllegalStateException("APK signing certificate পড়া যায়নি")
                         return signatures.map { signature ->
                             java.security.MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
