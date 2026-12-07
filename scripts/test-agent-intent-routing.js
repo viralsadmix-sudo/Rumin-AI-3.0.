@@ -94,6 +94,14 @@ if (whatsappVoiceStart < 0 || whatsappVoiceEnd < 0 ||
     !whatsappVoice.includes("audio.delete()")) {
   throw new Error("WhatsApp voice must verify Bengali TTS support and a non-empty completed WAV before sharing");
 }
+if (!whatsappVoice.includes("val bengaliVoices") ||
+    !whatsappVoice.includes("val preferredVoice") ||
+    !whatsappVoice.includes('type = "audio/*"') ||
+    !whatsappVoice.includes("clipData = android.content.ClipData.newUri") ||
+    !whatsappVoice.includes("AgentTaskCancellation.isCancelled(taskId)") ||
+    !whatsappVoice.includes("এখনো পাঠায়নি")) {
+  throw new Error("WhatsApp voice must support Bengali device-voice fallback, grant audio URI access, respect cancellation, and clearly require user Send confirmation");
+}
 const smsHelpersStart = mainActivity.indexOf("private fun smsResult(");
 const smsHelpersEnd = mainActivity.indexOf("private fun notifyVoiceFingerprint(", smsHelpersStart);
 const smsHelpers = mainActivity.slice(smsHelpersStart, smsHelpersEnd);
