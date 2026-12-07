@@ -156,6 +156,18 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
   <p>AI Provider অগ্রাধিকার: Gemini 3.8 Flash → Groq → Grok → ChatGPT → Muse Spark (যে Key সংরক্ষিত আছে, সেটিই ব্যবহার হবে)। Gemini 3.8 Live আলাদা থাকবে।</p>
   <p>নোট: API Key Android Keystore দিয়ে এই ডিভাইসে এনক্রিপ্ট করে রাখা হয়; সার্ভারে পাঠিয়ে রাখা হয় না। API ব্যবহারে খরচ হতে পারে।</p>
   <div class="row"><button class="g" id="clr">কথোপকথন মুছুন</button><button id="save">সেভ করুন</button></div>
+  <div style="margin-top:18px;padding:12px;border:1px solid #7a6cff55;border-radius:14px;background:#ffffff08">
+    <h3>Google Drive — Backup & Restore</h3>
+    <p>কথোপকথন, সংরক্ষিত তথ্য, Agent-এর checkpoint ও audit log এনক্রিপ্ট করে Google Drive-এ রাখুন। Backup password ভুলে গেলে Restore করা যাবে না।</p>
+    <label for="driveBackupPassword">Backup Password (কমপক্ষে ১০ অক্ষর)</label>
+    <input id="driveBackupPassword" type="password" autocomplete="new-password" placeholder="নিজের গোপন Backup Password দিন">
+    <div class="row">
+      <button class="g" id="driveBackupNow">Google Drive-এ Backup</button>
+      <button class="g" id="driveRestoreNow">Drive থেকে Restore</button>
+    </div>
+    <p id="driveBackupStatus">এখনো Google Drive Backup চালানো হয়নি।</p>
+  </div>
+
   <p>ফোন কন্ট্রোলের জন্য: Accessibility সেবা চালু রাখুন। Android 13+ এ সাইডলোড করা অ্যাপে App info → ⋮ → “Allow restricted settings” দিতে হতে পারে।</p>
   <div class="row"><button class="g" id="perm">অনুমতি চালু করুন</button><button class="g" id="close">বন্ধ করুন</button></div>
   <h3 style="margin-top:18px">Voice Fingerprint — কণ্ঠের পরিচয়</h3>
@@ -1103,6 +1115,52 @@ on('voiceFingerprintTest',()=>requestVoiceFingerprintPin('verify'));
 on('verifyGemini',verifyGeminiKey);
 on('clearKeys',()=>{const ok=['rumin_gemini_key','rumin_grok_key','rumin_openai_key','rumin_muse_key','rumin_groqcloud_key'].map(k=>LS.set(k,'')).every(Boolean);['kg','kx','ko','km','kq'].forEach(k=>$(k).value='');status(ok?'সব সংরক্ষিত AI API Key নিরাপদে মুছে ফেলা হয়েছে':'কিছু API Key Android Keystore থেকে মুছতে সমস্যা হয়েছে')});
 on('clr',()=>{hist=[];LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');$('log').innerHTML='';$('set').classList.remove('open')});
+
+on('driveBackupNow',()=>{
+  const password=$('driveBackupPassword').value||'';
+  if(password.length<10){$('driveBackupStatus').textContent='কমপক্ষে ১০ অক্ষরের Backup Password দিন।';return}
+  if(!N||typeof N.startDriveBackup!=='function'){ $('driveBackupStatus').textContent='এই APK-তে Google Drive Backup সুবিধা নেই।';return}
+  try{
+    const keys=['rumin_saved_facts','rumin_text_history','rumin_voice_history','rumin_provider','rumin_gemini_model','rumin_agent_skills_v1'];
+    const webStorage={};keys.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)webStorage[k]=v});
+    const native=JSON.parse(N.getAgentBackupSnapshot?N.getAgentBackupSnapshot():'{}');
+    const snapshot={format:'rumin-ai-backup',version:1,createdAt:new Date().toISOString(),webStorage,native};
+    $('driveBackupStatus').textContent='Google Account অনুমতি ও Backup চলছে…';
+    N.startDriveBackup(JSON.stringify(snapshot),password);
+  }catch(e){$('driveBackupStatus').textContent='Backup শুরু করা যায়নি: '+(e.message||'অজানা সমস্যা')}
+});
+on('driveRestoreNow',()=>{
+  const password=$('driveBackupPassword').value||'';
+  if(password.length<10){$('driveBackupStatus').textContent='Backup করার সময় ব্যবহৃত Password দিন।';return}
+  if(!N||typeof N.startDriveRestore!=='function'){ $('driveBackupStatus').textContent='এই APK-তে Google Drive Restore সুবিধা নেই।';return}
+  $('driveBackupStatus').textContent='Google Drive থেকে Backup খোঁজা হচ্ছে…';
+  N.startDriveRestore(password);
+});
+window.onRuminDriveBackupResult=(ok,message)=>{
+  $('driveBackupStatus').textContent=message|| (ok?'Backup সম্পন্ন':'Backup ব্যর্থ');
+};
+window.onRuminDriveBackupRestored=(raw)=>{
+  try{
+    const backup=JSON.parse(raw),remote=backup.webStorage||{},localKeys=['rumin_text_history','rumin_voice_history'];
+    const mergeHistory=(key)=>{
+      let a=[],b=[];
+      try{a=JSON.parse(localStorage.getItem(key)||'[]')}catch(e){}
+      try{b=JSON.parse(remote[key]||'[]')}catch(e){}
+      if(!Array.isArray(a))a=[];if(!Array.isArray(b))b=[];
+      const merged=[],seen=new Set();
+      [...b,...a].forEach(item=>{const k=JSON.stringify(item);if(!seen.has(k)){seen.add(k);merged.push(item)}});
+      localStorage.setItem(key,JSON.stringify(merged.slice(-80)));
+    };
+    localKeys.forEach(mergeHistory);
+    Object.keys(remote).filter(k=>!localKeys.includes(k)).forEach(k=>{
+      if(localStorage.getItem(k)===null)localStorage.setItem(k,remote[k]);
+    });
+    if(backup.native&&N&&typeof N.restoreAgentBackup==='function')N.restoreAgentBackup(JSON.stringify(backup.native));
+    $('driveBackupStatus').textContent='Restore হয়েছে। কথোপকথনের ইতিহাস মিলিয়ে নেওয়া হয়েছে; স্ক্রিন রিফ্রেশ হচ্ছে…';
+    setTimeout(()=>location.reload(),700);
+  }catch(e){$('driveBackupStatus').textContent='Backup ফাইল পড়া যায়নি: '+(e.message||'ফরম্যাট সমস্যা')}
+};
+
 on('perm',()=>{$('set').classList.remove('open');if(!N||typeof N.performCommand!=='function'){status('Native permission bridge পাওয়া যায়নি।');return}try{N.performCommand('requestpermissions','','','');setTimeout(()=>{try{if(N&&typeof N.performCommand==='function')N.performCommand('accessibility','','','')}catch(e){status('Accessibility Settings খোলা যায়নি। ফোনের Settings থেকে RUMIN AI চালু করুন।')}},7000)}catch(e){status('অনুমতির অনুরোধ পাঠানো যায়নি: '+(e.message||'অজানা সমস্যা'))}});
 function net(){const o=navigator.onLine;$('netT').textContent=o?'Online':'Offline';$('dot').style.background=o?'#12b886':'#868e96'}
 addEventListener('online',net);addEventListener('offline',net);net();
