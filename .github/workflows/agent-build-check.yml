@@ -5,11 +5,13 @@ on:
     branches: ["main"]
     paths:
       - "app/**"
+      - "scripts/**"
+      - ".github/workflows/build-apk.yml"
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - ".github/workflows/agent-build-check.yml"
   push:
-    branches: ["feature/agent-reliability-four-core"]
+    branches: ["feature/agent-reliability-four-core", "feature/signed-in-app-updater"]
 
 concurrency:
   group: rumin-agent-apk-${{ github.workflow }}-${{ github.ref }}
@@ -59,6 +61,7 @@ jobs:
           PY
           node --check /tmp/rumin-inline.js
           node scripts/test-agent-intent-routing.js
+          node scripts/test-update-contract.js
 
       - name: Run native safety unit tests and build APK
         uses: gradle/actions/setup-gradle@v4
