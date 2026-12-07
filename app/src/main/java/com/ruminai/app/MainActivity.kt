@@ -121,12 +121,7 @@ class MainActivity : ComponentActivity() {
             val mime = contentResolver.getType(uri).orEmpty()
             val platform = pendingSocialMediaPlatform
             val type = pendingSocialMediaType
-            val valid = when (platform to type) {
-                "youtube" to "video_upload", "youtube" to "short_upload" -> mime.startsWith("video/")
-                "instagram" to "media_post", "instagram" to "story", "instagram" to "reel",
-                "facebook" to "post", "facebook" to "story" -> mime.startsWith("image/") || mime.startsWith("video/")
-                else -> false
-            }
+            val valid = RuminSocialMediaPolicy.acceptsMime(platform, type, mime)
             if (valid) {
                 selectedSocialMediaPlatform = platform
                 selectedSocialMediaUri = uri
@@ -143,12 +138,7 @@ class MainActivity : ComponentActivity() {
     private fun launchSocialMediaPicker(platform: String, type: String): Boolean {
         val p = platform.trim().lowercase()
         val t = type.trim().lowercase()
-        val accepted = when (p to t) {
-            "youtube" to "video_upload", "youtube" to "short_upload" -> arrayOf("video/*")
-            "instagram" to "media_post", "instagram" to "story", "instagram" to "reel",
-            "facebook" to "post", "facebook" to "story" -> arrayOf("image/*", "video/*")
-            else -> return false
-        }
+        val accepted = RuminSocialMediaPolicy.acceptedMimeTypes(p, t) ?: return false
         pendingSocialMediaPlatform = p
         pendingSocialMediaType = t
         selectedSocialMediaUri = null
@@ -161,12 +151,7 @@ class MainActivity : ComponentActivity() {
         val p = platform.trim().lowercase()
         val uri = selectedSocialMediaUri ?: return false
         if (p != selectedSocialMediaPlatform || caption.length > 10000) return false
-        val packageName = when (p) {
-            "instagram" -> "com.instagram.android"
-            "youtube" -> "com.google.android.youtube"
-            "facebook" -> "com.facebook.katana"
-            else -> return false
-        }
+        val packageName = RuminSocialMediaPolicy.targetPackage(p) ?: return false
         return try {
             val mime = selectedSocialMediaMime.ifBlank { contentResolver.getType(uri) ?: "application/octet-stream" }
             val share = Intent(Intent.ACTION_SEND).apply {
