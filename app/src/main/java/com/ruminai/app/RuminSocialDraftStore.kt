@@ -13,7 +13,12 @@ import java.util.UUID
 internal object RuminSocialDraftStore {
     private const val PREFS = "rumin_social_drafts"
     private const val KEY = "items"
-    private val allowedTypes = setOf("post", "story", "comment_reply", "message")
+    private val allowedPlatforms = setOf("facebook", "instagram", "youtube")
+    private val allowedTypesByPlatform = mapOf(
+        "facebook" to setOf("post", "story", "comment_reply", "message"),
+        "instagram" to setOf("post", "story", "comment_reply", "message"),
+        "youtube" to setOf("post", "comment_reply")
+    )
     private val allowedStatuses = setOf("draft", "approved", "in_progress", "verified_published", "failed")
 
     fun save(context: Context, type: String, content: String, target: String = ""): JSONObject? {
@@ -23,7 +28,7 @@ internal object RuminSocialDraftStore {
         val id = UUID.randomUUID().toString()
         val item = JSONObject()
             .put("id", id)
-            .put("type", normalizedType)
+            .put("platform", normalizedPlatform)\n            .put("type", normalizedType)
             .put("content", clean)
             .put("target", target.trim())
             .put("status", "draft")
