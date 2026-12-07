@@ -20,9 +20,11 @@ internal object RuminSocialMediaPolicy {
         if (normalized.isBlank()) return false
         val accepted = acceptedMimeTypes(platform, type) ?: return false
         return accepted.any { pattern ->
-            pattern.endsWith("/*")
-                ? normalized.startsWith(pattern.removeSuffix("*"))
-                : normalized == pattern
+            if (pattern.endsWith("/*")) {
+                normalized.startsWith(pattern.removeSuffix("*"))
+            } else {
+                normalized == pattern
+            }
         }
     }
 
