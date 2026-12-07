@@ -386,7 +386,7 @@ class MainActivity : ComponentActivity() {
             "sms" -> "প্রাপক: $first\nবার্তা: $second\n\nঅনুমতি দিলে শুধু মেসেজ compose screen খুলবে। Send বোতাম তোমাকেই চাপতে হবে।"
             "reply_sms" -> "প্রাপক: ${RuminQuickReplyStore.sender(first).ifBlank { "অজানা প্রাপক" }}\nবার্তা: $second\n\nএই SMS-এর notification Quick Reply দিয়ে উত্তর পাঠানো হবে। তুমি কি এই সম্পূর্ণ বার্তাটি পাঠাতে অনুমতি দিচ্ছ?"
             "call" -> "নম্বর: $first\n\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
-            "whatsapp_text" -> "WhatsApp টেক্সট খোলার অনুমতি চাইছি।\\n\\nপ্রাপক: $first\\nসম্পূর্ণ লেখা:\\n$second\\n\\nঅনুমতি দিলে chat-এ prefill হবে; এখনো Send হবে না."
+            "whatsapp_text" -> "WhatsApp টেক্সট খোলার অনুমতি চাইছি।\n\nপ্রাপক: $first\nসম্পূর্ণ লেখা:\n$second\n\nঅনুমতি দিলে chat-এ prefill হবে; এখনো Send হবে না."
             "whatsapp_voice" -> "WhatsApp অডিও শেয়ারের অনুমতি চাইছি।\n\nপ্রাপক/কন্ট্যাক্ট: $first\n\nরুমিনের কণ্ঠে বলা হবে:\n$second\n\nঅনুমতি দিলে অডিও তৈরি করে WhatsApp share screen খুলবে; চ্যাট নির্বাচন ও Send করার আগে আবার যাচাই করা হবে। এখনো কোনো বার্তা পাঠানো হবে না।"
             "type_text" -> "এই ইনপুট ঘরটি পাসওয়ার্ড, PIN, OTP বা নিরাপত্তা কোডের মতো সংবেদনশীল হতে পারে। কোনো গোপন লেখা দেখানো হচ্ছে না।\n\nতুমি কি এই ঘরে লেখা দেওয়ার অনুমতি দিচ্ছ?"
             "click_text" -> if (NativeSafetyPolicy.isSocialPublishingTarget(first)) {
@@ -607,7 +607,7 @@ class MainActivity : ComponentActivity() {
         private fun confirmWhatsAppTextContact(match: RuminContactMatch, message: String, taskId: String) {
             runOnUiThread {
                 AlertDialog.Builder(this@MainActivity).setTitle("WhatsApp টেক্সট নিশ্চিত করুন")
-                    .setMessage("প্রাপক: ${match.name}\\nনম্বর: ${match.number}\\n\\nসম্পূর্ণ বার্তা:\\n$message\\n\\nঅনুমতি দিলে chat খুলে বার্তাটি prefill হবে; এখনো পাঠানো হবে না।")
+                    .setMessage("প্রাপক: ${match.name}\nনম্বর: ${match.number}\n\nসম্পূর্ণ বার্তা:\n$message\n\nঅনুমতি দিলে chat খুলে বার্তাটি prefill হবে; এখনো পাঠানো হবে না।")
                     .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "WhatsApp টেক্সট বাতিল হয়েছে।", taskId) }
                     .setPositiveButton("প্রাপক ও লেখা ঠিক আছে") { _, _ -> openWhatsAppTextComposer(match, message, taskId) }
                     .setCancelable(false).show()
