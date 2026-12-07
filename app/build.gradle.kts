@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.ruminai.app"
     compileSdk = 35
+    buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -20,8 +21,8 @@ android {
         applicationId = "com.ruminai.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 30
-        versionName = "3.0.30"
+        versionCode = System.getenv("RUMIN_VERSION_CODE")?.toIntOrNull() ?: 30
+        versionName = System.getenv("RUMIN_VERSION_NAME") ?: "3.0.30"
     }
 
     signingConfigs {

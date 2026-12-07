@@ -3,7 +3,9 @@ name: Build Rumin AI 3.0 APK
 on:
   workflow_dispatch:
   push:
-    branches: ["main"]
+    branches:
+      - "main"
+      - "feature/signed-in-app-updater"
   pull_request:
     branches: ["main"]
 
@@ -32,6 +34,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Set monotonically increasing Android version
+        shell: bash
+        run: |
+          echo "RUMIN_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "RUMIN_VERSION_NAME=3.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
 
       - name: Download and verify official sherpa-onnx Android AAR
         shell: bash
@@ -120,7 +128,13 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
-          echo "APK signature verification passed."
+          EXPECTED_CERT="$(keytool -list -v -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" 2>/dev/null | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':')"
+          ACTUAL_CERT="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/{print $NF; exit}' | tr -d ':')"
+          test -n "$EXPECTED_CERT" && test -n "$ACTUAL_CERT"
+          echo "Keystore certificate SHA-256: $EXPECTED_CERT"
+          echo "APK certificate SHA-256: $ACTUAL_CERT"
+          [[ "${EXPECTED_CERT,,}" == "${ACTUAL_CERT,,}" ]] || { echo "::error::APK certificate does not match the configured permanent keystore."; exit 1; }
+          echo "APK signature and permanent certificate fingerprint verification passed."
 
       - name: Publish APK as GitHub Release
         if: github.ref == 'refs/heads/main'
