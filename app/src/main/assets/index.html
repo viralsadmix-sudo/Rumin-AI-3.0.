@@ -796,7 +796,7 @@ async function agent(goal,firstAction=null,resume=null){
   for(let n=(Number(resume?.step||0)+1);n<=20&&isCurrent();n++){
     status('কাজ চলছে… ধাপ '+n);mood('thinking',true);
     let o=null;
-    for(let attempt=0;attempt<1&&!o;attempt++){
+    for(let attempt=0;attempt<2&&!o;attempt++){
       try{
         const retryNote=attempt?'\\nআগের উত্তরে সমস্যা হয়েছিল। এবার অবশ্যই বৈধ JSON দাও; action না থাকলে done:true শুধু তখনই দেবে যখন লক্ষ্য সত্যিই পূরণ হয়েছে।':'';
         const latestSms=window.__ruminLatestPhoneEvent;
