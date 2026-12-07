@@ -67,4 +67,42 @@ if (!html.includes("'whatsapp_voice','alarm'")) {
 if (!html.includes("whatsappAudioEvidence") || !html.includes("socialCommitVerifiedCount===socialCommitActions.size")) {
   throw new Error("WhatsApp audio and every social commit must have screen-based delivery verification");
 }
-process.stdout.write(`Passed ${utterances.length} semantic-routing, integrated WhatsApp voice, and social-safety planner checks.\\n`);
+
+const mainActivity = fs.readFileSync("app/src/main/java/com/ruminai/app/MainActivity.kt", "utf8");
+const reliability = fs.readFileSync("app/src/main/java/com/ruminai/app/AgentReliability.kt", "utf8");
+if (mainActivity.includes("cancelledAiRequests.remove(requestId)")) {
+  throw new Error("Queued AI cancellation race: requestAi must not clear a cancellation token after enqueue");
+}
+if (!mainActivity.includes("AgentTaskStore.claimSideEffect") ||
+    !mainActivity.includes("nonRepeatableNativeAction")) {
+  throw new Error("Native non-repeatable actions must be claimed before dispatch");
+}
+if (!reliability.includes("MessageDigest.getInstance(\"SHA-256\")") ||
+    !reliability.includes("SIDE_EFFECT_LEDGER") ||
+    !reliability.includes("@Synchronized fun cancel")) {
+  throw new Error("Persistent privacy-preserving side-effect ledger or synchronized cancellation is missing");
+}
+const providerStart = html.indexOf("async function askAgentAI(");
+const providerEnd = html.indexOf("function parse(", providerStart);
+const providerFlow = html.slice(providerStart, providerEnd);
+if (providerStart < 0 || providerEnd < 0 ||
+    !providerFlow.includes("providerCoolingDown") ||
+    !providerFlow.includes("markProviderCooldown") ||
+    !providerFlow.includes("পরের Agent চেষ্টা করছি")) {
+  throw new Error("Universal planner provider failover/cooldown path is incomplete");
+}
+const cancelStart = html.indexOf("function cancelAgentTask(");
+const cancelEnd = html.indexOf("function screenEvidence(", cancelStart);
+const cancelFlow = html.slice(cancelStart, cancelEnd);
+if (!cancelFlow.includes("N.cancelAiRequest") ||
+    !cancelFlow.includes("N.cancelAgentTask") ||
+    !cancelFlow.includes("N.stopAgentExecution")) {
+  throw new Error("Cancel must abort provider requests, queued native actions, and the foreground agent service");
+}
+if (!html.includes("window.onNativeAgentCheckpoint") ||
+    !html.includes("resume_pending:true") ||
+    !html.includes("if(resume?.inFlight)")) {
+  throw new Error("Checkpoint restore and screen-first resume path is incomplete");
+}
+
+process.stdout.write(`Passed ${utterances.length} semantic-routing, social workflow, cancellation, provider recovery, checkpoint resume, and native idempotency checks.\\n`);
