@@ -7,6 +7,7 @@ const main = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt'
 const policy = fs.readFileSync('app/src/main/java/com/ruminai/app/NativeSafetyPolicy.kt', 'utf8');
 const core = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentCore.kt', 'utf8');
 const speechGuard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuard.kt', 'utf8');
+const liveVoice = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
 const whatsappRouting = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminWhatsAppRouting.kt', 'utf8');
 
 assert.match(html, /whatsapp_business_voice/, 'planner and native tool list must expose the WhatsApp Business voice action');
