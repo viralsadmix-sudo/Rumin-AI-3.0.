@@ -51,8 +51,8 @@ assert.match(ocr, /api\.getUTF8Text\(\)/, "Tesseract must return Unicode text");
 assert.match(native, /ScreenOcrText\.merge\(latinText, bengali\.text\)/, "Latin and Bengali OCR must be combined");
 assert.match(native, /applicationLabel\(snapshot\.packageName\)/, "native screen result must contain the actual app label");
 assert.match(guard, /asksCurrentLocation/, "voice detector must handle natural current-app/location questions");
-assert.match(html, /if\\(userText&&likelyWrongSpeechLanguage\\(userText\\)\\)/, "Live Voice must reject non-Bengali ASR drift instead of answering the wrong transcript");
-assert.match(html, /if\\(userText&&isScreenReadRequest\\(userText\\)\\)/, "screen-read requests must take priority over model-generated refusals even after a Live tool call");
+assert.match(html, /if\(userText&&likelyWrongSpeechLanguage\(userText\)\)/, "Live Voice must reject non-Bengali ASR drift instead of answering the wrong transcript");
+assert.match(html, /if\(userText&&isScreenReadRequest\(userText\)\)/, "screen-read requests must take priority over model-generated refusals even after a Live tool call");
 assert.match(html, /বাংলা কণ্ঠ আবার শুনতে প্রস্তুত/, "wrong-language Live Voice turns must ask the user to repeat in Bengali");
 
 console.log("Screen Agent contract passed: natural Bengali routing, Latin+Bengali OCR, app identification, private model storage, and voice read-out.");
