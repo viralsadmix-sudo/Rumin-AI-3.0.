@@ -35,6 +35,7 @@ assert.ok(html.includes('function isScreenReadRequest(raw)'), 'natural language 
 assert.ok(html.includes('readCurrentScreen(userText,true,false)'), 'Live Voice screen-read requests must use native inspection rather than a generic refusal');
 assert.ok(html.includes('readCurrentScreen(text,false,true)'), 'typed screen-read requests must use native inspection');
 assert.ok(liveVoice.includes('RuminVoiceIntentGuard.isScreenReadRequest(userText)'), 'Gemini Live must suppress generic audio replies for screen-read requests');
-assert.ok(voiceIntent.includes('স্ক্রিন') && voiceIntent.includes('screen'), 'native screen-read intent guard must recognize Bengali and English');
+assert.ok(voiceIntent.includes('স্ক্রিন') && voiceIntent.includes('স্কিন') && voiceIntent.includes('screen'), 'native screen-read intent guard must recognize Bengali pronunciation variants and English');
+assert.ok(html.includes('স্কিন|screen'), 'web voice router must recognize colloquial Bengali screen pronunciation');
 
 console.log('PASS: native app discovery, WA Business alias, evidence-gated screen inspection, deterministic screen-read routing, and screenshot OCR checks');
