@@ -732,7 +732,7 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
     if(!result||!result.packageName){
       const message='বস, বর্তমান স্ক্রিন পড়তে পারিনি। '+((result&&result.message)||'Accessibility বা Screen Capture অনুমতি পরীক্ষা করতে হবে।');
       reply(message,'sad');
-      if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);else speak(message);
+      if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);
       status('স্ক্রিন পড়া যায়নি');restoreVoice();return;
     }
     const ocrText=/(password|passcode|one.?time|verification|security.?code|enter.?code|otp|cvv|pin|code|\\bcode\\b|পাসওয়ার্ড|পাসওয়ার্ড|ওটিপি|যাচাইকরণ|নিরাপত্তা কোড|পিন|কোড|যাচাই)/i.test(String(result.ocrText||''))?'':String(result.ocrText||'');
