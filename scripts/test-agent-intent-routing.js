@@ -64,7 +64,7 @@ if (!html.includes("whatsapp_text")) throw new Error("WhatsApp text native tool 
 if (!html.includes("socialCommitVerified") || !html.includes("socialCommitActions")) {
   throw new Error("Social publishing must require visible result evidence and block duplicate final submissions");
 }
-if (!html.includes("'whatsapp_voice','alarm'")) {
+if (!html.includes("'whatsapp_voice','whatsapp_business_voice','alarm'")) {
   throw new Error("WhatsApp voice must be treated as a non-repeatable side effect");
 }
 if (!html.includes("whatsappAudioEvidence") || !html.includes("socialCommitVerifiedCount===socialCommitActions.size")) {
