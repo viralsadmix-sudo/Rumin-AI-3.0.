@@ -14,6 +14,11 @@ class RuminSpeechGuardTest {
         assertTrue(RuminSpeechGuard.isLikelyWrongLanguageTranscript("Tá muito minha voz"))
     }
 
+    @Test fun rejectsItalianRecognitionDrift() {
+        assertTrue(RuminSpeechGuard.isLikelyWrongLanguageTranscript("Ho passato il game"))
+        assertTrue(RuminSpeechGuard.isLikelyWrongLanguageTranscript("Sono stato oggi"))
+    }
+
     @Test fun acceptsBengaliEvenWhenItContainsEnglishNamesAndNumbers() {
         assertFalse(RuminSpeechGuard.isLikelyWrongLanguageTranscript("সাব্বির আহমেদ Sabbir Ahmed 304"))
     }
