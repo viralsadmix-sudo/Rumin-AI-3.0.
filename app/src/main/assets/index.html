@@ -712,8 +712,8 @@ function isScreenReadRequest(raw){
   const text=String(raw||'').trim();
   if(!text)return false;
   const visibleContext=/(স্ক্রিন|স্ক্রীন|স্কিন|screen|এই পেজ|এই পৃষ্ঠা|এই অ্যাপ|বর্তমান অ্যাপ|current app|this page|this app)/i.test(text);
-  const inspectIntent=/(পড়|পড়|পড়ে|পড়ে|লেখা|লেখাগুলো|কি আছে|কী আছে|কোথায়|কোথায়|কোন অ্যাপ|কোন পেজ|দেখ|দেখাচ্ছে|দেখতে|পারতেছ|পারছ|শোনাও|বলো|বল|read|describe|see|view|what.{0,24}(screen|page|app)|where.{0,24}am i)/i.test(text);
-  const asksCurrentLocation=/(এখন|বর্তমানে|এই মুহূর্তে).{0,24}(আমি|আমরা).{0,16}(কোথায়|কোথায়|কোন অ্যাপে|কোন পেজে)/i.test(text);
+  const inspectIntent=/(পড়|পড়|পড়ে|পড়ে|লেখা|লেখাগুলো|কি আছে|কী আছে|কোথায়|কোথায়|কোন অ্যাপ|কোন পেজ|কোন স্ক্রিনে|দেখ|দেখাচ্ছে|দেখতে|পারতেছ|পারছ|শোনাও|বলো|বল|read|describe|see|view|what.{0,24}(screen|page|app)|where.{0,24}am i)/i.test(text);
+  const asksCurrentLocation=/((এখন|বর্তমানে|এই মুহূর্তে).{0,24}(আমি|আমরা)|(আমি|আমরা).{0,16}(এখন|বর্তমানে)).{0,24}(কোথায়|কোথায়|কোন অ্যাপে|কোন পেজে|কোন স্ক্রিনে)/i.test(text);
   return (visibleContext&&inspectIntent)||asksCurrentLocation;
 }
 async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
