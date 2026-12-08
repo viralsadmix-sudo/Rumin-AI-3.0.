@@ -23,6 +23,7 @@ jobs:
       RUMIN_KEYSTORE_PASSWORD: ${{ secrets.RUMIN_KEYSTORE_PASSWORD || secrets.RUMIN_STORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
       RUMIN_KEY_ALIAS: ${{ secrets.RUMIN_KEY_ALIAS || secrets.RUMIN_KEYSTORE_ALIAS || secrets.KEY_ALIAS }}
       RUMIN_KEY_PASSWORD: ${{ secrets.RUMIN_KEY_PASSWORD || secrets.RUMIN_KEYSTORE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
+      RUMIN_EXPECTED_SIGNING_CERT_SHA256: ${{ secrets.RUMIN_EXPECTED_SIGNING_CERT_SHA256 }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -55,6 +56,7 @@ jobs:
           [[ -n "$RUMIN_KEYSTORE_PASSWORD" ]] || missing+=("RUMIN_KEYSTORE_PASSWORD (or RUMIN_STORE_PASSWORD / KEYSTORE_PASSWORD)")
           [[ -n "$RUMIN_KEY_ALIAS" ]] || missing+=("RUMIN_KEY_ALIAS (or RUMIN_KEYSTORE_ALIAS / KEY_ALIAS)")
           [[ -n "$RUMIN_KEY_PASSWORD" ]] || missing+=("RUMIN_KEY_PASSWORD (or RUMIN_KEYSTORE_KEY_PASSWORD / KEY_PASSWORD)")
+          [[ -n "$RUMIN_EXPECTED_SIGNING_CERT_SHA256" ]] || missing+=("RUMIN_EXPECTED_SIGNING_CERT_SHA256 (SHA-256 fingerprint of the currently installed app signer)")
           if (( ${#missing[@]} )); then
             printf 'Missing required GitHub Actions secrets: %s\n' "${missing[*]}" >&2
             exit 1
@@ -92,6 +94,19 @@ jobs:
           fi
           echo "Store password and alias checks passed."
 
+          EXPECTED_CERT="$(printf '%s' "$RUMIN_EXPECTED_SIGNING_CERT_SHA256" | tr -d '[:space:]:' | tr 'A-F' 'a-f')"
+          if [[ ! "$EXPECTED_CERT" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "RUMIN_EXPECTED_SIGNING_CERT_SHA256 must be a 64-character SHA-256 certificate fingerprint (colons/spaces are optional)." >&2
+            exit 1
+          fi
+          ACTUAL_KEY_CERT="$(keytool -exportcert -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" | sha256sum | awk '{print $1}')"
+          echo "Release keystore certificate SHA-256: $ACTUAL_KEY_CERT"
+          if [[ "$ACTUAL_KEY_CERT" != "$EXPECTED_CERT" ]]; then
+            echo "SIGNING_CERT_MISMATCH: refusing to build/publish an APK that cannot update the currently installed Rumin app." >&2
+            exit 1
+          fi
+          echo "Installed-app signing certificate compatibility check passed."
+
       - name: Check optional Rumin home character video
         run: |
           if [[ -s app/src/main/assets/rumin-home-character.mp4 ]]; then
@@ -119,8 +134,12 @@ jobs:
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
-          echo "APK signature verification passed."
+          CERT_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"
+          printf '%s\n' "$CERT_OUTPUT"
+          APK_CERT="$(printf '%s\n' "$CERT_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {gsub(/:/, "", $2); print tolower($2); exit}')"
+          EXPECTED_CERT="$(printf '%s' "$RUMIN_EXPECTED_SIGNING_CERT_SHA256" | tr -d '[:space:]:' | tr 'A-F' 'a-f')"
+          [[ "$APK_CERT" == "$EXPECTED_CERT" ]] || { echo "BUILT_APK_SIGNER_MISMATCH: APK certificate does not match the installed app certificate." >&2; exit 1; }
+          echo "APK signature and installed-app compatibility verification passed."
 
       - name: Publish APK as GitHub Release
         if: github.ref == 'refs/heads/main'
