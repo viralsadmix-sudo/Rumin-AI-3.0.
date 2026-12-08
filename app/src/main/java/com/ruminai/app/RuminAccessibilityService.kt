@@ -194,6 +194,110 @@ class RuminAccessibilityService : AccessibilityService() {
         return field.isPassword || sensitive.containsMatchIn(metadata)
     }
 
+    private fun visibleNodes(root: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> {
+        val nodes = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 22) return
+            if (node.isVisibleToUser) nodes.add(node)
+            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+        }
+        visit(root, 0)
+        return nodes
+    }
+
+    private fun normalizedUiText(value: String): String =
+        value.lowercase(java.util.Locale.ROOT)
+            .replace(Regex("[\\u200b\\u200c\\u200d\\s\\p{Punct}]"), "")
+
+    /**
+     * Sends only after explicit user approval in MainActivity and only when the
+     * foreground app, visible chat identity, and exact composer text all match.
+     * This method dispatches the Send button; a separate fresh-screen check is
+     * required before the caller reports the message as sent.
+     */
+    fun sendWhatsAppTextIfVerified(
+        expectedPackage: String,
+        expectedRecipient: String,
+        expectedMessage: String
+    ): JSONObject {
+        val root = rootInActiveWindow
+            ?: return JSONObject().put("ok", false).put("status", "NO_ACTIVE_WINDOW")
+                .put("message", "WhatsApp-এর সক্রিয় চ্যাট পড়া যাচ্ছে না।")
+        val actualPackage = root.packageName?.toString().orEmpty()
+        if (actualPackage != expectedPackage) {
+            return JSONObject().put("ok", false).put("status", "WRONG_APP")
+                .put("packageName", actualPackage)
+                .put("message", "সামনের অ্যাপটি নির্বাচিত WhatsApp নয়; ভুল অ্যাপে পাঠানো ঠেকানো হয়েছে।")
+        }
+        val nodes = visibleNodes(root)
+        val labels = nodes.flatMap { listOf(nodeLabel(it), it.viewIdResourceName.orEmpty()) }
+            .filter { it.isNotBlank() }
+        val recipientKey = normalizedUiText(expectedRecipient)
+        val recipientVisible = recipientKey.length >= 2 &&
+            labels.any { normalizedUiText(it).contains(recipientKey) }
+        if (!recipientVisible) {
+            return JSONObject().put("ok", false).put("status", "RECIPIENT_NOT_VERIFIED")
+                .put("packageName", actualPackage)
+                .put("message", "WhatsApp চ্যাটের শিরোনামে ‘$expectedRecipient’ মেলেনি; বার্তা পাঠানো হয়নি।")
+        }
+        val composer = nodes.firstOrNull { it.isEditable && it.isVisibleToUser }
+        val composerText = composer?.text?.toString().orEmpty()
+        if (composerText != expectedMessage) {
+            return JSONObject().put("ok", false).put("status", "MESSAGE_MISMATCH")
+                .put("message", "WhatsApp লেখার ঘরে অনুমোদিত সম্পূর্ণ বার্তার সঙ্গে মিল নেই; পাঠানো হয়নি।")
+        }
+        val sendPattern = Regex("(?i)(^|\\b)(send|পাঠান|প্রেরণ)(\\b|$)")
+        val sendNode = nodes.firstOrNull { node ->
+            val label = (nodeLabel(node) + " " + node.viewIdResourceName.orEmpty()).trim()
+            node.isVisibleToUser && (node.isClickable || node.isFocusable) &&
+                (sendPattern.containsMatchIn(label) || label.contains("send_message", ignoreCase = true))
+        }
+        if (sendNode == null) {
+            return JSONObject().put("ok", false).put("status", "SEND_CONTROL_NOT_FOUND")
+                .put("message", "চ্যাটে নির্ভরযোগ্য Send বোতাম শনাক্ত হয়নি; বার্তা পাঠানো হয়নি।")
+        }
+        var target: AccessibilityNodeInfo? = sendNode
+        var climbed = 0
+        while (target != null && !target.isClickable && climbed < 8) {
+            target = target.parent
+            climbed++
+        }
+        val dispatched = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        return JSONObject().put("ok", dispatched)
+            .put("status", if (dispatched) "SEND_DISPATCHED" else "SEND_FAILED")
+            .put("packageName", actualPackage)
+            .put("verificationRequired", dispatched)
+            .put("message", if (dispatched) "সঠিক চ্যাট ও সম্পূর্ণ বার্তা মিলে Send action পাঠানো হয়েছে; নতুন স্ক্রিনে প্রেরিত বার্তা যাচাই বাকি।" else "WhatsApp Send action গ্রহণ করেনি; বার্তা পাঠানো নিশ্চিত নয়।")
+    }
+
+    /** Verify the post-send state: correct chat, exact outgoing text, and empty composer. */
+    fun verifyWhatsAppTextSent(
+        expectedPackage: String,
+        expectedRecipient: String,
+        expectedMessage: String
+    ): JSONObject {
+        val root = rootInActiveWindow
+            ?: return JSONObject().put("ok", false).put("status", "NO_ACTIVE_WINDOW")
+        val actualPackage = root.packageName?.toString().orEmpty()
+        if (actualPackage != expectedPackage) {
+            return JSONObject().put("ok", false).put("status", "WRONG_APP")
+                .put("message", "WhatsApp এখন foreground-এ নেই; পাঠানো যাচাই করা যায়নি।")
+        }
+        val nodes = visibleNodes(root)
+        val labels = nodes.map { nodeLabel(it) }.filter { it.isNotBlank() }
+        val recipientKey = normalizedUiText(expectedRecipient)
+        val recipientVisible = recipientKey.length >= 2 &&
+            labels.any { normalizedUiText(it).contains(recipientKey) }
+        val outgoingVisible = labels.any { it == expectedMessage }
+        val composerEmpty = nodes.none { it.isEditable && it.isVisibleToUser &&
+            it.text?.toString().orEmpty().isNotBlank() }
+        val verified = recipientVisible && outgoingVisible && composerEmpty
+        return JSONObject().put("ok", verified)
+            .put("status", if (verified) "SENT_VISIBLE_IN_CHAT" else "SEND_NOT_VERIFIED")
+            .put("packageName", actualPackage)
+            .put("message", if (verified) "নির্বাচিত WhatsApp চ্যাটে বার্তাটি প্রেরিত মেসেজ হিসেবে দেখা যাচ্ছে এবং লেখার ঘর খালি। Delivery/read receipt আলাদা বিষয়।" else "Send-এর পর সঠিক চ্যাটে বার্তাটি প্রেরিত অবস্থায় নিশ্চিত করা যায়নি।")
+    }
+
     fun runGlobalAction(name: String): Boolean {
         val action = when (name) {
             "home" -> GLOBAL_ACTION_HOME
@@ -461,6 +565,14 @@ class RuminAccessibilityService : AccessibilityService() {
         internal fun latestSnapshot(): UiSnapshot? = instance?.snapshotCache?.current()
         fun invalidateSnapshot() { instance?.snapshotCache?.invalidate() }
         fun perform(name: String): Boolean = instance?.runGlobalAction(name) ?: false
+        fun sendWhatsAppTextIfVerified(expectedPackage: String, expectedRecipient: String, expectedMessage: String): JSONObject =
+            instance?.sendWhatsAppTextIfVerified(expectedPackage, expectedRecipient, expectedMessage)
+                ?: JSONObject().put("ok", false).put("status", "ACCESSIBILITY_UNAVAILABLE")
+                    .put("message", "Accessibility Service চালু নেই; WhatsApp-এ বার্তা পাঠানো হয়নি।")
+        fun verifyWhatsAppTextSent(expectedPackage: String, expectedRecipient: String, expectedMessage: String): JSONObject =
+            instance?.verifyWhatsAppTextSent(expectedPackage, expectedRecipient, expectedMessage)
+                ?: JSONObject().put("ok", false).put("status", "ACCESSIBILITY_UNAVAILABLE")
+                    .put("message", "Accessibility Service বন্ধ; WhatsApp বার্তা যাচাই করা যায়নি.")
         fun sensitiveTargetAt(value: String): String = instance?.sensitiveTargetAt(value).orEmpty()
         fun hasSensitiveEditableField(): Boolean = instance?.hasSensitiveEditableField() ?: false
         fun nativeAction(name: String, value: String): JSONObject =
