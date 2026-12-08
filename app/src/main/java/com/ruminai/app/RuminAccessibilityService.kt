@@ -214,10 +214,12 @@ class RuminAccessibilityService : AccessibilityService() {
                 moveTo(points.first().first, points.first().second)
                 points.drop(1).forEach { lineTo(it.first, it.second) }
             }
+            // dispatchGesture returns whether Android accepted the gesture for dispatch.
+            // It is not proof that the target app completed the requested UI transition;
+            // the Agent must inspect a fresh screen before reporting task completion.
             dispatchGesture(GestureDescription.Builder().addStroke(
                 GestureDescription.StrokeDescription(path, 0, duration)
             ).build(), null, null)
-            true
         } catch (_: Exception) { false }
     }
 
