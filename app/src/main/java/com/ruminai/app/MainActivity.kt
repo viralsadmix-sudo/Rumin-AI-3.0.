@@ -1700,7 +1700,7 @@ class MainActivity : ComponentActivity() {
                                 .setClassName(app.first, app.third)
                                 .addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                             startActivity(launch)
-                            deliverCommandResult(true, "বস, ${app.second} অ্যাপ খুলেছি।", taskId)
+                            deliverCommandResult(true, "বস, ${app.second} অ্যাপের launch intent পাঠানো হয়েছে। [package=${app.first}]", taskId)
                         } catch (e: Exception) {
                             deliverCommandResult(false, "‘${app.second}’ অ্যাপ খোলা যায়নি: ${e.message ?: "Android launch error"}", taskId)
                         }
