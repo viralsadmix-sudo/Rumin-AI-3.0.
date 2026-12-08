@@ -29,6 +29,9 @@ assert.ok(paths.includes('name="rumin_updates"') && paths.includes('path="update
 assert.ok(gradle.includes('RUMIN_VERSION_CODE') && gradle.includes('RUMIN_VERSION_NAME'), 'Gradle release version injection missing');
 assert.ok(workflow.includes('RUMIN_KEYSTORE_BASE64'), 'Release keystore secret validation missing');
 assert.ok(workflow.includes('EXPECTED_CERT') && workflow.includes('ACTUAL_CERT'), 'CI APK certificate fingerprint pin missing');
+assert.ok(workflow.includes('Refusing to publish an APK that cannot update the installed app.'), 'Release must fail closed when the production signing certificate changes');
+assert.ok(workflow.includes('exit 1'), 'Signing incompatibility must stop artifact publication');
 assert.ok(workflow.includes('RUMIN_VERSION_CODE=') && workflow.includes('RUMIN_VERSION_NAME='), 'CI monotonic version injection missing');
+assert.ok(workflow.includes('s/.*certificate SHA-256 digest:'), 'CI must parse the actual apksigner Signer #1 certificate output format');
 
 console.log('Updater contract passed: release metadata, package/version guard, SHA-256 signing-certificate match, FileProvider handoff and install-permission resume.');
