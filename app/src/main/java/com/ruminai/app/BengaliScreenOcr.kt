@@ -10,6 +10,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
@@ -21,6 +22,7 @@ import java.util.concurrent.Executors
  */
 internal object BengaliScreenOcr {
     private const val MODEL_NAME = "Bengali"
+    private const val MODEL_SHA256 = "d04c2064bd0ffcd18488c4048d40d88ab056185f3462c2337b52f9e6c51158e5"
     private const val MODEL_URL =
         "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/script/Bengali.traineddata"
     private const val MIN_MODEL_BYTES = 1_000_000L
@@ -107,6 +109,9 @@ internal object BengaliScreenOcr {
                     }
                 }
             }
+            if (sha256(temporary) != MODEL_SHA256) {
+                throw IllegalStateException("বাংলা OCR মডেলের নিরাপত্তা যাচাই মেলেনি; ফাইলটি ব্যবহার করা হয়নি।")
+            }
             if (destination.exists() && !destination.delete()) {
                 throw IllegalStateException("পুরোনো বাংলা OCR মডেল প্রতিস্থাপন করা যায়নি।")
             }
@@ -117,6 +122,19 @@ internal object BengaliScreenOcr {
             connection?.disconnect()
             if (temporary.exists()) temporary.delete()
         }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 }
 
