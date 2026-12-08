@@ -18,6 +18,19 @@ assert.equal(context.validate({ done: false, action: { tool: 'not_a_real_tool' }
 assert.equal(context.validate({ done: false, action: 'open_app' }), false);
 assert.equal(context.validate({ reply: 'not JSON', _parseFailed: true }), false);
 
+// Clear Bengali/English device commands skip the extra intent-classifier round-trip,
+ // while ordinary message drafting stays a writing request.
+const taskStart = html.indexOf('function looksLikePhoneTask(raw)');
+const taskEnd = html.indexOf('async function think(text,hidden)', taskStart);
+assert.ok(taskStart >= 0 && taskEnd > taskStart, 'fast phone-task classifier must exist');
+const taskContext = {};
+vm.runInNewContext(html.slice(taskStart, taskEnd) + '\\nthis.detect = looksLikePhoneTask;', taskContext);
+assert.equal(taskContext.detect('WhatsApp-এ সাব্বিরকে মেসেজ পাঠাও'), true);
+assert.equal(taskContext.detect('Facebook-এ পোস্ট করো'), true);
+assert.equal(taskContext.detect('ইনস্টাগ্রাম খুলে দাও'), true);
+assert.equal(taskContext.detect('আমাকে একটা মেসেজ লিখে দাও'), false);
+assert.equal(taskContext.detect('আজকে আবহাওয়া কেমন'), false);
+
 // Provider failover must reject malformed action plans before accepting them.
 assert.match(html, /if\(!isValidAgentPlan\(parse\(raw\)\)\)/);
 assert.match(html, /for\(let attempt=0;attempt<1&&!o;attempt\+\+\)/, 'one full provider failover pass should not be repeated needlessly');
