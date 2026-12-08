@@ -81,6 +81,7 @@ assert.ok(accessibility.includes("verifyWhatsAppTextSent"));
 assert.ok(accessibility.includes("SENT_VISIBLE_IN_CHAT"));
 assert.ok(accessibility.includes("previousMatchingMessageCount"), "post-send verification must compare against the pre-send chat state");
 assert.ok(accessibility.includes("outgoingMessageCount > previousMatchingMessageCount"), "an older identical message must not prove the new send succeeded");
+assert.ok(accessibility.includes("node.isVisibleToUser && !node.isEditable"), "the editable composer must not be counted as an existing outgoing message");
 assert.ok(native.includes("previousMatchingMessageCount = result.optInt"), "the pre-send message count must be carried into post-send verification");
 assert.ok(accessibility.includes("whatsappRecipientHeaderMatches"), "recipient identity must be verified in the conversation header");
 assert.ok(accessibility.includes("normalizedUiText(it) == recipientKey"), "recipient header must match exactly, not by substring");
