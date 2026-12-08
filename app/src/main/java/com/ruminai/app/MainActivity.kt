@@ -504,7 +504,7 @@ class MainActivity : ComponentActivity() {
             "reply_sms" -> "প্রাপক: ${RuminQuickReplyStore.sender(first).ifBlank { "অজানা প্রাপক" }}\nবার্তা: $second\n\nএই SMS-এর notification Quick Reply দিয়ে উত্তর পাঠানো হবে। তুমি কি এই সম্পূর্ণ বার্তাটি পাঠাতে অনুমতি দিচ্ছ?"
             "call" -> "নম্বর: $first\n\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
             "whatsapp_text" -> "WhatsApp টেক্সট খোলার অনুমতি চাইছি।\n\nপ্রাপক: $first\nসম্পূর্ণ লেখা:\n$second\n\nঅনুমতি দিলে chat-এ prefill হবে; এখনো Send হবে না."
-            "whatsapp_business_voice" -> "WhatsApp Business-এ অডিও ফাইল শেয়ারের অনুমতি চাইছি।\\n\\nপ্রাপক/সার্চের নাম: $first\\n\\nরুমিনের বাংলা নারী কণ্ঠে বলা হবে:\\n$second\\n\\nঅনুমতি দিলে শুধু WhatsApp Business share screen খুলবে। সেখানে সঠিক প্রাপক খুঁজে মিলিয়ে, শেষবার অনুমতি না পাওয়া পর্যন্ত Send হবে না।"
+            "whatsapp_business_voice" -> "WhatsApp Business-এ অডিও ফাইল শেয়ারের অনুমতি চাইছি।\n\nপ্রাপক/সার্চের নাম: $first\n\nরুমিনের বাংলা নারী কণ্ঠে বলা হবে:\n$second\n\nঅনুমতি দিলে শুধু WhatsApp Business share screen খুলবে। সেখানে সঠিক প্রাপক খুঁজে মিলিয়ে, শেষবার অনুমতি না পাওয়া পর্যন্ত Send হবে না।"
             "whatsapp_voice" -> "WhatsApp অডিও ফাইল শেয়ারের অনুমতি চাইছি।\n\nপ্রাপক/কন্ট্যাক্ট: $first\n\nরুমিনের কণ্ঠে বলা হবে:\n$second\n\nঅনুমতি দিলে অডিও তৈরি করে WhatsApp share screen খুলবে; চ্যাট নির্বাচন ও Send করার আগে আবার যাচাই করা হবে। এখনো কোনো বার্তা পাঠানো হবে না।"
             "type_text" -> "এই ইনপুট ঘরটি পাসওয়ার্ড, PIN, OTP বা নিরাপত্তা কোডের মতো সংবেদনশীল হতে পারে। কোনো গোপন লেখা দেখানো হচ্ছে না।\n\nতুমি কি এই ঘরে লেখা দেওয়ার অনুমতি দিচ্ছ?"
             "click_text" -> if (NativeSafetyPolicy.isSocialPublishingTarget(first)) {
@@ -943,7 +943,7 @@ class MainActivity : ComponentActivity() {
                 val appName = if (preferBusiness) "WhatsApp Business" else "WhatsApp"
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("$appName প্রাপক নিশ্চিত করুন")
-                    .setMessage("সার্চ করে যে প্রাপক নির্বাচন করতে হবে: $recipient\\n\\nসম্পূর্ণ অডিও বক্তব্য:\\n$spokenText\\n\\nঅনুমতি দিলে শুধু অডিও ফাইল তৈরি করে $appName share screen খুলব। সঠিক চ্যাট নির্বাচন ও শেষবার অনুমোদন না পাওয়া পর্যন্ত Send হবে না।")
+                    .setMessage("সার্চ করে যে প্রাপক নির্বাচন করতে হবে: $recipient\n\nসম্পূর্ণ অডিও বক্তব্য:\n$spokenText\n\nঅনুমতি দিলে শুধু অডিও ফাইল তৈরি করে $appName share screen খুলব। সঠিক চ্যাট নির্বাচন ও শেষবার অনুমোদন না পাওয়া পর্যন্ত Send হবে না।")
                     .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "$appName অডিও তৈরি বাতিল হয়েছে।", taskId) }
                     .setPositiveButton("প্রাপক ও বক্তব্য ঠিক আছে") { _, _ -> shareWhatsAppVoiceAudio(recipient, spokenText, taskId, preferBusiness) }
                     .setCancelable(false)
@@ -1063,7 +1063,7 @@ class MainActivity : ComponentActivity() {
                                             val appName = if (preferBusiness) "WhatsApp Business" else "WhatsApp"
                                             deliverCommandResult(
                                                 true,
-                                                "রুমিনের বাংলা নারী কণ্ঠে অডিও ফাইল তৈরি হয়েছে এবং $appName share screen খুলেছে। এখন '$recipient' নামটি সার্চ করে সঠিক চ্যাট নির্বাচন করুন; চ্যাটের নাম ও অডিও যাচাই করে শেষ অনুমতি না পাওয়া পর্যন্ত Send হবে না। এটি audio-file share, WhatsApp voice-note bubble নয়।",
+                                                "রুমিনের বাংলা নারী কণ্ঠে অডিও ফাইল তৈরি হয়েছে এবং $appName share screen খুলেছে। এখন '$recipient' নামটি সার্চ করে সঠিক চ্যাট নির্বাচন করুন; চ্যাটের নাম ও অডিও যাচাই করে শেষ অনুমতি না পাওয়া পর্যন্ত Send হবে না। এটি audio-file share, WhatsApp voice-note bubble নয়। Rumin এখনো নিজে পাঠায়নি।",
                                                 taskId
                                             )
                                         } catch (e: Exception) {
