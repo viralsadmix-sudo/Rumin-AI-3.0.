@@ -24,7 +24,7 @@ const taskStart = html.indexOf('function looksLikePhoneTask(raw)');
 const taskEnd = html.indexOf('async function think(text,hidden)', taskStart);
 assert.ok(taskStart >= 0 && taskEnd > taskStart, 'fast phone-task classifier must exist');
 const taskContext = {};
-vm.runInNewContext(html.slice(taskStart, taskEnd) + '\\nthis.detect = looksLikePhoneTask;', taskContext);
+vm.runInNewContext(html.slice(taskStart, taskEnd) + '\nthis.detect = looksLikePhoneTask;', taskContext);
 assert.equal(taskContext.detect('WhatsApp-এ সাব্বিরকে মেসেজ পাঠাও'), true);
 assert.equal(taskContext.detect('Facebook-এ পোস্ট করো'), true);
 assert.equal(taskContext.detect('ইনস্টাগ্রাম খুলে দাও'), true);
