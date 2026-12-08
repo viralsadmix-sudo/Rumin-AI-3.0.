@@ -858,7 +858,9 @@ async function think(text,hidden){
   if(directApp){
    try{
     status('Android থেকে '+directApp+' অ্যাপ খোলা হচ্ছে…');
-    const result=await callTool('open_app',directApp,'',12000);
+    const directRunId=agentGeneration;
+    const result=await callTool('open_app',directApp,'',8000);
+    if(directRunId!==agentGeneration)return;
     busy=false;
     if(result&&result.ok){reply(result.message||('বস, '+directApp+' অ্যাপ খুলেছি।'),'happy');status('কাজ সম্পন্ন');}
     else{add('অ্যাপ খোলা যায়নি: '+((result&&result.message)||'Android Native Action ব্যর্থ হয়েছে'),'b');status('Native Action ব্যর্থ');mood('sad',false);}
@@ -1182,7 +1184,7 @@ function handle(text){
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
     if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, বাতিল করলাম।','calm');return}
   }
-  if(agentRun)cancelAgentTask('নতুন নির্দেশ এসেছে; আগের অপেক্ষমাণ কাজ থামানো হয়েছে।');
+  if(agentRun||busy)cancelAgentTask('নতুন নির্দেশ এসেছে; আগের অপেক্ষমাণ কাজ থামানো হয়েছে।');
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
   think(text);
 }
