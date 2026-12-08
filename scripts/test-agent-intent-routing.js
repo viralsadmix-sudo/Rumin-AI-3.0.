@@ -112,7 +112,7 @@ if (smsHelpersStart < 0 || smsHelpersEnd < 0 ||
     !smsHelpers.includes("RuminMessaging.sendSms(this, phone, message)") ||
     !smsHelpers.includes("SMS পাঠানোর চূড়ান্ত অনুমতি") ||
     !smsHelpers.includes("pendingSmsTaskId = taskId") ||
-    !smsHelpers.includes("deliverCommandResult(ok, message, taskId)")) {
+    !smsHelpers.includes("smsResult(true,") || !smsHelpers.includes("smsResult(false,")) {
   throw new Error("Universal SMS action must resolve the recipient, show final confirmation, send natively, and return the task result");
 }
 if (!smsHelpers.includes("SEND_SMS") || !smsHelpers.includes("READ_CONTACTS")) {
