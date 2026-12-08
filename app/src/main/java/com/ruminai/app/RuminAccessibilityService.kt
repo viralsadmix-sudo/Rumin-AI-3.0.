@@ -94,7 +94,7 @@ class RuminAccessibilityService : AccessibilityService() {
                             completed = true
                             BengaliScreenOcr.recognizeAsync(this@RuminAccessibilityService, softwareBitmap) { bengali ->
                                 try {
-                                    val merged = mergeScreenOcrText(latinText, bengali.text)
+                                    val merged = ScreenOcrText.merge(latinText, bengali.text)
                                     base.put("ocrAvailable", merged.isNotBlank())
                                         .put("ocrText", merged)
                                         .put("ocrLanguages", "Latin + Bengali")
@@ -148,14 +148,7 @@ class RuminAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun mergeScreenOcrText(vararg sources: String): String {
-        val seen = linkedSetOf<String>()
-        sources.flatMap { it.lines() }.forEach { line ->
-            val normalized = line.trim().replace(Regex("\\s+"), " ")
-            if (normalized.isNotBlank()) seen.add(normalized)
-        }
-        return seen.joinToString("\\n").take(8000)
-    }
+
 
     fun sensitiveTargetAt(value: String): String {
         val coordinates = value.split(",").map { it.trim().toIntOrNull() }
@@ -284,6 +277,14 @@ class RuminAccessibilityService : AccessibilityService() {
             .put("right", bounds.right).put("bottom", bounds.bottom)
     }
 
+    private fun applicationLabel(packageName: String): String {
+        if (packageName.isBlank()) return ""
+        return try {
+            val info = packageManager.getApplicationInfo(packageName, 0)
+            packageManager.getApplicationLabel(info).toString().take(100)
+        } catch (_: Exception) { packageName }
+    }
+
     fun runNativeAction(name: String, value: String): JSONObject {
         return try {
             when (name) {
@@ -317,6 +318,7 @@ class RuminAccessibilityService : AccessibilityService() {
                         val readable = elements.length() > 0
                         JSONObject().put("ok", readable).put("items", rows).put("elements", elements)
                             .put("packageName", snapshot.packageName)
+                            .put("appLabel", applicationLabel(snapshot.packageName))
                             .put("windowClass", snapshot.windowClass)
                             .put("fingerprint", snapshot.fingerprint)
                             .put("capturedAt", snapshot.capturedAt)
