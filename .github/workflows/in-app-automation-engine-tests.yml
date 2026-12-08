@@ -1,0 +1,57 @@
+name: In-App Automation Engine Tests
+
+on:
+  push:
+    branches:
+      - feature/in-app-automation-engine-v1
+      - fix/screen-agent-app-discovery-2026-12-08
+  pull_request:
+    branches:
+      - fix/screen-agent-app-discovery-2026-12-08
+      - main
+    paths:
+      - 'app/src/main/java/com/ruminai/app/UiSnapshotModels.kt'
+      - 'app/src/main/java/com/ruminai/app/AccessibilitySnapshotCollector.kt'
+      - 'app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt'
+      - 'app/src/test/java/com/ruminai/app/UiSnapshotResolverTest.kt'
+      - '.github/workflows/in-app-automation-engine-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download and verify official sherpa-onnx Android AAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/libs
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar" \
+            --output app/libs/sherpa-onnx-2.0.3.aar
+          echo "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50  app/libs/sherpa-onnx-2.0.3.aar" | sha256sum --check
+      - name: Compile Kotlin debug sources
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: '8.9'
+          arguments: ':app:compileDebugKotlin'
+      - name: Run UI snapshot and selector unit tests
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: '8.9'
+          arguments: ':app:testDebugUnitTest'
+      - name: Confirm no APK was assembled
+        run: |
+          if [[ -d app/build/outputs/apk ]]; then
+            echo "APK output directory exists; this workflow must not publish or install APKs."
+          else
+            echo "PASS: validation workflow did not assemble an APK."
+          fi

@@ -6,6 +6,8 @@ on:
     branches:
       - "main"
       - "feature/social-whatsapp-unified-integration"
+      - "feature/in-app-automation-engine-v1"
+      - "fix/screen-agent-app-discovery-2026-12-08"
   pull_request:
     branches: ["main"]
 

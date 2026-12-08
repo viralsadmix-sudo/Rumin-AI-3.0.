@@ -19,10 +19,43 @@ import org.json.JSONObject
 
 /** Accessibility bridge: inspect semantic UI nodes and use node actions with gesture fallbacks. */
 class RuminAccessibilityService : AccessibilityService() {
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
-    override fun onInterrupt() = Unit
-    override fun onServiceConnected() { super.onServiceConnected(); instance = this }
-    override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
+    private val snapshotCache = UiSnapshotCache()
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null) return
+        val relevant = when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_SCROLLED,
+            AccessibilityEvent.TYPE_VIEW_FOCUSED,
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> true
+            else -> false
+        }
+        if (!relevant) return
+        try {
+            val root = rootInActiveWindow ?: run {
+                snapshotCache.invalidate()
+                return
+            }
+            snapshotCache.update(AccessibilitySnapshotCollector.collect(root))
+        } catch (_: Exception) {
+            snapshotCache.invalidate()
+        }
+    }
+    override fun onInterrupt() { snapshotCache.invalidate() }
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+        try { rootInActiveWindow?.let { snapshotCache.update(AccessibilitySnapshotCollector.collect(it)) } }
+        catch (_: Exception) { snapshotCache.invalidate() }
+    }
+    override fun onDestroy() {
+        snapshotCache.invalidate()
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
 
     /**
      * Reads the Accessibility tree first, then supplements it with screenshot OCR.
@@ -175,6 +208,29 @@ class RuminAccessibilityService : AccessibilityService() {
         listOf(node.text?.toString(), node.contentDescription?.toString())
             .filterNotNull().map { it.trim() }.filter { it.isNotBlank() }.distinct().joinToString(" ")
 
+    /** Maps a collector index back to the live node using the collector's exact inclusion rules. */
+    private fun nodeAtSnapshotIndex(root: AccessibilityNodeInfo, wantedIndex: Int): AccessibilityNodeInfo? {
+        var index = 0
+        var found: AccessibilityNodeInfo? = null
+        fun visit(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 22 || found != null) return
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            val label = nodeLabel(node)
+            if (bounds.width() > 0 && bounds.height() > 0 &&
+                (label.isNotBlank() || node.isClickable || node.isEditable || node.isScrollable)) {
+                if (index == wantedIndex) {
+                    found = node
+                    return
+                }
+                index++
+            }
+            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+        }
+        visit(root, 0)
+        return found
+    }
+
     private fun nodeJson(node: AccessibilityNodeInfo, index: Int): JSONObject {
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
@@ -201,50 +257,75 @@ class RuminAccessibilityService : AccessibilityService() {
                     val root = rootInActiveWindow
                     if (root == null) JSONObject().put("ok", false).put("message", "সক্রিয় স্ক্রিন পড়া যাচ্ছে না।")
                     else {
+                        val snapshot = AccessibilitySnapshotCollector.collect(root)
+                        snapshotCache.update(snapshot)
                         val rows = JSONArray()
                         val elements = JSONArray()
-                        fun visit(node: AccessibilityNodeInfo?, depth: Int) {
-                            if (node == null || depth > 22 || elements.length() >= 180) return
-                            val label = nodeLabel(node)
-                            if (label.isNotBlank()) rows.put(label.take(180))
-                            val bounds = Rect(); node.getBoundsInScreen(bounds)
-                            if (bounds.width() > 0 && bounds.height() > 0 &&
-                                (label.isNotBlank() || node.isClickable || node.isEditable || node.isScrollable)) {
-                                elements.put(nodeJson(node, elements.length()))
-                            }
-                            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+                        snapshot.nodes.forEach { node ->
+                            if (node.label.isNotBlank()) rows.put(node.label.take(180))
+                            elements.put(JSONObject()
+                                .put("index", node.index)
+                                .put("text", node.text)
+                                .put("description", node.description)
+                                .put("viewId", node.viewId)
+                                .put("className", node.className)
+                                .put("clickable", node.clickable)
+                                .put("editable", node.editable)
+                                .put("focusable", node.focusable)
+                                .put("focused", node.focused)
+                                .put("scrollable", node.scrollable)
+                                .put("x", (node.left + node.right) / 2)
+                                .put("y", (node.top + node.bottom) / 2)
+                                .put("left", node.left).put("top", node.top)
+                                .put("right", node.right).put("bottom", node.bottom)
+                                .put("sensitive", node.sensitive))
                         }
-                        visit(root, 0)
                         val readable = elements.length() > 0
                         JSONObject().put("ok", readable).put("items", rows).put("elements", elements)
-                            .put("packageName", root.packageName?.toString().orEmpty())
-                            .put("windowClass", root.className?.toString().orEmpty())
-                            .put("message", if (readable) "স্ক্রিনের উপাদান পড়েছি।" else "স্ক্রিনে শনাক্তযোগ্য UI উপাদান পাওয়া যায়নি; স্ক্রিন পড়া সফল নয়।")
+                            .put("packageName", snapshot.packageName)
+                            .put("windowClass", snapshot.windowClass)
+                            .put("fingerprint", snapshot.fingerprint)
+                            .put("capturedAt", snapshot.capturedAt)
+                            .put("message", if (readable) "স্ক্রিনের উপাদান পড়েছি; সংবেদনশীল ঘরের লেখা আড়াল করা হয়েছে।" else "স্ক্রিনে শনাক্তযোগ্য UI উপাদান পাওয়া যায়নি; স্ক্রিন পড়া সফল নয়।")
                     }
                 }
                 "click_text" -> {
                     val root = rootInActiveWindow
-                    val wanted = value.trim().lowercase()
-                    val matched = walk(root) { node ->
-                        val label = nodeLabel(node).lowercase()
-                        val id = node.viewIdResourceName.orEmpty().lowercase()
-                        wanted.isNotBlank() && (label.contains(wanted) || id.contains(wanted))
+                    if (root == null) {
+                        JSONObject().put("ok", false).put("message", "সক্রিয় স্ক্রিন পড়া যাচ্ছে না।")
+                    } else {
+                        val snapshot = AccessibilitySnapshotCollector.collect(root)
+                        val resolution = UiTargetResolver.resolve(snapshot, value)
+                        if (resolution.status == TargetStatus.AMBIGUOUS) {
+                            JSONObject().put("ok", false)
+                                .put("status", "AMBIGUOUS")
+                                .put("candidates", JSONArray(resolution.candidateIndices))
+                                .put("message", "‘$value’ নামে একাধিক মিল আছে। ভুল উপাদানে চাপ না দিতে কাজটি থামানো হয়েছে।")
+                        } else if (resolution.status == TargetStatus.NOT_FOUND || resolution.node == null) {
+                            JSONObject().put("ok", false).put("status", "NOT_FOUND")
+                                .put("message", "‘$value’ নামে দৃশ্যমান উপাদান পাওয়া যায়নি।")
+                        } else {
+                            val matched = nodeAtSnapshotIndex(root, resolution.node.index)
+                            var target = matched
+                            var climbed = 0
+                            while (target != null && !target.isClickable && climbed < 14) {
+                                target = target.parent
+                                climbed++
+                            }
+                            var dispatched = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                            if (!dispatched && matched != null) {
+                                val bounds = Rect()
+                                matched.getBoundsInScreen(bounds)
+                                if (bounds.width() > 0 && bounds.height() > 0) {
+                                    dispatched = gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))
+                                }
+                            }
+                            JSONObject().put("ok", dispatched)
+                                .put("status", if (dispatched) "ACTION_DISPATCHED" else "ACTION_FAILED")
+                                .put("verificationRequired", dispatched)
+                                .put("message", if (dispatched) "‘$value’ উপাদানে action পাঠানো হয়েছে। ফল নিশ্চিত করতে নতুন স্ক্রিন পর্যবেক্ষণ করতে হবে।" else "‘$value’ উপাদানে action পাঠানো যায়নি।")
+                        }
                     }
-                    var target = matched
-                    var climbed = 0
-                    while (target != null && !target.isClickable && climbed < 14) {
-                        target = target.parent; climbed++
-                    }
-                    var ok = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                    if (!ok && matched != null) {
-                        val bounds = Rect(); matched.getBoundsInScreen(bounds)
-                        if (bounds.width() > 0 && bounds.height() > 0) ok = gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))
-                    }
-                    JSONObject().put("ok", ok).put("message", when {
-                        ok -> "‘$value’ উপাদানে চাপ দেওয়া হয়েছে।"
-                        matched == null -> "‘$value’ নামে লেখা বা উপাদান স্ক্রিনে পাওয়া যায়নি।"
-                        else -> "উপাদানটি পাওয়া গেছে, কিন্তু ট্যাপ করা যায়নি।"
-                    })
                 }
                 "long_press" -> {
                     val parts = value.split(",").map { it.trim().toFloatOrNull() }
@@ -323,6 +404,8 @@ class RuminAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile private var instance: RuminAccessibilityService? = null
+        internal fun latestSnapshot(): UiSnapshot? = instance?.snapshotCache?.current()
+        fun invalidateSnapshot() { instance?.snapshotCache?.invalidate() }
         fun perform(name: String): Boolean = instance?.runGlobalAction(name) ?: false
         fun sensitiveTargetAt(value: String): String = instance?.sensitiveTargetAt(value).orEmpty()
         fun hasSensitiveEditableField(): Boolean = instance?.hasSensitiveEditableField() ?: false
