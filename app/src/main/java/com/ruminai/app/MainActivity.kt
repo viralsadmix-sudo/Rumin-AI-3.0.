@@ -5,6 +5,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 import android.app.AlertDialog
 import android.content.Intent
+import android.media.MediaPlayer
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
@@ -1012,6 +1013,94 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        /**
+         * The audio must exist before the final approval dialog. The user can play
+         * the actual generated WAV and review the exact transcript before allowing
+         * WhatsApp to open. Opening the share sheet is not reported as sending.
+         */
+        private fun showPreparedWhatsAppAudioApproval(
+            recipient: String,
+            spokenText: String,
+            audio: File,
+            shareIntent: Intent,
+            taskId: String,
+            preferBusiness: Boolean
+        ) {
+            val appName = if (preferBusiness) "WhatsApp Business" else "WhatsApp"
+            if (!audio.isFile || audio.length() <= 44L) {
+                audio.delete()
+                deliverCommandResult(false, "প্রস্তুত অডিও ফাইলটি আর পাওয়া যাচ্ছে না; শেয়ার করা হয়নি।", taskId)
+                return
+            }
+            var previewPlayer: MediaPlayer? = null
+            val dialog = AlertDialog.Builder(this@MainActivity)
+                .setTitle("$appName অডিও — পাঠানোর আগে শুনে দেখুন")
+                .setMessage("প্রাপক: $recipient\n\nসম্পূর্ণ বক্তব্য:\n$spokenText\n\nপ্রস্তুত WAV ফাইল: ${audio.length()} bytes\n\n‘অডিও শুনুন’ চাপলে তৈরি হওয়া আসল ফাইলটি বাজবে। অনুমতি দিলে শুধু $appName-এর share screen খুলবে; সঠিক চ্যাটে পাঠানো এখনো সম্পন্ন নয়।")
+                .setNeutralButton("অডিও শুনুন", null)
+                .setNegativeButton("বাতিল") { _, _ ->
+                    try { previewPlayer?.stop() } catch (_: Exception) {}
+                    try { previewPlayer?.release() } catch (_: Exception) {}
+                    previewPlayer = null
+                    audio.delete()
+                    deliverCommandResult(false, "$appName অডিও বাতিল হয়েছে; কোনো ফাইল শেয়ার করা হয়নি।", taskId)
+                }
+                .setPositiveButton("অনুমতি দিয়ে WhatsApp খুলুন") { _, _ ->
+                    try { previewPlayer?.stop() } catch (_: Exception) {}
+                    try { previewPlayer?.release() } catch (_: Exception) {}
+                    previewPlayer = null
+                    if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                        audio.delete()
+                        deliverCommandResult(false, "অনুমোদনের পর কাজ বাতিল হয়েছে; WhatsApp খোলা হয়নি।", taskId)
+                        return@setPositiveButton
+                    }
+                    try {
+                        startActivity(shareIntent)
+                        deliverCommandResult(
+                            false,
+                            "অডিও তৈরি হয়েছে, তুমি বক্তব্য ও আসল অডিও শুনে অনুমতি দিয়েছ, এবং $appName share screen খোলা হয়েছে। কিন্তু '$recipient' চ্যাটে Send এখনো করা/যাচাই করা হয়নি। এটি audio-file share, WhatsApp voice-note bubble নয়।",
+                            taskId
+                        )
+                    } catch (error: Exception) {
+                        audio.delete()
+                        deliverCommandResult(false, "$appName share screen খোলা যায়নি: ${error.message ?: "অজানা সমস্যা"}", taskId)
+                    }
+                }
+                .setCancelable(false)
+                .create()
+            dialog.setOnDismissListener {
+                try { previewPlayer?.stop() } catch (_: Exception) {}
+                try { previewPlayer?.release() } catch (_: Exception) {}
+                previewPlayer = null
+            }
+            dialog.show()
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                try { previewPlayer?.stop() } catch (_: Exception) {}
+                try { previewPlayer?.release() } catch (_: Exception) {}
+                previewPlayer = null
+                try {
+                    val player = MediaPlayer()
+                    previewPlayer = player
+                    player.setDataSource(audio.absolutePath)
+                    player.setOnPreparedListener { it.start() }
+                    player.setOnCompletionListener {
+                        try { it.release() } catch (_: Exception) {}
+                        if (previewPlayer === it) previewPlayer = null
+                    }
+                    player.setOnErrorListener { playerWithError, _, _ ->
+                        try { playerWithError.release() } catch (_: Exception) {}
+                        if (previewPlayer === playerWithError) previewPlayer = null
+                        deliverCommandResult(false, "প্রস্তুত অডিও preview বাজানো যায়নি; চাইলে আবার শুনে অনুমতি দিন।", taskId)
+                        true
+                    }
+                    player.prepareAsync()
+                } catch (error: Exception) {
+                    try { previewPlayer?.release() } catch (_: Exception) {}
+                    previewPlayer = null
+                    deliverCommandResult(false, "অডিও preview চালু হয়নি: ${error.message ?: "অজানা সমস্যা"}", taskId)
+                }
+            }
+        }
+
         /** Create a Bengali female-voice audio file; opening the share screen is never treated as delivery. */
         private fun shareWhatsAppVoiceAudio(recipient: String, spokenText: String, taskId: String, preferBusiness: Boolean) {
             if (recipient.isBlank() || spokenText.isBlank()) {
@@ -1120,12 +1209,8 @@ class MainActivity : ComponentActivity() {
                                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                 setPackage(targetPackage)
                                             }
-                                            startActivity(share)
-                                            val appName = if (preferBusiness) "WhatsApp Business" else "WhatsApp"
-                                            deliverCommandResult(
-                                                false,
-                                                "অডিও ফাইল তৈরি হয়েছে এবং $appName share screen খোলা হয়েছে, কিন্তু এটি এখনো পাঠানো হয়নি। '$recipient' চ্যাট নির্বাচন ও Send action সম্পন্ন না হওয়া পর্যন্ত কাজটি অসম্পূর্ণ থাকবে। এটি audio-file share, WhatsApp voice-note bubble নয়।",
-                                                taskId
+                                            showPreparedWhatsAppAudioApproval(
+                                                recipient, spokenText, audio, share, taskId, preferBusiness
                                             )
                                         } catch (e: Exception) {
                                             audio.delete()
