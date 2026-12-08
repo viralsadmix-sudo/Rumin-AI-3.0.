@@ -2,10 +2,7 @@ name: Rumin Agent Reliability Regression
 # Regression-only workflow; intentionally does not assemble any APK.
 
 on:
-  push:
-    branches:
-      - fix/agent-execution-reliability-speed-2026-12-08
-      - fix/screen-action-verified-fast-execution-2026-12-08
+  # This branch is validated through its open PR; avoid duplicate push + PR runs.
   pull_request:
     branches:
       - fix/whatsapp-business-agent-reliability-2026-12-08
