@@ -270,6 +270,12 @@ class RuminAccessibilityService : AccessibilityService() {
             return JSONObject().put("ok", false).put("status", "MESSAGE_MISMATCH")
                 .put("message", "WhatsApp লেখার ঘরে অনুমোদিত সম্পূর্ণ বার্তার সঙ্গে মিল নেই; পাঠানো হয়নি।")
         }
+        // Count matching messages already present so an older duplicate cannot
+        // satisfy the post-send verification for this newly approved action.
+        val previousMatchingMessageCount = nodes.count { node ->
+            listOf(node.text?.toString(), node.contentDescription?.toString())
+                .filterNotNull().any { it == expectedMessage }
+        }
         val sendPattern = Regex("(?i)(^|\\b)(send|পাঠান|প্রেরণ)(\\b|$)")
         val sendNode = nodes.firstOrNull { node ->
             val label = (nodeLabel(node) + " " + node.viewIdResourceName.orEmpty()).trim()
@@ -290,6 +296,7 @@ class RuminAccessibilityService : AccessibilityService() {
         return JSONObject().put("ok", dispatched)
             .put("status", if (dispatched) "SEND_DISPATCHED" else "SEND_FAILED")
             .put("packageName", actualPackage)
+            .put("previousMatchingMessageCount", previousMatchingMessageCount)
             .put("verificationRequired", dispatched)
             .put("message", if (dispatched) "সঠিক চ্যাট ও সম্পূর্ণ বার্তা মিলে Send action পাঠানো হয়েছে; নতুন স্ক্রিনে প্রেরিত বার্তা যাচাই বাকি।" else "WhatsApp Send action গ্রহণ করেনি; বার্তা পাঠানো নিশ্চিত নয়।")
     }
@@ -298,7 +305,8 @@ class RuminAccessibilityService : AccessibilityService() {
     fun verifyWhatsAppTextSent(
         expectedPackage: String,
         expectedRecipient: String,
-        expectedMessage: String
+        expectedMessage: String,
+        previousMatchingMessageCount: Int = 0
     ): JSONObject {
         val root = rootInActiveWindow
             ?: return JSONObject().put("ok", false).put("status", "NO_ACTIVE_WINDOW")
@@ -308,15 +316,20 @@ class RuminAccessibilityService : AccessibilityService() {
                 .put("message", "WhatsApp এখন foreground-এ নেই; পাঠানো যাচাই করা যায়নি।")
         }
         val nodes = visibleNodes(root)
-        val labels = nodes.map { nodeLabel(it) }.filter { it.isNotBlank() }
         val recipientVisible = whatsappRecipientHeaderMatches(root, nodes, expectedRecipient)
-        val outgoingVisible = labels.any { it == expectedMessage }
+        val outgoingMessageCount = nodes.count { node ->
+            node.isVisibleToUser && listOf(node.text?.toString(), node.contentDescription?.toString())
+                .filterNotNull().any { it == expectedMessage }
+        }
+        val newOutgoingMessageVisible = outgoingMessageCount > previousMatchingMessageCount
         val composerEmpty = nodes.none { it.isEditable && it.isVisibleToUser &&
             it.text?.toString().orEmpty().isNotBlank() }
-        val verified = recipientVisible && outgoingVisible && composerEmpty
+        val verified = recipientVisible && newOutgoingMessageVisible && composerEmpty
         return JSONObject().put("ok", verified)
             .put("status", if (verified) "SENT_VISIBLE_IN_CHAT" else "SEND_NOT_VERIFIED")
             .put("packageName", actualPackage)
+            .put("previousMatchingMessageCount", previousMatchingMessageCount)
+            .put("outgoingMessageCount", outgoingMessageCount)
             .put("message", if (verified) "নির্বাচিত WhatsApp চ্যাটে বার্তাটি প্রেরিত মেসেজ হিসেবে দেখা যাচ্ছে এবং লেখার ঘর খালি। Delivery/read receipt আলাদা বিষয়।" else "Send-এর পর সঠিক চ্যাটে বার্তাটি প্রেরিত অবস্থায় নিশ্চিত করা যায়নি।")
     }
 
