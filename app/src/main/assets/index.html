@@ -732,7 +732,7 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
     if(!result||!result.packageName){
       const message='বস, বর্তমান স্ক্রিন পড়তে পারিনি। '+((result&&result.message)||'Accessibility বা Screen Capture অনুমতি পরীক্ষা করতে হবে।');
       reply(message,'sad');
-      if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);
+      if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);else speak(message);
       status('স্ক্রিন পড়া যায়নি');restoreVoice();return;
     }
     const ocrText=/(password|passcode|one.?time|verification|security.?code|enter.?code|otp|cvv|pin|code|\\bcode\\b|পাসওয়ার্ড|পাসওয়ার্ড|ওটিপি|যাচাইকরণ|নিরাপত্তা কোড|পিন|কোড|যাচাই)/i.test(String(result.ocrText||''))?'':String(result.ocrText||'');
@@ -749,14 +749,14 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
       ? 'বস, আপনি এখন '+app+'-এ আছেন। স্ক্রিনে যে লেখাগুলো পড়তে পেরেছি: '+labels.join('। ')+'.'
       : 'বস, আপনি এখন '+app+'-এ আছেন। স্ক্রিনের সক্রিয় অ্যাপ শনাক্ত হয়েছে, কিন্তু পড়ার মতো লেখা পাওয়া যায়নি। '+(result.ocrError||'');
     reply(message,labels.length?'calm':'sad');
-    if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
+    if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);
     if(fromLive){const vh=JSON.parse(LS.get('rumin_voice_history','[]'));vh.push({r:'b',t:message});LS.set('rumin_voice_history',JSON.stringify(vh.slice(-80)));}
     status(labels.length?'স্ক্রিন পড়া সম্পন্ন':'স্ক্রিনে লেখা পাওয়া যায়নি');restoreVoice();
   }catch(e){
     busy=false;
     const message='বস, স্ক্রিন পড়তে গিয়ে সমস্যা হয়েছে: '+(e.message||'অজানা সমস্যা');
     reply(message,'sad');
-    if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
+    if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);
     status('স্ক্রিন পড়া যায়নি');restoreVoice();
   }
 }
