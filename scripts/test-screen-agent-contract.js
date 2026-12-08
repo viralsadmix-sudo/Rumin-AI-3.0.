@@ -60,6 +60,8 @@ assert.match(native, /applicationLabel\(snapshot\.packageName\)/, "native screen
 assert.match(guard, /asksCurrentLocation/, "voice detector must handle natural current-app/location questions");
 assert.ok(html.includes("if(userText&&likelyWrongSpeechLanguage(userText))"), "Live Voice must reject non-Bengali ASR drift instead of answering the wrong transcript");
 assert.ok(html.includes("if(userText&&isScreenReadRequest(userText))"), "screen-read requests must take priority over model-generated refusals even after a Live tool call");
+assert.ok(html.includes("status('আগের একটি কাজ বিরতিতে আছে; চাইলে স্বাভাবিক ভাষায় চালিয়ে যেতে বলুন।')"), "restored checkpoints must not inject unsolicited chat messages");
+assert.ok(!html.includes("add('বস, আগের একটি কাজ অসমাপ্ত আছে:"), "restored checkpoints must stay resumable without repeating the old task in chat");
 assert.match(html, /বাংলা কণ্ঠ আবার শুনতে প্রস্তুত/, "wrong-language Live Voice turns must ask the user to repeat in Bengali");
 
 console.log("Screen Agent contract passed: natural Bengali routing, Latin+Bengali OCR, app identification, private model storage, and voice read-out.");
