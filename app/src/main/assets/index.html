@@ -290,7 +290,7 @@ window.onNativeAgentCheckpoint=raw=>{
     const cp=JSON.parse(raw||'{}');
     if(cp.goal&&cp.status!=='completed'){
       window.__ruminPendingCheckpoint=cp;
-      add('বস, আগের একটি কাজ অসমাপ্ত আছে: '+cp.goal+'। চাইলে স্বাভাবিক ভাষায় বলুন, যেখানে থেমেছিল সেখান থেকে চালিয়ে যেতে।','s');
+      status('আগের একটি কাজ বিরতিতে আছে; চাইলে স্বাভাবিক ভাষায় চালিয়ে যেতে বলুন।');
     }
   }catch(e){}
 };
