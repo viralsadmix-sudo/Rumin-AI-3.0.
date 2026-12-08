@@ -1,5 +1,9 @@
 name: Rumin Android Compile Check
 
+concurrency:
+  group: rumin-android-compile-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 on:
   # This branch is validated through its open PR; avoid duplicate push + PR builds.
   pull_request:
