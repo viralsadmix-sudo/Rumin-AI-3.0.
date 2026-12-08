@@ -24,32 +24,62 @@ android {
         versionName = "3.0.33"
     }
 
+    // Configure a release signer only when the protected keystore is present.
+    // This lets PR jobs compile/test debug variants without release secrets.
+    // Release tasks are separately guarded below and can never silently ship
+    // an unsigned or debug-signed APK.
+    val releaseKeystorePath = System.getenv("RUMIN_KEYSTORE_FILE")
+    val releaseKeystore = releaseKeystorePath?.takeIf { it.isNotBlank() }?.let { file(it) }
+    val releaseStorePassword = System.getenv("RUMIN_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("RUMIN_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("RUMIN_KEY_PASSWORD")
+    val releaseCredentialsReady = releaseKeystore?.isFile == true &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
     signingConfigs {
         create("release") {
-            val keystorePath = System.getenv("RUMIN_KEYSTORE_FILE")
-            if (!keystorePath.isNullOrBlank()) {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("RUMIN_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("RUMIN_KEY_ALIAS")
-                keyPassword = System.getenv("RUMIN_KEY_PASSWORD")
+            if (releaseCredentialsReady) {
+                storeFile = releaseKeystore
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
 
     buildTypes {
         getByName("release") {
-            // CI supplies the existing private release keystore. Local builds retain
-            // the previous debug-signing fallback when no release keystore is supplied.
-            val keystorePath = System.getenv("RUMIN_KEYSTORE_FILE")
-            // Pull-request builds do not receive release secrets. Use debug
-            // signing only when the protected release keystore is absent.
-            signingConfig = if (keystorePath.isNullOrBlank() || !file(keystorePath).isFile) {
-                signingConfigs.getByName("debug")
-            } else {
+            signingConfig = if (releaseCredentialsReady) {
                 signingConfigs.getByName("release")
+            } else {
+                null
             }
             isMinifyEnabled = false
         }
+    }
+}
+
+val requireReleaseSigning = tasks.register("requireReleaseSigning") {
+    doLast {
+        val path = System.getenv("RUMIN_KEYSTORE_FILE")
+            ?: throw GradleException("Release signing is required: RUMIN_KEYSTORE_FILE is missing.")
+        val keystore = file(path)
+        if (!keystore.isFile) {
+            throw GradleException("Release signing is required: keystore file does not exist at $path.")
+        }
+        listOf("RUMIN_KEYSTORE_PASSWORD", "RUMIN_KEY_ALIAS", "RUMIN_KEY_PASSWORD").forEach { key ->
+            if (System.getenv(key).isNullOrBlank()) {
+                throw GradleException("Release signing is required: $key is missing.")
+            }
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name in setOf("assembleRelease", "bundleRelease", "packageRelease")) {
+        dependsOn(requireReleaseSigning)
     }
 }
 
