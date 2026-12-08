@@ -5,6 +5,7 @@ on:
     branches:
       - feature/in-app-automation-engine-v1
       - fix/screen-agent-app-discovery-2026-12-08
+      - feature/rumin-assistant-entrypoint-2026-12-08
   pull_request:
     branches:
       - fix/screen-agent-app-discovery-2026-12-08
