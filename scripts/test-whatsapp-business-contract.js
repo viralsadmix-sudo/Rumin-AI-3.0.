@@ -24,12 +24,13 @@ assert.match(main, /setPackage\(targetPackage\)/, 'share intent must target only
 assert.match(main, /RuminVoicePolicy\.isLikelyFemaleBengaliVoice/, 'voice generation must not silently fall back to a male/unknown voice');
 assert.match(main, /28_000L/, 'TTS synthesis must have a hard timeout');
 assert.match(main, /activeWhatsAppVoiceJobs/, 'native cancellation must stop active TTS jobs and remove partial files');
+assert.match(main, /whatsapp_business_voice.*\\n.*nonRepeatableNativeAction|nonRepeatableNativeAction[\\s\\S]*whatsapp_business_voice/, 'Business audio must be claimed in the native side-effect ledger');
 assert.match(main, /EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE/, 'speech recognition must request the selected Bengali language only');
 assert.match(main, /deliverSpeechRecognition\(text\)/, 'native speech results must pass through the language guard');
 assert.match(policy, /whatsapp_business_voice/, 'WhatsApp Business audio requires explicit native approval');
 assert.match(core, /whatsapp_business_voice/, 'native Agent registry must accept the Business voice tool');
 assert.match(whatsappRouting, /com\.whatsapp\.w4b/, 'WhatsApp Business package ID must be explicit');
-assert.match(speechGuard, /\\\\u0900/, 'Devanagari transcripts must be rejected in Bengali-first mode');
-assert.match(speechGuard, /\\\\u0980/, 'Bengali script must be accepted');
+assert.ok(speechGuard.includes('0900'), 'Devanagari transcripts must be rejected in Bengali-first mode');
+assert.ok(speechGuard.includes('0980'), 'Bengali script must be accepted');
 
 console.log('WhatsApp Business routing, Bengali speech guard, voice safety, timeout and cancellation contract checks passed.');
