@@ -717,7 +717,7 @@ function isScreenReadRequest(raw){
   return (visibleContext&&inspectIntent)||asksCurrentLocation;
 }
 async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
-  if(busy)return;
+  if(busy){const message='বস, অন্য একটি কাজ এখনো চলছে। সেটি শেষ হলে আবার স্ক্রিন পড়তে পারব; চাইলে আগে কাজটি বাতিল করতে বলুন।';reply(message,'calm');if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);return;}
   busy=true;status('বর্তমান স্ক্রিনের লেখা পড়ছি…');mood('thinking',true);
   const restoreVoice=()=>{if(fromLive){status('লাইভ ভয়েসে কথা হচ্ছে…');$('mic').classList.add('on');mood('listening',true)}else idle()};
   if(!alreadyLogged)add(text,'u');
