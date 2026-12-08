@@ -731,7 +731,8 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
       if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
       status('স্ক্রিন পড়া যায়নি');idle();return;
     }
-    const labels=[...new Set([...(result.items||[]),...(result.ocrText||'').split(/\\n+/)].map(x=>String(x||'').trim()).filter(Boolean))].slice(0,24);
+    const ocrText=/(password|passcode|one.?time|verification|security.?code|otp|cvv|pin|পাসওয়ার্ড|পাসওয়ার্ড|ওটিপি|যাচাইকরণ|নিরাপত্তা কোড|পিন)/i.test(String(result.ocrText||''))?'':String(result.ocrText||'');
+    const labels=[...new Set([...(result.items||[]),...ocrText.split(String.fromCharCode(10))].map(x=>String(x||'').trim()).filter(Boolean))].slice(0,24);
     const appNames={
       'com.whatsapp.w4b':'WhatsApp Business','com.whatsapp':'WhatsApp',
       'com.facebook.katana':'Facebook','com.google.android.youtube':'YouTube',
