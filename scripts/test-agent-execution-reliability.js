@@ -70,6 +70,7 @@ assert.ok(native.includes("sendWhatsAppTextIfVerified("));
 assert.ok(native.includes("verifyWhatsAppTextSent("));
 assert.ok(native.includes("এই বার্তাটি পাঠাও"));
 assert.ok(native.includes("চ্যাটে প্রেরিত মেসেজ হিসেবে দেখা যাচ্ছে"));
+assert.ok(native.includes("কিন্তু এটি এখনো পাঠানো হয়নি"), "audio share sheet must never be reported as an actual WhatsApp send");
 
 // OCR model download and Tesseract initialization are prewarmed off the UI
 // thread and the native engine is reused on its single-thread executor.
