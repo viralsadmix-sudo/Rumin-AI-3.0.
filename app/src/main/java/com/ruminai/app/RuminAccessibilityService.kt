@@ -393,7 +393,7 @@ class RuminAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile private var instance: RuminAccessibilityService? = null
-        fun latestSnapshot(): UiSnapshot? = instance?.snapshotCache?.current()
+        internal fun latestSnapshot(): UiSnapshot? = instance?.snapshotCache?.current()
         fun invalidateSnapshot() { instance?.snapshotCache?.invalidate() }
         fun perform(name: String): Boolean = instance?.runGlobalAction(name) ?: false
         fun sensitiveTargetAt(value: String): String = instance?.sensitiveTargetAt(value).orEmpty()
