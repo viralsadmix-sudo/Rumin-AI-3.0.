@@ -710,7 +710,7 @@ window.onLiveVoiceStatus=(message,state)=>{
 };
 function isScreenReadRequest(raw){
   const text=String(raw||'').trim();
-  if(!/(স্ক্রিন|স্ক্রীন|screen)/i.test(text))return false;
+  if(!/(স্ক্রিন|স্ক্রীন|স্কিন|screen)/i.test(text))return false;
   return /(পড়|পড়|পড়ে|পড়ে|লেখা|লেখাগুলো|কি আছে|কী আছে|কোথায়|কোথায়|বলো|বল|দেখ|শোনাও|read|describe|what.{0,20}screen|where.{0,20}am i)/i.test(text);
 }
 async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
@@ -732,7 +732,7 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
       if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
       status('স্ক্রিন পড়া যায়নি');restoreVoice();return;
     }
-    const ocrText=/(password|passcode|one.?time|verification|security.?code|enter.?code|otp|cvv|pin|\\bcode\\b|পাসওয়ার্ড|পাসওয়ার্ড|ওটিপি|যাচাইকরণ|নিরাপত্তা কোড|পিন|কোড|যাচাই)/i.test(String(result.ocrText||''))?'':String(result.ocrText||'');
+    const ocrText=/(password|passcode|one.?time|verification|security.?code|enter.?code|otp|cvv|pin|code|\\bcode\\b|পাসওয়ার্ড|পাসওয়ার্ড|ওটিপি|যাচাইকরণ|নিরাপত্তা কোড|পিন|কোড|যাচাই)/i.test(String(result.ocrText||''))?'':String(result.ocrText||'');
     const labels=[...new Set([...(result.items||[]),...ocrText.split(String.fromCharCode(10))].map(x=>String(x||'').trim()).filter(Boolean))].slice(0,24);
     const appNames={
       'com.whatsapp.w4b':'WhatsApp Business','com.whatsapp':'WhatsApp',
