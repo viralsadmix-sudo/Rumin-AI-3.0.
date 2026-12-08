@@ -1866,6 +1866,10 @@ class MainActivity : ComponentActivity() {
         override fun onStatus(message: String, state: String) { reportLiveVoice(message, state) }
         override fun onTurn(userText: String, assistantText: String, audioReceived: Boolean) {
             runOnUiThread {
+                if (RuminSpeechGuard.isLikelyWrongLanguageTranscript(userText)) {
+                    reportLiveVoice(RuminSpeechGuard.rejectionMessage(), "listening")
+                    return@runOnUiThread
+                }
                 if (::webView.isInitialized) webView.evaluateJavascript("window.onLiveVoiceTurn && window.onLiveVoiceTurn(" + JSONObject.quote(userText) + ", " + JSONObject.quote(assistantText) + ")", null)
                 if (assistantText.isNotBlank() && !audioReceived) {
                     val tts = textToSpeech
