@@ -24,7 +24,10 @@ assert.match(main, /setPackage\(targetPackage\)/, 'share intent must target only
 assert.match(main, /RuminVoicePolicy\.isLikelyFemaleBengaliVoice/, 'voice generation must not silently fall back to a male/unknown voice');
 assert.match(main, /28_000L/, 'TTS synthesis must have a hard timeout');
 assert.match(main, /activeWhatsAppVoiceJobs/, 'native cancellation must stop active TTS jobs and remove partial files');
-assert.match(main, /whatsapp_business_voice.*\\n.*nonRepeatableNativeAction|nonRepeatableNativeAction[\\s\\S]*whatsapp_business_voice/, 'Business audio must be claimed in the native side-effect ledger');
+const nativeLedgerStart = main.indexOf("val nonRepeatableNativeAction =");
+const nativeLedgerEnd = main.indexOf("if (taskId.isNotBlank() && nonRepeatableNativeAction", nativeLedgerStart);
+const nativeLedger = nativeLedgerStart >= 0 && nativeLedgerEnd > nativeLedgerStart ? main.slice(nativeLedgerStart, nativeLedgerEnd) : "";
+assert.match(nativeLedger, /whatsapp_business_voice/, 'Business audio must be claimed in the native side-effect ledger');
 assert.match(main, /EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE/, 'speech recognition must request the selected Bengali language only');
 assert.match(main, /deliverSpeechRecognition\(text\)/, 'native speech results must pass through the language guard');
 assert.match(policy, /whatsapp_business_voice/, 'WhatsApp Business audio requires explicit native approval');
