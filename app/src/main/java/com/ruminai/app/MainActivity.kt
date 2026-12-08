@@ -880,7 +880,7 @@ class MainActivity : ComponentActivity() {
         private fun confirmWhatsAppTextContact(match: RuminContactMatch, message: String, taskId: String) {
             runOnUiThread {
                 AlertDialog.Builder(this@MainActivity).setTitle("WhatsApp টেক্সট নিশ্চিত করুন")
-                    .setMessage("প্রাপক: ${match.name}\\nনম্বর: ${match.number}\\n\\nসম্পূর্ণ বার্তা:\\n$message\\n\\nঅনুমতি দিলে Rumin WhatsApp-এ সঠিক চ্যাট ও সম্পূর্ণ লেখা মিলিয়ে Send চাপবে। পাঠানোর পর নতুন স্ক্রিনে বার্তাটি দেখা যাচ্ছে কি না যাচাই করবে।")
+                    .setMessage("প্রাপক: ${match.name}\nনম্বর: ${match.number}\n\nসম্পূর্ণ বার্তা:\n$message\n\nঅনুমতি দিলে Rumin WhatsApp-এ সঠিক চ্যাট ও সম্পূর্ণ লেখা মিলিয়ে Send চাপবে। পাঠানোর পর নতুন স্ক্রিনে বার্তাটি দেখা যাচ্ছে কি না যাচাই করবে।")
                     .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "WhatsApp টেক্সট বাতিল হয়েছে।", taskId) }
                     .setPositiveButton("এই বার্তাটি পাঠাও") { _, _ -> openWhatsAppTextComposer(match, message, taskId) }
                     .setCancelable(false).show()
