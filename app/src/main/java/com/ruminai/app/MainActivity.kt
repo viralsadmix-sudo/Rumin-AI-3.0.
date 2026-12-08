@@ -900,10 +900,13 @@ class MainActivity : ComponentActivity() {
             var sendDispatched = false
             var previousMatchingMessageCount = 0
             fun poll() {
-                if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
-                    deliverCommandResult(false, "WhatsApp কাজ বাতিল হয়েছে; আর কোনো Send action নেওয়া হয়নি।", taskId)
+                if (!sendDispatched && taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                    deliverCommandResult(false, "WhatsApp কাজ বাতিল হয়েছে; Send action দেওয়ার আগেই থামানো হয়েছে।", taskId)
                     return
                 }
+                // Once Android accepted Send, cancellation cannot retract it. Continue
+                // read-only verification so the UI never claims "cancelled/not sent"
+                // while a message may already have left the device.
                 if (sendDispatched) {
                     val verified = RuminAccessibilityService.verifyWhatsAppTextSent(
                         RuminWhatsAppRouting.PERSONAL_PACKAGE, recipient, message, previousMatchingMessageCount
