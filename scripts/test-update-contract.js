@@ -19,6 +19,9 @@ assert.ok(activity.includes('newCode <= oldCode'), 'Update must reject downgrade
 assert.ok(activity.includes('ACTION_MANAGE_UNKNOWN_APP_SOURCES'), 'Unknown-app install permission flow missing');
 assert.ok(activity.includes('FileProvider.getUriForFile'), 'Installer must receive a scoped content URI');
 assert.ok(activity.includes('waitingForInstallPermission'), 'Installer permission resume path missing');
+assert.ok(activity.includes('300L * 1024L * 1024L'), 'APK update size limit must allow 208 MB release');
+assert.ok(!activity.includes('120L * 1024L * 1024L'), 'obsolete 120 MB APK update limit remains');
+assert.ok(activity.includes('readTimeout = 180000; instanceFollowRedirects = true'), 'large APK download timeout must be 180 seconds');
 for (const id of ['checkRuminUpdate', 'downloadRuminUpdate', 'ruminUpdateStatus', 'ruminUpdateNotes']) {
   assert.ok(html.includes(id), 'Settings update UI missing: ' + id);
 }
