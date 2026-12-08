@@ -90,6 +90,10 @@ assert.ok(native.includes("verifyWhatsAppTextSent("));
 assert.ok(native.includes("এই বার্তাটি পাঠাও"));
 assert.ok(native.includes("চ্যাটে প্রেরিত মেসেজ হিসেবে দেখা যাচ্ছে"));
 assert.ok(native.includes("কিন্তু এটি এখনো পাঠানো হয়নি"), "audio share sheet must never be reported as an actual WhatsApp send");
+assert.ok(native.includes("showPreparedWhatsAppAudioApproval"), "actual generated audio must be prepared before final approval");
+assert.ok(native.includes("MediaPlayer"), "user must be able to listen to the generated audio before approval");
+assert.ok(native.includes("অনুমতি দিয়ে WhatsApp খুলুন"), "final approval must be explicit and occur after audio preparation");
+assert.ok(native.includes("প্রস্তুত WAV ফাইল"), "approval dialog must disclose the actual prepared audio file");
 
 // OCR model download and Tesseract initialization are prewarmed off the UI
 // thread and the native engine is reused on its single-thread executor.
