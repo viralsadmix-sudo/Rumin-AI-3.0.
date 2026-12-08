@@ -58,5 +58,33 @@ assert.ok(accessibility.includes("dispatchGesture"));
 assert.ok(accessibility.includes("dispatchGesture returns whether Android accepted the gesture"));
 assert.ok(!accessibility.includes(").build(), null, null)\n            true"));
 
-console.log('Agent reliability regression passed: planner schema, failover latency, silent checkpoint restore, cancellation, direct launch, and evidence-gated generic app launch.');
+// WhatsApp text sending is gated by the exact foreground package, visible
+// recipient, exact composer content, and a post-send fresh-screen verification.
+assert.ok(accessibility.includes("sendWhatsAppTextIfVerified"));
+assert.ok(accessibility.includes("RECIPIENT_NOT_VERIFIED"));
+assert.ok(accessibility.includes("MESSAGE_MISMATCH"));
+assert.ok(accessibility.includes("SEND_CONTROL_NOT_FOUND"));
+assert.ok(accessibility.includes("verifyWhatsAppTextSent"));
+assert.ok(accessibility.includes("SENT_VISIBLE_IN_CHAT"));
+assert.ok(native.includes("sendWhatsAppTextIfVerified("));
+assert.ok(native.includes("verifyWhatsAppTextSent("));
+assert.ok(native.includes("এই বার্তাটি পাঠাও"));
+assert.ok(native.includes("চ্যাটে প্রেরিত মেসেজ হিসেবে দেখা যাচ্ছে"));
+
+// OCR model download and Tesseract initialization are prewarmed off the UI
+// thread and the native engine is reused on its single-thread executor.
+const bengaliOcr = fs.readFileSync('app/src/main/java/com/ruminai/app/BengaliScreenOcr.kt', 'utf8');
+assert.ok(bengaliOcr.includes("fun prepareAsync(context: Context)"));
+assert.ok(bengaliOcr.includes("private var cachedApi: TessBaseAPI?"));
+assert.ok(bengaliOcr.includes("private fun getOrCreateApi"));
+assert.ok(native.includes("BengaliScreenOcr.prepareAsync(applicationContext)"));
+
+// Screen reading is package-agnostic and has explicit routes for the three
+// requested third-party apps, while preserving both accessibility and OCR text.
+assert.ok(html.includes("'com.facebook.katana':'Facebook'"));
+assert.ok(html.includes("'com.instagram.android':'Instagram'"));
+assert.ok(html.includes("'com.google.android.youtube':'YouTube'"));
+assert.ok(html.includes("callTool('inspect_screen'"));
+
+console.log('Agent reliability regression passed: planner schema, provider recovery, cancellation, evidence-gated app launch, WhatsApp text verification, and warmed Bengali OCR.');
 
