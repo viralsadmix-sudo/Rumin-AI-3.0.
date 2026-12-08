@@ -430,7 +430,7 @@ async function runVerifiedFastAppByName(appName){
       reply('বস, '+appName+' খোলা যায়নি: '+((launched&&launched.message)||'Android launch ব্যর্থ হয়েছে'),'sad');
       idle();return;
     }
-    const packageMatch=String(launched.message||'').match(/\\[package=([^\\]\\s]+)\\]/);
+    const packageMatch=String(launched.message||'').match(/\[package=([^\]\s]+)\]/);
     if(!packageMatch){
       busy=false;mood('sad',false);
       reply('বস, '+appName+' খোলার নির্দেশ পাঠানো হয়েছে, কিন্তু Android থেকে অ্যাপের package পরিচয় পাইনি। তাই খোলা নিশ্চিত বলছি না।','sad');
