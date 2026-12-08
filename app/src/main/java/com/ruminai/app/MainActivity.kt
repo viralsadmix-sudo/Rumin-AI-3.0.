@@ -199,6 +199,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Download/verify the Bengali OCR model and initialize Tesseract off the UI
+        // thread; the first user-requested screen read can then start much faster.
+        BengaliScreenOcr.prepareAsync(applicationContext)
         textToSpeech = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
