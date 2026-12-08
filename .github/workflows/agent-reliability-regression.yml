@@ -13,9 +13,11 @@ on:
       - 'app/src/main/assets/index.html'
       - 'app/src/main/java/com/ruminai/app/MainActivity.kt'
       - 'app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt'
+      - 'app/src/main/java/com/ruminai/app/BengaliScreenOcr.kt'
       - 'scripts/test-provider-recovery.js'
       - 'scripts/test-agent-execution-reliability.js'
       - '.github/workflows/agent-reliability-regression.yml'
+      - '.github/workflows/agent-android-compile-check.yml'
 
 permissions:
   contents: read
@@ -25,6 +27,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Compile Android Kotlin sources (no APK assembly)
+        run: ./gradlew :app:compileDebugKotlin --no-daemon
+      - name: Run Android unit tests (no APK assembly)
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
