@@ -51,7 +51,7 @@ jobs:
             "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/script/Bengali.traineddata" \
             --output /tmp/Bengali.traineddata
           test "$(stat -c%s /tmp/Bengali.traineddata)" -ge 1000000
-          sha256sum /tmp/Bengali.traineddata
+          echo "d04c2064bd0ffcd18488c4048d40d88ab056185f3462c2337b52f9e6c51158e5  /tmp/Bengali.traineddata" | sha256sum --check
 
 
       - name: Validate embedded JavaScript syntax
