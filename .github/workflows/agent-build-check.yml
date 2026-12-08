@@ -62,6 +62,7 @@ jobs:
           node scripts/test-agent-intent-routing.js
           node scripts/test-provider-recovery.js
           node scripts/test-social-agent-contract.js
+          node scripts/test-whatsapp-business-contract.js
           node scripts/test-update-contract.js
 
       - name: Configure Gradle 8.9
