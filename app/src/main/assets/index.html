@@ -263,7 +263,7 @@ function likelyWrongSpeechLanguage(t){
  const hasDevanagari=chars.some(ch=>{const n=ch.codePointAt(0);return n>=0x0900&&n<=0x097F});
  if(hasDevanagari)return true;
  const words=value.toLowerCase().normalize('NFKC').split(/[^a-záéíóúñãõç]+/).filter(Boolean);
- const hints=new Set(words.filter(w=>['ha','pasado','año','ano','desde','última','ultima','último','ultimo','muito','minha','voz','não','nao','você','voce','estou','obrigado','una','un','el','la','los','las','por','para','tá','ta'].includes(w)));
+ const hints=new Set(words.filter(w=>['ha','pasado','año','ano','desde','última','ultima','último','ultimo','muito','minha','voz','não','nao','você','voce','estou','obrigado','una','un','el','la','los','las','por','para','tá','ta','ho','passato','il','sono','stato','stata','della','dello','perché','perche','grazie','buongiorno','ciao','gioco','giocato','questa','questo','oggi','non','che'].includes(w)));
  return hints.size>=3;
 }
 function onHeard(t){
