@@ -36,7 +36,9 @@ assert.match(native, /if \(AgentTaskCancellation\.isCancelled\(taskId\)\) \{/);
 
 // Simple app launches bypass the AI planner and use the native launcher.
 assert.match(html, /const directApp=appLaunchTarget\(text,hist\.slice\(0,-1\)\)/);
-assert.match(html, /callTool\('open_app',directApp,'',12000\)/);
+assert.match(html, /callTool\('open_app',directApp,'',8000\)/);
+assert.match(html, /if\(directRunId!==agentGeneration\)return/);
+assert.match(html, /if\(agentRun\|\|busy\)cancelAgentTask\(/, 'a new user instruction must cancel any in-flight request before starting');
 assert.match(native, /startActivity\(launch\)/);
 
 console.log('Agent reliability regression passed: planner schema, failover latency, silent checkpoint restore, cancellation guards, and direct app launch.');
