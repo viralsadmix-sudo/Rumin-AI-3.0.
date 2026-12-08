@@ -931,8 +931,7 @@ class MainActivity : ComponentActivity() {
                     handler.postDelayed({ poll() }, 250L)
                     return
                 }
-                if (result.optString("status") == "MESSAGE_MISMATCH" ||
-                    result.optString("status") == "SEND_FAILED") {
+                if (result.optString("status") == "SEND_FAILED") {
                     deliverCommandResult(false, "WhatsApp-এ বার্তা পাঠানো হয়নি। " + result.optString("message"), taskId)
                     return
                 }
