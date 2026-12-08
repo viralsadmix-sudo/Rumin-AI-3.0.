@@ -888,6 +888,57 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        /**
+         * Poll fresh accessibility snapshots instead of assuming fixed UI delays.
+         * Once Send is dispatched, only verify; never tap Send a second time.
+         */
+        private fun verifyAndSendWhatsAppTextWhenReady(recipient: String, message: String, taskId: String) {
+            val handler = android.os.Handler(Looper.getMainLooper())
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            val timeoutMs = 12_000L
+            var sendDispatched = false
+            fun poll() {
+                if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                    deliverCommandResult(false, "WhatsApp কাজ বাতিল হয়েছে; আর কোনো Send action নেওয়া হয়নি।", taskId)
+                    return
+                }
+                if (sendDispatched) {
+                    val verified = RuminAccessibilityService.verifyWhatsAppTextSent(
+                        RuminWhatsAppRouting.PERSONAL_PACKAGE, recipient, message
+                    )
+                    if (verified.optBoolean("ok")) {
+                        deliverCommandResult(true, "বস, WhatsApp-এ $recipient-কে বার্তাটি পাঠানো হয়েছে এবং চ্যাটে প্রেরিত মেসেজ হিসেবে দেখা যাচ্ছে। Delivery/read receipt আলাদা।", taskId)
+                        return
+                    }
+                    if (android.os.SystemClock.elapsedRealtime() - startedAt >= timeoutMs) {
+                        deliverCommandResult(false, "Send action দেওয়া হয়েছে, কিন্তু ১২ সেকেন্ডে প্রেরিত বার্তা নিশ্চিত করা যায়নি। " + verified.optString("message"), taskId)
+                        return
+                    }
+                    handler.postDelayed({ poll() }, 250L)
+                    return
+                }
+                val result = RuminAccessibilityService.sendWhatsAppTextIfVerified(
+                    RuminWhatsAppRouting.PERSONAL_PACKAGE, recipient, message
+                )
+                if (result.optBoolean("ok") && result.optString("status") == "SEND_DISPATCHED") {
+                    sendDispatched = true
+                    handler.postDelayed({ poll() }, 250L)
+                    return
+                }
+                if (result.optString("status") == "MESSAGE_MISMATCH" ||
+                    result.optString("status") == "SEND_FAILED") {
+                    deliverCommandResult(false, "WhatsApp-এ বার্তা পাঠানো হয়নি। " + result.optString("message"), taskId)
+                    return
+                }
+                if (android.os.SystemClock.elapsedRealtime() - startedAt >= timeoutMs) {
+                    deliverCommandResult(false, "WhatsApp-এ বার্তা পাঠানো হয়নি; নিরাপত্তার যাচাই সম্পন্ন হয়নি। " + result.optString("message"), taskId)
+                    return
+                }
+                handler.postDelayed({ poll() }, 250L)
+            }
+            handler.post({ poll() })
+        }
+
         private fun openWhatsAppTextComposer(match: RuminContactMatch, message: String, taskId: String) {
             val phone = RuminMessaging.whatsappNumberForLink(match.number)
             if (phone == null) { deliverCommandResult(false, "নম্বরের country code বোঝা যায়নি; +country code-সহ নম্বর দিন।", taskId); return }
@@ -898,29 +949,7 @@ class MainActivity : ComponentActivity() {
             try {
                 val uri = Uri.parse("https://wa.me/$phone?text=${Uri.encode(message)}")
                 startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(RuminWhatsAppRouting.PERSONAL_PACKAGE))
-                android.os.Handler(Looper.getMainLooper()).postDelayed({
-                    if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
-                        deliverCommandResult(false, "WhatsApp খোলার পর কাজ বাতিল হয়েছে; Send করা হয়নি।", taskId)
-                        return@postDelayed
-                    }
-                    val dispatched = RuminAccessibilityService.sendWhatsAppTextIfVerified(
-                        RuminWhatsAppRouting.PERSONAL_PACKAGE, match.name, message
-                    )
-                    if (!dispatched.optBoolean("ok")) {
-                        deliverCommandResult(false, "WhatsApp-এ বার্তা পাঠানো হয়নি। " + dispatched.optString("message"), taskId)
-                        return@postDelayed
-                    }
-                    android.os.Handler(Looper.getMainLooper()).postDelayed({
-                        val verified = RuminAccessibilityService.verifyWhatsAppTextSent(
-                            RuminWhatsAppRouting.PERSONAL_PACKAGE, match.name, message
-                        )
-                        if (verified.optBoolean("ok")) {
-                            deliverCommandResult(true, "বস, WhatsApp-এ ${match.name}-কে বার্তাটি পাঠানো হয়েছে এবং চ্যাটে প্রেরিত মেসেজ হিসেবে দেখা যাচ্ছে। Delivery/read receipt আলাদা।", taskId)
-                        } else {
-                            deliverCommandResult(false, "WhatsApp Send action দেওয়া হয়েছে, কিন্তু বার্তাটি চ্যাটে প্রেরিত অবস্থায় নিশ্চিত করা যায়নি। " + verified.optString("message"), taskId)
-                        }
-                    }, 1100L)
-                }, 950L)
+                verifyAndSendWhatsAppTextWhenReady(match.name, message, taskId)
             } catch (e: Exception) {
                 deliverCommandResult(false, "WhatsApp chat খোলা যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
             }
