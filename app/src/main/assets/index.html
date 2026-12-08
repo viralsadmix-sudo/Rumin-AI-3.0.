@@ -288,10 +288,7 @@ function persistAgentCheckpoint(data){
 window.onNativeAgentCheckpoint=raw=>{
   try{
     const cp=JSON.parse(raw||'{}');
-    if(cp.goal&&cp.status!=='completed'){
-      window.__ruminPendingCheckpoint=cp;
-      add('বস, আগের একটি কাজ অসমাপ্ত আছে: '+cp.goal+'। চাইলে স্বাভাবিক ভাষায় বলুন, যেখানে থেমেছিল সেখান থেকে চালিয়ে যেতে।','s');
-    }
+    if(cp.goal&&cp.status!=='completed'&&cp.status!=='cancelled')window.__ruminPendingCheckpoint=cp;
   }catch(e){}
 };
 function sendNative(tool,a,b,id){
@@ -560,10 +557,14 @@ function markProviderCooldown(provider,error){
   // Model routes can have separate quota pools even when they share an API key.
   // Cool only the model/provider that failed; never disable Gemini Flash-Lite just
   // because Gemini 3.8 was rate-limited.
-  const retryMatch=detail.match(/(?:retryDelay|retry[- ]after)[^0-9]{0,24}(\d+(?:\.\d+)?)\s*s?/i);
+  const retryMatch=detail.match(/(?:retryDelay|retry[- ]after|retry in)\s*[:=]?\s*((?:\d+\s*h)?\s*(?:\d+\s*m)?\s*(?:\d+(?:\.\d+)?\s*s)?)/i);
+  const retryText=retryMatch?retryMatch[1]:'';
+  const hours=Number((retryText.match(/(\d+(?:\.\d+)?)\s*h/i)||[])[1]||0);
+  const minutes=Number((retryText.match(/(\d+(?:\.\d+)?)\s*m/i)||[])[1]||0);
+  const seconds=Number((retryText.match(/(\d+(?:\.\d+)?)\s*s/i)||[])[1]||0);
+  const requested=Math.ceil((hours*3600+minutes*60+seconds)*1000);
   const dailyQuota=/per[_ -]?day|daily quota|requests per day|quota.*day/i.test(detail);
-  const requested=retryMatch?Math.ceil(Number(retryMatch[1])*1000):0;
-  const duration=quotaError?(requested|| (dailyQuota?15*60*1000:60*1000)):(requested||45*1000);
+  const duration=quotaError?(requested||(dailyQuota?6*60*60*1000:60*1000)):(requested||45*1000);
   const state=providerCooldowns();
   state[provider]=Date.now()+Math.max(1000,Math.min(duration,6*60*60*1000));
   LS.set(PROVIDER_COOLDOWN_KEY,JSON.stringify(state));
@@ -636,10 +637,10 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   for(const [provider,key] of providers){
     try{
       status('Task Agent: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
-      const plannerTimeout=provider==='gemini'?18000:(provider==='gemini-lite'?12000:25000);
+      const plannerTimeout=provider==='gemini'?12000:(provider==='gemini-lite'?9000:16000);
       const raw=await requestProviderWithRecovery(provider,key,msgs,extra,'Task Agent '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]),plannerTimeout);
-      // Invalid planner output also triggers provider failover instead of repeating the same broken plan.
-      if(parse(raw)._parseFailed)throw new Error('Planner বৈধ JSON পরিকল্পনা ফেরত দেয়নি');
+      // Validate the action schema, not only JSON syntax, before accepting a provider response.
+      if(!isValidAgentPlan(parse(raw)))throw new Error('Planner-এর JSON-এ বৈধ done/action structure নেই');
       return raw;
     }catch(e){
       if(e&&e.cancelled)throw e;
@@ -656,6 +657,14 @@ function parse(s){
   try{return JSON.parse(s)}catch(e){const m=s.match(/\{[\s\S]*\}/);if(m){try{return JSON.parse(m[0])}catch(_){}}return{reply:s,emotion:'calm',actions:[],_parseFailed:true}}
 }
 
+function isValidAgentPlan(value){
+  if(!value||typeof value!=='object'||Array.isArray(value)||value._parseFailed)return false;
+  if(value.done===true)return typeof value.reply==='string'&&value.reply.trim().length>0;
+  if(value.done!==false)return false;
+  const action=value.action;
+  if(!action||typeof action!=='object'||Array.isArray(action)||!TOOLS.includes(String(action.tool||'')))return false;
+  return ['a','b'].every(key=>action[key]===undefined||action[key]===null||['string','number'].includes(typeof action[key]));
+}
 /* ---------- Main flow ---------- */
 function reply(text,emotion){
   const bubble=add(text,'b');hist.push({r:'b',t:text});if(!live){const th=JSON.parse(LS.get('rumin_text_history','[]'));th.push({r:'b',t:text});LS.set('rumin_text_history',JSON.stringify(th.slice(-80)))}mood(emotion||'calm',true);
@@ -849,7 +858,9 @@ async function think(text,hidden){
   if(directApp){
    try{
     status('Android থেকে '+directApp+' অ্যাপ খোলা হচ্ছে…');
-    const result=await callTool('open_app',directApp,'',12000);
+    const directRunId=agentGeneration;
+    const result=await callTool('open_app',directApp,'',8000);
+    if(directRunId!==agentGeneration)return;
     busy=false;
     if(result&&result.ok){reply(result.message||('বস, '+directApp+' অ্যাপ খুলেছি।'),'happy');status('কাজ সম্পন্ন');}
     else{add('অ্যাপ খোলা যায়নি: '+((result&&result.message)||'Android Native Action ব্যর্থ হয়েছে'),'b');status('Native Action ব্যর্থ');mood('sad',false);}
@@ -867,7 +878,7 @@ async function think(text,hidden){
     return;
   }
   try{
-    const intentRules = `তুমি Rumin AI-এর intent router। নিচের কথোপকথন, সর্বশেষ বার্তা এবং system-এ দেওয়া অসমাপ্ত checkpoint দেখে সিদ্ধান্ত নাও এটি সাধারণ আলাপ/প্রশ্ন, নতুন ফোনের কাজ, নাকি আগের কাজ চালিয়ে যাওয়া। ব্যবহারকারী কোনো ইনস্টল করা অ্যাপ, ফোনের UI, সেটিংস, ফাইল, মিডিয়া বা ডিভাইসের সঙ্গে কাজ করতে বললে—অ্যাপের নাম, কাজের ধরন বা বাক্য আগে থেকে উদাহরণে না থাকলেও—এটিকে ফোনের কাজ হিসেবে ধরবে; কোনো fixed keyword বা পরিচিত app list-এর সঙ্গে মেলানো বাধ্যতামূলক নয়। অজানা অ্যাপ হলে open_app দিয়ে ব্যবহারকারীর বলা নাম খুঁজবে; তারপর inspect_screen, click_text, tap, long_press, type_text, swipe ও scroll-এর মতো বাস্তব UI tool দিয়ে কাজ করবে। শুধু লেখা/ব্যাখ্যা/সাধারণ আলাপ চাইলে ফোনে action নেবে না। ফোনে নতুন কাজ চাইলে এই JSON দেবে: {"agent":true,"resume_pending":false,"goal":"ব্যবহারকারীর সম্পূর্ণ লক্ষ্যটি বাংলায়","first_action":{"tool":"inspect_screen","a":"","b":""},"reply":"ঠিক আছে বস, আমি কাজটি শুরু করছি।","emotion":"thinking"}। আগের অসমাপ্ত কাজের প্রসঙ্গে বস স্বাভাবিকভাবে যেখানে থেমেছিল সেখান থেকে চালিয়ে যেতে, বাকি কাজ শেষ করতে বা আগের কাজটি continue করতে বললে এবং checkpoint থাকলে resume_pending:true দেবে; goal-এ checkpoint-এর মূল লক্ষ্য রাখবে। নির্দিষ্ট phrase বাধ্যতামূলক নয়—কথার প্রসঙ্গ বুঝবে। ফোনের কাজের জন্য agent:true বাধ্যতামূলক; শুধু reply বা actions দেবে না। ফোনের কাজের উদাহরণ: Home screen-এ যাওয়া, অ্যাপ খোলা, স্ক্রিনে কিছু খোঁজা/চাপা/লেখা, স্ক্রল, সেটিংস বা ফোনের কোনো কাজ। শুধু প্রশ্ন, সাধারণ জ্ঞান, ব্যাখ্যা, অনুবাদ, লেখা, মতামত বা আলাপ হলে কোনো action করবে না; শুধু এই JSON দেবে: {"reply":"স্বাভাবিক বাংলা উত্তর","emotion":"calm"}। অস্পষ্ট হলে একটি ছোট প্রশ্ন করবে, ফোনে কাজ শুরু করবে না। কোনো অতিরিক্ত লেখা বা Markdown নয়—শুধু বৈধ JSON।`;
+    const intentRules = `তুমি Rumin AI-এর intent router। নিচের কথোপকথন ও সর্বশেষ বার্তা দেখে সিদ্ধান্ত নাও এটি সাধারণ আলাপ/প্রশ্ন নাকি নতুন ফোনের কাজ। আগের checkpoint থাকলেও ব্যবহারকারী স্পষ্টভাবে আগের কাজ চালিয়ে যেতে/continue/resume করতে না বললে সেটি চালাবে না; নতুন নির্দেশকে সবসময় নতুন কাজ হিসেবে ধরবে। ব্যবহারকারী কোনো ইনস্টল করা অ্যাপ, ফোনের UI, সেটিংস, ফাইল, মিডিয়া বা ডিভাইসের সঙ্গে কাজ করতে বললে—অ্যাপের নাম, কাজের ধরন বা বাক্য আগে থেকে উদাহরণে না থাকলেও—এটিকে ফোনের কাজ হিসেবে ধরবে; কোনো fixed keyword বা পরিচিত app list-এর সঙ্গে মেলানো বাধ্যতামূলক নয়। অজানা অ্যাপ হলে open_app দিয়ে ব্যবহারকারীর বলা নাম খুঁজবে; তারপর inspect_screen, click_text, tap, long_press, type_text, swipe ও scroll-এর মতো বাস্তব UI tool দিয়ে কাজ করবে। শুধু লেখা/ব্যাখ্যা/সাধারণ আলাপ চাইলে ফোনে action নেবে না। ফোনে নতুন কাজ চাইলে এই JSON দেবে: {"agent":true,"resume_pending":false,"goal":"ব্যবহারকারীর সম্পূর্ণ লক্ষ্যটি বাংলায়","first_action":{"tool":"inspect_screen","a":"","b":""},"reply":"ঠিক আছে বস, আমি কাজটি শুরু করছি।","emotion":"thinking"}। আগের অসমাপ্ত কাজের প্রসঙ্গে বস স্বাভাবিকভাবে যেখানে থেমেছিল সেখান থেকে চালিয়ে যেতে, বাকি কাজ শেষ করতে বা আগের কাজটি continue করতে বললে এবং checkpoint থাকলে resume_pending:true দেবে; goal-এ checkpoint-এর মূল লক্ষ্য রাখবে। নির্দিষ্ট phrase বাধ্যতামূলক নয়—কথার প্রসঙ্গ বুঝবে। ফোনের কাজের জন্য agent:true বাধ্যতামূলক; শুধু reply বা actions দেবে না। ফোনের কাজের উদাহরণ: Home screen-এ যাওয়া, অ্যাপ খোলা, স্ক্রিনে কিছু খোঁজা/চাপা/লেখা, স্ক্রল, সেটিংস বা ফোনের কোনো কাজ। শুধু প্রশ্ন, সাধারণ জ্ঞান, ব্যাখ্যা, অনুবাদ, লেখা, মতামত বা আলাপ হলে কোনো action করবে না; শুধু এই JSON দেবে: {"reply":"স্বাভাবিক বাংলা উত্তর","emotion":"calm"}। অস্পষ্ট হলে একটি ছোট প্রশ্ন করবে, ফোনে কাজ শুরু করবে না। কোনো অতিরিক্ত লেখা বা Markdown নয়—শুধু বৈধ JSON।`;
     const o=parse(await askAI(hist,intentRules+'\n'+modeExtra()));
     busy=false;
     if(o.agent){
@@ -975,7 +986,7 @@ async function agent(goal,firstAction=null,resume=null){
   for(let n=(Number(resume?.step||0)+1);n<=maxSteps&&isCurrent();n++){
     status('কাজ চলছে… ধাপ '+n);mood('thinking',true);
     let o=null;
-    for(let attempt=0;attempt<2&&!o;attempt++){
+    for(let attempt=0;attempt<1&&!o;attempt++){
       try{
         const retryNote=attempt?'\\nআগের উত্তরে সমস্যা হয়েছিল। এবার অবশ্যই বৈধ JSON দাও; action না থাকলে done:true শুধু তখনই দেবে যখন লক্ষ্য সত্যিই পূরণ হয়েছে।':'';
         const latestSms=window.__ruminLatestPhoneEvent;
@@ -991,8 +1002,8 @@ async function agent(goal,firstAction=null,resume=null){
           log.push('Planner paused: '+lastError);
           break;
         }
-        if(attempt===0){await sleep(250);continue}
         log.push('Planner error: '+lastError);
+        break;
       }
     }
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
@@ -1173,7 +1184,7 @@ function handle(text){
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
     if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, বাতিল করলাম।','calm');return}
   }
-  if(agentRun)cancelAgentTask('নতুন নির্দেশ এসেছে; আগের অপেক্ষমাণ কাজ থামানো হয়েছে।');
+  if(agentRun||busy)cancelAgentTask('নতুন নির্দেশ এসেছে; আগের অপেক্ষমাণ কাজ থামানো হয়েছে।');
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
   think(text);
 }

@@ -1,0 +1,65 @@
+name: Rumin Agent Reliability Regression
+# Regression-only workflow; intentionally does not assemble any APK.
+
+on:
+  push:
+    branches:
+      - fix/agent-execution-reliability-speed-2026-12-08
+  pull_request:
+    branches:
+      - fix/whatsapp-business-agent-reliability-2026-12-08
+    paths:
+      - 'app/src/main/assets/index.html'
+      - 'app/src/main/java/com/ruminai/app/MainActivity.kt'
+      - 'scripts/test-provider-recovery.js'
+      - 'scripts/test-agent-execution-reliability.js'
+      - '.github/workflows/agent-reliability-regression.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  regression-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Validate embedded JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.parts = []
+                  self.blocks = []
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      self.active = attrs.get("type", "").lower() in ("", "text/javascript", "application/javascript", "module")
+                      self.parts = []
+              def handle_data(self, data):
+                  if self.active:
+                      self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script":
+                      if self.active:
+                          self.blocks.append("".join(self.parts))
+                      self.active = False
+          parser = Scripts()
+          parser.feed(Path("app/src/main/assets/index.html").read_text(encoding="utf-8"))
+          if not parser.blocks:
+              raise SystemExit("No executable JavaScript blocks found")
+          Path("/tmp/rumin-agent.js").write_text("\n".join(parser.blocks), encoding="utf-8")
+          PY
+          node --check /tmp/rumin-agent.js
+      - name: Run provider recovery regression
+        run: node scripts/test-provider-recovery.js
+      - name: Run agent execution reliability regression
+        run: node scripts/test-agent-execution-reliability.js
