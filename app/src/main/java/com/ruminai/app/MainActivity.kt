@@ -877,9 +877,9 @@ class MainActivity : ComponentActivity() {
         private fun confirmWhatsAppTextContact(match: RuminContactMatch, message: String, taskId: String) {
             runOnUiThread {
                 AlertDialog.Builder(this@MainActivity).setTitle("WhatsApp টেক্সট নিশ্চিত করুন")
-                    .setMessage("প্রাপক: ${match.name}\nনম্বর: ${match.number}\n\nসম্পূর্ণ বার্তা:\n$message\n\nঅনুমতি দিলে chat খুলে বার্তাটি prefill হবে; এখনো পাঠানো হবে না।")
+                    .setMessage("প্রাপক: ${match.name}\\nনম্বর: ${match.number}\\n\\nসম্পূর্ণ বার্তা:\\n$message\\n\\nঅনুমতি দিলে Rumin WhatsApp-এ সঠিক চ্যাট ও সম্পূর্ণ লেখা মিলিয়ে Send চাপবে। পাঠানোর পর নতুন স্ক্রিনে বার্তাটি দেখা যাচ্ছে কি না যাচাই করবে।")
                     .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "WhatsApp টেক্সট বাতিল হয়েছে।", taskId) }
-                    .setPositiveButton("প্রাপক ও লেখা ঠিক আছে") { _, _ -> openWhatsAppTextComposer(match, message, taskId) }
+                    .setPositiveButton("এই বার্তাটি পাঠাও") { _, _ -> openWhatsAppTextComposer(match, message, taskId) }
                     .setCancelable(false).show()
             }
         }
@@ -887,11 +887,39 @@ class MainActivity : ComponentActivity() {
         private fun openWhatsAppTextComposer(match: RuminContactMatch, message: String, taskId: String) {
             val phone = RuminMessaging.whatsappNumberForLink(match.number)
             if (phone == null) { deliverCommandResult(false, "নম্বরের country code বোঝা যায়নি; +country code-সহ নম্বর দিন।", taskId); return }
+            if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                deliverCommandResult(false, "কাজ বাতিল হয়েছে; WhatsApp খোলা হয়নি।", taskId)
+                return
+            }
             try {
                 val uri = Uri.parse("https://wa.me/$phone?text=${Uri.encode(message)}")
-                startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.whatsapp"))
-                deliverCommandResult(true, "WhatsApp chat ও prefilled বার্তা খোলা হয়েছে। এখনো পাঠানো হয়নি; স্ক্রিন যাচাই করে চূড়ান্ত অনুমতি নিয়ে Send করতে হবে।", taskId)
-            } catch (e: Exception) { deliverCommandResult(false, "WhatsApp chat খোলা যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId) }
+                startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(RuminWhatsAppRouting.PERSONAL_PACKAGE))
+                android.os.Handler(Looper.getMainLooper()).postDelayed({
+                    if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                        deliverCommandResult(false, "WhatsApp খোলার পর কাজ বাতিল হয়েছে; Send করা হয়নি।", taskId)
+                        return@postDelayed
+                    }
+                    val dispatched = RuminAccessibilityService.sendWhatsAppTextIfVerified(
+                        RuminWhatsAppRouting.PERSONAL_PACKAGE, match.name, message
+                    )
+                    if (!dispatched.optBoolean("ok")) {
+                        deliverCommandResult(false, "WhatsApp-এ বার্তা পাঠানো হয়নি। " + dispatched.optString("message"), taskId)
+                        return@postDelayed
+                    }
+                    android.os.Handler(Looper.getMainLooper()).postDelayed({
+                        val verified = RuminAccessibilityService.verifyWhatsAppTextSent(
+                            RuminWhatsAppRouting.PERSONAL_PACKAGE, match.name, message
+                        )
+                        if (verified.optBoolean("ok")) {
+                            deliverCommandResult(true, "বস, WhatsApp-এ ${match.name}-কে বার্তাটি পাঠানো হয়েছে এবং চ্যাটে প্রেরিত মেসেজ হিসেবে দেখা যাচ্ছে। Delivery/read receipt আলাদা।", taskId)
+                        } else {
+                            deliverCommandResult(false, "WhatsApp Send action দেওয়া হয়েছে, কিন্তু বার্তাটি চ্যাটে প্রেরিত অবস্থায় নিশ্চিত করা যায়নি। " + verified.optString("message"), taskId)
+                        }
+                    }, 1100L)
+                }, 950L)
+            } catch (e: Exception) {
+                deliverCommandResult(false, "WhatsApp chat খোলা যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
+            }
         }
 
         /** Resolve a dynamic phone contact and make the chosen identity explicit before creating the WhatsApp audio share. */
