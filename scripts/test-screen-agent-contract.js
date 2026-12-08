@@ -31,7 +31,7 @@ const reader = html.slice(readerStart, readerEnd);
 assert.match(reader, /callTool\('inspect_screen','','',60000\)/, "first-run language model download needs a bounded 60-second inspection timeout");
 assert.match(reader, /result\.appLabel/, "unknown app package names must resolve to the Android application label");
 assert.match(reader, /else speak\(message\)/, "non-Live voice mode must speak the OCR result");
-assert.match(reader, /if\(!result\|\|!result\.packageName\)/, "app identity must still be reported when no readable UI text is found");
+assert.match(reader, /if\(!result\|\|\(!result\.packageName&&!result\.ocrText&&!\(result\.items\|\|\[\]\)\.length\)\)/, "OCR text must remain readable even if Accessibility cannot identify the package");
 assert.match(reader, /slice\(0,50\)/, "reader should return a useful bounded set of visible labels");
 
 const native = fs.readFileSync("app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt", "utf8");
