@@ -11,6 +11,7 @@ class ScreenAgentRegressionTest {
             "আমার স্ক্রিনটা কি দেখতে পারতেছো?",
             "আমি যে এখন যে স্ক্রিনটা আছি এইটার যে লেখাগুলো আছে এগুলো আমাকে পড়ে শোনাও",
             "এখন আমি কোন অ্যাপে আছি?",
+            "আমি এখন কোন স্ক্রিনে আছি?",
             "এই পেজে কী লেখা আছে?"
         ).forEach { assertTrue("Must inspect current screen: $it", RuminVoiceIntentGuard.isScreenReadRequest(it)) }
     }
