@@ -209,6 +209,34 @@ class RuminAccessibilityService : AccessibilityService() {
         value.lowercase(java.util.Locale.ROOT)
             .replace(Regex("[\\u200b\\u200c\\u200d\\s\\p{Punct}]"), "")
 
+    /** Match the selected WhatsApp identity only in the actual conversation header. */
+    private fun whatsappRecipientHeaderMatches(
+        root: AccessibilityNodeInfo,
+        nodes: List<AccessibilityNodeInfo>,
+        expectedRecipient: String
+    ): Boolean {
+        val recipientKey = normalizedUiText(expectedRecipient)
+        if (recipientKey.length < 2) return false
+        val rootBounds = Rect()
+        root.getBoundsInScreen(rootBounds)
+        if (rootBounds.height() <= 0) return false
+        val headerBottom = rootBounds.top + (rootBounds.height() * 0.30f).toInt()
+        return nodes.any { node ->
+            if (!node.isVisibleToUser) return@any false
+            val exactHeaderText = listOf(node.text?.toString(), node.contentDescription?.toString())
+                .filterNotNull().any { normalizedUiText(it) == recipientKey }
+            if (!exactHeaderText) return@any false
+            val viewId = node.viewIdResourceName.orEmpty().lowercase(java.util.Locale.ROOT)
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            val knownHeaderId = viewId.contains("conversation_contact_name") ||
+                viewId.contains("conversation_title") || viewId.endsWith("/title")
+            val insideHeader = bounds.height() > 0 &&
+                bounds.top >= rootBounds.top && bounds.centerY() <= headerBottom
+            knownHeaderId || insideHeader
+        }
+    }
+
     /**
      * Sends only after explicit user approval in MainActivity and only when the
      * foreground app, visible chat identity, and exact composer text all match.
@@ -232,9 +260,7 @@ class RuminAccessibilityService : AccessibilityService() {
         val nodes = visibleNodes(root)
         val labels = nodes.flatMap { listOf(nodeLabel(it), it.viewIdResourceName.orEmpty()) }
             .filter { it.isNotBlank() }
-        val recipientKey = normalizedUiText(expectedRecipient)
-        val recipientVisible = recipientKey.length >= 2 &&
-            labels.any { normalizedUiText(it).contains(recipientKey) }
+        val recipientVisible = whatsappRecipientHeaderMatches(root, nodes, expectedRecipient)
         if (!recipientVisible) {
             return JSONObject().put("ok", false).put("status", "RECIPIENT_NOT_VERIFIED")
                 .put("packageName", actualPackage)
@@ -285,9 +311,7 @@ class RuminAccessibilityService : AccessibilityService() {
         }
         val nodes = visibleNodes(root)
         val labels = nodes.map { nodeLabel(it) }.filter { it.isNotBlank() }
-        val recipientKey = normalizedUiText(expectedRecipient)
-        val recipientVisible = recipientKey.length >= 2 &&
-            labels.any { normalizedUiText(it).contains(recipientKey) }
+        val recipientVisible = whatsappRecipientHeaderMatches(root, nodes, expectedRecipient)
         val outgoingVisible = labels.any { it == expectedMessage }
         val composerEmpty = nodes.none { it.isEditable && it.isVisibleToUser &&
             it.text?.toString().orEmpty().isNotBlank() }
