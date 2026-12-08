@@ -8,6 +8,7 @@ const policy = fs.readFileSync('app/src/main/java/com/ruminai/app/NativeSafetyPo
 const core = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentCore.kt', 'utf8');
 const speechGuard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuard.kt', 'utf8');
 const liveVoice = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
+const voiceGuard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuard.kt', 'utf8');
 const whatsappRouting = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminWhatsAppRouting.kt', 'utf8');
 
 assert.match(html, /whatsapp_business_voice/, 'planner and native tool list must expose the WhatsApp Business voice action');
@@ -37,6 +38,8 @@ assert.match(core, /whatsapp_business_voice/, 'native Agent registry must accept
 assert.match(whatsappRouting, /com\.whatsapp\.w4b/, 'WhatsApp Business package ID must be explicit');
 assert.ok(speechGuard.includes('0900'), 'Devanagari transcripts must be rejected in Bengali-first mode');
 assert.ok(speechGuard.includes('0980'), 'Bengali script must be accepted');
+assert.ok(voiceGuard.includes('passato') && voiceGuard.includes('italianHints'), 'Italian recognition drift must be rejected');
+assert.ok(liveVoice.includes('RuminVoiceIntentGuard.isScreenReadRequest(userText)'), 'Live Voice must route screen-reading requests to native inspection');
 assert.ok(liveVoice.includes("RuminSpeechGuard.isLikelyWrongLanguageTranscript"), 'Gemini Live must guard user transcripts before forwarding turns');
 assert.ok(liveVoice.includes('sendToolResponse(callId, functionName, JSONObject().put("ok", false)'), 'Gemini Live must reject wrong-language tool calls');
 assert.ok(main.includes("if (RuminSpeechGuard.isLikelyWrongLanguageTranscript(userText))"), 'Live Voice UI must have a final transcript guard');
