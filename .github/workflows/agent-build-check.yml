@@ -10,7 +10,7 @@ on:
       - "settings.gradle.kts"
       - ".github/workflows/agent-build-check.yml"
   push:
-    branches: ["feature/agent-reliability-four-core"]
+    branches: ["feature/agent-reliability-four-core", "fix/whatsapp-business-agent-reliability-2026-12-08"]
 
 concurrency:
   group: rumin-agent-apk-${{ github.workflow }}-${{ github.ref }}
