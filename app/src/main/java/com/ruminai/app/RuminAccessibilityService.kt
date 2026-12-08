@@ -265,10 +265,13 @@ class RuminAccessibilityService : AccessibilityService() {
                 .put("message", "WhatsApp চ্যাটের শিরোনামে ‘$expectedRecipient’ মেলেনি; বার্তা পাঠানো হয়নি।")
         }
         val composer = nodes.firstOrNull { it.isEditable && it.isVisibleToUser }
-        val composerText = composer?.text?.toString().orEmpty()
+            ?: return JSONObject().put("ok", false).put("status", "COMPOSER_NOT_READY")
+                .put("packageName", actualPackage)
+                .put("message", "WhatsApp লেখার ঘর এখনো প্রস্তুত হয়নি; পাঠানো হয়নি।")
+        val composerText = composer.text?.toString().orEmpty()
         if (composerText != expectedMessage) {
             return JSONObject().put("ok", false).put("status", "MESSAGE_MISMATCH")
-                .put("message", "WhatsApp লেখার ঘরে অনুমোদিত সম্পূর্ণ বার্তার সঙ্গে মিল নেই; পাঠানো হয়নি।")
+                .put("message", "WhatsApp লেখার ঘরে অনুমোদিত সম্পূর্ণ বার্তার সঙ্গে এখনো মিল নেই; পাঠানো হয়নি।")
         }
         // Count matching messages already present so an older duplicate cannot
         // satisfy the post-send verification for this newly approved action.
