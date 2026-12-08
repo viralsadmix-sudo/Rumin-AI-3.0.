@@ -100,7 +100,7 @@ if (!whatsappVoice.includes("val bengaliVoices") ||
     !whatsappVoice.includes("clipData = android.content.ClipData.newUri") ||
     !whatsappVoice.includes("AgentTaskCancellation.isCancelled(taskId)") ||
     !whatsappVoice.includes("Rumin এখনো নিজে পাঠায়নি")) {
-  throw new Error("WhatsApp voice must support Bengali device-voice fallback, grant audio URI access, respect cancellation, and clearly require user Send confirmation");
+  throw new Error("WhatsApp voice must require a Bengali female TTS voice, grant audio URI access, respect cancellation, and clearly require user Send confirmation");
 }
 const smsHelpersStart = mainActivity.indexOf("private fun smsResult(");
 const smsHelpersEnd = mainActivity.indexOf("private fun notifyVoiceFingerprint(", smsHelpersStart);
