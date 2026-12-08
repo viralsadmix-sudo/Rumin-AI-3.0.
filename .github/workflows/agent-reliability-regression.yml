@@ -32,12 +32,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
       - name: Compile Android Kotlin sources (no APK assembly)
-        run: ./gradlew :app:compileDebugKotlin --no-daemon
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.9"
+          arguments: ":app:compileDebugKotlin"
       - name: Run Android unit tests (no APK assembly)
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.9"
+          arguments: ":app:testDebugUnitTest"
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
