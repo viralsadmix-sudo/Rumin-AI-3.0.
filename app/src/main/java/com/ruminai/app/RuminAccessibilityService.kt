@@ -257,25 +257,36 @@ class RuminAccessibilityService : AccessibilityService() {
                     val root = rootInActiveWindow
                     if (root == null) JSONObject().put("ok", false).put("message", "সক্রিয় স্ক্রিন পড়া যাচ্ছে না।")
                     else {
+                        val snapshot = AccessibilitySnapshotCollector.collect(root)
+                        snapshotCache.update(snapshot)
                         val rows = JSONArray()
                         val elements = JSONArray()
-                        fun visit(node: AccessibilityNodeInfo?, depth: Int) {
-                            if (node == null || depth > 22 || elements.length() >= 180) return
-                            val label = nodeLabel(node)
-                            if (label.isNotBlank()) rows.put(label.take(180))
-                            val bounds = Rect(); node.getBoundsInScreen(bounds)
-                            if (bounds.width() > 0 && bounds.height() > 0 &&
-                                (label.isNotBlank() || node.isClickable || node.isEditable || node.isScrollable)) {
-                                elements.put(nodeJson(node, elements.length()))
-                            }
-                            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+                        snapshot.nodes.forEach { node ->
+                            if (node.label.isNotBlank()) rows.put(node.label.take(180))
+                            elements.put(JSONObject()
+                                .put("index", node.index)
+                                .put("text", node.text)
+                                .put("description", node.description)
+                                .put("viewId", node.viewId)
+                                .put("className", node.className)
+                                .put("clickable", node.clickable)
+                                .put("editable", node.editable)
+                                .put("focusable", node.focusable)
+                                .put("focused", node.focused)
+                                .put("scrollable", node.scrollable)
+                                .put("x", (node.left + node.right) / 2)
+                                .put("y", (node.top + node.bottom) / 2)
+                                .put("left", node.left).put("top", node.top)
+                                .put("right", node.right).put("bottom", node.bottom)
+                                .put("sensitive", node.sensitive))
                         }
-                        visit(root, 0)
                         val readable = elements.length() > 0
                         JSONObject().put("ok", readable).put("items", rows).put("elements", elements)
-                            .put("packageName", root.packageName?.toString().orEmpty())
-                            .put("windowClass", root.className?.toString().orEmpty())
-                            .put("message", if (readable) "স্ক্রিনের উপাদান পড়েছি।" else "স্ক্রিনে শনাক্তযোগ্য UI উপাদান পাওয়া যায়নি; স্ক্রিন পড়া সফল নয়।")
+                            .put("packageName", snapshot.packageName)
+                            .put("windowClass", snapshot.windowClass)
+                            .put("fingerprint", snapshot.fingerprint)
+                            .put("capturedAt", snapshot.capturedAt)
+                            .put("message", if (readable) "স্ক্রিনের উপাদান পড়েছি; সংবেদনশীল ঘরের লেখা আড়াল করা হয়েছে।" else "স্ক্রিনে শনাক্তযোগ্য UI উপাদান পাওয়া যায়নি; স্ক্রিন পড়া সফল নয়।")
                     }
                 }
                 "click_text" -> {
