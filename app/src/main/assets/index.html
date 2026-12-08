@@ -710,8 +710,11 @@ window.onLiveVoiceStatus=(message,state)=>{
 };
 function isScreenReadRequest(raw){
   const text=String(raw||'').trim();
-  if(!/(স্ক্রিন|স্ক্রীন|স্কিন|screen)/i.test(text))return false;
-  return /(পড়|পড়|পড়ে|পড়ে|লেখা|লেখাগুলো|কি আছে|কী আছে|কোথায়|কোথায়|বলো|বল|দেখ|শোনাও|read|describe|what.{0,20}screen|where.{0,20}am i)/i.test(text);
+  if(!text)return false;
+  const visibleContext=/(স্ক্রিন|স্ক্রীন|স্কিন|screen|এই পেজ|এই পৃষ্ঠা|এই অ্যাপ|বর্তমান অ্যাপ|current app|this page|this app)/i.test(text);
+  const inspectIntent=/(পড়|পড়|পড়ে|পড়ে|লেখা|লেখাগুলো|কি আছে|কী আছে|কোথায়|কোথায়|কোন অ্যাপ|কোন পেজ|দেখ|দেখাচ্ছে|দেখতে|পারতেছ|পারছ|শোনাও|বলো|বল|read|describe|see|view|what.{0,24}(screen|page|app)|where.{0,24}am i)/i.test(text);
+  const asksCurrentLocation=/(এখন|বর্তমানে|এই মুহূর্তে).{0,24}(আমি|আমরা).{0,16}(কোথায়|কোথায়|কোন অ্যাপে|কোন পেজে)/i.test(text);
+  return (visibleContext&&inspectIntent)||asksCurrentLocation;
 }
 async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
   if(busy)return;
@@ -724,16 +727,16 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
     const vh=JSON.parse(LS.get('rumin_voice_history','[]'));vh.push({r:'u',t:text});LS.set('rumin_voice_history',JSON.stringify(vh.slice(-80)));
   }
   try{
-    const result=await callTool('inspect_screen','','',18000);
+    const result=await callTool('inspect_screen','','',45000);
     busy=false;
-    if(!result||!result.ok||!result.packageName){
+    if(!result||!result.packageName){
       const message='বস, বর্তমান স্ক্রিন পড়তে পারিনি। '+((result&&result.message)||'Accessibility বা Screen Capture অনুমতি পরীক্ষা করতে হবে।');
       reply(message,'sad');
-      if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
+      if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);
       status('স্ক্রিন পড়া যায়নি');restoreVoice();return;
     }
     const ocrText=/(password|passcode|one.?time|verification|security.?code|enter.?code|otp|cvv|pin|code|\\bcode\\b|পাসওয়ার্ড|পাসওয়ার্ড|ওটিপি|যাচাইকরণ|নিরাপত্তা কোড|পিন|কোড|যাচাই)/i.test(String(result.ocrText||''))?'':String(result.ocrText||'');
-    const labels=[...new Set([...(result.items||[]),...ocrText.split(String.fromCharCode(10))].map(x=>String(x||'').trim()).filter(Boolean))].slice(0,24);
+    const labels=[...new Set([...(result.items||[]),...ocrText.split(String.fromCharCode(10))].map(x=>String(x||'').trim()).filter(Boolean))].slice(0,50);
     const appNames={
       'com.whatsapp.w4b':'WhatsApp Business','com.whatsapp':'WhatsApp',
       'com.facebook.katana':'Facebook','com.google.android.youtube':'YouTube',
@@ -741,10 +744,10 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
       'com.google.android.gm':'Gmail','com.instagram.android':'Instagram',
       'com.google.android.apps.photos':'Google Photos'
     };
-    const app=appNames[result.packageName]||'বর্তমান অ্যাপ';
+    const app=appNames[result.packageName]||result.appLabel||'বর্তমান অ্যাপ';
     const message=labels.length
       ? 'বস, আপনি এখন '+app+'-এ আছেন। স্ক্রিনে যে লেখাগুলো পড়তে পেরেছি: '+labels.join('। ')+'.'
-      : 'বস, স্ক্রিনের সক্রিয় অ্যাপ শনাক্ত হয়েছে ('+app+'), কিন্তু পড়ার মতো কোনো লেখা পাওয়া যায়নি।';
+      : 'বস, আপনি এখন '+app+'-এ আছেন। স্ক্রিনের সক্রিয় অ্যাপ শনাক্ত হয়েছে, কিন্তু পড়ার মতো লেখা পাওয়া যায়নি। '+(result.ocrError||'');
     reply(message,labels.length?'calm':'sad');
     if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
     if(fromLive){const vh=JSON.parse(LS.get('rumin_voice_history','[]'));vh.push({r:'b',t:message});LS.set('rumin_voice_history',JSON.stringify(vh.slice(-80)));}
