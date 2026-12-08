@@ -42,6 +42,8 @@ assert.match(gradle, /cz\.adaptech\.tesseract4android:tesseract4android:4\.9\.0/
 assert.match(ocr, /tessdata_fast\/main\/script\/Bengali\.traineddata/, "official Bengali script model must be used");
 assert.match(ocr, /context\.filesDir/, "trained data must remain in app-private storage");
 assert.match(ocr, /MAX_MODEL_BYTES/, "model download must have a strict size limit");
+assert.match(ocr, /MODEL_SHA256/, "downloaded language model must be pinned to a SHA-256 digest");
+assert.match(ocr, /sha256\(temporary\) != MODEL_SHA256/, "model must be verified before installation");
 assert.match(ocr, /temporary\.renameTo\(destination\)/, "model install must be atomic");
 assert.match(ocr, /api\.getUTF8Text\(\)/, "Tesseract must return Unicode text");
 assert.match(native, /ScreenOcrText\.merge\(latinText, bengali\.text\)/, "Latin and Bengali OCR must be combined");
