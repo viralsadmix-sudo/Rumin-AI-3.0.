@@ -14,7 +14,7 @@ assert.match(html, /PACKAGE=com\.whatsapp\.w4b/, 'planner must verify the WhatsA
 assert.match(html, /search field/, 'planner must inspect and use the in-app contact search');
 assert.match(html, /exact match/, 'planner must not guess between partial/duplicate contact results');
 assert.match(html, /account=WhatsApp Business/, 'final approval must identify the WhatsApp Business account');
-assert.match(html, /whatsapp_business_voice'\]\?40000:20000/, 'WhatsApp voice generation must have a bounded longer native timeout');
+assert.match(html, /const nativeTimeout=.*whatsapp_business_voice.*40000:20000/, 'WhatsApp voice generation must have a bounded longer native timeout');
 assert.match(html, /const maxSteps=isWhatsAppGoal\?10:20/, 'WhatsApp tasks must have a bounded step budget');
 assert.match(html, /whatsapp_business_voice','alarm','timer'/, 'WhatsApp Business voice must be non-repeatable');
 
