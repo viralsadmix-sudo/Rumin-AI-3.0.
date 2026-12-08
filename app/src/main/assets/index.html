@@ -765,11 +765,10 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
 let liveToolCallHandled=false;
 window.onLiveVoiceTurn=(userText,assistantText,audioReceived)=>{
   if(userText&&isScreenReadRequest(userText)){
-    const alreadyHandled=liveToolCallHandled;
     liveToolCallHandled=false;
-    // A tool call may already have inspected the screen during this turn. Never
-    // fall through to a model-generated refusal or guessed screen description.
-    if(!alreadyHandled)readCurrentScreen(userText,true,false);
+    // Screen requests always use native evidence; never fall through to a
+    // model-generated refusal or guessed screen description.
+    readCurrentScreen(userText,true,false);
     return;
   }
   if(userText&&likelyWrongSpeechLanguage(userText)){
