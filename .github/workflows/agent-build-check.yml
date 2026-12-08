@@ -64,6 +64,7 @@ jobs:
           node scripts/test-social-agent-contract.js
           node scripts/test-whatsapp-business-contract.js
           node scripts/test-update-contract.js
+          node scripts/test-screen-agent-contract.js
 
       - name: Configure Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
