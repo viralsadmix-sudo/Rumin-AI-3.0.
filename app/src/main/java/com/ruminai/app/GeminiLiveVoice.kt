@@ -201,8 +201,17 @@ class GeminiLiveVoice(
                             turnHadAudio = false
                             if (RuminSpeechGuard.isLikelyWrongLanguageTranscript(userText)) {
                                 playbackQueue.clear()
+                                playbackQueue.offer(stopMarker)
                                 player?.let { try { it.pause(); it.flush(); it.play() } catch (_: Exception) {} }
                                 onStatus(RuminSpeechGuard.rejectionMessage(), "listening")
+                            } else if (RuminVoiceIntentGuard.isScreenReadRequest(userText)) {
+                                // Do not let a generic Live reply claim the screen is inaccessible.
+                                // Stop any generated refusal audio and let the native screen reader answer.
+                                playbackQueue.clear()
+                                playbackQueue.offer(stopMarker)
+                                player?.let { try { it.pause(); it.flush(); it.play() } catch (_: Exception) {} }
+                                onTurn(userText, "", false)
+                                onStatus("বর্তমান স্ক্রিনের লেখা পড়ছি…", "thinking")
                             } else {
                                 if (userText.isNotBlank() || assistantText.isNotBlank()) onTurn(userText, assistantText, audioReceived)
                                 if (assistantText.isBlank() && !audioReceived && userText.isNotBlank()) onStatus("আপনার কথা শনাক্ত হয়েছে, কিন্তু Gemini উত্তর পাঠায়নি। আবার একটু স্পষ্ট করে বলুন বা API Key/মডেল অ্যাক্সেস পরীক্ষা করুন।", "listening")
