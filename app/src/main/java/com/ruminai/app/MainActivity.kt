@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
 import android.os.Bundle
+import android.os.Looper
 import android.provider.Settings
 import android.content.ComponentName
 import android.speech.RecognizerIntent
