@@ -606,10 +606,16 @@ class RuminAccessibilityService : AccessibilityService() {
             instance?.sendWhatsAppTextIfVerified(expectedPackage, expectedRecipient, expectedMessage)
                 ?: JSONObject().put("ok", false).put("status", "ACCESSIBILITY_UNAVAILABLE")
                     .put("message", "Accessibility Service চালু নেই; WhatsApp-এ বার্তা পাঠানো হয়নি।")
-        fun verifyWhatsAppTextSent(expectedPackage: String, expectedRecipient: String, expectedMessage: String): JSONObject =
-            instance?.verifyWhatsAppTextSent(expectedPackage, expectedRecipient, expectedMessage)
-                ?: JSONObject().put("ok", false).put("status", "ACCESSIBILITY_UNAVAILABLE")
-                    .put("message", "Accessibility Service বন্ধ; WhatsApp বার্তা যাচাই করা যায়নি.")
+        fun verifyWhatsAppTextSent(
+            expectedPackage: String,
+            expectedRecipient: String,
+            expectedMessage: String,
+            previousMatchingMessageCount: Int = 0
+        ): JSONObject =
+            instance?.verifyWhatsAppTextSent(
+                expectedPackage, expectedRecipient, expectedMessage, previousMatchingMessageCount
+            ) ?: JSONObject().put("ok", false).put("status", "ACCESSIBILITY_UNAVAILABLE")
+                .put("message", "Accessibility Service বন্ধ; WhatsApp বার্তা যাচাই করা যায়নি.")
         fun sensitiveTargetAt(value: String): String = instance?.sensitiveTargetAt(value).orEmpty()
         fun hasSensitiveEditableField(): Boolean = instance?.hasSensitiveEditableField() ?: false
         fun nativeAction(name: String, value: String): JSONObject =
