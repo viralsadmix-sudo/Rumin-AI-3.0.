@@ -28,7 +28,7 @@ for (const utterance of ["হ্যালো, কেমন আছো?", "ইউ�
 const readerStart = html.indexOf("async function readCurrentScreen");
 const readerEnd = html.indexOf("let liveToolCallHandled", readerStart);
 const reader = html.slice(readerStart, readerEnd);
-assert.match(reader, /callTool\('inspect_screen','','',45000\)/, "first-run language model download needs a bounded 45-second inspection timeout");
+assert.match(reader, /callTool\('inspect_screen','','',60000\)/, "first-run language model download needs a bounded 60-second inspection timeout");
 assert.match(reader, /result\.appLabel/, "unknown app package names must resolve to the Android application label");
 assert.match(reader, /else speak\(message\)/, "non-Live voice mode must speak the OCR result");
 assert.match(reader, /if\(!result\|\|!result\.packageName\)/, "app identity must still be reported when no readable UI text is found");
