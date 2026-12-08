@@ -33,6 +33,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set monotonically increasing Android version
+        shell: bash
+        run: |
+          echo "RUMIN_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "RUMIN_VERSION_NAME=3.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+
       - name: Download and verify official sherpa-onnx Android AAR
         shell: bash
         run: |
@@ -120,7 +126,40 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
-          echo "APK signature verification passed."
+          EXPECTED_CERT="$(keytool -list -v -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" 2>/dev/null | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n 1 | tr -d ':[:space:]')"
+          ACTUAL_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/^[[:space:]]*V2 Signer: certificate SHA-256 digest:[[:space:]]*//p' | head -n 1 | tr -d ':[:space:]')"
+          if [[ -z "$EXPECTED_CERT" || -z "$ACTUAL_CERT" ]]; then
+            echo "::error::Could not extract signing certificate fingerprints for validation."
+            exit 1
+          fi
+          if [[ "${EXPECTED_CERT,,}" != "${ACTUAL_CERT,,}" ]]; then
+            echo "::error::APK certificate does not match the configured permanent keystore."
+            echo "Configured keystore certificate SHA-256: $EXPECTED_CERT"
+            echo "APK certificate SHA-256: $ACTUAL_CERT"
+            exit 1
+          fi
+          echo "PASS: APK signature matches the configured permanent keystore."
+
+          # Also compare against the most recently published production APK.
+          # This is the compatibility gate for updating an already-installed app.
+          LATEST_RELEASE="$(curl --fail --silent --show-error --location \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/viralsadmix-sudo/Rumin-AI-3.0./releases/latest)"
+          PREVIOUS_APK_URL="$(printf '%s' "$LATEST_RELEASE" | jq -r '.assets[] | select(.name == "app-release.apk") | .browser_download_url' | head -n 1)"
+          [[ -n "$PREVIOUS_APK_URL" && "$PREVIOUS_APK_URL" != "null" ]] || { echo "::error::No previous production APK found; cannot prove update-signature compatibility."; exit 1; }
+          curl --fail --silent --show-error --location "$PREVIOUS_APK_URL" --output /tmp/rumin-previous-release.apk
+          test -s /tmp/rumin-previous-release.apk
+          "$APKSIGNER" verify --verbose --print-certs /tmp/rumin-previous-release.apk
+          PREVIOUS_CERT="$("$APKSIGNER" verify --print-certs /tmp/rumin-previous-release.apk | sed -n 's/^[[:space:]]*V2 Signer: certificate SHA-256 digest:[[:space:]]*//p' | head -n 1 | tr -d ':[:space:]')"
+          test -n "$PREVIOUS_CERT"
+          if [[ "${ACTUAL_CERT,,}" == "${PREVIOUS_CERT,,}" ]]; then
+            echo "PASS: new APK certificate matches the latest published production APK. In-place update signing compatibility verified."
+          else
+            echo "::warning::New APK signing certificate differs from the latest production APK. This APK is for a clean install only and cannot update the currently installed app."
+            echo "New APK certificate SHA-256: $ACTUAL_CERT"
+            echo "Previous production certificate SHA-256: $PREVIOUS_CERT"
+          fi
 
       - name: Publish APK as GitHub Release
         if: github.ref == 'refs/heads/main'
