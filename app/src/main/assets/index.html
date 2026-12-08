@@ -716,6 +716,7 @@ function isScreenReadRequest(raw){
 async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
   if(busy)return;
   busy=true;status('বর্তমান স্ক্রিনের লেখা পড়ছি…');mood('thinking',true);
+  const restoreVoice=()=>{if(fromLive){status('লাইভ ভয়েসে কথা হচ্ছে…');$('mic').classList.add('on');mood('listening',true)}else idle()};
   if(!alreadyLogged)add(text,'u');
   if(text)hist.push({r:'u',t:text});
   hist=hist.slice(-30);
@@ -729,9 +730,9 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
       const message='বস, বর্তমান স্ক্রিন পড়তে পারিনি। '+((result&&result.message)||'Accessibility বা Screen Capture অনুমতি পরীক্ষা করতে হবে।');
       reply(message,'sad');
       if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
-      status('স্ক্রিন পড়া যায়নি');idle();return;
+      status('স্ক্রিন পড়া যায়নি');restoreVoice();return;
     }
-    const ocrText=/(password|passcode|one.?time|verification|security.?code|otp|cvv|pin|পাসওয়ার্ড|পাসওয়ার্ড|ওটিপি|যাচাইকরণ|নিরাপত্তা কোড|পিন)/i.test(String(result.ocrText||''))?'':String(result.ocrText||'');
+    const ocrText=/(password|passcode|one.?time|verification|security.?code|enter.?code|otp|cvv|pin|\\bcode\\b|পাসওয়ার্ড|পাসওয়ার্ড|ওটিপি|যাচাইকরণ|নিরাপত্তা কোড|পিন|কোড|যাচাই)/i.test(String(result.ocrText||''))?'':String(result.ocrText||'');
     const labels=[...new Set([...(result.items||[]),...ocrText.split(String.fromCharCode(10))].map(x=>String(x||'').trim()).filter(Boolean))].slice(0,24);
     const appNames={
       'com.whatsapp.w4b':'WhatsApp Business','com.whatsapp':'WhatsApp',
@@ -747,13 +748,13 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
     reply(message,labels.length?'calm':'sad');
     if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
     if(fromLive){const vh=JSON.parse(LS.get('rumin_voice_history','[]'));vh.push({r:'b',t:message});LS.set('rumin_voice_history',JSON.stringify(vh.slice(-80)));}
-    status(labels.length?'স্ক্রিন পড়া সম্পন্ন':'স্ক্রিনে লেখা পাওয়া যায়নি');idle();
+    status(labels.length?'স্ক্রিন পড়া সম্পন্ন':'স্ক্রিনে লেখা পাওয়া যায়নি');restoreVoice();
   }catch(e){
     busy=false;
     const message='বস, স্ক্রিন পড়তে গিয়ে সমস্যা হয়েছে: '+(e.message||'অজানা সমস্যা');
     reply(message,'sad');
     if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
-    status('স্ক্রিন পড়া যায়নি');idle();
+    status('স্ক্রিন পড়া যায়নি');restoreVoice();
   }
 }
 let liveToolCallHandled=false;
