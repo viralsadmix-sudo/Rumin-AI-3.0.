@@ -3,6 +3,7 @@ package com.ruminai.app
 import org.junit.Assert.*
 import org.junit.Test
 
+/** Phase 1 regression contract: selectors must be unique and screen data must be redacted. */
 class UiSnapshotResolverTest {
     private fun node(index: Int, text: String, viewId: String = "", clickable: Boolean = true) =
         UiNodeSnapshot(index, text, "", viewId, "android.widget.Button", clickable,
