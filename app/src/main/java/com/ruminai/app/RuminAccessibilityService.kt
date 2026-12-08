@@ -357,22 +357,38 @@ class RuminAccessibilityService : AccessibilityService() {
                 }
                 "type_text" -> {
                     val root = rootInActiveWindow
-                    val field = walk(root) { it.isEditable && (it.isFocused || it.isVisibleToUser) }
-                    var ok = false
-                    if (field != null) {
+                    val editable = mutableListOf<AccessibilityNodeInfo>()
+                    fun collectEditable(node: AccessibilityNodeInfo?, depth: Int) {
+                        if (node == null || depth > 22) return
+                        if (node.isEditable && node.isVisibleToUser) editable.add(node)
+                        for (i in 0 until node.childCount) collectEditable(node.getChild(i), depth + 1)
+                    }
+                    collectEditable(root, 0)
+                    val field = editable.firstOrNull { it.isFocused } ?: editable.singleOrNull()
+                    if (field == null) {
+                        val ambiguous = editable.size > 1
+                        JSONObject().put("ok", false)
+                            .put("status", if (ambiguous) "AMBIGUOUS" else "NOT_FOUND")
+                            .put("message", if (ambiguous) "স্ক্রিনে একাধিক লেখার ঘর আছে; কোন ঘরে লিখতে হবে তা নিশ্চিত না হওয়ায় লেখা বসাইনি। আগে সঠিক Search/Message ঘর নির্বাচন করুন।" else "স্ক্রিনে কোনো দৃশ্যমান লেখার ঘর পাওয়া যায়নি।")
+                    } else {
                         if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                         val args = Bundle().apply {
                             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
                         }
-                        ok = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                        var ok = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
                         if (!ok) {
-                            val bounds = Rect(); field.getBoundsInScreen(bounds)
-                            if (bounds.width() > 0 && bounds.height() > 0) {
-                                gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))
+                            val bounds = Rect()
+                            field.getBoundsInScreen(bounds)
+                            if (bounds.width() > 0 && bounds.height() > 0 &&
+                                gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))) {
+                                val refreshed = walk(rootInActiveWindow) { it.isEditable && it.isFocused }
+                                if (refreshed != null) ok = refreshed.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
                             }
                         }
+                        JSONObject().put("ok", ok)
+                            .put("status", if (ok) "TEXT_SET" else "ACTION_FAILED")
+                            .put("message", if (ok) "নির্বাচিত ইনপুট ঘরে লেখা বসানো হয়েছে।" else "সঠিক ইনপুট ঘর ফোকাস করা গেলেও লেখা বসানো যায়নি।")
                     }
-                    JSONObject().put("ok", ok).put("message", if (ok) "ইনপুট ঘরে লেখা বসানো হয়েছে।" else if (field == null) "স্ক্রিনে কোনো দৃশ্যমান লেখার ঘর পাওয়া যায়নি।" else "লেখার ঘর নির্বাচন হয়েছে, কিন্তু লেখা বসানো যায়নি।")
                 }
                 "scroll_down", "scroll_up" -> {
                     val root = rootInActiveWindow
