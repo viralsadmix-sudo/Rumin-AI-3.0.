@@ -129,6 +129,6 @@ internal object ScreenOcrText {
             val normalized = line.trim().replace(Regex("\\s+"), " ")
             if (normalized.isNotBlank()) seen.add(normalized)
         }
-        return seen.joinToString("\\n").take(8000)
+        return seen.joinToString("\n").take(8000)
     }
 }
