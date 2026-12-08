@@ -230,7 +230,7 @@ class RuminAccessibilityService : AccessibilityService() {
             val bounds = Rect()
             node.getBoundsInScreen(bounds)
             val knownHeaderId = viewId.contains("conversation_contact_name") ||
-                viewId.contains("conversation_title") || viewId.endsWith("/title")
+                viewId.contains("conversation_title")
             val insideHeader = bounds.height() > 0 &&
                 bounds.top >= rootBounds.top && bounds.centerY() <= headerBottom
             knownHeaderId || insideHeader
@@ -258,8 +258,6 @@ class RuminAccessibilityService : AccessibilityService() {
                 .put("message", "সামনের অ্যাপটি নির্বাচিত WhatsApp নয়; ভুল অ্যাপে পাঠানো ঠেকানো হয়েছে।")
         }
         val nodes = visibleNodes(root)
-        val labels = nodes.flatMap { listOf(nodeLabel(it), it.viewIdResourceName.orEmpty()) }
-            .filter { it.isNotBlank() }
         val recipientVisible = whatsappRecipientHeaderMatches(root, nodes, expectedRecipient)
         if (!recipientVisible) {
             return JSONObject().put("ok", false).put("status", "RECIPIENT_NOT_VERIFIED")
