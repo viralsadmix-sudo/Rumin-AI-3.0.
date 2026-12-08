@@ -29,7 +29,7 @@ assert.match(main, /deliverSpeechRecognition\(text\)/, 'native speech results mu
 assert.match(policy, /whatsapp_business_voice/, 'WhatsApp Business audio requires explicit native approval');
 assert.match(core, /whatsapp_business_voice/, 'native Agent registry must accept the Business voice tool');
 assert.match(whatsappRouting, /com\.whatsapp\.w4b/, 'WhatsApp Business package ID must be explicit');
-assert.match(speechGuard, /0x0900/, 'Devanagari transcripts must be rejected in Bengali-first mode');
-assert.match(speechGuard, /0x0980/, 'Bengali script must be accepted');
+assert.match(speechGuard, /\\\\u0900/, 'Devanagari transcripts must be rejected in Bengali-first mode');
+assert.match(speechGuard, /\\\\u0980/, 'Bengali script must be accepted');
 
 console.log('WhatsApp Business routing, Bengali speech guard, voice safety, timeout and cancellation contract checks passed.');
