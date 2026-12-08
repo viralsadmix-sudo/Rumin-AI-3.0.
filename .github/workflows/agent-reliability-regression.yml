@@ -5,12 +5,14 @@ on:
   push:
     branches:
       - fix/agent-execution-reliability-speed-2026-12-08
+      - fix/screen-action-verified-fast-execution-2026-12-08
   pull_request:
     branches:
       - fix/whatsapp-business-agent-reliability-2026-12-08
     paths:
       - 'app/src/main/assets/index.html'
       - 'app/src/main/java/com/ruminai/app/MainActivity.kt'
+      - 'app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt'
       - 'scripts/test-provider-recovery.js'
       - 'scripts/test-agent-execution-reliability.js'
       - '.github/workflows/agent-reliability-regression.yml'
