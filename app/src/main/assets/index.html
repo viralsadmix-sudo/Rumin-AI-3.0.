@@ -709,12 +709,14 @@ window.onLiveVoiceStatus=(message,state)=>{
   if(state==='stopped'||state==='error'){live=false;voiceMode=false;$('mic').classList.remove('on')}
 };
 function isScreenReadRequest(raw){
-  const text=String(raw||'').trim();
+  const text=String(raw||'').trim().replace(/[?!.,،।]+/g,' ').replace(/\\s+/g,' ');
   if(!text)return false;
   const visibleContext=/(স্ক্রিন|স্ক্রীন|স্কিন|screen|এই পেজ|এই পৃষ্ঠা|এই অ্যাপ|বর্তমান অ্যাপ|current app|this page|this app)/i.test(text);
   const inspectIntent=/(পড়|পড়|পড়ে|পড়ে|লেখা|লেখাগুলো|কি আছে|কী আছে|কোথায়|কোথায়|কোন অ্যাপ|কোন পেজ|কোন স্ক্রিনে|দেখ|দেখাচ্ছে|দেখতে|পারতেছ|পারছ|শোনাও|বলো|বল|read|describe|see|view|what.{0,24}(screen|page|app)|where.{0,24}am i)/i.test(text);
-  const asksCurrentLocation=/((এখন|বর্তমানে|এই মুহূর্তে).{0,24}(আমি|আমরা)|(আমি|আমরা).{0,16}(এখন|বর্তমানে)).{0,24}(কোথায়|কোথায়|কোন অ্যাপে|কোন পেজে|কোন স্ক্রিনে)/i.test(text);
-  return (visibleContext&&inspectIntent)||asksCurrentLocation;
+  const asksCurrentLocation=/((এখন|বর্তমানে|এই মুহূর্তে).{0,80}(আমি|আমরা)|(আমি|আমরা).{0,60}(এখন|বর্তমানে)).{0,100}(কোথায়|কোথায়|কোন অ্যাপে|কোন পেজে|কোন স্ক্রিনে)/i.test(text);
+  const asksWhereAmI=/(আমি|আমরা).{0,100}(কোথায়|কোথায়).{0,40}(আছি|দাঁড়িয়ে|দাঁড়িয়ে)/i.test(text);
+  const describesCurrentScreen=/(এখন|বর্তমানে|এই মুহূর্তে).{0,100}(আমি|আমরা).{0,100}(স্ক্রিন|স্ক্রীন|স্কিন|পেজ|অ্যাপ).{0,80}(আছি|খোলা|চলছে)/i.test(text);
+  return (visibleContext&&inspectIntent)||asksCurrentLocation||asksWhereAmI||describesCurrentScreen;
 }
 async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
   if(busy){const message='বস, অন্য একটি কাজ এখনো চলছে। সেটি শেষ হলে আবার স্ক্রিন পড়তে পারব; চাইলে আগে কাজটি বাতিল করতে বলুন।';reply(message,'calm');if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);return;}
@@ -762,8 +764,23 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
 }
 let liveToolCallHandled=false;
 window.onLiveVoiceTurn=(userText,assistantText,audioReceived)=>{
-  if(userText&&isScreenReadRequest(userText)&&!liveToolCallHandled){
-    readCurrentScreen(userText,true,false);
+  if(userText&&isScreenReadRequest(userText)){
+    const alreadyHandled=liveToolCallHandled;
+    liveToolCallHandled=false;
+    // A tool call may already have inspected the screen during this turn. Never
+    // fall through to a model-generated refusal or guessed screen description.
+    if(!alreadyHandled)readCurrentScreen(userText,true,false);
+    return;
+  }
+  if(userText&&likelyWrongSpeechLanguage(userText)){
+    liveToolCallHandled=false;
+    const message='বস, কথাটি বাংলা হিসেবে শনাক্ত হয়নি। ভুল ভাষার উত্তর বা কমান্ড গ্রহণ করিনি। অনুগ্রহ করে বাংলায় আরেকবার বলুন।';
+    add(userText,'u');add(message,'b');speak(message);
+    const vh=JSON.parse(LS.get('rumin_voice_history','[]'));
+    vh.push({r:'u',t:userText},{r:'b',t:message});
+    LS.set('rumin_voice_history',JSON.stringify(vh.slice(-80)));
+    hist.push({r:'u',t:userText},{r:'b',t:message});hist=hist.slice(-30);
+    status('বাংলা কণ্ঠ আবার শুনতে প্রস্তুত');
     return;
   }
   liveToolCallHandled=false;
