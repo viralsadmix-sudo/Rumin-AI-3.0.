@@ -21,6 +21,10 @@ class RuminWhatsAppRoutingTest {
         assertFalse(RuminVoicePolicy.isLikelyFemaleBengaliVoice("Bengali Male"))
     }
 
+    @Test fun businessVoiceRequiresNativeApproval() {
+        assertTrue(NativeSafetyPolicy.requiresApproval("whatsapp_business_voice"))
+    }
+
     @Test fun whatsappIntroductionIsAddedExactlyOnce() {
         val intro = "আসসালামু আলাইকুম। আমি সাব্বির আহমেদ রুবেলের পক্ষ থেকে বলছি।"
         assertEquals("$intro কালকে মিটিং আছে।", NativeSafetyPolicy.whatsappSpokenText("কালকে মিটিং আছে।"))
