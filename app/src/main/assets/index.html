@@ -419,7 +419,45 @@ function local(raw){
   // Multi-step, ambiguous, and other phone tasks use the universal Agent planner.
   return false;
 }
+async function runVerifiedFastAppByName(appName){
+  const runId=agentGeneration;
+  busy=true;status(appName+' খুলছি…');mood('thinking',true);
+  try{
+    const launched=await callTool('open_app',appName,'',8000);
+    if(runId!==agentGeneration)return;
+    if(!launched||!launched.ok){
+      busy=false;mood('sad',false);
+      reply('বস, '+appName+' খোলা যায়নি: '+((launched&&launched.message)||'Android launch ব্যর্থ হয়েছে'),'sad');
+      idle();return;
+    }
+    const packageMatch=String(launched.message||'').match(/\\[package=([^\\]\\s]+)\\]/);
+    if(!packageMatch){
+      busy=false;mood('sad',false);
+      reply('বস, '+appName+' খোলার নির্দেশ পাঠানো হয়েছে, কিন্তু Android থেকে অ্যাপের package পরিচয় পাইনি। তাই খোলা নিশ্চিত বলছি না।','sad');
+      idle();return;
+    }
+    await sleep(550);
+    if(runId!==agentGeneration)return;
+    const snapshot=await callTool('inspect_screen','','',10000);
+    if(runId!==agentGeneration)return;
+    const expectedPackage=packageMatch[1];
+    if(snapshot&&snapshot.ok&&String(snapshot.packageName||'')===expectedPackage){
+      busy=false;mood('happy',false);
+      reply('বস, '+appName+' খুলেছে—নতুন স্ক্রিনের package মিলিয়ে নিশ্চিত হয়েছি।','happy');
+    }else{
+      busy=false;mood('sad',false);
+      const actual=String(snapshot&&snapshot.packageName||'পাওয়া যায়নি');
+      reply('বস, '+appName+' খোলার নির্দেশ পাঠানো হয়েছে, কিন্তু স্ক্রিনে সেটি খোলা আছে বলে নিশ্চিত হতে পারিনি। প্রত্যাশিত package: '+expectedPackage+'; বর্তমান: '+actual,'sad');
+    }
+    idle();
+  }catch(e){
+    busy=false;mood('sad',false);
+    reply('বস, '+appName+' খোলার সময় সমস্যা হয়েছে: '+(e.message||'অজানা সমস্যা'),'sad');
+    idle();
+  }
+}
 async function runNativeFastAction(tool,label){
+  if(tool==='open_app')return runVerifiedFastAppByName(label);
   busy=true;status(label+' খুলছি…');mood('thinking',true);
   try{
     const result=await callTool(tool,'','',7000);
@@ -433,7 +471,7 @@ async function runNativeFastAction(tool,label){
     const needsManualToggle=tool==='quicksettings';
     reply(needsManualToggle
       ? 'বস, '+label+' খুলেছি। Android-এর নিরাপত্তার কারণে এখান থেকে টাইলটি নিজে চাপতে হবে; Wi‑Fi/হটস্পট চালু বা বন্ধ হয়েছে বলে আমি দাবি করছি না।'
-      : 'বস, '+label+' খোলার Native কমান্ড সফল হয়েছে। সেটিংসের ভেতরের অবস্থা পরিবর্তন হয়েছে কি না, সেটি আলাদাভাবে নিশ্চিত করতে হবে।','calm');
+      : 'বস, '+label+'-এর Native action পাঠানো হয়েছে। স্ক্রিনে পরিবর্তন যাচাই না করে সম্পূর্ণ হয়েছে বলছি না।','calm');
     idle();
   }catch(e){
     busy=false;mood('sad',false);
@@ -856,16 +894,8 @@ async function think(text,hidden){
   // Native app launch bypasses the AI planner and provider cooldown entirely.
   const directApp=appLaunchTarget(text,hist.slice(0,-1));
   if(directApp){
-   try{
-    status('Android থেকে '+directApp+' অ্যাপ খোলা হচ্ছে…');
-    const directRunId=agentGeneration;
-    const result=await callTool('open_app',directApp,'',8000);
-    if(directRunId!==agentGeneration)return;
-    busy=false;
-    if(result&&result.ok){reply(result.message||('বস, '+directApp+' অ্যাপ খুলেছি।'),'happy');status('কাজ সম্পন্ন');}
-    else{add('অ্যাপ খোলা যায়নি: '+((result&&result.message)||'Android Native Action ব্যর্থ হয়েছে'),'b');status('Native Action ব্যর্থ');mood('sad',false);}
-   }catch(e){busy=false;add('অ্যাপ খোলা যায়নি: '+(e.message||'Native Action ত্রুটি'),'b');status('Native Action ব্যর্থ');mood('sad',false);}
-   return;
+    await runVerifiedFastAppByName(directApp);
+    return;
   }
 
   // Skip the chat classifier for recognizable phone-task language. This avoids
