@@ -854,7 +854,7 @@ function looksLikePhoneTask(raw){
  // a second provider round-trip on clear phone commands without treating
  // ordinary requests to draft text as device actions.
  const action=/(খোলো|খুলে দাও|ওপেন|চালু করো|বন্ধ করো|পাঠাও|সেন্ড করো|মেসেজ দাও|বার্তা দাও|ভয়েস দাও|ভয়েস দাও|লিখে দাও|টাইপ করো|চাপ দাও|ক্লিক করো|ট্যাপ করো|স্ক্রল করো|সার্চ করো|খুঁজে দাও|কল করো|ডায়াল করো|ডায়াল করো|বাড়াও|বাড়াও|কমানো|set|open|launch|start|send|message|voice message|click|tap|scroll|search|call|dial|turn on|turn off|increase|decrease)/i.test(s);
- const device=/(অ্যাপ|সফটওয়্যার|সফটওয়্যার|ফোন|স্ক্রিন|স্ক্রীন|স্কিন|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|whatsapp|facebook|ফেসবুক|instagram|ইনস্টাগ্রাম|youtube|ইউটিউব|messenger|মেসেঞ্জার|imo|ইমো|chrome|ক্রোম|settings|সেটিংস|browser|ব্রাউজার|contact|কন্ট্যাক্ট|নম্বর|volume|ভলিউম|wifi|wi-fi|bluetooth|ব্লুটুথ|notification|নোটিফিকেশন|message|মেসেজ|sms|এসএমএস|call|কল)/i.test(s);
+ const device=/(অ্যাপ|সফটওয়্যার|সফটওয়্যার|ফোন|স্ক্রিন|স্ক্রীন|স্কিন|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|whatsapp|facebook|ফেসবুক|instagram|ইনস্টাগ্রাম|youtube|ইউটিউব|messenger|মেসেঞ্জার|imo|ইমো|chrome|ক্রোম|settings|সেটিংস|browser|ব্রাউজার|contact|কন্ট্যাক্ট|নম্বর|volume|ভলিউম|wifi|wi-fi|bluetooth|ব্লুটুথ|notification|নোটিফিকেশন|sms|এসএমএস|call|কল)/i.test(s);
  return action&&device;
 }
 async function think(text,hidden){
