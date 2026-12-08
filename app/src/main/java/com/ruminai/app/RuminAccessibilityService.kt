@@ -273,7 +273,8 @@ class RuminAccessibilityService : AccessibilityService() {
         // Count matching messages already present so an older duplicate cannot
         // satisfy the post-send verification for this newly approved action.
         val previousMatchingMessageCount = nodes.count { node ->
-            listOf(node.text?.toString(), node.contentDescription?.toString())
+            node.isVisibleToUser && !node.isEditable &&
+                listOf(node.text?.toString(), node.contentDescription?.toString())
                 .filterNotNull().any { it == expectedMessage }
         }
         val sendPattern = Regex("(?i)(^|\\b)(send|পাঠান|প্রেরণ)(\\b|$)")
@@ -318,7 +319,8 @@ class RuminAccessibilityService : AccessibilityService() {
         val nodes = visibleNodes(root)
         val recipientVisible = whatsappRecipientHeaderMatches(root, nodes, expectedRecipient)
         val outgoingMessageCount = nodes.count { node ->
-            node.isVisibleToUser && listOf(node.text?.toString(), node.contentDescription?.toString())
+            node.isVisibleToUser && !node.isEditable &&
+                listOf(node.text?.toString(), node.contentDescription?.toString())
                 .filterNotNull().any { it == expectedMessage }
         }
         val newOutgoingMessageVisible = outgoingMessageCount > previousMatchingMessageCount
