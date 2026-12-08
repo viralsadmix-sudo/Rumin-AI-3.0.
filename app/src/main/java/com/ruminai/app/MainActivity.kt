@@ -49,6 +49,14 @@ class MainActivity : ComponentActivity() {
     private val nativeApprovalTokens = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val activeAiConnections = java.util.concurrent.ConcurrentHashMap<String, HttpURLConnection>()
     private val cancelledAiRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private data class ActiveWhatsAppVoiceJob(
+        val engine: TextToSpeech,
+        val audio: File,
+        val handler: android.os.Handler,
+        val timeout: Runnable,
+        val finished: java.util.concurrent.atomic.AtomicBoolean
+    )
+    private val activeWhatsAppVoiceJobs = java.util.concurrent.ConcurrentHashMap<String, ActiveWhatsAppVoiceJob>()
 
     private val phonePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         val granted = results.filterValues { it }.keys
@@ -110,8 +118,7 @@ class MainActivity : ComponentActivity() {
     private val speechLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
         val text = matches?.firstOrNull().orEmpty()
-        val safe = org.json.JSONObject.quote(text)
-        webView.evaluateJavascript("window.onNativeSpeechResult && window.onNativeSpeechResult($safe)", null)
+        deliverSpeechRecognition(text)
     }
 
     private var pendingSocialMediaPlatform: String = ""
@@ -406,6 +413,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun deliverSpeechRecognition(text: String) {
+        if (RuminSpeechGuard.isLikelyWrongLanguageTranscript(text)) {
+            val message = JSONObject.quote(RuminSpeechGuard.rejectionMessage())
+            runOnUiThread {
+                if (::webView.isInitialized) webView.evaluateJavascript("window.onNativeSpeechError && window.onNativeSpeechError($message)", null)
+            }
+            return
+        }
+        val safe = JSONObject.quote(text)
+        runOnUiThread {
+            if (::webView.isInitialized) webView.evaluateJavascript("window.onNativeSpeechResult && window.onNativeSpeechResult($safe)", null)
+        }
+    }
+
     private fun startContinuousListening() {
         if (!continuousListening) return
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
@@ -428,9 +449,7 @@ class MainActivity : ComponentActivity() {
             }
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                runOnUiThread {
-                    webView.evaluateJavascript("window.onNativeSpeechResult && window.onNativeSpeechResult(${JSONObject.quote(text)})", null)
-                }
+                deliverSpeechRecognition(text)
             }
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -439,6 +458,7 @@ class MainActivity : ComponentActivity() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, true)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
         try { recognizer.startListening(intent) } catch (_: Exception) {
@@ -455,6 +475,7 @@ class MainActivity : ComponentActivity() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, true)
             putExtra(RecognizerIntent.EXTRA_PROMPT, "রুমিন AI-কে বাংলায় বলুন")
         }
         try {
@@ -483,7 +504,8 @@ class MainActivity : ComponentActivity() {
             "reply_sms" -> "প্রাপক: ${RuminQuickReplyStore.sender(first).ifBlank { "অজানা প্রাপক" }}\nবার্তা: $second\n\nএই SMS-এর notification Quick Reply দিয়ে উত্তর পাঠানো হবে। তুমি কি এই সম্পূর্ণ বার্তাটি পাঠাতে অনুমতি দিচ্ছ?"
             "call" -> "নম্বর: $first\n\nঅনুমতি দিলে শুধু Dialer খুলবে। কল বোতাম তোমাকেই চাপতে হবে।"
             "whatsapp_text" -> "WhatsApp টেক্সট খোলার অনুমতি চাইছি।\n\nপ্রাপক: $first\nসম্পূর্ণ লেখা:\n$second\n\nঅনুমতি দিলে chat-এ prefill হবে; এখনো Send হবে না."
-            "whatsapp_voice" -> "WhatsApp অডিও শেয়ারের অনুমতি চাইছি।\n\nপ্রাপক/কন্ট্যাক্ট: $first\n\nরুমিনের কণ্ঠে বলা হবে:\n$second\n\nঅনুমতি দিলে অডিও তৈরি করে WhatsApp share screen খুলবে; চ্যাট নির্বাচন ও Send করার আগে আবার যাচাই করা হবে। এখনো কোনো বার্তা পাঠানো হবে না।"
+            "whatsapp_business_voice" -> "WhatsApp Business-এ অডিও ফাইল শেয়ারের অনুমতি চাইছি।\\n\\nপ্রাপক/সার্চের নাম: $first\\n\\nরুমিনের বাংলা নারী কণ্ঠে বলা হবে:\\n$second\\n\\nঅনুমতি দিলে শুধু WhatsApp Business share screen খুলবে। সেখানে সঠিক প্রাপক খুঁজে মিলিয়ে, শেষবার অনুমতি না পাওয়া পর্যন্ত Send হবে না।"
+            "whatsapp_voice" -> "WhatsApp অডিও ফাইল শেয়ারের অনুমতি চাইছি।\n\nপ্রাপক/কন্ট্যাক্ট: $first\n\nরুমিনের কণ্ঠে বলা হবে:\n$second\n\nঅনুমতি দিলে অডিও তৈরি করে WhatsApp share screen খুলবে; চ্যাট নির্বাচন ও Send করার আগে আবার যাচাই করা হবে। এখনো কোনো বার্তা পাঠানো হবে না।"
             "type_text" -> "এই ইনপুট ঘরটি পাসওয়ার্ড, PIN, OTP বা নিরাপত্তা কোডের মতো সংবেদনশীল হতে পারে। কোনো গোপন লেখা দেখানো হচ্ছে না।\n\nতুমি কি এই ঘরে লেখা দেওয়ার অনুমতি দিচ্ছ?"
             "click_text" -> if (NativeSafetyPolicy.isSocialPublishingTarget(first)) {
                 "সোশ্যাল মিডিয়ায় চূড়ান্তভাবে পাঠানো/প্রকাশের অনুমতি চাইছি.\n\nবোতাম: $first\n\n${NativeSafetyPolicy.socialApprovalSummary(second) ?: "অ্যাকাউন্ট/প্রাপক ও সম্পূর্ণ বিষয়বস্তুর বিবরণ অসম্পূর্ণ।"}\n\nসবকিছু ঠিক আছে কি না যাচাই করে তবেই অনুমতি দিন."
@@ -639,6 +661,16 @@ class MainActivity : ComponentActivity() {
         /** Marks a queued native task cancelled before its UI-thread action can execute. */
         @JavascriptInterface fun cancelAgentTask(taskId: String) {
             AgentTaskCancellation.cancel(taskId)
+            val ids = if (taskId.isBlank()) activeWhatsAppVoiceJobs.keys.toList() else listOf(taskId)
+            ids.forEach { id ->
+                val job = activeWhatsAppVoiceJobs.remove(id) ?: return@forEach
+                job.handler.removeCallbacks(job.timeout)
+                if (job.finished.compareAndSet(false, true)) {
+                    try { job.engine.stop() } catch (_: Exception) {}
+                    try { job.engine.shutdown() } catch (_: Exception) {}
+                    job.audio.delete()
+                }
+            }
         }
 
         /** Disconnects an in-flight provider request and prevents a queued request from starting. */
@@ -900,23 +932,47 @@ class MainActivity : ComponentActivity() {
                     .setTitle("WhatsApp প্রাপক নিশ্চিত করুন")
                     .setMessage("নির্বাচিত কন্ট্যাক্ট: ${match.name}\nনম্বর: ${match.number}\n\nসম্পূর্ণ অডিও বক্তব্য:\n$spokenText\n\nঅনুমতি দিলে অডিও তৈরি হবে। WhatsApp share screen-এ একই চ্যাট আবার মিলিয়ে Send করার আগে যাচাই করতে হবে।")
                     .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "WhatsApp অডিও তৈরি বাতিল হয়েছে।", taskId) }
-                    .setPositiveButton("এই প্রাপক ঠিক আছে") { _, _ -> shareWhatsAppVoiceAudio("${match.name} — ${match.number}", spokenText, taskId) }
+                    .setPositiveButton("এই প্রাপক ঠিক আছে") { _, _ -> shareWhatsAppVoiceAudio("${match.name} — ${match.number}", spokenText, taskId, preferBusiness = false) }
                     .setCancelable(false)
                     .show()
             }
         }
 
-        /** Generate Bengali audio with a dedicated TTS engine; never treat opening Share as delivery. */
-        private fun shareWhatsAppVoiceAudio(recipient: String, spokenText: String, taskId: String) {
+        private fun confirmWhatsAppVoiceTarget(recipient: String, spokenText: String, taskId: String, preferBusiness: Boolean) {
+            runOnUiThread {
+                val appName = if (preferBusiness) "WhatsApp Business" else "WhatsApp"
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("$appName প্রাপক নিশ্চিত করুন")
+                    .setMessage("সার্চ করে যে প্রাপক নির্বাচন করতে হবে: $recipient\\n\\nসম্পূর্ণ অডিও বক্তব্য:\\n$spokenText\\n\\nঅনুমতি দিলে শুধু অডিও ফাইল তৈরি করে $appName share screen খুলব। সঠিক চ্যাট নির্বাচন ও শেষবার অনুমোদন না পাওয়া পর্যন্ত Send হবে না।")
+                    .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "$appName অডিও তৈরি বাতিল হয়েছে।", taskId) }
+                    .setPositiveButton("প্রাপক ও বক্তব্য ঠিক আছে") { _, _ -> shareWhatsAppVoiceAudio(recipient, spokenText, taskId, preferBusiness) }
+                    .setCancelable(false)
+                    .show()
+            }
+        }
+
+        /** Create a Bengali female-voice audio file; opening the share screen is never treated as delivery. */
+        private fun shareWhatsAppVoiceAudio(recipient: String, spokenText: String, taskId: String, preferBusiness: Boolean) {
             if (recipient.isBlank() || spokenText.isBlank()) {
                 deliverCommandResult(false, "WhatsApp অডিওর প্রাপক ও সম্পূর্ণ বার্তা দুটোই দরকার।", taskId)
                 return
             }
+            if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                deliverCommandResult(false, "কাজ বাতিল হয়েছে; অডিও তৈরি শুরু করিনি।", taskId)
+                return
+            }
+            val jobId = taskId.ifBlank { "wa-voice-" + System.currentTimeMillis() }
             lateinit var voiceEngine: TextToSpeech
             try {
                 voiceEngine = TextToSpeech(this@MainActivity) { status ->
                     runOnUiThread {
+                        if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                            voiceEngine.shutdown()
+                            deliverCommandResult(false, "অডিও তৈরির আগে কাজ বাতিল হয়েছে।", taskId)
+                            return@runOnUiThread
+                        }
                         if (status != TextToSpeech.SUCCESS) {
+                            voiceEngine.shutdown()
                             deliverCommandResult(false, "বাংলা নারী কণ্ঠের TTS engine চালু হয়নি।", taskId)
                             return@runOnUiThread
                         }
@@ -927,25 +983,45 @@ class MainActivity : ComponentActivity() {
                             }
                             if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
                                 voiceEngine.shutdown()
-                                deliverCommandResult(false, "এই ফোনে বাংলা TTS voice data ইনস্টল নেই। বাংলা voice data ইনস্টল না হওয়া পর্যন্ত WhatsApp অডিও তৈরি করিনি।", taskId)
+                                deliverCommandResult(false, "এই ফোনে বাংলা TTS voice data ইনস্টল নেই। বাংলা voice data ইনস্টল না হওয়া পর্যন্ত অডিও তৈরি করিনি।", taskId)
                                 return@runOnUiThread
                             }
-                            // Prefer a clearly labelled Bengali female voice when the device exposes one.
-                            // Otherwise use the device's selected Bengali voice so the feature remains usable.
                             val bengaliVoices = voiceEngine.voices?.filter { it.locale.language == "bn" }.orEmpty()
-                            val preferredVoice = bengaliVoices.firstOrNull {
-                                it.name.contains("female", true) || it.name.contains("woman", true)
-                            } ?: voiceEngine.voice?.takeIf { it.locale.language == "bn" }
-                            if (preferredVoice != null) voiceEngine.voice = preferredVoice
+                            val preferredVoice = bengaliVoices.firstOrNull { RuminVoicePolicy.isLikelyFemaleBengaliVoice(it.name) }
+                            if (preferredVoice == null) {
+                                voiceEngine.shutdown()
+                                deliverCommandResult(false, "এই ফোনে নারী হিসেবে চিহ্নিত বাংলা TTS voice পাওয়া যায়নি। ভুল/পুরুষ কণ্ঠে অডিও তৈরি করিনি; Bengali female voice data ইনস্টল করুন।", taskId)
+                                return@runOnUiThread
+                            }
+                            voiceEngine.voice = preferredVoice
                             voiceEngine.setSpeechRate(0.94f)
                             voiceEngine.setPitch(1.05f)
-                            val dir = java.io.File(cacheDir, "whatsapp_voice").apply { mkdirs() }
-                            val audio = java.io.File(dir, "rumin_voice_" + System.currentTimeMillis() + ".wav")
+                            val dir = File(cacheDir, "whatsapp_voice").apply { mkdirs() }
+                            val audio = File(dir, "rumin_voice_" + System.currentTimeMillis() + ".wav")
                             val utterance = "wa_voice_" + System.currentTimeMillis()
+                            val handler = android.os.Handler(android.os.Looper.getMainLooper())
+                            val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+                            val timeout = Runnable {
+                                if (finished.compareAndSet(false, true)) {
+                                    activeWhatsAppVoiceJobs.remove(jobId)
+                                    try { voiceEngine.stop() } catch (_: Exception) {}
+                                    try { voiceEngine.shutdown() } catch (_: Exception) {}
+                                    audio.delete()
+                                    deliverCommandResult(false, "বাংলা অডিও তৈরিতে ২৮ সেকেন্ডের বেশি লাগছে; কাজ থামিয়ে দিয়েছি। আবার চেষ্টা করুন বা ফোনের Bengali TTS পরীক্ষা করুন।", taskId)
+                                }
+                            }
+                            activeWhatsAppVoiceJobs[jobId] = ActiveWhatsAppVoiceJob(voiceEngine, audio, handler, timeout, finished)
+                            handler.postDelayed(timeout, 28_000L)
+                            fun finishTtsJob() {
+                                handler.removeCallbacks(timeout)
+                                activeWhatsAppVoiceJobs.remove(jobId)
+                            }
                             voiceEngine.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                                 override fun onStart(utteranceId: String?) = Unit
                                 override fun onError(utteranceId: String?) {
                                     runOnUiThread {
+                                        if (!finished.compareAndSet(false, true)) return@runOnUiThread
+                                        finishTtsJob()
                                         voiceEngine.shutdown()
                                         audio.delete()
                                         deliverCommandResult(false, "WhatsApp-এর জন্য বাংলা অডিও তৈরি করা যায়নি।", taskId)
@@ -953,15 +1029,17 @@ class MainActivity : ComponentActivity() {
                                 }
                                 override fun onDone(utteranceId: String?) {
                                     runOnUiThread {
+                                        if (!finished.compareAndSet(false, true)) return@runOnUiThread
+                                        finishTtsJob()
                                         voiceEngine.shutdown()
                                         if (!audio.isFile || audio.length() <= 44L) {
                                             audio.delete()
-                                            deliverCommandResult(false, "TTS থেকে বৈধ WAV অডিও তৈরি হয়নি; ফাঁকা/অসম্পূর্ণ ফাইল WhatsApp-এ শেয়ার করিনি।", taskId)
+                                            deliverCommandResult(false, "TTS থেকে বৈধ WAV অডিও তৈরি হয়নি; ফাঁকা/অসম্পূর্ণ ফাইল শেয়ার করিনি।", taskId)
                                             return@runOnUiThread
                                         }
                                         if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
                                             audio.delete()
-                                            deliverCommandResult(false, "অডিও তৈরির সময় কাজ বাতিল হয়েছে; শেয়ার খোলা হয়নি।", taskId)
+                                            deliverCommandResult(false, "অডিও তৈরির সময় কাজ বাতিল হয়েছে; share screen খোলা হয়নি।", taskId)
                                             return@runOnUiThread
                                         }
                                         try {
@@ -970,31 +1048,39 @@ class MainActivity : ComponentActivity() {
                                             )
                                             if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
                                                 audio.delete()
-                                                deliverCommandResult(false, "WhatsApp অডিও শেয়ারের আগে কাজ বাতিল হয়েছে; কোনো ফাইল পাঠানো হয়নি।", taskId)
+                                                deliverCommandResult(false, "অডিও শেয়ারের আগে কাজ বাতিল হয়েছে; কোনো ফাইল পাঠানো হয়নি।", taskId)
                                                 return@runOnUiThread
                                             }
+                                            val targetPackage = RuminWhatsAppRouting.targetPackage(preferBusiness)
                                             val share = Intent(Intent.ACTION_SEND).apply {
                                                 type = "audio/*"
                                                 putExtra(Intent.EXTRA_STREAM, uri)
                                                 clipData = android.content.ClipData.newUri(contentResolver, "Rumin বাংলা অডিও", uri)
                                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                setPackage("com.whatsapp")
+                                                setPackage(targetPackage)
                                             }
                                             startActivity(share)
+                                            val appName = if (preferBusiness) "WhatsApp Business" else "WhatsApp"
                                             deliverCommandResult(
                                                 true,
-                                                "বাংলা অডিও তৈরি হয়েছে এবং WhatsApp-এর share screen খোলা হয়েছে। এখন সঠিক চ্যাট নির্বাচন করে Send চাপুন। Rumin এখনো নিজে পাঠায়নি।",
+                                                "রুমিনের বাংলা নারী কণ্ঠে অডিও ফাইল তৈরি হয়েছে এবং $appName share screen খুলেছে। এখন '$recipient' নামটি সার্চ করে সঠিক চ্যাট নির্বাচন করুন; চ্যাটের নাম ও অডিও যাচাই করে শেষ অনুমতি না পাওয়া পর্যন্ত Send হবে না। এটি audio-file share, WhatsApp voice-note bubble নয়।",
                                                 taskId
                                             )
                                         } catch (e: Exception) {
-                                            deliverCommandResult(false, "WhatsApp audio share screen খোলা যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
+                                            audio.delete()
+                                            val appName = if (preferBusiness) "WhatsApp Business" else "WhatsApp"
+                                            deliverCommandResult(false, "$appName audio share screen খোলা যায়নি: ${e.message ?: "অ্যাপ ইনস্টল আছে কি না পরীক্ষা করুন"}", taskId)
                                         }
                                     }
                                 }
                             })
                             if (voiceEngine.synthesizeToFile(spokenText, android.os.Bundle(), audio, utterance) == TextToSpeech.ERROR) {
-                                voiceEngine.shutdown()
-                                deliverCommandResult(false, "বাংলা নারী কণ্ঠের অডিও তৈরি শুরু করা যায়নি।", taskId)
+                                if (finished.compareAndSet(false, true)) {
+                                    finishTtsJob()
+                                    voiceEngine.shutdown()
+                                    audio.delete()
+                                    deliverCommandResult(false, "বাংলা নারী কণ্ঠের অডিও তৈরি শুরু করা যায়নি।", taskId)
+                                }
                             }
                         } catch (e: Exception) {
                             voiceEngine.shutdown()
@@ -1405,10 +1491,9 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     val effectiveFirst = if (action == "reply_sms" && first == "latest") RuminQuickReplyStore.latestEventId() else first
-                    val voiceMessage = if (action == "whatsapp_voice") {
-                        NativeSafetyPolicy.whatsappSpokenText(second)
-                    } else second
-                    val approvalSecond = if (action == "whatsapp_voice") voiceMessage else second
+                    val isWhatsAppVoice = action == "whatsapp_voice" || action == "whatsapp_business_voice"
+                    val voiceMessage = if (isWhatsAppVoice) NativeSafetyPolicy.whatsappSpokenText(second) else second
+                    val approvalSecond = if (isWhatsAppVoice) voiceMessage else second
                     if (action == "sms") {
                         resolveAndConfirmSms(effectiveFirst, second.trim().take(4000), taskId)
                         return@runOnUiThread
@@ -1512,6 +1597,17 @@ class MainActivity : ComponentActivity() {
                     }
                     if (action == "whatsapp_text") {
                         resolveAndConfirmWhatsAppText(first.trim().take(120), second.trim().take(4000), taskId)
+                        return@runOnUiThread
+                    }
+                    if (action == "whatsapp_business_voice") {
+                        val spoken = voiceMessage.trim().take(1800)
+                        val recipient = first.trim().take(120)
+                        if (recipient.isBlank() || second.isBlank()) {
+                            deliverCommandResult(false, "WhatsApp Business-এ অডিও পাঠাতে প্রাপকের নাম ও সম্পূর্ণ বার্তা দরকার।", taskId)
+                        } else {
+                            // Business contacts may exist only inside WhatsApp Business, not Android Contacts.
+                            confirmWhatsAppVoiceTarget(recipient, spoken, taskId, preferBusiness = true)
+                        }
                         return@runOnUiThread
                     }
                     if (action == "whatsapp_voice") {
