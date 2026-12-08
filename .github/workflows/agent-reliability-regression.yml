@@ -1,6 +1,10 @@
 name: Rumin Agent Reliability Regression
 # Regression-only workflow; intentionally does not assemble any APK.
 
+concurrency:
+  group: rumin-agent-reliability-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 on:
   # This branch is validated through its open PR; avoid duplicate push + PR runs.
   pull_request:
