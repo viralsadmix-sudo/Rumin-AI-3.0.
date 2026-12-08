@@ -43,6 +43,16 @@ jobs:
           echo "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50  app/libs/sherpa-onnx-2.0.3.aar" | sha256sum --check
           test -s app/libs/sherpa-onnx-2.0.3.aar
           ls -lh app/libs/sherpa-onnx-2.0.3.aar
+      - name: Verify official Bengali OCR model availability
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/script/Bengali.traineddata" \
+            --output /tmp/Bengali.traineddata
+          test "$(stat -c%s /tmp/Bengali.traineddata)" -ge 1000000
+          sha256sum /tmp/Bengali.traineddata
+
 
       - name: Validate embedded JavaScript syntax
         shell: bash
