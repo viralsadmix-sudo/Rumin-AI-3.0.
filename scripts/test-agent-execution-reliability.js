@@ -46,6 +46,9 @@ assert.ok(html.includes("async function runVerifiedFastAppByName(appName)"));
 assert.ok(html.includes("match(/\\[package="));
 assert.ok(html.includes("callTool('inspect_screen'"));
 assert.ok(html.includes("expectedPackage"));
+assert.ok(html.includes("dynamicExpectedPackage"));
+assert.ok(html.includes("actionResultDetail"));
+assert.ok(html.includes("screenPackage===dynamicExpectedPackage"));
 assert.ok(native.includes("[package=${app.first}]"));
 
 // Accessibility gestures report Android's actual dispatch acceptance, not a
