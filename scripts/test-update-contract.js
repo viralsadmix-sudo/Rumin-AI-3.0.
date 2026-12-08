@@ -14,6 +14,9 @@ assert.ok(activity.includes('newCode <= oldCode'), 'downgrade must be rejected')
 assert.ok(activity.includes('ACTION_MANAGE_UNKNOWN_APP_SOURCES'), 'unknown-source permission flow missing');
 assert.ok(activity.includes('FileProvider.getUriForFile'), 'installer must use scoped content URI');
 assert.ok(activity.includes('waitingForInstallPermission'), 'permission-return resume missing');
+assert.ok(activity.includes('300L * 1024L * 1024L'), 'APK download size ceiling must allow the 208 MB release');
+assert.ok(!activity.includes('120L * 1024L * 1024L'), 'obsolete 120 MB APK download ceiling remains');
+assert.ok(activity.includes('readTimeout = 180000; instanceFollowRedirects = true'), 'large APK download timeout must allow slower mobile connections');
 for (const id of ['checkRuminUpdate','downloadRuminUpdate','ruminUpdateStatus','ruminUpdateNotes']) assert.ok(html.includes(id), 'Settings control '+id+' missing');
 assert.ok(html.includes('onRuminUpdateCheck') && html.includes('onRuminUpdateDownload'), 'UI callbacks missing');
 assert.ok(manifest.includes('REQUEST_INSTALL_PACKAGES') && manifest.includes('rumin_update_paths'), 'manifest install permission/provider missing');
