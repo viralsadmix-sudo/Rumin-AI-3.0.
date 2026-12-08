@@ -20,7 +20,7 @@ internal object RuminSpeechGuard {
         // Devanagari output is a strong mismatch for the Bengali-first voice flow.
         if (text.any { it in '\u0900'..'\u097F' }) return true
 
-        // Speech services sometimes ignore bn-BD and return common Spanish/Portuguese phrases.
+        // Speech services sometimes ignore bn-BD and return Spanish, Portuguese, or Italian phrases.
         // Require several distinct hints so ordinary English names such as "Hello" are not blocked.
         val distinctHints = spanishPortugueseHints
             .flatMap { regex -> regex.findAll(text).map { it.value.lowercase() }.toList() }
