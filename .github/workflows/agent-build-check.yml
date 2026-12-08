@@ -10,7 +10,7 @@ on:
       - "settings.gradle.kts"
       - ".github/workflows/agent-build-check.yml"
   push:
-    branches: ["feature/agent-reliability-four-core"]
+    branches: ["feature/agent-reliability-four-core", "fix/whatsapp-business-agent-reliability-2026-12-08"]
 
 concurrency:
   group: rumin-agent-apk-${{ github.workflow }}-${{ github.ref }}
@@ -43,6 +43,16 @@ jobs:
           echo "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50  app/libs/sherpa-onnx-2.0.3.aar" | sha256sum --check
           test -s app/libs/sherpa-onnx-2.0.3.aar
           ls -lh app/libs/sherpa-onnx-2.0.3.aar
+      - name: Verify official Bengali OCR model availability
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/script/Bengali.traineddata" \
+            --output /tmp/Bengali.traineddata
+          test "$(stat -c%s /tmp/Bengali.traineddata)" -ge 1000000
+          echo "d04c2064bd0ffcd18488c4048d40d88ab056185f3462c2337b52f9e6c51158e5  /tmp/Bengali.traineddata" | sha256sum --check
+
 
       - name: Validate embedded JavaScript syntax
         shell: bash
@@ -62,7 +72,9 @@ jobs:
           node scripts/test-agent-intent-routing.js
           node scripts/test-provider-recovery.js
           node scripts/test-social-agent-contract.js
+          node scripts/test-whatsapp-business-contract.js
           node scripts/test-update-contract.js
+          node scripts/test-screen-agent-contract.js
 
       - name: Configure Gradle 8.9
         uses: gradle/actions/setup-gradle@v4

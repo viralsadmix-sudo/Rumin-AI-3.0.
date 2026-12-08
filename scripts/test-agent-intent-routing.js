@@ -64,7 +64,7 @@ if (!html.includes("whatsapp_text")) throw new Error("WhatsApp text native tool 
 if (!html.includes("socialCommitVerified") || !html.includes("socialCommitActions")) {
   throw new Error("Social publishing must require visible result evidence and block duplicate final submissions");
 }
-if (!html.includes("'whatsapp_voice','alarm'")) {
+if (!html.includes("'whatsapp_voice','whatsapp_business_voice','alarm'")) {
   throw new Error("WhatsApp voice must be treated as a non-repeatable side effect");
 }
 if (!html.includes("whatsappAudioEvidence") || !html.includes("socialCommitVerifiedCount===socialCommitActions.size")) {
@@ -100,7 +100,7 @@ if (!whatsappVoice.includes("val bengaliVoices") ||
     !whatsappVoice.includes("clipData = android.content.ClipData.newUri") ||
     !whatsappVoice.includes("AgentTaskCancellation.isCancelled(taskId)") ||
     !whatsappVoice.includes("Rumin এখনো নিজে পাঠায়নি")) {
-  throw new Error("WhatsApp voice must support Bengali device-voice fallback, grant audio URI access, respect cancellation, and clearly require user Send confirmation");
+  throw new Error("WhatsApp voice must require a Bengali female TTS voice, grant audio URI access, respect cancellation, and clearly require user Send confirmation");
 }
 const smsHelpersStart = mainActivity.indexOf("private fun smsResult(");
 const smsHelpersEnd = mainActivity.indexOf("private fun notifyVoiceFingerprint(", smsHelpersStart);
@@ -112,7 +112,7 @@ if (smsHelpersStart < 0 || smsHelpersEnd < 0 ||
     !smsHelpers.includes("RuminMessaging.sendSms(this, phone, message)") ||
     !smsHelpers.includes("SMS পাঠানোর চূড়ান্ত অনুমতি") ||
     !smsHelpers.includes("pendingSmsTaskId = taskId") ||
-    !smsHelpers.includes("deliverCommandResult(ok, message, taskId)")) {
+    !smsHelpers.includes("smsResult(true,") || !smsHelpers.includes("smsResult(false,")) {
   throw new Error("Universal SMS action must resolve the recipient, show final confirmation, send natively, and return the task result");
 }
 if (!smsHelpers.includes("SEND_SMS") || !smsHelpers.includes("READ_CONTACTS")) {
