@@ -898,6 +898,7 @@ class MainActivity : ComponentActivity() {
             val startedAt = android.os.SystemClock.elapsedRealtime()
             val timeoutMs = 12_000L
             var sendDispatched = false
+            var previousMatchingMessageCount = 0
             fun poll() {
                 if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
                     deliverCommandResult(false, "WhatsApp কাজ বাতিল হয়েছে; আর কোনো Send action নেওয়া হয়নি।", taskId)
@@ -905,7 +906,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if (sendDispatched) {
                     val verified = RuminAccessibilityService.verifyWhatsAppTextSent(
-                        RuminWhatsAppRouting.PERSONAL_PACKAGE, recipient, message
+                        RuminWhatsAppRouting.PERSONAL_PACKAGE, recipient, message, previousMatchingMessageCount
                     )
                     if (verified.optBoolean("ok")) {
                         deliverCommandResult(true, "বস, WhatsApp-এ $recipient-কে বার্তাটি পাঠানো হয়েছে এবং চ্যাটে প্রেরিত মেসেজ হিসেবে দেখা যাচ্ছে। Delivery/read receipt আলাদা।", taskId)
@@ -922,6 +923,7 @@ class MainActivity : ComponentActivity() {
                     RuminWhatsAppRouting.PERSONAL_PACKAGE, recipient, message
                 )
                 if (result.optBoolean("ok") && result.optString("status") == "SEND_DISPATCHED") {
+                    previousMatchingMessageCount = result.optInt("previousMatchingMessageCount", 0)
                     sendDispatched = true
                     handler.postDelayed({ poll() }, 250L)
                     return
