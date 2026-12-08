@@ -1,4 +1,5 @@
 name: Rumin Agent Reliability Regression
+# Regression-only workflow; intentionally does not assemble any APK.
 
 on:
   push:
