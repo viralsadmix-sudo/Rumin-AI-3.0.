@@ -58,14 +58,14 @@ class RuminAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Reads the Accessibility tree first, then supplements it with screenshot OCR.
-     * The bundled ML Kit recognizer reads Latin script; Bengali labels are read
-     * from Accessibility nodes when the launcher exposes them.
+     * Reads semantic Android UI nodes, Latin text via ML Kit, and Bengali script
+     * via on-device Tesseract. Screenshot pixels stay on device.
      */
     fun inspectScreenWithOcr(callback: (JSONObject) -> Unit) {
         val base = runNativeAction("inspect_screen", "")
         if (Build.VERSION.SDK_INT < 30) {
-            base.put("ocrAvailable", false).put("ocrError", "স্ক্রিনশট OCR-এর জন্য Android 11 বা নতুন সংস্করণ দরকার।")
+            base.put("ocrAvailable", false)
+                .put("ocrError", "স্ক্রিনশট OCR-এর জন্য Android 11 বা নতুন সংস্করণ দরকার।")
             callback(base)
             return
         }
@@ -81,47 +81,81 @@ class RuminAccessibilityService : AccessibilityService() {
                         buffer.close()
                         hardwareBuffer = null
                         if (softwareBitmap == null) {
-                            base.put("ocrAvailable", false).put("ocrError", "স্ক্রিনশট থেকে ছবি তৈরি করা যায়নি।")
+                            base.put("ocrAvailable", false)
+                                .put("ocrError", "স্ক্রিনশট থেকে ছবি তৈরি করা যায়নি।")
                             callback(base)
                             return
                         }
+
                         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                        var completed = false
+                        fun finishOcr(latinText: String, latinError: String = "") {
+                            if (completed) return
+                            completed = true
+                            BengaliScreenOcr.recognizeAsync(this@RuminAccessibilityService, softwareBitmap) { bengali ->
+                                try {
+                                    val merged = mergeScreenOcrText(latinText, bengali.text)
+                                    base.put("ocrAvailable", merged.isNotBlank())
+                                        .put("ocrText", merged)
+                                        .put("ocrLanguages", "Latin + Bengali")
+                                    if (merged.isNotBlank()) {
+                                        base.put("ok", true)
+                                        base.put(
+                                            "message",
+                                            base.optString("message") + " স্ক্রিনশটের Latin ও বাংলা লেখা অন-ডিভাইসে পড়া হয়েছে।"
+                                        )
+                                    } else {
+                                        val errors = listOf(latinError, bengali.error)
+                                            .filter { it.isNotBlank() }.distinct()
+                                        base.put(
+                                            "ocrError",
+                                            errors.joinToString(" ") .ifBlank { "স্ক্রিনে পড়ার মতো লেখা শনাক্ত হয়নি।" }
+                                        )
+                                    }
+                                } finally {
+                                    if (!softwareBitmap.isRecycled) softwareBitmap.recycle()
+                                    recognizer.close()
+                                    callback(base)
+                                }
+                            }
+                        }
+
                         recognizer.process(InputImage.fromBitmap(softwareBitmap, 0))
                             .addOnSuccessListener { visionText ->
-                                val text = visionText.text.trim().take(8000)
-                                base.put("ocrAvailable", true).put("ocrText", text)
-                                if (text.isNotBlank()) {
-                                    base.put("ok", true)
-                                    base.put("message", base.optString("message") + " স্ক্রিনশট OCR-এ অতিরিক্ত লেখা পাওয়া গেছে।")
-                                }
-                                callback(base)
+                                finishOcr(visionText.text.trim().take(8000))
                             }
                             .addOnFailureListener { error ->
-                                base.put("ocrAvailable", false).put("ocrError", error.message ?: "OCR পড়া যায়নি।")
-                                callback(base)
-                            }
-                            .addOnCompleteListener {
-                                softwareBitmap.recycle()
-                                recognizer.close()
+                                finishOcr("", error.message ?: "Latin OCR পড়া যায়নি।")
                             }
                     } catch (error: Exception) {
                         try { hardwareBuffer?.close() } catch (_: Exception) {}
-                        base.put("ocrAvailable", false).put("ocrError", error.message ?: "OCR ব্যর্থ হয়েছে।")
+                        base.put("ocrAvailable", false)
+                            .put("ocrError", error.message ?: "স্ক্রিনশট OCR ব্যর্থ হয়েছে।")
                         callback(base)
                     }
                 }
 
                 override fun onFailure(errorCode: Int) {
-                    base.put("ocrAvailable", false).put("ocrError", "Android স্ক্রিনশট নিতে পারেনি (কোড $errorCode)।")
+                    base.put("ocrAvailable", false)
+                        .put("ocrError", "Android স্ক্রিনশট নিতে পারেনি (কোড $errorCode)।")
                     callback(base)
                 }
             })
         } catch (error: Exception) {
-            base.put("ocrAvailable", false).put("ocrError", error.message ?: "স্ক্রিনশট OCR চালু করা যায়নি।")
+            base.put("ocrAvailable", false)
+                .put("ocrError", error.message ?: "স্ক্রিনশট OCR চালু করা যায়নি।")
             callback(base)
         }
     }
 
+    private fun mergeScreenOcrText(vararg sources: String): String {
+        val seen = linkedSetOf<String>()
+        sources.flatMap { it.lines() }.forEach { line ->
+            val normalized = line.trim().replace(Regex("\\s+"), " ")
+            if (normalized.isNotBlank()) seen.add(normalized)
+        }
+        return seen.joinToString("\\n").take(8000)
+    }
 
     fun sensitiveTargetAt(value: String): String {
         val coordinates = value.split(",").map { it.trim().toIntOrNull() }
