@@ -63,7 +63,7 @@ internal object BengaliScreenOcr {
             }
             api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
             api.setImage(bitmap)
-            return api.uTF8Text.orEmpty()
+            return api.getUTF8Text().orEmpty()
         } finally {
             api.recycle()
         }
@@ -117,5 +117,18 @@ internal object BengaliScreenOcr {
             connection?.disconnect()
             if (temporary.exists()) temporary.delete()
         }
+    }
+}
+
+
+/** Deterministic merge used by screenshot OCR and its regression tests. */
+internal object ScreenOcrText {
+    fun merge(vararg sources: String): String {
+        val seen = linkedSetOf<String>()
+        sources.flatMap { it.lines() }.forEach { line ->
+            val normalized = line.trim().replace(Regex("\\s+"), " ")
+            if (normalized.isNotBlank()) seen.add(normalized)
+        }
+        return seen.joinToString("\\n").take(8000)
     }
 }
