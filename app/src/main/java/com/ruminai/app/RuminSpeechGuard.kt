@@ -6,6 +6,10 @@ internal object RuminSpeechGuard {
         Regex("\\b(?:ha|pasado|año|ano|desde|última|ultima|último|ultimo|muito|minha|voz|não|nao|você|voce|estou|obrigado)\\b", RegexOption.IGNORE_CASE),
         Regex("\\b(?:una|un|el|la|los|las|por|para|tá|ta)\\b", RegexOption.IGNORE_CASE)
     )
+    private val italianHints = Regex(
+        "\\b(?:ho|passato|il|sono|stato|stata|della|dello|perché|perche|grazie|buongiorno|ciao|gioco|giocato|questa|questo|oggi|non|che|una)\\b",
+        RegexOption.IGNORE_CASE
+    )
 
     fun isLikelyWrongLanguageTranscript(raw: String): Boolean {
         val text = raw.trim()
@@ -21,7 +25,8 @@ internal object RuminSpeechGuard {
         val distinctHints = spanishPortugueseHints
             .flatMap { regex -> regex.findAll(text).map { it.value.lowercase() }.toList() }
             .distinct()
-        return distinctHints.size >= 3
+        val italianDistinctHints = italianHints.findAll(text).map { it.value.lowercase() }.distinct().count()
+        return distinctHints.size >= 3 || italianDistinctHints >= 2
     }
 
     fun rejectionMessage(): String =
