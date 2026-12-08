@@ -13,7 +13,7 @@ const languageStart = html.indexOf("function likelyWrongSpeechLanguage(t){");
 const languageEnd = html.indexOf("function onHeard(", languageStart);
 assert.ok(languageStart >= 0 && languageEnd > languageStart, "Live Voice language guard must exist");
 const languageContext = {};
-vm.runInNewContext(html.slice(languageStart, languageEnd) + "\\nthis.likelyWrongSpeechLanguage = likelyWrongSpeechLanguage;", languageContext);
+vm.runInNewContext(html.slice(languageStart, languageEnd) + "\nthis.likelyWrongSpeechLanguage = likelyWrongSpeechLanguage;", languageContext);
 assert.equal(languageContext.likelyWrongSpeechLanguage("Ho passato il game."), true, "Italian-like ASR drift must be rejected in Live Voice");
 assert.equal(languageContext.likelyWrongSpeechLanguage("আমি এখন স্ক্রিনের লেখা পড়ে শোনাও"), false, "Bengali speech must not be rejected by the language guard");
 
