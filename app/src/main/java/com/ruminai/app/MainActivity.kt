@@ -1388,7 +1388,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val nonRepeatableNativeAction = socialCommitAction ||
                     (!accessibility && actualAction in setOf(
-                        "call", "sms", "reply_sms", "whatsapp_text", "whatsapp_voice"
+                        "call", "sms", "reply_sms", "whatsapp_text", "whatsapp_voice", "whatsapp_business_voice"
                     ))
                 if (taskId.isNotBlank() && nonRepeatableNativeAction &&
                     !AgentTaskStore.claimSideEffect(this@MainActivity, taskId, actualAction, first, second)) {
@@ -1502,7 +1502,7 @@ class MainActivity : ComponentActivity() {
                         deliverCommandResult(false, "সর্বশেষ SMS notification-এ ব্যবহারযোগ্য Quick Reply নেই। মেসেজ অ্যাপ খুলে নিজে উত্তর পাঠান।", taskId)
                         return@runOnUiThread
                     }
-                    if (NativeSafetyPolicy.requiresApproval(action, effectiveFirst)) {
+                    if (NativeSafetyPolicy.requiresApproval(action, effectiveFirst) && !isWhatsAppVoice) {
                         val token = approvalToken(action, effectiveFirst, approvalSecond)
                         if (nativeApprovalTokens.remove(token) != true) {
                             confirmNativeAction(
