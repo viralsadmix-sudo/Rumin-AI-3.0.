@@ -847,7 +847,7 @@ function appLaunchTarget(raw,history){
  return '';
 }
 function looksLikePhoneTask(raw){
- const s=String(raw||'').toLowerCase().replace(/[؟?!.,،।]/g,' ').replace(/\\s+/g,' ').trim();
+ const s=String(raw||'').toLowerCase().replace(/[؟?!.,،।]/g,' ').replace(/\s+/g,' ').trim();
  if(!s)return false;
  // Only bypass the conversational intent router when the utterance combines
  // an action verb with an explicit device/app/UI target. This avoids spending
