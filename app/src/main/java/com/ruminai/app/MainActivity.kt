@@ -1093,8 +1093,8 @@ class MainActivity : ComponentActivity() {
                                             startActivity(share)
                                             val appName = if (preferBusiness) "WhatsApp Business" else "WhatsApp"
                                             deliverCommandResult(
-                                                true,
-                                                "রুমিনের বাংলা নারী কণ্ঠে অডিও ফাইল তৈরি হয়েছে এবং $appName share screen খুলেছে। এখন '$recipient' নামটি সার্চ করে সঠিক চ্যাট নির্বাচন করুন; চ্যাটের নাম ও অডিও যাচাই করে শেষ অনুমতি না পাওয়া পর্যন্ত Send হবে না। এটি audio-file share, WhatsApp voice-note bubble নয়। Rumin এখনো নিজে পাঠায়নি।",
+                                                false,
+                                                "অডিও ফাইল তৈরি হয়েছে এবং $appName share screen খোলা হয়েছে, কিন্তু এটি এখনো পাঠানো হয়নি। '$recipient' চ্যাট নির্বাচন ও Send action সম্পন্ন না হওয়া পর্যন্ত কাজটি অসম্পূর্ণ থাকবে। এটি audio-file share, WhatsApp voice-note bubble নয়।",
                                                 taskId
                                             )
                                         } catch (e: Exception) {
