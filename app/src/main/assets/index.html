@@ -256,9 +256,13 @@ function stopListening(){clearTimeout(listenTimer);try{if(webRec)webRec.abort();
 function idle(){$('mic').classList.remove('on');if(!busy)mood('calm',false)}
 function likelyWrongSpeechLanguage(t){
  const value=String(t||'').trim();
- if(!value||/[\\u0980-\\u09FF]/.test(value))return false;
- if(/[\\u0900-\\u097F]/.test(value))return true;
- const words=value.toLowerCase().normalize('NFKC').match(/[\\p{L}]+/gu)||[];
+ if(!value)return false;
+ const chars=[...value];
+ const hasBengali=chars.some(ch=>{const n=ch.codePointAt(0);return n>=0x0980&&n<=0x09FF});
+ if(hasBengali)return false;
+ const hasDevanagari=chars.some(ch=>{const n=ch.codePointAt(0);return n>=0x0900&&n<=0x097F});
+ if(hasDevanagari)return true;
+ const words=value.toLowerCase().normalize('NFKC').split(/[^a-záéíóúñãõç]+/).filter(Boolean);
  const hints=new Set(words.filter(w=>['ha','pasado','año','ano','desde','última','ultima','último','ultimo','muito','minha','voz','não','nao','você','voce','estou','obrigado','una','un','el','la','los','las','por','para','tá','ta'].includes(w)));
  return hints.size>=3;
 }
@@ -888,7 +892,7 @@ async function agent(goal,firstAction=null,resume=null){
   let pendingSocialCommit=null,socialCommitVerifiedCount=0,socialCommitVerificationFailed=false;
   let screen=String(resume?.screen||''),finished=false,lastError='';
   let checkpointStep=Number(resume?.step||0);
-  const isWhatsAppGoal=/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|wa business|ওয়াটসঅ্যাপ/i.test(goal);
+  const isWhatsAppGoal=/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|wa business|ওয়াটসঅ্যাপ/i.test(goal)||hist.slice(-8).some(x=>/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ/i.test(x.t||''));
   const maxSteps=isWhatsAppGoal?10:20;
   try{if(N&&typeof N.startAgentExecution==='function')N.startAgentExecution(goal)}catch(e){}
   if(resume?.inFlight){
@@ -1072,7 +1076,7 @@ async function agent(goal,firstAction=null,resume=null){
     try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
     persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'paused'});
     const message=was
-      ? (lastError?'বস, কাজটি শেষ করতে পারিনি। শেষ সমস্যাটি হলো: '+lastError:'বস, ২০টি ধাপের মধ্যেও কাজটি যাচাই করে শেষ করা যায়নি।')
+      ? (lastError?'বস, কাজটি শেষ করতে পারিনি। শেষ সমস্যাটি হলো: '+lastError:'বস, '+maxSteps+'টি ধাপের মধ্যেও কাজটি যাচাই করে শেষ করা যায়নি।')
       : 'ঠিক আছে বস, কাজ থামালাম।';
     reply(message,was?'sad':'calm');
     return {ok:false,message,steps:log.length,details:log.slice(-5)};
