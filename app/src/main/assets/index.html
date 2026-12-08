@@ -346,7 +346,7 @@ function local(raw){
   // Android may require the user to tap a Quick Settings tile; never claim a toggle changed
   // unless Android reports that state (these intents only open the relevant system surface).
   // Home/back/recents are deterministic Android global actions; never spend planner quota.
-  const asksHome=/(হোম ?স্ক্রিন|হোমে|\bhome\b)/i.test(t)&&/(যাও|যেতে|নিয়ে যাও|ফিরে যাও|go|open|খোলো|খুলে দাও)/i.test(t);
+   const asksHome=/(হোম ?স্ক্রিন|হোমে|\bhome(?:\s*screen)?\b)/i.test(t)&&/(যাও|যেতে|নিয়ে যাও|ফিরে যাও|go|open|খোলো|খুলে দাও)/i.test(t);
   const asksBack=/(পিছনে যাও|আগের স্ক্রিনে যাও|back)$/i.test(t);
   const asksRecents=/(recent apps|recents|সাম্প্রতিক অ্যাপ)/i.test(t);
   if(asksHome||asksBack||asksRecents){
@@ -512,12 +512,18 @@ function markProviderCooldown(provider,error){
   if(provider!=='gemini'&&provider!=='gemini-lite')return;
   const detail=String(error&&error.message||error||'');
   let duration=0;
-  if(/HTTP 429|RESOURCE_EXHAUSTED|rate.?limit|quota exceeded/i.test(detail))duration=24*60*60*1000;
-  else if(/HTTP 503|high demand|overloaded|unavailable/i.test(detail))duration=2*60*1000;
-  if(!duration)return;
+  const quotaError=/HTTP 429|RESOURCE_EXHAUSTED|rate.?limit|quota exceeded/i.test(detail);
+  const overloadError=/HTTP 503|high demand|overloaded|unavailable/i.test(detail);
+  if(!quotaError&&!overloadError)return;
   const state=providerCooldowns();
-  // Gemini and Flash-Lite share the same API key/quota; cool both together.
-  state.gemini=Date.now()+duration;state['gemini-lite']=Date.now()+duration;
+  if(quotaError){
+    // A quota exhaustion applies to the shared Gemini API key, so cool both model routes.
+    const until=Date.now()+24*60*60*1000;
+    state.gemini=until;state['gemini-lite']=until;
+  }else{
+    // HTTP 503 high demand is often model-specific; keep the other Gemini model available as fallback.
+    state[provider]=Date.now()+2*60*1000;
+  }
   LS.set(PROVIDER_COOLDOWN_KEY,JSON.stringify(state));
 }
 function isTransientProviderError(error){
@@ -667,23 +673,11 @@ window.onLiveVoiceTurn=(userText,assistantText,audioReceived)=>{
    This is an intent gate, not an action executor: every matched request still goes
    through the screen-aware Agent planner and native safety checks. */
 function looksLikePhoneTask(raw){
-  const t=bn2en(String(raw||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
-  if(!t || /^(কীভাবে|কিভাবে|কেন|what|why|how to|কী করে|explain|বল তো কেন)/i.test(t))return false;
-  const publishing=/(পোস্ট কর|প্রকাশ কর|আপলোড|শেয়ার|শেয়ার|publish|share|send|পাঠাও|upload|post)/i.test(t);
-  const contentDraft=/(ক্যাপশন|স্ক্রিপ্ট|কবিতা|গল্প|প্রম্পট|পোস্টের লেখা|গান লিখে|গানের কথা|লিরিক্স|কবিতা লিখ|গল্প লিখ|লিখে দাও|লিখে দিন|write|draft|compose|caption|lyrics)/i.test(t);
-  if(contentDraft&&!publishing&&!/(ফোনে|মোবাইলে|অ্যাপে|স্ক্রিনে|কম্পিউটারে|আমার ফোন|আমার মোবাইল)/i.test(t))return false;
-  const target=/(ফোন|মোবাইল|phone|mobile|screen|home ?screen|home ?page|হোম ?স্ক্রিন|होम ?स्क्रीन|फोन|मोबाइल|स्क्रीन|ऐप|অ্যাপ|app|স্ক্রিন|স্ক্রীন|স্ক্রিনশট|screenshot|ডিসপ্লে|display|ব্রাইটনেস|brightness|লোকেশন|location|gps|ব্যাটারি|battery|স্টোরেজ|storage|ফাইল|file|ফোল্ডার|folder|গ্যালারি|gallery|ক্যালকুলেটর|calculator|গান|music|song|ভিডিও|video|ছবি|photo|নোট|note|document|ডকুমেন্ট|pdf|drive|playlist|প্লেলিস্ট|hotspot|হটস্পট|cache|ক্যাশ|নোটিফিকেশন|এসএমএস|মেসেজ|কল|অ্যালার্ম|টাইমার|ওয়াই ?ফাই|ওয়াই ?ফাই|wifi|ব্লুটুথ|bluetooth|ভলিউম|volume|সাউন্ড|ক্যামেরা|ইউ ?টিউব|youtube|ফে?ই?স?বুক|facebook|হোয়াটস ?অ্যাপ|whatsapp|ইনস্টাগ্রাম|instagram|জিমেইল|gmail|ব্রাউজার|browser|ম্যাপ|maps|play ?store|প্লে ?স্টোর|chat ?gpt|চ্যাট ?জিপিটি|কন্টাক্ট|contacts|ডায়ালার|dialer|settings|setting|সেটিংস|ফোনে|মোবাইলে|অ্যাপে|অ্যাপ থেকে|ফোনের|মোবাইলের|কম্পিউটারে)/i.test(t);
-  const action=/(খোলো|খুলো|খোল|খুলে|খুলুন|ওপেন|open|launch|চালু কর|চালাও|বন্ধ কর|অন কর|অফ কর|যাও|গিয়ে|ঢুকো|ঢুকুন|দেখাও|দেখো|দেখে বল|পড়ে শোনাও|পড়ে শোনাও|খুঁজে|বের কর|সার্চ|search|find|click|tap|press|long.?press|press and hold|drag|ট্যাপ|চাপ দাও|চাপো|ক্লিক|টাইপ|লিখে|লেখো|type|write|enter|স্ক্রল|scroll|swipe|সোয়াইপ|বাড়াও|বাড়াও|কমাও|পাঠাও|send|reply|উত্তর দাও|সেট কর|set|পরিবর্তন কর|change|adjust|enable|disable|turn on|turn off|install|download|upload|delete|remove|move|copy|paste|rename|share|publish|post|play|pause|stop|close|switch|connect|disconnect|pair|scan|save|clear|refresh|update|uninstall|start|lock|unlock|shuffle|sort|filter|select|record|capture|backup|restore|sync|create|add|edit|archive|pin|bookmark|বানাও|বানিয়ে|বানিয়ে|তৈরি কর|যোগ কর|এডিট কর|কনফিগার কর|কাস্টমাইজ কর|টগল কর|make|organize|toggle|configure|customize|navigate|browse|mute|unmute|forward|rewind|seek|cast|mirror|print|extract|compress|decompress|take|turn.{0,24}on|turn.{0,24}off|जाओ|जाना|खोलो|खोल|करो|कर दो|दिखाओ|चलाओ|बंद करो|बढ़ाओ|कम करो|दबाओ|लिखो|भेजो|jao|jana|kholo|khol do|karo|kar do|dikhao|chalao|band karo|badhao|ghatao|kam karo|dabao|likho|bhejo)/i.test(t);
-  const contextual=/(এটা|ওটা|এখানে|ওখানে|সেখানে|ওইখানে|সেইখানে|এইটা|ওইটা|ওই অ্যাপ|এই অ্যাপ|এখান থেকে|ওখান থেকে|আগের স্ক্রিন|এই স্ক্রিন|আমার ফোনে|আমার মোবাইলে|ফোনের মধ্যে|অ্যাপের মধ্যে|অ্যাপে|ফোনে|মোবাইলে|কম্পিউটারে|मेरे फोन|मेरे मोबाइल|मेरे होम स्क्रीन|फोन पर|स्क्रीन पर|ऐप में|mere phone|mere mobile|mere home screen|phone pe|screen par|app mein)/i.test(t);
-  if(/(সাজেস্ট|পরামর্শ|recommend|suggest)/i.test(t)&&!/(প্লে|play|খোলো|open|launch)/i.test(t))return false;
-  const genericBanglaAction=/(করো|করুন|करो|कर दो|karo|kar do|kardo|jao|kholo|chalao)\s*$/i.test(t);
-  const imperative=/(করো|করুন|করে দাও|করে দিন|দাও|দিয়ে দাও|দিয়ে দাও|খোলো|খুলুন|চালাও|চালু করো|বন্ধ করো|অন করো|অফ করো|বাড়াও|বাড়াও|কমাও|পাঠাও|শেয়ার করো|সেট করো|মুছে দাও|সরিয়ে দাও|সরিয়ে দাও|খুঁজে বের করো|প্লে করো|সেভ করো|ডিলিট করো|বানাও|তৈরি করো|লিখে রাখো|লিখে দাও|কপি করো|পেস্ট করো|এডিট করো|টগল করো)\s*$/i.test(t)
-    ||/^(please\s+)?(open|launch|find|search|click|tap|press|long.?press|drag|type|scroll|swipe|read|show|check|enable|disable|turn on|turn off|set|change|adjust|increase|decrease|install|download|upload|delete|remove|move|copy|paste|rename|share|send|reply|call|capture|record|play|pause|stop|close|switch|connect|disconnect|pair|scan|save|clear|refresh|update|uninstall|start|lock|unlock|shuffle|sort|filter|select|backup|restore|sync|create|add|edit|archive|pin|bookmark|make|organize|configure|customize|toggle|navigate|browse|take)\b/i.test(t);
-  const appLaunch=/(খোলো|খুলো|খোল|খুলে|খুলুন|open|launch|চালু কর|চালু করুন|চালাও|जाओ|जाना|खोलो|खोल|jao|jana|kholo|khol do)/i.test(t);
-  const callHistoryIntent=/(কে কল দিয়েছিল|কে কল দিয়েছিল|কে কল করেছিল|শেষ কল|কল লগ|কল হিস্ট্রি|call history|call log|recent calls|who called)/i.test(t);
-  return !!(callHistoryIntent||((action||genericBanglaAction)&&(target||contextual||appLaunch||imperative)));
-}
-async function think(text,hidden){
+   // No fixed multilingual keyword list: semantic intent router distinguishes
+   // phone-operation requests from ordinary conversation, questions, and emotions.
+   return false;
+ }
+ async function think(text,hidden){
   if(busy)return;busy=true;status('ভাবছি…');mood('thinking',true);
   hist.push({r:'u',t:text});hist=hist.slice(-14);
   // Skip the chat classifier for recognizable phone-task language. This avoids
