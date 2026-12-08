@@ -136,7 +136,7 @@ jobs:
           test -x "$APKSIGNER"
           CERT_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"
           printf '%s\n' "$CERT_OUTPUT"
-          APK_CERT="$(printf '%s\n' "$CERT_OUTPUT" | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F:]+).*/\\1/p' | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')"
+          APK_CERT="$(printf '%s\n' "$CERT_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {gsub(/:/, "", $2); print tolower($2); exit}')"
           EXPECTED_CERT="$(printf '%s' "$RUMIN_EXPECTED_SIGNING_CERT_SHA256" | tr -d '[:space:]:' | tr 'A-F' 'a-f')"
           [[ "$APK_CERT" == "$EXPECTED_CERT" ]] || { echo "BUILT_APK_SIGNER_MISMATCH: APK certificate does not match the installed app certificate." >&2; exit 1; }
           echo "APK signature and installed-app compatibility verification passed."
