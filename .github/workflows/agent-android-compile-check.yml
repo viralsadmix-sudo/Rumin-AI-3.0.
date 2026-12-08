@@ -1,18 +1,7 @@
 name: Rumin Android Compile Check
 
 on:
-  push:
-    branches:
-      - fix/screen-action-verified-fast-execution-2026-12-08
-    paths:
-      - 'app/src/main/java/**'
-      - 'app/src/main/res/**'
-      - 'app/src/main/AndroidManifest.xml'
-      - 'app/build.gradle*'
-      - 'build.gradle*'
-      - 'gradle/**'
-      - 'gradlew'
-      - '.github/workflows/agent-android-compile-check.yml'
+  # This branch is validated through its open PR; avoid duplicate push + PR builds.
   pull_request:
     paths:
       - 'app/src/main/java/**'
