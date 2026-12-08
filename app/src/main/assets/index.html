@@ -1046,8 +1046,9 @@ async function agent(goal,firstAction=null,resume=null){
       const screenPackage=(screen.match(/PACKAGE=([a-zA-Z0-9._]+)/)||[])[1]||'';
       const expectedPackages=[[/youtube|ইউটিউব/i,'com.google.android.youtube'],[/facebook|ফেসবুক/i,'com.facebook.katana'],[/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ/i,'com.whatsapp'],[/instagram|ইনস্টাগ্রাম/i,'com.instagram.android'],[/gmail|জি.?মেইল/i,'com.google.android.gm'],[/play ?store|প্লে ?স্টোর/i,'com.android.vending'],[/maps|ম্যাপ/i,'com.google.android.apps.maps'],[/chatgpt|চ্যাট ?জিপিটি/i,'com.openai.chatgpt']];
       const expected=expectedPackages.find(([pattern])=>pattern.test(goal));
+      const dynamicExpectedPackage=(log.map(entry=>(entry.match(/\\[package=([a-zA-Z0-9._]+)\\]/)||[])[1]).filter(Boolean).slice(-1)[0])||'';
       const homeRequested=/(হোম.?স্ক্রিন|home.?screen|হোম পেজ)/i.test(goal);
-      const targetVerified=expected?screenPackage===expected[1]:(homeRequested?!!screenPackage&&screenPackage!=='com.ruminai.app':true);
+      const targetVerified=expected?screenPackage===expected[1]:(dynamicExpectedPackage?screenPackage===dynamicExpectedPackage:(homeRequested?!!screenPackage&&screenPackage!=='com.ruminai.app':true));
       const socialCommitVerified=!socialCommitVerificationFailed&&socialCommitVerifiedCount===socialCommitActions.size;
       if(!socialCommitVerified)message='সোশ্যাল মিডিয়ার চূড়ান্ত কাজের পর সঠিক অ্যাপ, নির্দিষ্ট লেখা ও সফলতার প্রমাণ যাচাই সম্পূর্ণ হয়নি। তাই পাঠানো/প্রকাশ সম্পন্ন হয়েছে বলে নিশ্চিত করছি না।';
       const verified=o.verified===true&&screenVerified&&targetVerified&&socialCommitVerified;
@@ -1122,7 +1123,8 @@ async function agent(goal,firstAction=null,resume=null){
     const nativeTimeout=['whatsapp_voice','whatsapp_business_voice'].includes(x.tool)?40000:20000;
     const r=await callTool(x.tool,x.a||'',x.b||'',nativeTimeout);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-    log.push(x.tool+'('+(x.a||'')+(x.b?', '+x.b:'')+') → '+(r.ok?'সফল':'ব্যর্থ: '+(r.message||'')));
+    const actionResultDetail=(x.tool==='open_app'&&r.ok)?' '+String(r.message||''):'';
+    log.push(x.tool+'('+(x.a||'')+(x.b?', '+x.b:'')+') → '+(r.ok?'সফল'+actionResultDetail:'ব্যর্থ: '+(r.message||'')));
     if(r.ok&&!['call','sms','power'].includes(x.tool))recipe.push({tool:x.tool,a:x.a||'',b:x.b||''});
     if(!r.ok){lastError=r.message||'ফোনের action ব্যর্থ হয়েছে';failedActions.add(actionKey);}
     checkpointStep=n;
