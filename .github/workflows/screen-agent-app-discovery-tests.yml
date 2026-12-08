@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/screen-agent-app-discovery-2026-12-08
+      - feature/rumin-assistant-entrypoint-2026-12-08
   pull_request:
     branches:
       - main

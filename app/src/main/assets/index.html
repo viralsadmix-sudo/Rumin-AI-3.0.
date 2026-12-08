@@ -173,6 +173,10 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
   <h3 style="margin-top:14px">Phone Awareness — SMS ও কল</h3>
   <p>নোটিফিকেশন অ্যাক্সেস দিলে রুমিন নতুন SMS ও কলের নোটিফিকেশন বুঝবে। SMS নোটিফিকেশনে Quick Reply থাকলে রুমিন তোমার নিশ্চিত অনুমতি নিয়ে উত্তর পাঠাতে পারবে; না থাকলে মেসেজ অ্যাপ থেকে নিজে পাঠাতে হবে।</p>
   <div class="row"><button class="g" id="phoneAccess">নোটিফিকেশন অ্যাক্সেস চালু করুন</button><button class="g" id="phoneAutoRead">Auto Read: বন্ধ</button></div>
+  <h3 style="margin-top:18px">Rumin Voice Assistant</h3>
+  <p id="assistantRoleStatus">Android-এর Default Assistant হিসেবে Rumin সেট করা নেই।</p>
+  <div class="row"><button class="g" id="assistantRoleButton">Rumin-কে Default Assistant করুন</button></div>
+  <p>Default Assistant করলে Android-এর Assistant gesture বা system entry point থেকে Rumin খুলে Live Voice শুরু করতে পারবে। “Hey Rumin” সব ফোনে Google-এর “Hey Google”-এর মতো কাজ করবে—এ নিশ্চয়তা নেই; custom wake-word-এর জন্য ডিভাইসের hotword hardware ও system-level sound-model support দরকার।</p>
 </div>
 
 <script>
@@ -1278,6 +1282,14 @@ function updatePhoneAwarenessSettings(){
   $('phoneAccess').textContent=access?'নোটিফিকেশন অ্যাক্সেস চালু আছে':'নোটিফিকেশন অ্যাক্সেস চালু করুন';
   $('phoneAutoRead').textContent='Auto Read: '+(auto?'চালু':'বন্ধ');
 }
+function updateAssistantRoleSettings(){
+  const statusEl=$('assistantRoleStatus'),button=$('assistantRoleButton');
+  if(!statusEl||!button)return;
+  const active=!!(N&&typeof N.isDefaultAssistant==='function'&&N.isDefaultAssistant());
+  statusEl.textContent=active?'Rumin এখন Android-এর Default Assistant।':'Rumin এখনো Android-এর Default Assistant নয়।';
+  button.textContent=active?'Rumin Default Assistant হিসেবে চালু আছে':'Rumin-কে Default Assistant করুন';
+  button.disabled=active;
+}
 function openSettings(){
   $('kg').value=LS.get('rumin_gemini_key');
   $('kx').value=LS.get('rumin_grok_key');
@@ -1285,6 +1297,7 @@ function openSettings(){
   $('km').value=LS.get('rumin_muse_key');
   $('kq').value=LS.get('rumin_groqcloud_key');
   updatePhoneAwarenessSettings();
+  updateAssistantRoleSettings();
   updateVoiceFingerprintSettings();
   $('set').classList.add('open')
 }
@@ -1524,6 +1537,12 @@ async function verifyGeminiKey(){
     status('Gemini API Key যাচাই সফল ✓ এবং নিরাপদে সেভ হয়েছে');
   }catch(e){status('Gemini Key যাচাই হয়নি: '+(e.message||'নেটওয়ার্ক সমস্যা'))}
 }
+on('assistantRoleButton',()=>{
+  if(!N||typeof N.requestDefaultAssistant!=='function'){status('এই Android সংস্করণে Default Assistant সেট করার সুবিধা পাওয়া যায়নি।');return}
+  if(N.isDefaultAssistant&&N.isDefaultAssistant()){updateAssistantRoleSettings();return}
+  const opened=N.requestDefaultAssistant();
+  status(opened?'Android-এর Default Assistant নির্বাচন স্ক্রিন খুলুন এবং Rumin AI নির্বাচন করুন।':'Assistant role পাওয়া যায়নি; Android Settings থেকে Default digital assistant পরীক্ষা করুন।');
+});
 on('voiceFingerprintPin',openVoiceFingerprintPinSetup);
 on('voiceFingerprintEnroll',()=>requestVoiceFingerprintPin('enroll'));
 on('voiceFingerprintTest',()=>requestVoiceFingerprintPin('verify'));

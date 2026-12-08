@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.core.content.FileProvider
 import java.io.File
 import android.app.AlertDialog
+import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private var pendingLiveKey: String? = null
     @Volatile private var pendingUpdateInstallFile: File? = null
     @Volatile private var waitingForInstallPermission = false
+    @Volatile private var assistantInvocationPending = false
     private var pendingFingerprintAction: String? = null
     private val voiceFingerprintExecutor = Executors.newSingleThreadExecutor()
     private val nativeApprovalTokens = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
@@ -199,6 +201,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        assistantInvocationPending = isAssistantInvocation(intent)
         textToSpeech = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
@@ -236,6 +239,10 @@ class MainActivity : ComponentActivity() {
                 webView.evaluateJavascript("window.onRuminPendingPhoneEvents && window.onRuminPendingPhoneEvents(${JSONObject.quote(phoneEvents)})", null)
                 val latestPhoneContext = RuminQuickReplyStore.latestContext().ifBlank { "null" }
                 webView.evaluateJavascript("window.onRuminLatestPhoneEventContext && window.onRuminLatestPhoneEventContext(${JSONObject.quote(latestPhoneContext)})", null)
+                if (assistantInvocationPending) {
+                    assistantInvocationPending = false
+                    webView.evaluateJavascript("window.startVoice && window.startVoice()", null)
+                }
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
@@ -533,6 +540,26 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class NativeBridge {
+        @JavascriptInterface fun isDefaultAssistant(): Boolean {
+            if (android.os.Build.VERSION.SDK_INT < 29) return false
+            val manager = getSystemService(RoleManager::class.java) ?: return false
+            return manager.isRoleHeld(RoleManager.ROLE_ASSISTANT)
+        }
+
+        @JavascriptInterface fun requestDefaultAssistant(): Boolean {
+            if (android.os.Build.VERSION.SDK_INT < 29) {
+                runOnUiThread { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+                return false
+            }
+            val manager = getSystemService(RoleManager::class.java) ?: return false
+            if (!manager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) return false
+            runOnUiThread {
+                try { startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), 7301) }
+                catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            }
+            return true
+        }
+
         @JavascriptInterface fun saveAgentCheckpoint(checkpointJson: String): Boolean {
             val saved = AgentTaskStore.save(this@MainActivity, checkpointJson)
             if (saved) AgentTaskStore.appendAudit(this@MainActivity, checkpointJson)
@@ -766,18 +793,18 @@ class MainActivity : ComponentActivity() {
                     if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("Update cache তৈরি করা যায়নি")
                     val apk = File(dir, "rumin-update.apk")
                     val connection = (URL(downloadUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 15000; readTimeout = 60000; instanceFollowRedirects = true
+                        connectTimeout = 15000; readTimeout = 180000; instanceFollowRedirects = true
                         setRequestProperty("User-Agent", "Rumin-AI-Android")
                     }
                     try {
                         if (connection.responseCode !in 200..299) throw IllegalStateException("APK ডাউনলোড HTTP \${connection.responseCode}")
-                        if (connection.contentLengthLong > 120L * 1024L * 1024L) throw IllegalStateException("APK ফাইল অস্বাভাবিক বড়")
+                        if (connection.contentLengthLong > 300L * 1024L * 1024L) throw IllegalStateException("APK ফাইল অস্বাভাবিক বড়")
                         connection.inputStream.use { input -> apk.outputStream().use { output ->
                             val buffer = ByteArray(8192); var total = 0L
                             while (true) {
                                 val count = input.read(buffer); if (count < 0) break
                                 total += count
-                                if (total > 120L * 1024L * 1024L) throw IllegalStateException("APK ফাইল সীমার চেয়ে বড়")
+                                if (total > 300L * 1024L * 1024L) throw IllegalStateException("APK ফাইল সীমার চেয়ে বড়")
                                 output.write(buffer, 0, count)
                             }
                         } }
@@ -1915,11 +1942,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun isAssistantInvocation(source: Intent?): Boolean =
+        source?.action == Intent.ACTION_ASSIST || source?.action == "android.intent.action.VOICE_ASSIST"
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (isAssistantInvocation(intent)) {
+            assistantInvocationPending = true
+            if (::webView.isInitialized && AgentWebViewRuntime.pageReady) {
+                assistantInvocationPending = false
+                webView.evaluateJavascript("window.startVoice && window.startVoice()", null)
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (waitingForInstallPermission && (android.os.Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) installDownloadedUpdate()
         RuminLiveVoiceService.listener = liveUiListener
         RuminLiveVoiceService.current?.let { reportLiveVoice("Live Voice ব্যাকগ্রাউন্ডে চালু আছে।", "listening") }
+        if (::webView.isInitialized && AgentWebViewRuntime.pageReady) webView.evaluateJavascript("window.updateAssistantRoleSettings && window.updateAssistantRoleSettings()", null)
     }
 
     override fun onDestroy() {
