@@ -89,6 +89,11 @@ assert.ok(accessibility.includes("bounds.centerY() <= headerBottom"), "a matchin
 assert.ok(native.includes("verifyAndSendWhatsAppTextWhenReady"), "WhatsApp text flow must wait on fresh UI state");
 assert.ok(native.includes("handler.postDelayed({ poll() }, 250L)"), "WhatsApp flow must poll rather than trust fixed sleeps");
 assert.ok(native.includes("if (sendDispatched)"), "after one Send dispatch, retries must only verify and never tap Send twice");
+const cancelGuard = native.indexOf("if (!sendDispatched && taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId))");
+const verifyAfterDispatch = native.indexOf("if (sendDispatched)", cancelGuard);
+assert.ok(cancelGuard >= 0 && verifyAfterDispatch > cancelGuard, "cancellation before Send must stop; after dispatch it must continue read-only verification");
+assert.ok(accessibility.includes("previousMatchingMessageCount: Int = 0"), "service verification method must accept the pre-send message baseline");
+assert.ok(accessibility.includes("expectedPackage, expectedRecipient, expectedMessage, previousMatchingMessageCount"), "companion wrapper must forward the baseline to the service instance");
 assert.ok(native.includes("sendWhatsAppTextIfVerified("));
 assert.ok(native.includes("verifyWhatsAppTextSent("));
 assert.ok(native.includes("এই বার্তাটি পাঠাও"));
