@@ -37,8 +37,8 @@ assert.match(core, /whatsapp_business_voice/, 'native Agent registry must accept
 assert.match(whatsappRouting, /com\.whatsapp\.w4b/, 'WhatsApp Business package ID must be explicit');
 assert.ok(speechGuard.includes('0900'), 'Devanagari transcripts must be rejected in Bengali-first mode');
 assert.ok(speechGuard.includes('0980'), 'Bengali script must be accepted');
-assert.match(liveVoice, /RuminSpeechGuard\\.isLikelyWrongLanguageTranscript/, 'Gemini Live must guard user transcripts before forwarding turns');
-assert.match(liveVoice, /sendToolResponse\\(callId, functionName, JSONObject\\(\\)\\.put\\("ok", false\\)/, 'Gemini Live must reject wrong-language tool calls');
-assert.match(main, /if \\(RuminSpeechGuard\\.isLikelyWrongLanguageTranscript\\(userText\\)\\)/, 'Live Voice UI must have a final transcript guard');
+assert.ok(liveVoice.includes("RuminSpeechGuard.isLikelyWrongLanguageTranscript"), 'Gemini Live must guard user transcripts before forwarding turns');
+assert.ok(liveVoice.includes('sendToolResponse(callId, functionName, JSONObject().put("ok", false)'), 'Gemini Live must reject wrong-language tool calls');
+assert.ok(main.includes("if (RuminSpeechGuard.isLikelyWrongLanguageTranscript(userText))"), 'Live Voice UI must have a final transcript guard');
 
 console.log('WhatsApp Business routing, Bengali speech guard, voice safety, timeout and cancellation contract checks passed.');
