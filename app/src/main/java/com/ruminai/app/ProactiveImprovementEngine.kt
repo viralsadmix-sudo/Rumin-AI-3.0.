@@ -171,14 +171,16 @@ internal object ProactiveImprovementEngine {
             "action=$action")
     }
 
-    fun list(context: Context): List<ImprovementTask> = read(context)
+    fun list(context: Context): List<ImprovementTask> =
+        read(context).sortedWith(
+            compareByDescending<ImprovementTask> { it.priority.ordinal }
+                .thenBy { it.createdAt }
+        )
+
     fun pendingCount(context: Context): Int =
         read(context).count { it.status != ImprovementStatus.VERIFIED_COMPLETE }
 
     fun hasVerificationEvidence(evidence: String): Boolean = evidence.isNotBlank()
-
-        .sortedWith(compareByDescending<ImprovementTask> { it.priority.ordinal }
-            .thenBy { it.createdAt })
 
     fun updateStatus(context: Context, id: String, statusCode: String, verificationEvidence: String = ""): Boolean {
         val status = ImprovementStatus.from(statusCode) ?: return false
