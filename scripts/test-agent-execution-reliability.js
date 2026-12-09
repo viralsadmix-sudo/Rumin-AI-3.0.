@@ -30,6 +30,31 @@ assert.equal(taskContext.detect('Facebook-এ পোস্ট করো'), true)
 assert.equal(taskContext.detect('ইনস্টাগ্রাম খুলে দাও'), true);
 assert.equal(taskContext.detect('আমাকে একটা মেসেজ লিখে দাও'), false);
 assert.equal(taskContext.detect('আজকে আবহাওয়া কেমন'), false);
+ 
+// Romanized Bengali/Hindi app-navigation phrases must use the deterministic
+// native launcher rather than falling through to the AI planner.
+const aliasesStart = html.indexOf('const APP_ALIASES=[');
+const aliasesEnd = html.indexOf('function looksLikePhoneTask(raw)', aliasesStart);
+assert.ok(aliasesStart >= 0 && aliasesEnd > aliasesStart, 'app aliases and direct app target must exist');
+const appTargetSource = html.slice(aliasesStart, aliasesEnd) + '\nthis.target = appLaunchTarget;';
+const appTargetContext = {};
+vm.runInNewContext(appTargetSource, appTargetContext);
+assert.equal(appTargetContext.target('Achha, tum WhatsApp pe dhuke', []), 'whatsapp');
+assert.equal(appTargetContext.target('WhatsApp mein jao', []), 'whatsapp');
+assert.equal(appTargetContext.target('WhatsApp kholo', []), 'whatsapp');
+assert.equal(appTargetContext.target('open WhatsApp', []), 'whatsapp');
+assert.equal(appTargetContext.target('WhatsApp', []), '');
+
+const screenStart = html.indexOf('function isScreenReadRequest(raw)');
+const screenEnd = html.indexOf('async function readCurrentScreen', screenStart);
+assert.ok(screenStart >= 0 && screenEnd > screenStart, 'screen-read intent detector must exist');
+const screenSource = html.slice(screenStart, screenEnd) + '\nthis.detect = isScreenReadRequest;';
+const screenContext = {};
+vm.runInNewContext(screenSource, screenContext);
+assert.equal(screenContext.detect('screen dekhao'), true);
+assert.equal(screenContext.detect('current screen batao'), true);
+assert.equal(screenContext.detect('WhatsApp kholo'), false);
+
 
 // Provider failover must reject malformed action plans before accepting them.
 assert.match(html, /if\(!isValidAgentPlan\(parse\(raw\)\)\)/);
