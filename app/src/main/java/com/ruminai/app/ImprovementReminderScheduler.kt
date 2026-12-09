@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -35,14 +36,17 @@ internal object ImprovementReminderScheduler {
             .put("title", title.trim().take(120))
             .put("body", body.trim().take(500))
             .put("at", atMillis)
-        val all = read(context).filterNot { it.optString("id") == id } + item
+        val previous = read(context)
+        val all = previous.filterNot { it.optString("id") == id } + item
         if (!write(context, all)) return "storage_error"
         return try {
             scheduleAlarm(context, item)
             "scheduled_inexact"
         } catch (_: SecurityException) {
+            write(context, previous)
             "alarm_permission_denied"
         } catch (_: Exception) {
+            write(context, previous)
             "schedule_failed"
         }
     }
@@ -96,6 +100,7 @@ internal object ImprovementReminderScheduler {
     private fun reminderIntent(context: Context, id: String): PendingIntent {
         val intent = Intent(context, ImprovementReminderReceiver::class.java)
             .setAction("com.ruminai.app.IMPROVEMENT_REMINDER")
+            .setData(Uri.parse("rumin://improvement-reminder/" + Uri.encode(id)))
             .putExtra("reminder_id", id)
         return PendingIntent.getBroadcast(
             context, id.hashCode(), intent,
