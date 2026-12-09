@@ -588,6 +588,13 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun markImprovementTaskReminded(id: String): Boolean =
             ProactiveImprovementEngine.markReminded(this@MainActivity, id)
 
+        /** Schedule a one-shot, inexact Android notification; exact-alarm access is not requested. */
+        @JavascriptInterface fun scheduleImprovementReminder(id: String, title: String, body: String, atMillis: Long): String =
+            ImprovementReminderScheduler.schedule(this@MainActivity, id, title, body, atMillis)
+
+        @JavascriptInterface fun cancelImprovementReminder(id: String): Boolean =
+            ImprovementReminderScheduler.cancel(this@MainActivity, id)
+
 
         /** Social drafts stay local; these methods never publish or send content. */
         @JavascriptInterface fun saveSocialDraft(type: String, content: String, target: String): String =
