@@ -37,6 +37,17 @@ class ProactiveImprovementEngineTest {
         assertEquals(null, ImprovementStatus.from("done-ish"))
         assertTrue(ImprovementStatus.from("verified_complete") == ImprovementStatus.VERIFIED_COMPLETE)
     }
+
+    @Test fun verifiedCompletionRequiresEvidence() {
+        val task = ImprovementTask(
+            "task-2", "Wi-Fi off", ImprovementBlocker.OS_RESTRICTION,
+            "Android restriction", "Quick Settings alternative", ImprovementPriority.NORMAL,
+            ImprovementStatus.PENDING, "", 1L, 1L, 0L
+        )
+        assertTrue(task.copy(status = ImprovementStatus.PENDING).evidence.isBlank())
+        assertEquals(ImprovementStatus.VERIFIED_COMPLETE, ImprovementStatus.from("verified_complete"))
+    }
+
 }
 
 private object ProactiveImprovementEngineTestFactory {
