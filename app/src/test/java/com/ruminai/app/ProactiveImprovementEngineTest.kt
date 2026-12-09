@@ -1,57 +1,113 @@
 package com.ruminai.app
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
+import android.Manifest
+import android.content.Context
+import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
-import org.json.JSONObject
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.Shadows.shadowOf
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
 class ProactiveImprovementEngineTest {
-    @Test fun unknownEvidenceNeverInventsSpecificBlocker() {
-        assertEquals(ImprovementBlocker.UNKNOWN, ProactiveImprovementEngine.diagnose("some vague error"))
+    private lateinit var context: Context
+
+    @Before fun setUp() {
+        context = RuntimeEnvironment.getApplication()
+        context.getSharedPreferences("rumin_proactive_improvements", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("rumin_improvement_reminders", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    @Test fun structuredEvidenceMapsToSpecificBlocker() {
-        assertEquals(ImprovementBlocker.OS_RESTRICTION, ProactiveImprovementEngine.diagnose("os_restriction"))
-        assertEquals(ImprovementBlocker.MISSING_PERMISSION, ProactiveImprovementEngine.diagnose("missing_permission"))
+    @Test fun unknownEvidenceNeverInventsSpecificBlocker() {
+        assertEquals(ImprovementBlocker.UNKNOWN, ProactiveImprovementEngine.diagnose("some vague error"))
+        assertEquals(ImprovementBlocker.UNKNOWN, ProactiveImprovementEngine.diagnose("provider_unavailable maybe"))
+    }
+
+    @Test fun allStructuredBlockerCodesAreRecognized() {
+        ImprovementBlocker.entries.forEach { blocker ->
+            assertEquals(blocker, ProactiveImprovementEngine.diagnose(blocker.wireValue))
+        }
     }
 
     @Test fun taskRequiresAUserGoal() {
-        assertNull(ProactiveImprovementEngineTestFactory.parse(JSONObject().put("goal", "")))
+        assertNull(ProactiveImprovementEngine.create(context, "  ", "unknown", "reason", "next", "normal"))
+        assertTrue(ProactiveImprovementEngine.list(context).isEmpty())
     }
 
-    @Test fun taskRoundTripsWithoutLosingStatusOrEvidence() {
+    @Test fun taskPersistsAcrossReadsAndDeduplicatesOpenGoals() {
+        val first = ProactiveImprovementEngine.create(context, "Bluetooth off", "os_restriction",
+            "Android restriction", "Open Quick Settings", "high", "api=restricted")
+        val second = ProactiveImprovementEngine.create(context, "bluetooth OFF", "os_restriction",
+            "repeat", "repeat", "normal")
+        assertNotNull(first)
+        assertEquals(first!!.id, second!!.id)
+        assertEquals(1, ProactiveImprovementEngine.list(context).size)
+        assertEquals(first, ProactiveImprovementEngine.list(context).single())
+    }
+
+    @Test fun verifiedCompletionRequiresEvidenceAndPersists() {
+        val task = ProactiveImprovementEngine.create(context, "Wi-Fi off", "unknown",
+            "not confirmed", "inspect device", "normal")!!
+        assertFalse(ProactiveImprovementEngine.updateStatus(context, task.id, "verified_complete", " "))
+        assertTrue(ProactiveImprovementEngine.updateStatus(context, task.id, "verified_complete", "fresh state confirms"))
+        val saved = ProactiveImprovementEngine.list(context).single()
+        assertEquals(ImprovementStatus.VERIFIED_COMPLETE, saved.status)
+        assertEquals("fresh state confirms", saved.evidence)
+        assertEquals(0, ProactiveImprovementEngine.pendingCount(context))
+    }
+
+    @Test fun invalidStatusAndUnknownTaskAreRejected() {
+        assertFalse(ProactiveImprovementEngine.updateStatus(context, "missing", "done", "proof"))
+        assertNull(ImprovementStatus.from("done-ish"))
+    }
+
+    @Test fun reminderCandidatesRespectStatusAndThrottle() {
+        val task = ProactiveImprovementEngine.create(context, "Send report", "unknown",
+            "pending", "review", "normal")!!
         val now = System.currentTimeMillis()
-        val task = ImprovementTask(
-            "task-1", "Bluetooth off", ImprovementBlocker.OS_RESTRICTION,
-            "Android restricts direct toggle", "Open Quick Settings", ImprovementPriority.HIGH,
-            ImprovementStatus.PENDING, "api_restricted", now, now, 0L
+        assertEquals(1, ProactiveImprovementEngine.reminderCandidates(context, now).size)
+        assertTrue(ProactiveImprovementEngine.markReminded(context, task.id, now))
+        assertTrue(ProactiveImprovementEngine.reminderCandidates(context, now + 1000).isEmpty())
+        assertEquals(1, ProactiveImprovementEngine.reminderCandidates(context, now + 86_400_001L).size)
+    }
+
+    @Test fun failureTextIsNotTreatedAsStructuredDiagnosis() {
+        val task = ProactiveImprovementEngine.recordExecutionFailure(
+            context, "Open app", "open_app", "Provider is probably unavailable"
+        )!!
+        assertEquals(ImprovementBlocker.UNKNOWN, task.blocker)
+        assertTrue(task.evidence.contains("raw_error="))
+    }
+
+    @Test fun reminderSchedulerRequiresNotificationPermission() {
+        val result = ImprovementReminderScheduler.schedule(
+            context, "no-permission", "Reminder", "Body", System.currentTimeMillis() + 60_000
         )
-        val decoded = ImprovementTask.fromJson(task.toJson())
-        assertNotNull(decoded)
-        assertEquals(task, decoded)
+        assertEquals("notification_permission_missing", result)
     }
 
-    @Test fun invalidStatusCannotBeAccepted() {
-        assertEquals(null, ImprovementStatus.from("done-ish"))
-        assertTrue(ImprovementStatus.from("verified_complete") == ImprovementStatus.VERIFIED_COMPLETE)
-    }
-
-    @Test fun verifiedCompletionRequiresEvidence() {
-        val task = ImprovementTask(
-            "task-2", "Wi-Fi off", ImprovementBlocker.OS_RESTRICTION,
-            "Android restriction", "Quick Settings alternative", ImprovementPriority.NORMAL,
-            ImprovementStatus.PENDING, "", 1L, 1L, 0L
+    @Test fun reminderSchedulerSchedulesAndCancelsInexactAlarm() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val id = "reminder-test"
+        val result = ImprovementReminderScheduler.schedule(
+            context, id, "Reminder", "Body", System.currentTimeMillis() + 60_000
         )
-        assertTrue(task.copy(status = ImprovementStatus.PENDING).evidence.isBlank())
-        assertEquals(false, ProactiveImprovementEngine.hasVerificationEvidence(""))
-        assertEquals(true, ProactiveImprovementEngine.hasVerificationEvidence("fresh screen shows completed task"))
-        assertEquals(ImprovementStatus.VERIFIED_COMPLETE, ImprovementStatus.from("verified_complete"))
+        assertEquals("scheduled_inexact", result)
+        assertTrue(ImprovementReminderScheduler.cancel(context, id))
+        assertFalse(ImprovementReminderScheduler.cancel(context, id))
     }
 
-}
-
-private object ProactiveImprovementEngineTestFactory {
-    fun parse(json: JSONObject): ImprovementTask? = ImprovementTask.fromJson(json)
+    @Test fun invalidReminderIsRejected() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertEquals("invalid_reminder", ImprovementReminderScheduler.schedule(
+            context, "", "Reminder", "Body", System.currentTimeMillis() + 60_000
+        ))
+        assertEquals("invalid_reminder", ImprovementReminderScheduler.schedule(
+            context, "past", "Reminder", "Body", System.currentTimeMillis() - 1
+        ))
+    }
 }
