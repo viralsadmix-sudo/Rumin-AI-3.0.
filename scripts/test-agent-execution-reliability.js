@@ -201,3 +201,23 @@ assert.match(html, /বিশেষ কাজের নির্দেশনা�
 assert.match(html, /বিশেষ কাজের নির্দেশনা—Shopping\/Search/);
 assert.match(html, /Navigation Start চাপবে না/);
 assert.match(html, /Payment কখনো চাপবে না/);
+
+
+const mapsStart = html.indexOf('function isMapsRouteRequest(raw)');
+const mapsEnd = html.indexOf('async function think(text,hidden)', mapsStart);
+assert.ok(mapsStart >= 0 && mapsEnd > mapsStart, 'Maps route request detector must exist');
+const mapsContext = {};
+vm.runInNewContext(html.slice(mapsStart, mapsEnd) + '\\nthis.detect = isMapsRouteRequest;', mapsContext);
+assert.equal(mapsContext.detect('ঢাকা থেকে গাইবান্ধা কত কিলোমিটার?'), true);
+assert.equal(mapsContext.detect('গাইবান্ধা থেকে ঢাকা যেতে গাড়িতে কতক্ষণ লাগে?'), true);
+assert.equal(mapsContext.detect('আজ আবহাওয়া কেমন'), false);
+const shoppingStart = html.indexOf('function isShoppingSearchRequest(raw)');
+const shoppingEnd = html.indexOf('async function think(text,hidden)', shoppingStart);
+assert.ok(shoppingStart >= 0 && shoppingEnd > shoppingStart, 'shopping request detector must exist');
+const shoppingContext = {};
+vm.runInNewContext(html.slice(shoppingStart, shoppingEnd) + '\\nthis.detect = isShoppingSearchRequest;', shoppingContext);
+assert.equal(shoppingContext.detect('দারাজে একটা লাল শাড়ি খুঁজে দাও'), true);
+assert.equal(shoppingContext.detect('Amazon-এ একটা ঘড়ির দাম দেখো'), true);
+assert.equal(shoppingContext.detect('একটা কবিতা লিখে দাও'), false);
+assert.match(html, /if\\(isMapsRouteRequest\\(text\\)\\|\\|isShoppingSearchRequest\\(text\\)\\)/, 'Maps and shopping tasks must bypass generic chat classification');
+assert.match(html, /'daraz','amazon'/, 'Daraz and Amazon must be registered as planner openers');
