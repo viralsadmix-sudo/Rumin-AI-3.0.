@@ -49,5 +49,9 @@ assert.match(ocr, /api\.getUTF8Text\(\)/, "Tesseract must return Unicode text");
 assert.match(native, /ScreenOcrText\.merge\(latinText, bengali\.text\)/, "Latin and Bengali OCR must be combined");
 assert.match(native, /applicationLabel\(snapshot\.packageName\)/, "native screen result must contain the actual app label");
 assert.match(guard, /asksCurrentLocation/, "voice detector must handle natural current-app/location questions");
+assert.match(html, /agentResumeBanner/, "saved unfinished tasks must expose an explicit resume control after WebView recreation");
+assert.match(html, /firstAction=\{tool:'inspect_screen'\}/, "interrupted in-flight tasks must inspect the current screen before replanning");
+assert.match(html, /messageOutcomeVerified/, "message compose actions must not be reported as sent without screen evidence");
+assert.match(html, /deliveryEvidence/, "message completion must require visible send/delivery evidence");
 
 console.log("Screen Agent contract passed: natural Bengali routing, Latin+Bengali OCR, app identification, private model storage, and voice read-out.");
