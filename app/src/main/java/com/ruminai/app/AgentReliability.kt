@@ -27,10 +27,11 @@ internal object AgentTaskCancellation {
 
     @Synchronized fun register(taskId: String) {
         if (taskId.isBlank()) return
-        // Approval callbacks re-enter executeAgentTool with the same ID. Never
-        // clear a cancellation token for a task that is already active. Synchronize
-        // registration with cancel() so a concurrent cancel cannot be lost.
-        if (active.add(taskId)) cancelled.remove(taskId)
+        // Do not clear a cancellation token here. cancelAgentTask() can arrive
+        // from JavaScript before this queued bridge call reaches the UI thread.
+        // Task IDs are unique per dispatch; finish() removes their token.
+        // Approval callbacks may re-enter with the same ID and must preserve cancel.
+        active.add(taskId)
     }
 
     @Synchronized fun cancel(taskId: String = "") {
