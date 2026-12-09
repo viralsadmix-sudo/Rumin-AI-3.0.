@@ -1,15 +1,16 @@
-name: Rumin Agent APK Validation
+name: Rumin Agent Code Validation # provider recovery, cooldown and multi-platform social regression validation
 
 on:
   pull_request:
-    branches: ["main", "fix/hindi-home-and-gemini-503-failover"]
+    branches: ["main", "fix/hindi-home-and-gemini-503-failover", "fix/screen-agent-app-discovery-2026-12-08"]
     paths:
       - "app/**"
+      - "scripts/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - ".github/workflows/agent-build-check.yml"
   push:
-    branches: ["feature/agent-reliability-four-core"]
+    branches: ["feature/agent-reliability-four-core", "fix/whatsapp-business-agent-reliability-2026-12-08"]
 
 concurrency:
   group: rumin-agent-apk-${{ github.workflow }}-${{ github.ref }}
@@ -19,7 +20,7 @@ permissions:
   contents: read
 
 jobs:
-  build-debug-apk:
+  validate-agent-code:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -42,6 +43,16 @@ jobs:
           echo "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50  app/libs/sherpa-onnx-2.0.3.aar" | sha256sum --check
           test -s app/libs/sherpa-onnx-2.0.3.aar
           ls -lh app/libs/sherpa-onnx-2.0.3.aar
+      - name: Verify official Bengali OCR model availability
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/script/Bengali.traineddata" \
+            --output /tmp/Bengali.traineddata
+          test "$(stat -c%s /tmp/Bengali.traineddata)" -ge 1000000
+          echo "d04c2064bd0ffcd18488c4048d40d88ab056185f3462c2337b52f9e6c51158e5  /tmp/Bengali.traineddata" | sha256sum --check
+
 
       - name: Validate embedded JavaScript syntax
         shell: bash
@@ -59,25 +70,34 @@ jobs:
           PY
           node --check /tmp/rumin-inline.js
           node scripts/test-agent-intent-routing.js
+          node scripts/test-provider-recovery.js
+          node scripts/test-social-agent-contract.js
+          node scripts/test-whatsapp-business-contract.js
+          node scripts/test-update-contract.js
+          node scripts/test-screen-agent-contract.js
 
-      - name: Run native safety unit tests and build APK
+      - name: Configure Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Run unit tests and build APK
-        run: gradle testDebugUnitTest assembleRelease
 
-      - name: Verify APK exists
+      # Pull requests do not receive the protected release keystore.
+      # Always compile/test the debug variant here; signed release builds
+      # are performed only by the protected release workflow.
+      - name: Run unit tests and build validation APK
+        run: gradle testDebugUnitTest assembleDebug
+
+      - name: Verify validation APK exists
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/release/app-release.apk"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           ls -lh "$APK"
 
-      - name: Upload validation APK
+      - name: Upload debug validation APK (not for updating an installed release)
         uses: actions/upload-artifact@v4
         with:
-          name: Rumin-Agent-Validation-DEBUG-DO-NOT-INSTALL
-          path: app/build/outputs/apk/release/app-release.apk
+          name: Rumin-Social-WhatsApp-Validation-DEBUG-DO-NOT-UPDATE
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
