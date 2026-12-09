@@ -13,7 +13,10 @@ const context = {
   Math, Number, String, RegExp, JSON
 };
 vm.runInNewContext(source, context);
-if (!context.credentialError(new Error('HTTP 401 Unauthorized: API key not valid'))) throw new Error('401 invalid API key must be classified as a credential failure');\nif (!context.credentialError(new Error('HTTP 403 permission denied'))) throw new Error('403 permission failure must be classified as a credential failure');\nif (context.credentialError(new Error('HTTP 503 high demand'))) throw new Error('provider overload must not be misclassified as a credential failure');\ncontext.mark('gemini', new Error('HTTP 429 RESOURCE_EXHAUSTED retryDelay: 12s'));
+if (!context.credentialError(new Error('HTTP 401 Unauthorized: API key not valid'))) throw new Error('401 invalid API key must be classified as a credential failure');
+if (!context.credentialError(new Error('HTTP 403 permission denied'))) throw new Error('403 permission failure must be classified as a credential failure');
+if (context.credentialError(new Error('HTTP 503 high demand'))) throw new Error('provider overload must not be misclassified as a credential failure');
+context.mark('gemini', new Error('HTTP 429 RESOURCE_EXHAUSTED retryDelay: 12s'));
 if (!context.cooling('gemini')) throw new Error('Gemini 429 must cooldown Gemini model route');
 if (context.cooling('gemini-lite')) throw new Error('Gemini 3.8 cooldown must not disable the separate Flash-Lite model route');
 if (context.remaining('gemini') !== 12000) throw new Error('Retry-After must be parsed exactly');
