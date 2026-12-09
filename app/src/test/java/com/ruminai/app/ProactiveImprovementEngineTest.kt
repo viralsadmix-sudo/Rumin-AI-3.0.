@@ -45,6 +45,8 @@ class ProactiveImprovementEngineTest {
             ImprovementStatus.PENDING, "", 1L, 1L, 0L
         )
         assertTrue(task.copy(status = ImprovementStatus.PENDING).evidence.isBlank())
+        assertEquals(false, ProactiveImprovementEngine.hasVerificationEvidence(""))
+        assertEquals(true, ProactiveImprovementEngine.hasVerificationEvidence("fresh screen shows completed task"))
         assertEquals(ImprovementStatus.VERIFIED_COMPLETE, ImprovementStatus.from("verified_complete"))
     }
 
