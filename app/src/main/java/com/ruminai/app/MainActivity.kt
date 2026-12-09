@@ -1575,15 +1575,36 @@ class MainActivity : ComponentActivity() {
                         }
                         return@runOnUiThread
                     }
+                    val beforeFingerprint = RuminAccessibilityService.currentScreenFingerprint()
                     val result = RuminAccessibilityService.nativeAction(actualAction, first)
-                    val raw = result.toString()
-                    val verified = AgentVerifier.verifyNativeJson(raw)
-                    agentCore.complete(taskId, verified, result.optString("message"))
-                    AgentTaskCancellation.finish(taskId)
-                    webView.evaluateJavascript(
-                        "window.onNativeActionResult && window.onNativeActionResult(${JSONObject.quote(raw)}, ${JSONObject.quote(taskId)})",
-                        null
-                    )
+                    val rawDispatch = result.toString()
+                    val dispatched = AgentVerifier.verifyNativeJson(rawDispatch)
+                    if (dispatched && result.optBoolean("verificationRequired", false)) {
+                        RuminAccessibilityService.verifyActionAfterDispatch(beforeFingerprint) { screenResult ->
+                            runOnUiThread {
+                                val screenVerified = screenResult.optBoolean("screenVerified", false)
+                                result.put("screenVerified", screenVerified)
+                                    .put("ok", screenVerified)
+                                    .put("status", screenResult.optString("status"))
+                                    .put("message", screenResult.optString("message"))
+                                val finalRaw = result.toString()
+                                agentCore.complete(taskId, screenVerified, result.optString("message"))
+                                AgentTaskCancellation.finish(taskId)
+                                webView.evaluateJavascript(
+                                    "window.onNativeActionResult && window.onNativeActionResult(${JSONObject.quote(finalRaw)}, ${JSONObject.quote(taskId)})",
+                                    null
+                                )
+                            }
+                        }
+                    } else {
+                        val raw = result.toString()
+                        agentCore.complete(taskId, dispatched, result.optString("message"))
+                        AgentTaskCancellation.finish(taskId)
+                        webView.evaluateJavascript(
+                            "window.onNativeActionResult && window.onNativeActionResult(${JSONObject.quote(raw)}, ${JSONObject.quote(taskId)})",
+                            null
+                        )
+                    }
                 } else {
                     performCommand(actualAction, first, second, taskId)
                 }

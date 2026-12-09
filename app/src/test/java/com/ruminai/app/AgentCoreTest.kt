@@ -1,5 +1,6 @@
 package com.ruminai.app
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,6 +29,23 @@ class AgentCoreTest {
         val core = AgentCore()
         assertTrue(core.begin("whatsapp_text", "Rahim", "কাল দেখা হবে।", "command", "whatsapp-text-test"))
         assertTrue(core.complete("whatsapp-text-test", true, "WhatsApp composer খোলা হয়েছে; এখনো পাঠানো হয়নি।"))
+    }
+
+    @Test fun dispatchedScreenActionRemainsPendingUntilFreshScreenVerification() {
+        val core = AgentCore()
+        val taskId = "screen-dispatch-pending-test"
+        assertTrue(core.begin("click_text", "Send", "", "accessibility", taskId))
+        assertTrue(core.complete(taskId, true, "Android accepted the click", verificationPending = true))
+        assertEquals("awaiting_verification", core.recentEvents().last().state)
+        assertFalse(core.complete(taskId, true, "duplicate callback"))
+    }
+
+    @Test fun screenActionRequiresFreshChangedFingerprintToVerify() {
+        assertTrue(AgentActionVerification.hasMeaningfulChange("before-123", "after-456"))
+        assertFalse(AgentActionVerification.hasMeaningfulChange("same", "same"))
+        assertFalse(AgentActionVerification.hasMeaningfulChange(null, "after-456"))
+        assertFalse(AgentActionVerification.hasMeaningfulChange("before-123", null))
+        assertFalse(AgentActionVerification.hasMeaningfulChange("", "after-456"))
     }
 
     @Test fun unknownNativeCommandIsRejected() {

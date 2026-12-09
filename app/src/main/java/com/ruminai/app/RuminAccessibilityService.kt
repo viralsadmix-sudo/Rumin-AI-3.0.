@@ -13,6 +13,8 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -572,7 +574,7 @@ class RuminAccessibilityService : AccessibilityService() {
                         JSONObject().put("ok", false).put("message", "Long press-এর জন্য x,y coordinate দরকার।")
                     } else {
                         val ok = gesture(listOf(parts[0]!! to parts[1]!!), 900L)
-                        JSONObject().put("ok", ok).put("message", if (ok) "নির্দিষ্ট অবস্থানে long-press gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "Long press gesture পাঠানো যায়নি।")
+                        JSONObject().put("ok", ok).put("verificationRequired", ok).put("message", if (ok) "নির্দিষ্ট অবস্থানে long-press gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "Long press gesture পাঠানো যায়নি।")
                     }
                 }
                 "tap" -> {
@@ -581,7 +583,7 @@ class RuminAccessibilityService : AccessibilityService() {
                         JSONObject().put("ok", false).put("message", "Tap-এর জন্য x,y coordinate দরকার।")
                     } else {
                         val ok = gesture(listOf(parts[0]!! to parts[1]!!))
-                        JSONObject().put("ok", ok).put("message", if (ok) "নির্দিষ্ট অবস্থানে tap gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "অবস্থানভিত্তিক tap পাঠানো যায়নি।")
+                        JSONObject().put("ok", ok).put("verificationRequired", ok).put("message", if (ok) "নির্দিষ্ট অবস্থানে tap gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "অবস্থানভিত্তিক tap পাঠানো যায়নি।")
                     }
                 }
                 "swipe" -> {
@@ -591,7 +593,7 @@ class RuminAccessibilityService : AccessibilityService() {
                     } else {
                         val points = listOf(parts[0]!! to parts[1]!!, parts[2]!! to parts[3]!!)
                         val ok = gesture(points, 500L)
-                        JSONObject().put("ok", ok).put("message", if (ok) "Swipe gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "Swipe gesture পাঠানো যায়নি।")
+                        JSONObject().put("ok", ok).put("verificationRequired", ok).put("message", if (ok) "Swipe gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "Swipe gesture পাঠানো যায়নি।")
                     }
                 }
                 "type_text" -> {
@@ -681,17 +683,41 @@ class RuminAccessibilityService : AccessibilityService() {
                             ok = gesture(listOf(x to startY, x to endY), 500L)
                         }
                     }
-                    JSONObject().put("ok", ok).put("message", if (ok) "স্ক্রল করার চেষ্টা করা হয়েছে।" else "এই স্ক্রিনে স্ক্রল করা যায়নি।")
+                    JSONObject().put("ok", ok).put("verificationRequired", ok).put("message", if (ok) "স্ক্রল করার চেষ্টা করা হয়েছে।" else "এই স্ক্রিনে স্ক্রল করা যায়নি।")
                 }
                 "back", "home", "recents", "notifications", "quicksettings", "power" -> {
                     val ok = runGlobalAction(name)
-                    JSONObject().put("ok", ok).put("message", if (ok) "ফোনের কমান্ড চালানো হয়েছে।" else "ফোনের কমান্ড চালানো যায়নি।")
+                    JSONObject().put("ok", ok).put("verificationRequired", ok).put("message", if (ok) "ফোনের কমান্ড চালানো হয়েছে।" else "ফোনের কমান্ড চালানো যায়নি।")
                 }
                 else -> JSONObject().put("ok", false).put("message", "এই Native Action সমর্থিত নয়।")
             }
         } catch (e: Exception) {
             JSONObject().put("ok", false).put("message", "Action চালাতে গিয়ে ত্রুটি: ${e.message ?: "অজানা"}")
         }
+    }
+
+    private fun currentScreenFingerprint(): String? {
+        val root = rootInActiveWindow ?: return null
+        val snapshot = AccessibilitySnapshotCollector.collect(root)
+        snapshotCache.update(snapshot)
+        return snapshot.fingerprint
+    }
+
+    private fun verifyActionAfterDispatch(beforeFingerprint: String?, callback: (JSONObject) -> Unit) {
+        Handler(Looper.getMainLooper()).postDelayed({
+            val afterFingerprint = try { currentScreenFingerprint() } catch (_: Exception) { null }
+            val changed = AgentActionVerification.hasMeaningfulChange(beforeFingerprint, afterFingerprint)
+            callback(
+                JSONObject()
+                    .put("ok", changed)
+                    .put("screenVerified", changed)
+                    .put("beforeFingerprint", beforeFingerprint.orEmpty())
+                    .put("afterFingerprint", afterFingerprint.orEmpty())
+                    .put("status", if (changed) "SCREEN_CHANGE_VERIFIED" else "SCREEN_CHANGE_NOT_VERIFIED")
+                    .put("message", if (changed) "অ্যাকশনের পর নতুন Accessibility screen snapshot-এ UI পরিবর্তন নিশ্চিত হয়েছে।"
+                        else "অ্যাকশন পাঠানো হয়েছিল, কিন্তু নতুন স্ক্রিন পর্যবেক্ষণে নিশ্চিত পরিবর্তন পাওয়া যায়নি। কাজ সফল বলা হচ্ছে না।")
+            )
+        }, 550L)
     }
 
     companion object {
@@ -713,6 +739,13 @@ class RuminAccessibilityService : AccessibilityService() {
                 expectedPackage, expectedRecipient, expectedMessage, previousMatchingMessageCount
             ) ?: JSONObject().put("ok", false).put("status", "ACCESSIBILITY_UNAVAILABLE")
                 .put("message", "Accessibility Service বন্ধ; WhatsApp বার্তা যাচাই করা যায়নি.")
+        fun currentScreenFingerprint(): String? = instance?.currentScreenFingerprint()
+        fun verifyActionAfterDispatch(beforeFingerprint: String?, callback: (JSONObject) -> Unit) {
+            val service = instance
+            if (service == null) callback(JSONObject().put("ok", false).put("screenVerified", false)
+                .put("status", "ACCESSIBILITY_UNAVAILABLE").put("message", "Accessibility Service বন্ধ; স্ক্রিন যাচাই করা যায়নি।"))
+            else service.verifyActionAfterDispatch(beforeFingerprint, callback)
+        }
         fun sensitiveTargetAt(value: String): String = instance?.sensitiveTargetAt(value).orEmpty()
         fun hasSensitiveEditableField(): Boolean = instance?.hasSensitiveEditableField() ?: false
         fun nativeAction(name: String, value: String): JSONObject =
