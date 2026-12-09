@@ -527,6 +527,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun deliverNativeActionResult(ok: Boolean, message: String, taskId: String = "") {
+        if (!ok && taskId.isNotBlank()) {
+            try {
+                val checkpoint = AgentTaskStore.load(this)
+                val goal = if (checkpoint.isBlank()) "" else JSONObject(checkpoint).optString("goal")
+                ProactiveImprovementEngine.recordExecutionFailure(this, goal, "", message)
+            } catch (_: Exception) {}
+        }
         if (taskId.isNotBlank()) AgentTaskCancellation.finish(taskId)
         val raw = JSONObject().put("ok", ok).put("message", message).toString()
         val rawJson = JSONObject.quote(raw)
@@ -550,6 +557,44 @@ class MainActivity : ComponentActivity() {
             AgentTaskStore.appendAudit(this@MainActivity, eventJson)
 
         @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
+
+        /** User-visible backlog for diagnosed capability gaps; no automatic permission or setting changes. */
+        @JavascriptInterface fun createImprovementTask(
+            goal: String, blocker: String, reason: String, recommendation: String,
+            priority: String, evidence: String
+        ): String = ProactiveImprovementEngine.create(
+            this@MainActivity, goal, blocker, reason, recommendation, priority, evidence
+        )?.toJson()?.toString().orEmpty()
+
+        @JavascriptInterface fun getImprovementTaskCount(): Int =
+            ProactiveImprovementEngine.pendingCount(this@MainActivity)
+
+        @JavascriptInterface fun listImprovementTasks(): String {
+            val array = JSONArray()
+            ProactiveImprovementEngine.list(this@MainActivity).forEach { array.put(it.toJson()) }
+            return array.toString()
+        }
+
+        @JavascriptInterface fun getImprovementReminders(): String {
+            val array = JSONArray()
+            ProactiveImprovementEngine.reminderCandidates(this@MainActivity).forEach { array.put(it.toJson()) }
+            return array.toString()
+        }
+
+        /** VERIFIED_COMPLETE is rejected unless the caller supplies fresh verification evidence. */
+        @JavascriptInterface fun updateImprovementTaskStatus(id: String, status: String, evidence: String): Boolean =
+            ProactiveImprovementEngine.updateStatus(this@MainActivity, id, status, evidence)
+
+        @JavascriptInterface fun markImprovementTaskReminded(id: String): Boolean =
+            ProactiveImprovementEngine.markReminded(this@MainActivity, id)
+
+        /** Schedule a one-shot, inexact Android notification; exact-alarm access is not requested. */
+        @JavascriptInterface fun scheduleImprovementReminder(id: String, title: String, body: String, atMillis: Long): String =
+            ImprovementReminderScheduler.schedule(this@MainActivity, id, title, body, atMillis)
+
+        @JavascriptInterface fun cancelImprovementReminder(id: String): Boolean =
+            ImprovementReminderScheduler.cancel(this@MainActivity, id)
+
 
         /** Social drafts stay local; these methods never publish or send content. */
         @JavascriptInterface fun saveSocialDraft(type: String, content: String, target: String): String =
@@ -1590,6 +1635,23 @@ class MainActivity : ComponentActivity() {
         }
 
         private fun deliverCommandResult(ok: Boolean, message: String, taskId: String) {
+            if (!ok && taskId.isNotBlank()) {
+                try {
+                    val checkpoint = AgentTaskStore.load(this@MainActivity)
+                    val state = if (checkpoint.isBlank()) JSONObject() else JSONObject(checkpoint)
+                    // Only attribute a native failure to the current in-flight planner step.
+                    // Completed, paused, cancelled, or stale checkpoints must never create backlog items.
+                    val isCurrentStep = state.optString("status") == "running" &&
+                        state.optBoolean("inFlight", false) &&
+                        state.optString("goal").isNotBlank()
+                    if (isCurrentStep) {
+                        ProactiveImprovementEngine.recordExecutionFailure(
+                            this@MainActivity, state.optString("goal"),
+                            state.optString("action"), message
+                        )
+                    }
+                } catch (_: Exception) {}
+            }
             if (taskId.isNotBlank()) {
                 agentCore.complete(taskId, ok, message)
                 AgentTaskCancellation.finish(taskId)
