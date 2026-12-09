@@ -20,7 +20,7 @@ class NativeSafetyPolicyTest {
             "send message", "reply_sms", "whatsapp_text", "whatsapp_voice", "power", "writesettings", "write_settings",
             "payment", "purchase", "transfer", "send_money", "delete_file",
             "post", "publish", "share", "send_dm", "reply_comment", "post_comment",
-            "publish_story", "social_post"
+            "publish_story", "social_post", "send_email", "gmail_send"
         ).forEach {
             assertTrue("$it must require approval", NativeSafetyPolicy.requiresApproval(it))
         }
