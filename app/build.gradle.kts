@@ -20,8 +20,8 @@ android {
         applicationId = "com.ruminai.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 34
-        versionName = "3.0.34"
+        versionCode = System.getenv("RUMIN_VERSION_CODE")?.toIntOrNull() ?: 34
+        versionName = System.getenv("RUMIN_VERSION_NAME") ?: "3.0.34"
     }
 
     // Configure a release signer only when the protected keystore is present.
