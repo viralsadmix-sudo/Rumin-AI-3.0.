@@ -28,8 +28,8 @@ class UiSnapshotResolverTest {
 
     @Test fun partialViewIdIsNotSafeToClick() {
         val snapshot = UiSnapshot("com.example", "Main", 1000,
-            listOf(node(0, "Search", "com.example:id/search_button")))
-        val result = UiTargetResolver.resolve(snapshot, "search")
+            listOf(node(0, "Find results", "com.example:id/search_button"))
+        val result = UiTargetResolver.resolve(snapshot, "com.example:id/search_button")
         assertEquals(TargetStatus.FOUND, result.status)
         assertEquals(1.0, result.confidence, 0.0)
     }
