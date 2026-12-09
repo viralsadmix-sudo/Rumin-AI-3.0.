@@ -1,5 +1,6 @@
 package com.ruminai.app
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,12 +9,20 @@ class NativeSafetyPolicyTest {
     @Test fun consequentialNativeCommandsRequireApproval() {
         listOf(
             "call", "make_call", "place-call", "sms", "send_sms",
-            "send message", "reply_sms", "power", "writesettings", "write_settings",
+            "send message", "reply_sms", "whatsapp_text", "whatsapp_voice", "power", "writesettings", "write_settings",
             "payment", "purchase", "transfer", "send_money", "delete_file",
-            "post", "publish", "share"
+            "post", "publish", "share", "send_dm", "reply_comment", "post_comment",
+            "publish_story", "social_post"
         ).forEach {
             assertTrue("$it must require approval", NativeSafetyPolicy.requiresApproval(it))
         }
+    }
+
+    @Test fun whatsappVoiceAlwaysUsesTheRequiredIntroExactlyOnce() {
+        val intro = "আসসালামু আলাইকুম। আমি সাব্বির আহমেদ রুবেলের পক্ষ থেকে বলছি।"
+        assertEquals("$intro কাল দেখা হবে।", NativeSafetyPolicy.whatsappSpokenText("কাল দেখা হবে।"))
+        assertEquals("$intro কাল দেখা হবে।", NativeSafetyPolicy.whatsappSpokenText("$intro কাল দেখা হবে।"))
+        assertEquals(intro, NativeSafetyPolicy.whatsappSpokenText(""))
     }
 
     @Test fun ordinaryNavigationDoesNotRequireApproval() {
@@ -32,6 +41,34 @@ class NativeSafetyPolicyTest {
         ).forEach {
             assertTrue("$it must require approval", NativeSafetyPolicy.requiresApproval("click_text", it))
         }
+    }
+
+    @Test fun socialPublishingLabelsRequireExplicitApproval() {
+        listOf("Send", "Reply", "Comment", "Post", "Publish", "Share", "কমেন্ট করুন", "মন্তব্য করুন", "পোস্ট করুন")
+            .forEach {
+                assertTrue("$it must be identified as a social publishing action", NativeSafetyPolicy.isSocialPublishingTarget(it))
+                assertTrue("$it must require approval", NativeSafetyPolicy.requiresApproval("click_text", it))
+            }
+    }
+
+    @Test fun socialCommitRequiresStructuredAccountTargetAndExactContent() {
+        assertTrue(NativeSafetyPolicy.hasCompleteSocialApprovalDetails(
+            """{"platform":"facebook","account":"Sabbir Rubel Page","target":"post: visible post title","content":"ধন্যবাদ"}"""
+        ))
+        assertFalse(NativeSafetyPolicy.hasCompleteSocialApprovalDetails(
+            """{"platform":"facebook","account":"","target":"post","content":"ধন্যবাদ"}"""
+        ))
+        assertFalse(NativeSafetyPolicy.hasCompleteSocialApprovalDetails("প্রাপক ও লেখা আছে"))
+        assertFalse(NativeSafetyPolicy.hasCompleteSocialApprovalDetails(
+            """{"platform":"unknown","account":"Account","target":"post","content":"text"}"""
+        ))
+    }
+
+    @Test fun ordinarySocialNavigationDoesNotTriggerPublishingApproval() {
+        listOf("Home", "Profile", "Search", "Notifications", "Settings", "Story")
+            .forEach {
+                assertFalse("$it is navigation, not a publish action", NativeSafetyPolicy.isSocialPublishingTarget(it))
+            }
     }
 
     @Test fun harmlessVisibleTargetsDoNotRequireApproval() {

@@ -3,7 +3,13 @@ package com.ruminai.app
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.graphics.Bitmap
 import android.graphics.Rect
+import android.hardware.HardwareBuffer
+import android.view.Display
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
@@ -13,10 +19,136 @@ import org.json.JSONObject
 
 /** Accessibility bridge: inspect semantic UI nodes and use node actions with gesture fallbacks. */
 class RuminAccessibilityService : AccessibilityService() {
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
-    override fun onInterrupt() = Unit
-    override fun onServiceConnected() { super.onServiceConnected(); instance = this }
-    override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
+    private val snapshotCache = UiSnapshotCache()
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null) return
+        val relevant = when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_SCROLLED,
+            AccessibilityEvent.TYPE_VIEW_FOCUSED,
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> true
+            else -> false
+        }
+        if (!relevant) return
+        try {
+            val root = rootInActiveWindow ?: run {
+                snapshotCache.invalidate()
+                return
+            }
+            snapshotCache.update(AccessibilitySnapshotCollector.collect(root))
+        } catch (_: Exception) {
+            snapshotCache.invalidate()
+        }
+    }
+    override fun onInterrupt() { snapshotCache.invalidate() }
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+        try { rootInActiveWindow?.let { snapshotCache.update(AccessibilitySnapshotCollector.collect(it)) } }
+        catch (_: Exception) { snapshotCache.invalidate() }
+    }
+    override fun onDestroy() {
+        snapshotCache.invalidate()
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
+    /**
+     * Reads semantic Android UI nodes, Latin text via ML Kit, and Bengali script
+     * via on-device Tesseract. Screenshot pixels stay on device.
+     */
+    fun inspectScreenWithOcr(callback: (JSONObject) -> Unit) {
+        val base = runNativeAction("inspect_screen", "")
+        if (Build.VERSION.SDK_INT < 30) {
+            base.put("ocrAvailable", false)
+                .put("ocrError", "স্ক্রিনশট OCR-এর জন্য Android 11 বা নতুন সংস্করণ দরকার।")
+            callback(base)
+            return
+        }
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(screenshot: ScreenshotResult) {
+                    var hardwareBuffer: HardwareBuffer? = null
+                    try {
+                        val buffer = screenshot.hardwareBuffer
+                        hardwareBuffer = buffer
+                        val hardwareBitmap = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                        val softwareBitmap = hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                        buffer.close()
+                        hardwareBuffer = null
+                        if (softwareBitmap == null) {
+                            base.put("ocrAvailable", false)
+                                .put("ocrError", "স্ক্রিনশট থেকে ছবি তৈরি করা যায়নি।")
+                            callback(base)
+                            return
+                        }
+
+                        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                        var completed = false
+                        fun finishOcr(latinText: String, latinError: String = "") {
+                            if (completed) return
+                            completed = true
+                            BengaliScreenOcr.recognizeAsync(this@RuminAccessibilityService, softwareBitmap) { bengali ->
+                                try {
+                                    val merged = ScreenOcrText.merge(latinText, bengali.text)
+                                    base.put("ocrAvailable", merged.isNotBlank())
+                                        .put("ocrText", merged)
+                                        .put("ocrLanguages", "Latin + Bengali")
+                                    if (merged.isNotBlank()) {
+                                        base.put("ok", true)
+                                        base.put(
+                                            "message",
+                                            base.optString("message") + " স্ক্রিনশটের Latin ও বাংলা লেখা অন-ডিভাইসে পড়া হয়েছে।"
+                                        )
+                                    } else {
+                                        val errors = listOf(latinError, bengali.error)
+                                            .filter { it.isNotBlank() }.distinct()
+                                        base.put(
+                                            "ocrError",
+                                            errors.joinToString(" ") .ifBlank { "স্ক্রিনে পড়ার মতো লেখা শনাক্ত হয়নি।" }
+                                        )
+                                    }
+                                } finally {
+                                    if (!softwareBitmap.isRecycled) softwareBitmap.recycle()
+                                    recognizer.close()
+                                    callback(base)
+                                }
+                            }
+                        }
+
+                        recognizer.process(InputImage.fromBitmap(softwareBitmap, 0))
+                            .addOnSuccessListener { visionText ->
+                                finishOcr(visionText.text.trim().take(8000))
+                            }
+                            .addOnFailureListener { error ->
+                                finishOcr("", error.message ?: "Latin OCR পড়া যায়নি।")
+                            }
+                    } catch (error: Exception) {
+                        try { hardwareBuffer?.close() } catch (_: Exception) {}
+                        base.put("ocrAvailable", false)
+                            .put("ocrError", error.message ?: "স্ক্রিনশট OCR ব্যর্থ হয়েছে।")
+                        callback(base)
+                    }
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    base.put("ocrAvailable", false)
+                        .put("ocrError", "Android স্ক্রিনশট নিতে পারেনি (কোড $errorCode)।")
+                    callback(base)
+                }
+            })
+        } catch (error: Exception) {
+            base.put("ocrAvailable", false)
+                .put("ocrError", error.message ?: "স্ক্রিনশট OCR চালু করা যায়নি।")
+            callback(base)
+        }
+    }
+
+
 
     fun sensitiveTargetAt(value: String): String {
         val coordinates = value.split(",").map { it.trim().toIntOrNull() }
@@ -62,6 +194,150 @@ class RuminAccessibilityService : AccessibilityService() {
         return field.isPassword || sensitive.containsMatchIn(metadata)
     }
 
+    private fun visibleNodes(root: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> {
+        val nodes = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 22) return
+            if (node.isVisibleToUser) nodes.add(node)
+            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+        }
+        visit(root, 0)
+        return nodes
+    }
+
+    private fun normalizedUiText(value: String): String =
+        value.lowercase(java.util.Locale.ROOT)
+            .replace(Regex("[\\u200b\\u200c\\u200d\\s\\p{Punct}]"), "")
+
+    /** Match the selected WhatsApp identity only in the actual conversation header. */
+    private fun whatsappRecipientHeaderMatches(
+        root: AccessibilityNodeInfo,
+        nodes: List<AccessibilityNodeInfo>,
+        expectedRecipient: String
+    ): Boolean {
+        val recipientKey = normalizedUiText(expectedRecipient)
+        if (recipientKey.length < 2) return false
+        val rootBounds = Rect()
+        root.getBoundsInScreen(rootBounds)
+        if (rootBounds.height() <= 0) return false
+        val headerBottom = rootBounds.top + (rootBounds.height() * 0.30f).toInt()
+        return nodes.any { node ->
+            if (!node.isVisibleToUser) return@any false
+            val exactHeaderText = listOf(node.text?.toString(), node.contentDescription?.toString())
+                .filterNotNull().any { normalizedUiText(it) == recipientKey }
+            if (!exactHeaderText) return@any false
+            val viewId = node.viewIdResourceName.orEmpty().lowercase(java.util.Locale.ROOT)
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            val knownHeaderId = viewId.contains("conversation_contact_name") ||
+                viewId.contains("conversation_title")
+            val insideHeader = bounds.height() > 0 &&
+                bounds.top >= rootBounds.top && bounds.centerY() <= headerBottom
+            knownHeaderId || insideHeader
+        }
+    }
+
+    /**
+     * Sends only after explicit user approval in MainActivity and only when the
+     * foreground app, visible chat identity, and exact composer text all match.
+     * This method dispatches the Send button; a separate fresh-screen check is
+     * required before the caller reports the message as sent.
+     */
+    fun sendWhatsAppTextIfVerified(
+        expectedPackage: String,
+        expectedRecipient: String,
+        expectedMessage: String
+    ): JSONObject {
+        val root = rootInActiveWindow
+            ?: return JSONObject().put("ok", false).put("status", "NO_ACTIVE_WINDOW")
+                .put("message", "WhatsApp-এর সক্রিয় চ্যাট পড়া যাচ্ছে না।")
+        val actualPackage = root.packageName?.toString().orEmpty()
+        if (actualPackage != expectedPackage) {
+            return JSONObject().put("ok", false).put("status", "WRONG_APP")
+                .put("packageName", actualPackage)
+                .put("message", "সামনের অ্যাপটি নির্বাচিত WhatsApp নয়; ভুল অ্যাপে পাঠানো ঠেকানো হয়েছে।")
+        }
+        val nodes = visibleNodes(root)
+        val recipientVisible = whatsappRecipientHeaderMatches(root, nodes, expectedRecipient)
+        if (!recipientVisible) {
+            return JSONObject().put("ok", false).put("status", "RECIPIENT_NOT_VERIFIED")
+                .put("packageName", actualPackage)
+                .put("message", "WhatsApp চ্যাটের শিরোনামে ‘$expectedRecipient’ মেলেনি; বার্তা পাঠানো হয়নি।")
+        }
+        val composer = nodes.firstOrNull { it.isEditable && it.isVisibleToUser }
+            ?: return JSONObject().put("ok", false).put("status", "COMPOSER_NOT_READY")
+                .put("packageName", actualPackage)
+                .put("message", "WhatsApp লেখার ঘর এখনো প্রস্তুত হয়নি; পাঠানো হয়নি।")
+        val composerText = composer.text?.toString().orEmpty()
+        if (composerText != expectedMessage) {
+            return JSONObject().put("ok", false).put("status", "MESSAGE_MISMATCH")
+                .put("message", "WhatsApp লেখার ঘরে অনুমোদিত সম্পূর্ণ বার্তার সঙ্গে এখনো মিল নেই; পাঠানো হয়নি।")
+        }
+        // Count matching messages already present so an older duplicate cannot
+        // satisfy the post-send verification for this newly approved action.
+        val previousMatchingMessageCount = nodes.count { node ->
+            node.isVisibleToUser && !node.isEditable &&
+                listOf(node.text?.toString(), node.contentDescription?.toString())
+                .filterNotNull().any { it == expectedMessage }
+        }
+        val sendPattern = Regex("(?i)(^|\\b)(send|পাঠান|প্রেরণ)(\\b|$)")
+        val sendNode = nodes.firstOrNull { node ->
+            val label = (nodeLabel(node) + " " + node.viewIdResourceName.orEmpty()).trim()
+            node.isVisibleToUser && (node.isClickable || node.isFocusable) &&
+                (sendPattern.containsMatchIn(label) || label.contains("send_message", ignoreCase = true))
+        }
+        if (sendNode == null) {
+            return JSONObject().put("ok", false).put("status", "SEND_CONTROL_NOT_FOUND")
+                .put("message", "চ্যাটে নির্ভরযোগ্য Send বোতাম শনাক্ত হয়নি; বার্তা পাঠানো হয়নি।")
+        }
+        var target: AccessibilityNodeInfo? = sendNode
+        var climbed = 0
+        while (target != null && !target.isClickable && climbed < 8) {
+            target = target.parent
+            climbed++
+        }
+        val dispatched = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        return JSONObject().put("ok", dispatched)
+            .put("status", if (dispatched) "SEND_DISPATCHED" else "SEND_FAILED")
+            .put("packageName", actualPackage)
+            .put("previousMatchingMessageCount", previousMatchingMessageCount)
+            .put("verificationRequired", dispatched)
+            .put("message", if (dispatched) "সঠিক চ্যাট ও সম্পূর্ণ বার্তা মিলে Send action পাঠানো হয়েছে; নতুন স্ক্রিনে প্রেরিত বার্তা যাচাই বাকি।" else "WhatsApp Send action গ্রহণ করেনি; বার্তা পাঠানো নিশ্চিত নয়।")
+    }
+
+    /** Verify the post-send state: correct chat, exact outgoing text, and empty composer. */
+    fun verifyWhatsAppTextSent(
+        expectedPackage: String,
+        expectedRecipient: String,
+        expectedMessage: String,
+        previousMatchingMessageCount: Int = 0
+    ): JSONObject {
+        val root = rootInActiveWindow
+            ?: return JSONObject().put("ok", false).put("status", "NO_ACTIVE_WINDOW")
+        val actualPackage = root.packageName?.toString().orEmpty()
+        if (actualPackage != expectedPackage) {
+            return JSONObject().put("ok", false).put("status", "WRONG_APP")
+                .put("message", "WhatsApp এখন foreground-এ নেই; পাঠানো যাচাই করা যায়নি।")
+        }
+        val nodes = visibleNodes(root)
+        val recipientVisible = whatsappRecipientHeaderMatches(root, nodes, expectedRecipient)
+        val outgoingMessageCount = nodes.count { node ->
+            node.isVisibleToUser && !node.isEditable &&
+                listOf(node.text?.toString(), node.contentDescription?.toString())
+                .filterNotNull().any { it == expectedMessage }
+        }
+        val newOutgoingMessageVisible = outgoingMessageCount > previousMatchingMessageCount
+        val composerEmpty = nodes.none { it.isEditable && it.isVisibleToUser &&
+            it.text?.toString().orEmpty().isNotBlank() }
+        val verified = recipientVisible && newOutgoingMessageVisible && composerEmpty
+        return JSONObject().put("ok", verified)
+            .put("status", if (verified) "SENT_VISIBLE_IN_CHAT" else "SEND_NOT_VERIFIED")
+            .put("packageName", actualPackage)
+            .put("previousMatchingMessageCount", previousMatchingMessageCount)
+            .put("outgoingMessageCount", outgoingMessageCount)
+            .put("message", if (verified) "নির্বাচিত WhatsApp চ্যাটে বার্তাটি প্রেরিত মেসেজ হিসেবে দেখা যাচ্ছে এবং লেখার ঘর খালি। Delivery/read receipt আলাদা বিষয়।" else "Send-এর পর সঠিক চ্যাটে বার্তাটি প্রেরিত অবস্থায় নিশ্চিত করা যায়নি।")
+    }
+
     fun runGlobalAction(name: String): Boolean {
         val action = when (name) {
             "home" -> GLOBAL_ACTION_HOME
@@ -82,10 +358,12 @@ class RuminAccessibilityService : AccessibilityService() {
                 moveTo(points.first().first, points.first().second)
                 points.drop(1).forEach { lineTo(it.first, it.second) }
             }
+            // dispatchGesture returns whether Android accepted the gesture for dispatch.
+            // It is not proof that the target app completed the requested UI transition;
+            // the Agent must inspect a fresh screen before reporting task completion.
             dispatchGesture(GestureDescription.Builder().addStroke(
                 GestureDescription.StrokeDescription(path, 0, duration)
             ).build(), null, null)
-            true
         } catch (_: Exception) { false }
     }
 
@@ -102,6 +380,29 @@ class RuminAccessibilityService : AccessibilityService() {
     private fun nodeLabel(node: AccessibilityNodeInfo): String =
         listOf(node.text?.toString(), node.contentDescription?.toString())
             .filterNotNull().map { it.trim() }.filter { it.isNotBlank() }.distinct().joinToString(" ")
+
+    /** Maps a collector index back to the live node using the collector's exact inclusion rules. */
+    private fun nodeAtSnapshotIndex(root: AccessibilityNodeInfo, wantedIndex: Int): AccessibilityNodeInfo? {
+        var index = 0
+        var found: AccessibilityNodeInfo? = null
+        fun visit(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 22 || found != null) return
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            val label = nodeLabel(node)
+            if (bounds.width() > 0 && bounds.height() > 0 &&
+                (label.isNotBlank() || node.isClickable || node.isEditable || node.isScrollable)) {
+                if (index == wantedIndex) {
+                    found = node
+                    return
+                }
+                index++
+            }
+            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+        }
+        visit(root, 0)
+        return found
+    }
 
     private fun nodeJson(node: AccessibilityNodeInfo, index: Int): JSONObject {
         val bounds = Rect()
@@ -122,6 +423,14 @@ class RuminAccessibilityService : AccessibilityService() {
             .put("right", bounds.right).put("bottom", bounds.bottom)
     }
 
+    private fun applicationLabel(packageName: String): String {
+        if (packageName.isBlank()) return ""
+        return try {
+            val info = packageManager.getApplicationInfo(packageName, 0)
+            packageManager.getApplicationLabel(info).toString().take(100)
+        } catch (_: Exception) { packageName }
+    }
+
     fun runNativeAction(name: String, value: String): JSONObject {
         return try {
             when (name) {
@@ -129,50 +438,76 @@ class RuminAccessibilityService : AccessibilityService() {
                     val root = rootInActiveWindow
                     if (root == null) JSONObject().put("ok", false).put("message", "সক্রিয় স্ক্রিন পড়া যাচ্ছে না।")
                     else {
+                        val snapshot = AccessibilitySnapshotCollector.collect(root)
+                        snapshotCache.update(snapshot)
                         val rows = JSONArray()
                         val elements = JSONArray()
-                        fun visit(node: AccessibilityNodeInfo?, depth: Int) {
-                            if (node == null || depth > 22 || elements.length() >= 180) return
-                            val label = nodeLabel(node)
-                            if (label.isNotBlank()) rows.put(label.take(180))
-                            val bounds = Rect(); node.getBoundsInScreen(bounds)
-                            if (bounds.width() > 0 && bounds.height() > 0 &&
-                                (label.isNotBlank() || node.isClickable || node.isEditable || node.isScrollable)) {
-                                elements.put(nodeJson(node, elements.length()))
-                            }
-                            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+                        snapshot.nodes.forEach { node ->
+                            if (node.label.isNotBlank()) rows.put(node.label.take(180))
+                            elements.put(JSONObject()
+                                .put("index", node.index)
+                                .put("text", node.text)
+                                .put("description", node.description)
+                                .put("viewId", node.viewId)
+                                .put("className", node.className)
+                                .put("clickable", node.clickable)
+                                .put("editable", node.editable)
+                                .put("focusable", node.focusable)
+                                .put("focused", node.focused)
+                                .put("scrollable", node.scrollable)
+                                .put("x", (node.left + node.right) / 2)
+                                .put("y", (node.top + node.bottom) / 2)
+                                .put("left", node.left).put("top", node.top)
+                                .put("right", node.right).put("bottom", node.bottom)
+                                .put("sensitive", node.sensitive))
                         }
-                        visit(root, 0)
                         val readable = elements.length() > 0
                         JSONObject().put("ok", readable).put("items", rows).put("elements", elements)
-                            .put("packageName", root.packageName?.toString().orEmpty())
-                            .put("windowClass", root.className?.toString().orEmpty())
-                            .put("message", if (readable) "স্ক্রিনের উপাদান পড়েছি।" else "স্ক্রিনে শনাক্তযোগ্য UI উপাদান পাওয়া যায়নি; স্ক্রিন পড়া সফল নয়।")
+                            .put("packageName", snapshot.packageName)
+                            .put("appLabel", applicationLabel(snapshot.packageName))
+                            .put("windowClass", snapshot.windowClass)
+                            .put("fingerprint", snapshot.fingerprint)
+                            .put("capturedAt", snapshot.capturedAt)
+                            .put("message", if (readable) "স্ক্রিনের উপাদান পড়েছি; সংবেদনশীল ঘরের লেখা আড়াল করা হয়েছে।" else "স্ক্রিনে শনাক্তযোগ্য UI উপাদান পাওয়া যায়নি; স্ক্রিন পড়া সফল নয়।")
                     }
                 }
                 "click_text" -> {
                     val root = rootInActiveWindow
-                    val wanted = value.trim().lowercase()
-                    val matched = walk(root) { node ->
-                        val label = nodeLabel(node).lowercase()
-                        val id = node.viewIdResourceName.orEmpty().lowercase()
-                        wanted.isNotBlank() && (label.contains(wanted) || id.contains(wanted))
+                    if (root == null) {
+                        JSONObject().put("ok", false).put("message", "সক্রিয় স্ক্রিন পড়া যাচ্ছে না।")
+                    } else {
+                        val snapshot = AccessibilitySnapshotCollector.collect(root)
+                        val resolution = UiTargetResolver.resolve(snapshot, value)
+                        if (resolution.status == TargetStatus.AMBIGUOUS) {
+                            JSONObject().put("ok", false)
+                                .put("status", "AMBIGUOUS")
+                                .put("candidates", JSONArray(resolution.candidateIndices))
+                                .put("message", "‘$value’ নামে একাধিক মিল আছে। ভুল উপাদানে চাপ না দিতে কাজটি থামানো হয়েছে।")
+                        } else if (resolution.status == TargetStatus.NOT_FOUND || resolution.node == null) {
+                            JSONObject().put("ok", false).put("status", "NOT_FOUND")
+                                .put("message", "‘$value’ নামে দৃশ্যমান উপাদান পাওয়া যায়নি।")
+                        } else {
+                            val matched = nodeAtSnapshotIndex(root, resolution.node.index)
+                            var target = matched
+                            var climbed = 0
+                            while (target != null && !target.isClickable && climbed < 14) {
+                                target = target.parent
+                                climbed++
+                            }
+                            var dispatched = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                            if (!dispatched && matched != null) {
+                                val bounds = Rect()
+                                matched.getBoundsInScreen(bounds)
+                                if (bounds.width() > 0 && bounds.height() > 0) {
+                                    dispatched = gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))
+                                }
+                            }
+                            JSONObject().put("ok", dispatched)
+                                .put("status", if (dispatched) "ACTION_DISPATCHED" else "ACTION_FAILED")
+                                .put("verificationRequired", dispatched)
+                                .put("message", if (dispatched) "‘$value’ উপাদানে action পাঠানো হয়েছে। ফল নিশ্চিত করতে নতুন স্ক্রিন পর্যবেক্ষণ করতে হবে।" else "‘$value’ উপাদানে action পাঠানো যায়নি।")
+                        }
                     }
-                    var target = matched
-                    var climbed = 0
-                    while (target != null && !target.isClickable && climbed < 14) {
-                        target = target.parent; climbed++
-                    }
-                    var ok = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                    if (!ok && matched != null) {
-                        val bounds = Rect(); matched.getBoundsInScreen(bounds)
-                        if (bounds.width() > 0 && bounds.height() > 0) ok = gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))
-                    }
-                    JSONObject().put("ok", ok).put("message", when {
-                        ok -> "‘$value’ উপাদানে চাপ দেওয়া হয়েছে।"
-                        matched == null -> "‘$value’ নামে লেখা বা উপাদান স্ক্রিনে পাওয়া যায়নি।"
-                        else -> "উপাদানটি পাওয়া গেছে, কিন্তু ট্যাপ করা যায়নি।"
-                    })
                 }
                 "long_press" -> {
                     val parts = value.split(",").map { it.trim().toFloatOrNull() }
@@ -204,22 +539,38 @@ class RuminAccessibilityService : AccessibilityService() {
                 }
                 "type_text" -> {
                     val root = rootInActiveWindow
-                    val field = walk(root) { it.isEditable && (it.isFocused || it.isVisibleToUser) }
-                    var ok = false
-                    if (field != null) {
+                    val editable = mutableListOf<AccessibilityNodeInfo>()
+                    fun collectEditable(node: AccessibilityNodeInfo?, depth: Int) {
+                        if (node == null || depth > 22) return
+                        if (node.isEditable && node.isVisibleToUser) editable.add(node)
+                        for (i in 0 until node.childCount) collectEditable(node.getChild(i), depth + 1)
+                    }
+                    collectEditable(root, 0)
+                    val field = editable.firstOrNull { it.isFocused } ?: editable.singleOrNull()
+                    if (field == null) {
+                        val ambiguous = editable.size > 1
+                        JSONObject().put("ok", false)
+                            .put("status", if (ambiguous) "AMBIGUOUS" else "NOT_FOUND")
+                            .put("message", if (ambiguous) "স্ক্রিনে একাধিক লেখার ঘর আছে; কোন ঘরে লিখতে হবে তা নিশ্চিত না হওয়ায় লেখা বসাইনি। আগে সঠিক Search/Message ঘর নির্বাচন করুন।" else "স্ক্রিনে কোনো দৃশ্যমান লেখার ঘর পাওয়া যায়নি।")
+                    } else {
                         if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                         val args = Bundle().apply {
                             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
                         }
-                        ok = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                        var ok = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
                         if (!ok) {
-                            val bounds = Rect(); field.getBoundsInScreen(bounds)
-                            if (bounds.width() > 0 && bounds.height() > 0) {
-                                gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))
+                            val bounds = Rect()
+                            field.getBoundsInScreen(bounds)
+                            if (bounds.width() > 0 && bounds.height() > 0 &&
+                                gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))) {
+                                val refreshed = walk(rootInActiveWindow) { it.isEditable && it.isFocused }
+                                if (refreshed != null) ok = refreshed.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
                             }
                         }
+                        JSONObject().put("ok", ok)
+                            .put("status", if (ok) "TEXT_SET" else "ACTION_FAILED")
+                            .put("message", if (ok) "নির্বাচিত ইনপুট ঘরে লেখা বসানো হয়েছে।" else "সঠিক ইনপুট ঘর ফোকাস করা গেলেও লেখা বসানো যায়নি।")
                     }
-                    JSONObject().put("ok", ok).put("message", if (ok) "ইনপুট ঘরে লেখা বসানো হয়েছে।" else if (field == null) "স্ক্রিনে কোনো দৃশ্যমান লেখার ঘর পাওয়া যায়নি।" else "লেখার ঘর নির্বাচন হয়েছে, কিন্তু লেখা বসানো যায়নি।")
                 }
                 "scroll_down", "scroll_up" -> {
                     val root = rootInActiveWindow
@@ -251,11 +602,32 @@ class RuminAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile private var instance: RuminAccessibilityService? = null
+        internal fun latestSnapshot(): UiSnapshot? = instance?.snapshotCache?.current()
+        fun invalidateSnapshot() { instance?.snapshotCache?.invalidate() }
         fun perform(name: String): Boolean = instance?.runGlobalAction(name) ?: false
+        fun sendWhatsAppTextIfVerified(expectedPackage: String, expectedRecipient: String, expectedMessage: String): JSONObject =
+            instance?.sendWhatsAppTextIfVerified(expectedPackage, expectedRecipient, expectedMessage)
+                ?: JSONObject().put("ok", false).put("status", "ACCESSIBILITY_UNAVAILABLE")
+                    .put("message", "Accessibility Service চালু নেই; WhatsApp-এ বার্তা পাঠানো হয়নি।")
+        fun verifyWhatsAppTextSent(
+            expectedPackage: String,
+            expectedRecipient: String,
+            expectedMessage: String,
+            previousMatchingMessageCount: Int = 0
+        ): JSONObject =
+            instance?.verifyWhatsAppTextSent(
+                expectedPackage, expectedRecipient, expectedMessage, previousMatchingMessageCount
+            ) ?: JSONObject().put("ok", false).put("status", "ACCESSIBILITY_UNAVAILABLE")
+                .put("message", "Accessibility Service বন্ধ; WhatsApp বার্তা যাচাই করা যায়নি.")
         fun sensitiveTargetAt(value: String): String = instance?.sensitiveTargetAt(value).orEmpty()
         fun hasSensitiveEditableField(): Boolean = instance?.hasSensitiveEditableField() ?: false
         fun nativeAction(name: String, value: String): JSONObject =
             instance?.runNativeAction(name, value)
                 ?: JSONObject().put("ok", false).put("message", "RUMIN AI Accessibility Service চালু নেই।")
+        fun inspectWithOcr(callback: (JSONObject) -> Unit) {
+            val service = instance
+            if (service == null) callback(JSONObject().put("ok", false).put("message", "RUMIN AI Accessibility Service চালু নেই।"))
+            else service.inspectScreenWithOcr(callback)
+        }
     }
 }

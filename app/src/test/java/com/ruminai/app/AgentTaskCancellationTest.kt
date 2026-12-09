@@ -28,4 +28,14 @@ class AgentTaskCancellationTest {
         AgentTaskCancellation.finish(second)
         assertEquals(0, AgentTaskCancellation.activeCount())
     }
+
+    @Test fun approvalReentryCannotClearAnAlreadyCancelledTask() {
+        val id = "cancel-test-approval-reentry"
+        AgentTaskCancellation.register(id)
+        AgentTaskCancellation.cancel(id)
+        AgentTaskCancellation.register(id)
+        assertTrue(AgentTaskCancellation.isCancelled(id))
+        AgentTaskCancellation.finish(id)
+        assertFalse(AgentTaskCancellation.isCancelled(id))
+    }
 }

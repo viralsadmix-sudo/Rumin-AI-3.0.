@@ -1,0 +1,87 @@
+name: Screen Agent and App Discovery Tests
+
+on:
+  push:
+    branches:
+      - fix/screen-agent-app-discovery-2026-12-08
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'app/src/main/java/com/ruminai/app/MainActivity.kt'
+      - 'app/src/main/java/com/ruminai/app/AgentCore.kt'
+      - 'app/src/main/assets/index.html'
+      - 'scripts/test-screen-agent-app-discovery.js'
+      - '.github/workflows/screen-agent-app-discovery-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  static-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download and verify official sherpa-onnx Android AAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/libs
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar" \
+            --output app/libs/sherpa-onnx-2.0.3.aar
+          echo "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50  app/libs/sherpa-onnx-2.0.3.aar" | sha256sum --check
+      - name: Compile Kotlin sources without assembling an APK
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: '8.9'
+          arguments: ':app:compileDebugKotlin'
+      - name: Report validation scope
+        run: echo "Static screen-agent regression and JavaScript syntax checks only; Android runtime test remains required."
+      - name: Run native app and screen evidence regression checks
+        run: node scripts/test-screen-agent-app-discovery.js
+      - name: Validate embedded JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.kind = ""
+                  self.parts = []
+                  self.blocks = []
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      self.kind = attrs.get("type", "").lower()
+                      self.active = self.kind in ("", "text/javascript", "application/javascript", "module")
+                      self.parts = []
+              def handle_data(self, data):
+                  if self.active:
+                      self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.active:
+                      self.blocks.append("".join(self.parts))
+                  if tag.lower() == "script":
+                      self.active = False
+          parser = Scripts()
+          parser.feed(Path("app/src/main/assets/index.html").read_text(encoding="utf-8"))
+          if not parser.blocks:
+              raise SystemExit("No executable JavaScript blocks found")
+          for index, block in enumerate(parser.blocks, 1):
+              path = Path(f"/tmp/rumin-screen-agent-{index}.js")
+              path.write_text(block, encoding="utf-8")
+              print(f"Checking {path}")
+          PY
+          for file in /tmp/rumin-screen-agent-*.js; do node --check "$file"; done

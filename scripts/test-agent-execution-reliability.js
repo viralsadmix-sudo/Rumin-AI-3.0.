@@ -1,0 +1,151 @@
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+
+const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
+const native = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
+
+// Exercise the real validator used before a planner response is accepted.
+const start = html.indexOf('function isValidAgentPlan(');
+const end = html.indexOf('/* ---------- Main flow ---------- */', start);
+assert.ok(start >= 0 && end > start, 'agent plan validator must exist before the main flow');
+const validator = html.slice(start, end) + '\nthis.validate = isValidAgentPlan;';
+const context = { TOOLS: ['open_app', 'inspect_screen', 'click_text'], String, Array };
+vm.runInNewContext(validator, context);
+assert.equal(context.validate({ done: false, action: { tool: 'open_app', a: 'YouTube' } }), true);
+assert.equal(context.validate({ done: true, reply: 'অ্যাপ খোলা হয়েছে' }), true);
+assert.equal(context.validate({ done: false, action: { tool: 'not_a_real_tool' } }), false);
+assert.equal(context.validate({ done: false, action: 'open_app' }), false);
+assert.equal(context.validate({ reply: 'not JSON', _parseFailed: true }), false);
+
+// Clear Bengali/English device commands skip the extra intent-classifier round-trip,
+ // while ordinary message drafting stays a writing request.
+const taskStart = html.indexOf('function looksLikePhoneTask(raw)');
+const taskEnd = html.indexOf('async function think(text,hidden)', taskStart);
+assert.ok(taskStart >= 0 && taskEnd > taskStart, 'fast phone-task classifier must exist');
+const taskContext = {};
+vm.runInNewContext(html.slice(taskStart, taskEnd) + '\nthis.detect = looksLikePhoneTask;', taskContext);
+assert.equal(taskContext.detect('WhatsApp-এ সাব্বিরকে মেসেজ পাঠাও'), true);
+assert.equal(taskContext.detect('Facebook-এ পোস্ট করো'), true);
+assert.equal(taskContext.detect('ইনস্টাগ্রাম খুলে দাও'), true);
+assert.equal(taskContext.detect('আমাকে একটা মেসেজ লিখে দাও'), false);
+assert.equal(taskContext.detect('আজকে আবহাওয়া কেমন'), false);
+ 
+// Romanized Bengali/Hindi app-navigation phrases must use the deterministic
+// native launcher rather than falling through to the AI planner.
+const aliasesStart = html.indexOf('const APP_ALIASES=[');
+const aliasesEnd = html.indexOf('function looksLikePhoneTask(raw)', aliasesStart);
+assert.ok(aliasesStart >= 0 && aliasesEnd > aliasesStart, 'app aliases and direct app target must exist');
+const appTargetSource = html.slice(aliasesStart, aliasesEnd) + '\nthis.target = appLaunchTarget;';
+const appTargetContext = {};
+vm.runInNewContext(appTargetSource, appTargetContext);
+assert.equal(appTargetContext.target('Achha, tum WhatsApp pe dhuke', []), 'whatsapp');
+assert.equal(appTargetContext.target('WhatsApp mein jao', []), 'whatsapp');
+assert.equal(appTargetContext.target('WhatsApp kholo', []), 'whatsapp');
+assert.equal(appTargetContext.target('open WhatsApp', []), 'whatsapp');
+assert.equal(appTargetContext.target('WhatsApp', []), '');
+
+const screenStart = html.indexOf('function isScreenReadRequest(raw)');
+const screenEnd = html.indexOf('async function readCurrentScreen', screenStart);
+assert.ok(screenStart >= 0 && screenEnd > screenStart, 'screen-read intent detector must exist');
+const screenSource = html.slice(screenStart, screenEnd) + '\nthis.detect = isScreenReadRequest;';
+const screenContext = {};
+vm.runInNewContext(screenSource, screenContext);
+assert.equal(screenContext.detect('screen dekhao'), true);
+assert.equal(screenContext.detect('current screen batao'), true);
+assert.equal(screenContext.detect('WhatsApp kholo'), false);
+
+
+// Provider failover must reject malformed action plans before accepting them.
+assert.match(html, /if\(!isValidAgentPlan\(parse\(raw\)\)\)/);
+assert.match(html, /for\(let attempt=0;attempt<1&&!o;attempt\+\+\)/, 'one full provider failover pass should not be repeated needlessly');
+assert.match(html, /const plannerTimeout=provider==='gemini'\?12000:\(provider==='gemini-lite'\?9000:16000\)/, 'planner requests must fail over within bounded time');
+
+// A restored checkpoint is silent; only an explicit continue/resume request may use it.
+assert.match(html, /window\.onNativeAgentCheckpoint=raw=>/);
+assert.doesNotMatch(html, /আগের একটি কাজ অসমাপ্ত আছে:/, 'stale checkpoint must not be announced automatically');
+assert.match(html, /ব্যবহারকারী স্পষ্টভাবে আগের কাজ চালিয়ে যেতে\/continue\/resume করতে না বললে সেটি চালাবে না/);
+
+// Cancellation must invalidate the current generation and native queued work.
+assert.match(html, /function cancelAgentTask\([\s\S]*?agentGeneration\+\+/);
+assert.match(html, /if\(!isCurrent\(\)\)return \{ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'\}/);
+assert.match(native, /if \(AgentTaskCancellation\.isCancelled\(taskId\)\)/);
+assert.match(native, /if \(AgentTaskCancellation\.isCancelled\(taskId\)\) \{/);
+
+// Simple app launches bypass the AI planner and use the native launcher.
+assert.ok(html.includes("const directApp=appLaunchTarget(text,hist.slice(0,-1))"));
+assert.ok(html.includes("await runVerifiedFastAppByName(directApp)"));
+assert.ok(html.includes("if(agentRun||busy)cancelAgentTask("), 'a new user instruction must cancel any in-flight request before starting');
+assert.ok(native.includes("startActivity(launch)"));
+
+// Generic fast app launches must verify the actual foreground package, not only
+// trust startActivity/command dispatch. This covers any installed launcher app.
+assert.ok(html.includes("async function runVerifiedFastAppByName(appName)"));
+assert.ok(html.includes("match(/\\[package="));
+assert.ok(html.includes("callTool('inspect_screen'"));
+assert.ok(html.includes("expectedPackage"));
+assert.ok(html.includes("dynamicExpectedPackage"));
+assert.ok(html.includes("actionResultDetail"));
+assert.ok(html.includes("screenPackage===dynamicExpectedPackage"));
+assert.ok(native.includes("[package=${app.first}]"));
+
+// Accessibility gestures report Android's actual dispatch acceptance, not a
+// hard-coded success. A dispatch acceptance still requires a fresh-screen check.
+const accessibility = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt', 'utf8');
+assert.ok(accessibility.includes("dispatchGesture"));
+assert.ok(accessibility.includes("dispatchGesture returns whether Android accepted the gesture"));
+assert.ok(!accessibility.includes(").build(), null, null)\n            true"));
+
+// WhatsApp text sending is gated by the exact foreground package, visible
+// recipient, exact composer content, and a post-send fresh-screen verification.
+assert.ok(accessibility.includes("sendWhatsAppTextIfVerified"));
+assert.ok(accessibility.includes("RECIPIENT_NOT_VERIFIED"));
+assert.ok(accessibility.includes("MESSAGE_MISMATCH"));
+assert.ok(accessibility.includes("COMPOSER_NOT_READY"), "loading WhatsApp composer must be retried rather than treated as an immediate mismatch");
+assert.ok(native.includes('result.optString("status") == "SEND_FAILED"'), "only an explicit failed Send dispatch should terminate polling immediately");
+assert.ok(!native.includes('result.optString("status") == "MESSAGE_MISMATCH" ||'), "temporary composer text mismatch must be polled until ready or timeout");
+assert.ok(accessibility.includes("SEND_CONTROL_NOT_FOUND"));
+assert.ok(accessibility.includes("verifyWhatsAppTextSent"));
+assert.ok(accessibility.includes("SENT_VISIBLE_IN_CHAT"));
+assert.ok(accessibility.includes("previousMatchingMessageCount"), "post-send verification must compare against the pre-send chat state");
+assert.ok(accessibility.includes("outgoingMessageCount > previousMatchingMessageCount"), "an older identical message must not prove the new send succeeded");
+assert.ok(accessibility.includes("node.isVisibleToUser && !node.isEditable"), "the editable composer must not be counted as an existing outgoing message");
+assert.ok(native.includes("previousMatchingMessageCount = result.optInt"), "the pre-send message count must be carried into post-send verification");
+assert.ok(accessibility.includes("whatsappRecipientHeaderMatches"), "recipient identity must be verified in the conversation header");
+assert.ok(accessibility.includes("normalizedUiText(it) == recipientKey"), "recipient header must match exactly, not by substring");
+assert.ok(accessibility.includes("bounds.centerY() <= headerBottom"), "a matching name elsewhere in chat must not authorize sending");
+assert.ok(native.includes("verifyAndSendWhatsAppTextWhenReady"), "WhatsApp text flow must wait on fresh UI state");
+assert.ok(native.includes("handler.postDelayed({ poll() }, 250L)"), "WhatsApp flow must poll rather than trust fixed sleeps");
+assert.ok(native.includes("if (sendDispatched)"), "after one Send dispatch, retries must only verify and never tap Send twice");
+const cancelGuard = native.indexOf("if (!sendDispatched && taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId))");
+const verifyAfterDispatch = native.indexOf("if (sendDispatched)", cancelGuard);
+assert.ok(cancelGuard >= 0 && verifyAfterDispatch > cancelGuard, "cancellation before Send must stop; after dispatch it must continue read-only verification");
+assert.ok(accessibility.includes("previousMatchingMessageCount: Int = 0"), "service verification method must accept the pre-send message baseline");
+assert.ok(accessibility.includes("expectedPackage, expectedRecipient, expectedMessage, previousMatchingMessageCount"), "companion wrapper must forward the baseline to the service instance");
+assert.ok(native.includes("sendWhatsAppTextIfVerified("));
+assert.ok(native.includes("verifyWhatsAppTextSent("));
+assert.ok(native.includes("এই বার্তাটি পাঠাও"));
+assert.ok(native.includes("চ্যাটে প্রেরিত মেসেজ হিসেবে দেখা যাচ্ছে"));
+assert.ok(native.includes("চ্যাটে Send এখনো করা/যাচাই করা হয়নি"), "audio share sheet must never be reported as an actual WhatsApp send");
+assert.ok(native.includes("showPreparedWhatsAppAudioApproval"), "actual generated audio must be prepared before final approval");
+assert.ok(native.includes("MediaPlayer"), "user must be able to listen to the generated audio before approval");
+assert.ok(native.includes("অনুমতি দিয়ে WhatsApp খুলুন"), "final approval must be explicit and occur after audio preparation");
+assert.ok(native.includes("প্রস্তুত WAV ফাইল"), "approval dialog must disclose the actual prepared audio file");
+
+// OCR model download and Tesseract initialization are prewarmed off the UI
+// thread and the native engine is reused on its single-thread executor.
+const bengaliOcr = fs.readFileSync('app/src/main/java/com/ruminai/app/BengaliScreenOcr.kt', 'utf8');
+assert.ok(bengaliOcr.includes("fun prepareAsync(context: Context)"));
+assert.ok(bengaliOcr.includes("private var cachedApi: TessBaseAPI?"));
+assert.ok(bengaliOcr.includes("private fun getOrCreateApi"));
+assert.ok(native.includes("BengaliScreenOcr.prepareAsync(applicationContext)"));
+
+// Screen reading is package-agnostic and has explicit routes for the three
+// requested third-party apps, while preserving both accessibility and OCR text.
+assert.ok(html.includes("'com.facebook.katana':'Facebook'"));
+assert.ok(html.includes("'com.instagram.android':'Instagram'"));
+assert.ok(html.includes("'com.google.android.youtube':'YouTube'"));
+assert.ok(html.includes("callTool('inspect_screen'"));
+
+console.log('Agent reliability regression passed: planner schema, provider recovery, cancellation, evidence-gated app launch, WhatsApp text verification, and warmed Bengali OCR.');
+
