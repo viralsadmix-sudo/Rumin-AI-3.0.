@@ -34,6 +34,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set monotonically increasing Android version
+        shell: bash
+        run: |
+          echo "RUMIN_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "RUMIN_VERSION_NAME=3.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+
       - name: Download and verify official sherpa-onnx Android AAR
         shell: bash
         run: |
