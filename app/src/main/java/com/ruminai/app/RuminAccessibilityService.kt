@@ -491,6 +491,12 @@ class RuminAccessibilityService : AccessibilityService() {
                                 .put("status", "AMBIGUOUS")
                                 .put("candidates", JSONArray(resolution.candidateIndices))
                                 .put("message", "‘$value’ নামে একাধিক মিল আছে। ভুল উপাদানে চাপ না দিতে কাজটি থামানো হয়েছে।")
+                        } else if (resolution.status == TargetStatus.PARTIAL_MATCH) {
+                            JSONObject().put("ok", false)
+                                .put("status", "PARTIAL_MATCH")
+                                .put("candidates", JSONArray(resolution.candidateIndices))
+                                .put("confidence", resolution.confidence)
+                                .put("message", "‘$value’ শুধু আংশিকভাবে মিলে গেছে। ভুল বোতামে চাপ এড়াতে সঠিক দৃশ্যমান label বা view ID দরকার; কোনো action চালানো হয়নি।")
                         } else if (resolution.status == TargetStatus.NOT_FOUND || resolution.node == null) {
                             JSONObject().put("ok", false).put("status", "NOT_FOUND")
                                 .put("message", "‘$value’ নামে দৃশ্যমান উপাদান পাওয়া যায়নি।")
