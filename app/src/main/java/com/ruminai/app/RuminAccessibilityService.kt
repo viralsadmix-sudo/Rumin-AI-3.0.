@@ -556,34 +556,53 @@ class RuminAccessibilityService : AccessibilityService() {
                     val editable = mutableListOf<AccessibilityNodeInfo>()
                     fun collectEditable(node: AccessibilityNodeInfo?, depth: Int) {
                         if (node == null || depth > 22) return
-                        if (node.isEditable && node.isVisibleToUser) editable.add(node)
+                        if (node.isVisibleToUser && node.isEnabled && node.isEditable) editable.add(node)
                         for (i in 0 until node.childCount) collectEditable(node.getChild(i), depth + 1)
                     }
                     collectEditable(root, 0)
                     val field = editable.firstOrNull { it.isFocused } ?: editable.singleOrNull()
                     if (field == null) {
                         val ambiguous = editable.size > 1
-                        JSONObject().put("ok", false)
+                        JSONObject().put("ok", false).put("verified", false)
                             .put("status", if (ambiguous) "AMBIGUOUS" else "NOT_FOUND")
-                            .put("message", if (ambiguous) "স্ক্রিনে একাধিক লেখার ঘর আছে; কোন ঘরে লিখতে হবে তা নিশ্চিত না হওয়ায় লেখা বসাইনি। আগে সঠিক Search/Message ঘর নির্বাচন করুন।" else "স্ক্রিনে কোনো দৃশ্যমান লেখার ঘর পাওয়া যায়নি।")
+                            .put("message", if (ambiguous) "একাধিক লেখার ঘর আছে; সঠিক ঘর নিশ্চিত না হওয়ায় লেখা বসাইনি। আগে নির্দিষ্ট Message/Search ঘর নির্বাচন করুন।" else "সক্রিয় অ্যাপে কোনো দৃশ্যমান editable লেখার ঘর পাওয়া যায়নি; লেখা প্রবেশ করানো হয়নি।")
+                    } else if (field.isPassword) {
+                        JSONObject().put("ok", false).put("verified", false)
+                            .put("status", "SENSITIVE_FIELD_BLOCKED")
+                            .put("message", "এটি PIN/পাসওয়ার্ডের মতো সংবেদনশীল ঘর। নিরাপত্তার জন্য Rumin এখানে নিজে লেখা দেবে না; বস নিজে লিখুন।")
                     } else {
-                        if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                        val bounds = Rect()
+                        field.getBoundsInScreen(bounds)
+                        if (!field.isFocused) {
+                            field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                            if (!field.isFocused && bounds.width() > 0 && bounds.height() > 0) {
+                                gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))
+                            }
+                        }
+                        val freshRoot = rootInActiveWindow
+                        val target = walk(freshRoot) { it.isEditable && it.isVisibleToUser && it.isFocused } ?: field
                         val args = Bundle().apply {
                             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
                         }
-                        var ok = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                        if (!ok) {
-                            val bounds = Rect()
-                            field.getBoundsInScreen(bounds)
-                            if (bounds.width() > 0 && bounds.height() > 0 &&
-                                gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))) {
-                                val refreshed = walk(rootInActiveWindow) { it.isEditable && it.isFocused }
-                                if (refreshed != null) ok = refreshed.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                            }
-                        }
-                        JSONObject().put("ok", ok)
-                            .put("status", if (ok) "TEXT_SET" else "ACTION_FAILED")
-                            .put("message", if (ok) "নির্বাচিত ইনপুট ঘরে লেখা বসানো হয়েছে।" else "সঠিক ইনপুট ঘর ফোকাস করা গেলেও লেখা বসানো যায়নি।")
+                        val accepted = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                        // Android accepting ACTION_SET_TEXT is not proof that the text appeared.
+                        val verifyRoot = rootInActiveWindow
+                        val verifyField = walk(verifyRoot) { it.isEditable && it.isVisibleToUser && it.isFocused }
+                            ?: walk(verifyRoot) { it.isEditable && it.isVisibleToUser && it.text?.toString() == value }
+                        val refreshed = try { verifyField?.refresh() == true } catch (_: Exception) { false }
+                        val verified = accepted && refreshed && verifyField?.isPassword == false &&
+                            verifyField?.text?.toString() == value
+                        JSONObject().put("ok", verified).put("verified", verified)
+                            .put("status", when {
+                                !accepted -> "ACTION_FAILED"
+                                verified -> "TEXT_SET_VERIFIED"
+                                else -> "TEXT_NOT_VERIFIED"
+                            })
+                            .put("message", when {
+                                !accepted -> "Android লেখার অনুরোধ গ্রহণ করেনি; লেখা বসেনি।"
+                                verified -> "লেখাটি ইনপুট ঘরে বসেছে এবং হুবহু মিলিয়ে যাচাই করা হয়েছে।"
+                                else -> "Android লেখার অনুরোধ গ্রহণ করেছে, কিন্তু ঘরে হুবহু লেখা পাওয়া যায়নি। কাজটি সফল বলা হচ্ছে না।"
+                            })
                     }
                 }
                 "scroll_down", "scroll_up" -> {
