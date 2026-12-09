@@ -9,6 +9,7 @@ on:
   # This branch is validated through its open PR; avoid duplicate push + PR runs.
   pull_request:
     branches:
+      - main
       - fix/whatsapp-business-agent-reliability-2026-12-08
     paths:
       - 'app/src/main/assets/index.html'

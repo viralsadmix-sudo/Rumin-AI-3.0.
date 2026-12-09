@@ -18,16 +18,16 @@ assert.equal(context.validate({ done: false, action: { tool: 'not_a_real_tool' }
 assert.equal(context.validate({ done: false, action: 'open_app' }), false);
 assert.equal(context.validate({ reply: 'not JSON', _parseFailed: true }), false);
 
-// Clear Bengali/English device commands skip the extra intent-classifier round-trip,
- // while ordinary message drafting stays a writing request.
+// Legacy classifier is deliberately disabled; direct app routing is tested below.
+// Keep ordinary task detection out of this obsolete keyword-classifier hook.
 const taskStart = html.indexOf('function looksLikePhoneTask(raw)');
 const taskEnd = html.indexOf('async function think(text,hidden)', taskStart);
-assert.ok(taskStart >= 0 && taskEnd > taskStart, 'fast phone-task classifier must exist');
+assert.ok(taskStart >= 0 && taskEnd > taskStart, 'legacy disabled classifier hook must remain explicit');
 const taskContext = {};
 vm.runInNewContext(html.slice(taskStart, taskEnd) + '\nthis.detect = looksLikePhoneTask;', taskContext);
-assert.equal(taskContext.detect('WhatsApp-এ সাব্বিরকে মেসেজ পাঠাও'), true);
-assert.equal(taskContext.detect('Facebook-এ পোস্ট করো'), true);
-assert.equal(taskContext.detect('ইনস্টাগ্রাম খুলে দাও'), true);
+assert.equal(taskContext.detect('WhatsApp-এ সাব্বিরকে মেসেজ পাঠাও'), false);
+assert.equal(taskContext.detect('Facebook-এ পোস্ট করো'), false);
+assert.equal(taskContext.detect('ইনস্টাগ্রাম খুলে দাও'), false);
 assert.equal(taskContext.detect('আমাকে একটা মেসেজ লিখে দাও'), false);
 assert.equal(taskContext.detect('আজকে আবহাওয়া কেমন'), false);
  
@@ -57,8 +57,8 @@ assert.equal(screenContext.detect('WhatsApp kholo'), false);
 
 
 // Provider failover must reject malformed action plans before accepting them.
-assert.match(html, /if\(!isValidAgentPlan\(parse\(raw\)\)\)/);
-assert.match(html, /for\(let attempt=0;attempt<1&&!o;attempt\+\+\)/, 'one full provider failover pass should not be repeated needlessly');
+assert.match(html, /if\(isValidAgentPlan\(parse\(raw\)\)\)return raw;/, 'only a schema-valid plan may be accepted');
+assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat a full provider request for malformed schema');
 assert.match(html, /const plannerTimeout=provider==='gemini'\?12000:\(provider==='gemini-lite'\?9000:16000\)/, 'planner requests must fail over within bounded time');
 
 // A restored checkpoint is silent; only an explicit continue/resume request may use it.
@@ -92,6 +92,11 @@ assert.ok(native.includes("[package=${app.first}]"));
 // Accessibility gestures report Android's actual dispatch acceptance, not a
 // hard-coded success. A dispatch acceptance still requires a fresh-screen check.
 const accessibility = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt', 'utf8');
+// Generic text entry must verify exact text in the fresh live field.
+assert.ok(accessibility.includes("TEXT_SET_VERIFIED"), "text entry must expose a verified success state");
+assert.ok(accessibility.includes("TEXT_NOT_VERIFIED"), "ACTION_SET_TEXT acceptance alone must not count as success");
+assert.ok(accessibility.includes("verifyField?.text?.toString() == value"), "text entry must compare the live field against the requested text");
+assert.ok(accessibility.includes("SENSITIVE_FIELD_BLOCKED"), "PIN/password fields must be left to the user");
 assert.ok(accessibility.includes("dispatchGesture"));
 assert.ok(accessibility.includes("dispatchGesture returns whether Android accepted the gesture"));
 assert.ok(!accessibility.includes(").build(), null, null)\n            true"));
