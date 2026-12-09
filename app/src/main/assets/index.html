@@ -833,7 +833,7 @@ const APP_ALIASES=[
 function appLaunchTarget(raw,history){
  const s=String(raw||'').toLowerCase().replace(/[؟?!.,،।]/g,' ').replace(/\s+/g,' ').trim();
  if(!s||/কীভাবে|কিভাবে|how to|কেন|why/.test(s))return '';
- const launch=/খোলো|খুলে দাও|ওপেন|চালু করো|লঞ্চ করো|open|launch|start|khol|kholo|karo|koro|dhuk(?:e|o|ao)|ghuso|jao|enter|go\\s+to|mein\\s+jao/i.test(s);
+ const launch=/খোলো|খুলে দাও|ওপেন|চালু করো|লঞ্চ করো|open|launch|start|khol|kholo|karo|koro|dhuk(?:e|o|ao)|ghuso|jao|enter|go\s+to|mein\\s+jao/i.test(s);
  const short=/^(open|open karo|open koro|launch|start|খোলো|ওপেন করো|চালু করো|খুলে দাও|করো)[.! ]*$/i.test(s);
  const find=value=>{const v=String(value||'').toLowerCase();for(const entry of APP_ALIASES){for(const alias of entry.slice(1)){if(v.includes(alias))return entry[0];}}return '';};
  if(launch){
