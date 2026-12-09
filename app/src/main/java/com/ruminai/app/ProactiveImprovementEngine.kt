@@ -175,13 +175,15 @@ internal object ProactiveImprovementEngine {
     fun pendingCount(context: Context): Int =
         read(context).count { it.status != ImprovementStatus.VERIFIED_COMPLETE }
 
+    fun hasVerificationEvidence(evidence: String): Boolean = evidence.isNotBlank()
+
         .sortedWith(compareByDescending<ImprovementTask> { it.priority.ordinal }
             .thenBy { it.createdAt })
 
     fun updateStatus(context: Context, id: String, statusCode: String, verificationEvidence: String = ""): Boolean {
         val status = ImprovementStatus.from(statusCode) ?: return false
         val evidence = verificationEvidence.trim().take(1000)
-        if (status == ImprovementStatus.VERIFIED_COMPLETE && evidence.isBlank()) return false
+        if (status == ImprovementStatus.VERIFIED_COMPLETE && !hasVerificationEvidence(evidence)) return false
         val current = read(context).toMutableList()
         val index = current.indexOfFirst { it.id == id }
         if (index < 0) return false
