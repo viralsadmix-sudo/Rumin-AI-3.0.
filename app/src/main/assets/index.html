@@ -736,7 +736,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
       throw new Error('Planner-এর JSON-এ বৈধ done/action structure নেই');
     }catch(e){
       if(e&&e.cancelled)throw e;
-      if(!/Planner-এর JSON-এ বৈধ done\\/action structure নেই/.test(e.message||''))markProviderCooldown(provider,e);
+      if(!String(e.message||'').includes('Planner-এর JSON-এ বৈধ done/action structure নেই'))markProviderCooldown(provider,e);
       if(isProviderCredentialError(e))rejectedCredentialKeys.add(key);
       last=(provider+': '+(e.message||'সংযোগ ব্যর্থ'));
       add(last+' — পরের Agent চেষ্টা করছি।','s');
