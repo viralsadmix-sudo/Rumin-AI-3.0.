@@ -18,7 +18,8 @@ android {
 
     defaultConfig {
         applicationId = "com.ruminai.app"
-        minSdk = 23
+        // Google Identity authorization dependency requires Android 7.0 (API 24).
+        minSdk = 24
         targetSdk = 35
         versionCode = 33
         versionName = "3.0.33"
@@ -57,6 +58,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     // Official sherpa-onnx Android AAR is downloaded and SHA-256 verified in CI.
     // For a local build, place the official v2.0.3 AAR at app/libs/sherpa-onnx-2.0.3.aar.
     implementation(files("libs/sherpa-onnx-2.0.3.aar"))
