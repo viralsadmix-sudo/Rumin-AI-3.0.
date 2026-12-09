@@ -91,7 +91,7 @@ class ProactiveImprovementEngineTest {
     }
 
     @Test fun reminderSchedulerSchedulesAndCancelsInexactAlarm() {
-        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        shadowOf(context as android.app.Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val id = "reminder-test"
         val result = ImprovementReminderScheduler.schedule(
             context, id, "Reminder", "Body", System.currentTimeMillis() + 60_000
@@ -103,17 +103,17 @@ class ProactiveImprovementEngineTest {
 
     @Test fun deliveryWithoutNotificationPermissionKeepsReminderForRetry() {
         val id = "permission-retry"
-        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        shadowOf(context as android.app.Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         assertEquals("scheduled_inexact", ImprovementReminderScheduler.schedule(
             context, id, "Reminder", "Body", System.currentTimeMillis() + 60_000
         ))
-        shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        shadowOf(context as android.app.Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
         ImprovementReminderScheduler.deliver(context, id)
         assertTrue("Reminder must remain stored if notification permission is revoked", ImprovementReminderScheduler.cancel(context, id))
     }
 
     @Test fun deliveryAfterPermissionGrantConsumesOneShotReminder() {
-        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        shadowOf(context as android.app.Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val id = "deliver-once"
         assertEquals("scheduled_inexact", ImprovementReminderScheduler.schedule(
             context, id, "Reminder", "Body", System.currentTimeMillis() + 60_000
@@ -125,7 +125,7 @@ class ProactiveImprovementEngineTest {
     }
 
     @Test fun invalidReminderIsRejected() {
-        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        shadowOf(context as android.app.Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         assertEquals("invalid_reminder", ImprovementReminderScheduler.schedule(
             context, "", "Reminder", "Body", System.currentTimeMillis() + 60_000
         ))
