@@ -57,7 +57,7 @@ assert.equal(screenContext.detect('WhatsApp kholo'), false);
 
 
 // Provider failover must reject malformed action plans before accepting them.
-assert.match(html, /if\(!isValidAgentPlan\(parse\(raw\)\)\)/);
+assert.match(html, /if\\(isValidAgentPlan\\(parse\\(raw\\)\\)\\)return raw;/, 'only a schema-valid plan may be accepted');
 assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat a full provider request for malformed schema');
 assert.match(html, /const plannerTimeout=provider==='gemini'\?12000:\(provider==='gemini-lite'\?9000:16000\)/, 'planner requests must fail over within bounded time');
 
