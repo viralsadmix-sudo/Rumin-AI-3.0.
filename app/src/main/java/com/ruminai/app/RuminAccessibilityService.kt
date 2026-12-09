@@ -1,6 +1,8 @@
 package com.ruminai.app
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Bitmap
@@ -439,6 +441,47 @@ class RuminAccessibilityService : AccessibilityService() {
         } catch (_: Exception) { packageName }
     }
 
+    /**
+     * Fallback for editors that expose an editable Accessibility node but reject
+     * ACTION_SET_TEXT. The caller has already selected the intended field and
+     * checked that it is not a password/PIN/OTP field.
+     *
+     * Preserve the user's previous clipboard contents and restore them immediately
+     * after ACTION_PASTE has synchronously consumed the temporary text.
+     */
+    private fun pasteTextIntoField(target: AccessibilityNodeInfo, value: String): Boolean {
+        val clipboard = getSystemService(ClipboardManager::class.java) ?: return false
+        val previousClip = try {
+            if (clipboard.hasPrimaryClip()) clipboard.primaryClip else null
+        } catch (_: Exception) { null }
+        return try {
+            val existingText = target.text?.toString().orEmpty()
+            if (existingText.isNotEmpty()) {
+                val selection = Bundle().apply {
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, existingText.length)
+                }
+                if (!target.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection)) {
+                    return false
+                }
+            }
+            clipboard.setPrimaryClip(ClipData.newPlainText("Rumin text", value))
+            target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        } catch (_: Exception) {
+            false
+        } finally {
+            try {
+                if (previousClip != null) {
+                    clipboard.setPrimaryClip(previousClip)
+                } else if (Build.VERSION.SDK_INT >= 28) {
+                    clipboard.clearPrimaryClip()
+                } else {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+                }
+            } catch (_: Exception) { }
+        }
+    }
+
     fun runNativeAction(name: String, value: String): JSONObject {
         return try {
             when (name) {
@@ -584,23 +627,41 @@ class RuminAccessibilityService : AccessibilityService() {
                         val args = Bundle().apply {
                             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
                         }
-                        val accepted = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                        // Android accepting ACTION_SET_TEXT is not proof that the text appeared.
-                        val verifyRoot = rootInActiveWindow
-                        val verifyField = walk(verifyRoot) { it.isEditable && it.isVisibleToUser && it.isFocused }
-                            ?: walk(verifyRoot) { it.isEditable && it.isVisibleToUser && it.text?.toString() == value }
-                        val refreshed = try { verifyField?.refresh() == true } catch (_: Exception) { false }
-                        val verified = accepted && refreshed && verifyField?.isPassword == false &&
-                            verifyField?.text?.toString() == value
+                        val setTextAccepted = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                        // ACTION_SET_TEXT is not supported consistently by third-party editors.
+                        // Verify it first; if it did not put the exact text, try a clipboard
+                        // paste into the same explicitly focused, non-sensitive field.
+                        fun exactField(): AccessibilityNodeInfo? {
+                            val verifyRoot = rootInActiveWindow
+                            return walk(verifyRoot) { it.isEditable && it.isVisibleToUser && it.isFocused }
+                                ?: walk(verifyRoot) { it.isEditable && it.isVisibleToUser && it.text?.toString() == value }
+                        }
+                        fun fieldHasExactText(candidate: AccessibilityNodeInfo?): Boolean {
+                            val refreshed = try { candidate?.refresh() == true } catch (_: Exception) { false }
+                            return refreshed && candidate?.isPassword == false &&
+                                candidate?.text?.toString() == value
+                        }
+                        var verifyField = exactField()
+                        var verified = setTextAccepted && fieldHasExactText(verifyField)
+                        var pasteAccepted = false
+                        if (!verified) {
+                            pasteAccepted = pasteTextIntoField(target, value)
+                            verifyField = exactField()
+                            verified = pasteAccepted && fieldHasExactText(verifyField)
+                        }
+                        val method = if (verified && pasteAccepted) "CLIPBOARD_PASTE" else "ACTION_SET_TEXT"
                         JSONObject().put("ok", verified).put("verified", verified)
+                            .put("method", method)
                             .put("status", when {
-                                !accepted -> "ACTION_FAILED"
+                                verified && pasteAccepted -> "TEXT_PASTE_VERIFIED"
                                 verified -> "TEXT_SET_VERIFIED"
+                                !setTextAccepted && !pasteAccepted -> "ACTION_FAILED"
                                 else -> "TEXT_NOT_VERIFIED"
                             })
                             .put("message", when {
-                                !accepted -> "Android লেখার অনুরোধ গ্রহণ করেনি; লেখা বসেনি।"
+                                verified && pasteAccepted -> "লেখাটি Paste করে ইনপুট ঘরে বসেছে এবং হুবহু মিলিয়ে যাচাই করা হয়েছে।"
                                 verified -> "লেখাটি ইনপুট ঘরে বসেছে এবং হুবহু মিলিয়ে যাচাই করা হয়েছে।"
+                                !setTextAccepted && !pasteAccepted -> "Android-এর Text ও Paste—কোনো পদ্ধতিই লেখার অনুরোধ গ্রহণ করেনি; লেখা বসেনি।"
                                 else -> "Android লেখার অনুরোধ গ্রহণ করেছে, কিন্তু ঘরে হুবহু লেখা পাওয়া যায়নি। কাজটি সফল বলা হচ্ছে না।"
                             })
                     }
