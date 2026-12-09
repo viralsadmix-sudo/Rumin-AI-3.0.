@@ -222,8 +222,8 @@ const SkillVault={
   },
   context(selectedName=''){
     const all=this.list(),selected=this.find(selectedName);
-    const ordered=selected?[selected,...all.filter(x=>x.id!==selected.id)]:all;
-    return ordered.slice(-15).map(x=>({name:x.name,description:x.description,steps:x.steps,selected:!!(selected&&x.id===selected.id),mode:'adaptive_guide_only'}));
+    const ordered=selected?[selected,...all.filter(x=>x.id!==selected.id).slice(-14)]:all.slice(-15);
+    return ordered.map(x=>({name:x.name,description:x.description,steps:x.steps,selected:!!(selected&&x.id===selected.id),mode:'adaptive_guide_only'}));
   }
 };
 window.__ruminSelectedSkillName=window.__ruminSelectedSkillName||'';
@@ -376,7 +376,7 @@ function local(raw){
   if(skillSave){if(!lastAgentRecipe.length){reply('বস, আগে একটি ফোনের কাজ সফলভাবে শেষ হতে দিন, তারপর সেটিকে Skill হিসেবে সংরক্ষণ করতে পারব।','calm');return true;}const name=(skillSave[4]||'আমার সংরক্ষিত কাজ').trim();const ok=SkillVault.save(name,'বসের সফলভাবে সম্পন্ন করা কাজ থেকে তৈরি পুনর্ব্যবহারযোগ্য রুটিন',lastAgentRecipe);reply(ok?'বস, “'+name+'” Skill হিসেবে ফোনে সংরক্ষণ করেছি।':'এই কাজটিকে নিরাপদ Skill হিসেবে সংরক্ষণ করা যায়নি।','happy');return true;}
   const listSkills=/^(আমার )?(সংরক্ষিত )?স্কিল(গুলো|সমূহ)? (দেখাও|তালিকা দেখাও|কি কি আছে)$/i.test(raw.trim());
   if(listSkills){const skills=SkillVault.list();reply(skills.length?'বস, সংরক্ষিত Skill: '+skills.map(x=>x.name).join('، '):'বস, এখনো কোনো Skill সংরক্ষণ করা নেই।','calm');return true;}
-  const runSkill=raw.trim().match(/^(?:স্কিল|skill)\\s+(.+?)\\s+(?:চালাও|ব্যবহার করো|run|use)$/i);
+  const runSkill=raw.trim().match(/^(?:স্কিল|skill)\s+(.+?)\s+(?:চালাও|ব্যবহার করো|run|use)$/i);
   if(runSkill){const skill=SkillVault.find(runSkill[1]);if(!skill){reply('বস, “'+runSkill[1]+'” নামে কোনো সংরক্ষিত Skill পেলাম না। “আমার স্কিলগুলো দেখাও” বললে তালিকা দেখাব।','sad');return true;}window.__ruminSelectedSkillName=skill.name;go('chat');agent('সংরক্ষিত Skill “'+skill.name+'” ব্যবহার করে কাজটি করো। Skill-এর ধাপগুলো কেবল অভিযোজিত নির্দেশনা: বর্তমান স্ক্রিন নতুন করে পড়ে প্রতিটি ধাপ যাচাই ও প্রয়োজনে বদলাবে; পুরোনো coordinates বা side-effect অন্ধভাবে পুনরাবৃত্তি করবে না। Skill-এর লক্ষ্য: '+skill.description,{tool:'inspect_screen'});return true;}
   const mem=raw.trim().match(/^(মনে রেখো|মনে রাখো|এটা মনে রেখো|remember)\s+(.+)/i);
   if(mem){const f=JSON.parse(LS.get('rumin_saved_facts','[]'));f.push(mem[2]);LS.set('rumin_saved_facts',JSON.stringify(f.slice(-40)));reply('ঠিক আছে বস, মনে রাখলাম: '+mem[2],'happy');return true}
