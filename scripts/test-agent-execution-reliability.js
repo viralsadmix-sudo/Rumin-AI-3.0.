@@ -31,6 +31,20 @@ assert.equal(taskContext.detect('ইনস্টাগ্রাম খুলে 
 assert.equal(taskContext.detect('আমাকে একটা মেসেজ লিখে দাও'), false);
 assert.equal(taskContext.detect('আজকে আবহাওয়া কেমন'), false);
  
+// App-targeted writing requests must bypass the conversational classifier
+// and start the screen-aware Agent, including ChatGPT and generic app composers.
+const entryStart = html.indexOf('function isCrossAppTextEntryRequest(raw)');
+const entryEnd = html.indexOf('// Legacy keyword classifier intentionally stays disabled', entryStart);
+assert.ok(entryStart >= 0 && entryEnd > entryStart, 'cross-app text entry detector must exist');
+const entryContext = {};
+vm.runInNewContext(html.slice(entryStart, entryEnd) + '\nthis.detect = isCrossAppTextEntryRequest;', entryContext);
+assert.equal(entryContext.detect('ChatGPT-তে তুমি লেখো যে আমাদের Rumin AI আপডেট কিভাবে করব'), true);
+assert.equal(entryContext.detect('মেসেঞ্জার অ্যাপে এই লেখাটা টাইপ করো'), true);
+assert.equal(entryContext.detect('WhatsApp-এ এই বার্তাটি লিখে দাও'), true);
+assert.equal(entryContext.detect('একটা কবিতা লিখে দাও'), false);
+assert.match(html, /if\(isCrossAppTextEntryRequest\(text\)\)[\s\S]*?agent\(text,\{tool:'inspect_screen'\}\)/);
+assert.match(html, /“আমি ওই অ্যাপে লিখতে পারি না” বলে প্রত্যাখ্যান করবে না/);
+
 // Romanized Bengali/Hindi app-navigation phrases must use the deterministic
 // native launcher rather than falling through to the AI planner.
 const aliasesStart = html.indexOf('const APP_ALIASES=[');
@@ -95,7 +109,11 @@ const accessibility = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminAc
 // Generic text entry must verify exact text in the fresh live field.
 assert.ok(accessibility.includes("TEXT_SET_VERIFIED"), "text entry must expose a verified success state");
 assert.ok(accessibility.includes("TEXT_NOT_VERIFIED"), "ACTION_SET_TEXT acceptance alone must not count as success");
-assert.ok(accessibility.includes("verifyField?.text?.toString() == value"), "text entry must compare the live field against the requested text");
+assert.ok(accessibility.includes("TEXT_PASTE_VERIFIED"), "clipboard fallback must also verify the exact live text");
+assert.ok(accessibility.includes("pasteTextIntoField(target, value)"), "third-party editors need a paste fallback when ACTION_SET_TEXT is unsupported");
+assert.ok(accessibility.includes("ACTION_ARGUMENT_SELECTION_START_INT"), "paste fallback must replace existing composer text rather than append blindly");
+assert.ok(accessibility.includes("clipboard.setPrimaryClip(previousClip)"), "paste fallback must restore the user's previous clipboard");
+assert.ok(accessibility.includes("candidate?.text?.toString() == value"), "text entry must compare the live field against the requested text");
 assert.ok(accessibility.includes("SENSITIVE_FIELD_BLOCKED"), "PIN/password fields must be left to the user");
 assert.ok(accessibility.includes("dispatchGesture"));
 assert.ok(accessibility.includes("dispatchGesture returns whether Android accepted the gesture"));

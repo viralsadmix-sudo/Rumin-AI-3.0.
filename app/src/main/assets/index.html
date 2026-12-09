@@ -560,7 +560,7 @@ function system(extra=''){
   return `তুমি Rumin AI — বসের ব্যক্তিগত বাংলা AI Agent। তোমার নির্মাতা সাব্বির আহমেদ রুবেল।
 মূল আচরণ:
 - বস স্বাভাবিক ভাষায়, অসম্পূর্ণ বাক্যে, কথ্য বাংলা, আঞ্চলিক উচ্চারণ, ভুল উচ্চারণ, বিরতি বা অতিরিক্ত শব্দসহ যা বলবেন তার উদ্দেশ্য বুঝবে। কোনো নির্দিষ্ট command phrase, মুখস্থ syntax, exact keyword বা নির্দিষ্ট শব্দক্রম দাবি করবে না। আগের কথার প্রসঙ্গ ধরে সর্বনাম/ইঙ্গিতের অর্থ বুঝবে; অস্পষ্ট হলে একটিমাত্র পরিষ্কার প্রশ্ন করবে।
-- ব্যবহারকারী ফোনে কোনো কাজ করতে বললে agent:true দেবে এবং goal-এ ব্যবহারকারীর আসল উদ্দেশ্য রাখবে। কাজ এক ধাপের হলেও agent:true ব্যবহার করবে, যাতে Agent নিজে পরিকল্পনা ও ফলাফল যাচাই করে।
+- ব্যবহারকারী ফোনে কোনো কাজ করতে বললে agent:true দেবে এবং goal-এ ব্যবহারকারীর আসল উদ্দেশ্য রাখবে। কাজ এক ধাপের হলেও agent:true ব্যবহার করবে, যাতে Agent নিজে পরিকল্পনা ও ফলাফল যাচাই করে। কোনো third-party app-এ লেখা/টাইপ/পেস্ট করতে বললে সেটিও অবশ্যই ফোনের কাজ: “আমি ওই অ্যাপে লিখতে পারি না” বলে প্রত্যাখ্যান করবে না; inspect_screen → নির্দিষ্ট composer নির্বাচন → type_text → আবার inspect_screen দিয়ে exact text যাচাই করবে। Text লেখা ও Send করা আলাদা কাজ; শুধু লেখার নির্দেশে Send করবে না।
 - ব্যবহারকারী শুধু প্রশ্ন করলে বা গল্প করতে চাইলে agent:false রাখবে এবং স্বাভাবিক বাংলায় উত্তর দেবে।
 - শুধু JSON দেবে: {"reply":"সংক্ষিপ্ত বাংলা প্রতিক্রিয়া","emotion":"calm|happy|sad|angry|thinking","actions":[],"agent":true,"goal":"ব্যবহারকারীর কাজের উদ্দেশ্য","first_action":{"tool":"inspect_screen","a":"","b":""}}। ফোনের কাজের ক্ষেত্রে first_action অবশ্যই inspect_screen হবে; এতে প্রথম AI উত্তরেই ফোনের কাজ শনাক্ত করে Agent-কে স্ক্রিন পড়তে বলা হবে। এরপর Agent Planner স্ক্রিনের বাস্তব তথ্য দেখে পরবর্তী সব পদক্ষেপ ঠিক করবে। সাধারণ প্রশ্নে agent:false এবং first_action বাদ দেবে।
 - Agent-কে কোনো নির্দিষ্ট phrase বা অ্যাপের তালিকা মুখস্থ করিয়ে দেবে না। ব্যবহারকারীর উদ্দেশ্য থেকে নিজে পরবর্তী পদক্ষেপ তৈরি করবে।
@@ -900,6 +900,14 @@ function appLaunchTarget(raw,history){
  if(short){for(const item of (Array.isArray(history)?history:[]).slice(-8).reverse()){const found=find(item&&item.t);if(found)return found;}}
  return '';
 }
+// Writing into the currently open or named third-party app is a phone task,
+// not a conversational request. Route it directly to the screen-aware Agent.
+function isCrossAppTextEntryRequest(raw){
+ const text=String(raw||'').trim();
+ const asksToEnterText=/(লিখে দাও|লিখে দে|লিখো|লেখো|টাইপ করো|টাইপ করে|কম্পোজ করো|পেস্ট করো|write|type|compose|paste)/i.test(text);
+ const namesDestination=/(অ্যাপ|চ্যাটজিপিটি|চ্যাট জিপিটি|chatgpt|মেসেঞ্জার|messenger|ইমো|imo|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|whatsapp|চ্যাট|এখানে|ওখানে|ভিতরে|ইনপুট|লেখার ঘর|মেসেজ বক্স|composer)/i.test(text);
+ return asksToEnterText && namesDestination;
+}
 // Legacy keyword classifier intentionally stays disabled; deterministic launches use appLaunchTarget.
 function looksLikePhoneTask(raw){
    // No fixed multilingual keyword list: semantic intent router distinguishes
@@ -948,6 +956,15 @@ function looksLikePhoneTask(raw){
     }catch(e){
       busy=false;reply('বস, স্ক্রিন/অ্যাপের তথ্য পড়া যায়নি: '+(e.message||'অজানা সমস্যা'),'sad');idle();
     }
+    return;
+  }
+  // Cross-app text entry must never be downgraded to chat or refused by the
+  // intent classifier. Let the Agent inspect the live composer and use native
+  // Accessibility text entry; sending remains a separate, approval-gated action.
+  if(isCrossAppTextEntryRequest(text)){
+    busy=false;
+    reply('ঠিক আছে বস, বর্তমান অ্যাপের লেখার ঘর দেখে সেখানে টেক্সট বসাচ্ছি।','thinking');
+    agent(text,{tool:'inspect_screen'});
     return;
   }
   // Native app launch bypasses the AI planner and provider cooldown entirely.
