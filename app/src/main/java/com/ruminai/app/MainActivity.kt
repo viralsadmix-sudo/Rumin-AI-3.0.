@@ -581,6 +581,7 @@ class MainActivity : ComponentActivity() {
             return array.toString()
         }
 
+        /** VERIFIED_COMPLETE is rejected unless the caller supplies fresh verification evidence. */
         @JavascriptInterface fun updateImprovementTaskStatus(id: String, status: String, evidence: String): Boolean =
             ProactiveImprovementEngine.updateStatus(this@MainActivity, id, status, evidence)
 
