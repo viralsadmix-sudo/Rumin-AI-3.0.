@@ -6,6 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeSafetyPolicyTest {
+    @Test fun messagingApprovalEnvelopeSupportsMultipleApps() {
+        val platforms = listOf("whatsapp", "facebook", "messenger", "instagram", "telegram", "imo", "sms", "gmail")
+        platforms.forEach { platform ->
+            val envelope = """{"platform":"$platform","account":"Primary account","target":"Exact recipient","content":"Test message"}"""
+            assertTrue("$platform must support an exact-target approval envelope", NativeSafetyPolicy.hasCompleteSocialApprovalDetails(envelope))
+        }
+    }
+
     @Test fun consequentialNativeCommandsRequireApproval() {
         listOf(
             "call", "make_call", "place-call", "sms", "send_sms",
