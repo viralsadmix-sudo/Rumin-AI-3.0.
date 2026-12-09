@@ -28,10 +28,19 @@ class UiSnapshotResolverTest {
 
     @Test fun partialViewIdIsNotSafeToClick() {
         val snapshot = UiSnapshot("com.example", "Main", 1000,
-            listOf(node(0, "Find results", "com.example:id/search_button"))
+            listOf(node(0, "Find results", "com.example:id/search_button")))
+        val result = UiTargetResolver.resolve(snapshot, "search")
+        assertEquals(TargetStatus.PARTIAL_MATCH, result.status)
+        assertEquals(0.68, result.confidence, 0.0)
+        assertNull(result.node)
+    }
+
+    @Test fun exactViewIdIsFound() {
+        val snapshot = UiSnapshot("com.example", "Main", 1000,
+            listOf(node(0, "Find results", "com.example:id/search_button")))
         val result = UiTargetResolver.resolve(snapshot, "com.example:id/search_button")
         assertEquals(TargetStatus.FOUND, result.status)
-        assertEquals(1.0, result.confidence, 0.0)
+        assertEquals(0.98, result.confidence, 0.0)
     }
 
     @Test fun repeatedExactLabelsAreAmbiguous() {
