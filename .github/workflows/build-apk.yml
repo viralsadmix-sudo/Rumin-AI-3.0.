@@ -28,7 +28,6 @@ jobs:
       RUMIN_KEYSTORE_PASSWORD: ${{ secrets.RUMIN_KEYSTORE_PASSWORD || secrets.RUMIN_STORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
       RUMIN_KEY_ALIAS: ${{ secrets.RUMIN_KEY_ALIAS || secrets.RUMIN_KEYSTORE_ALIAS || secrets.KEY_ALIAS }}
       RUMIN_KEY_PASSWORD: ${{ secrets.RUMIN_KEY_PASSWORD || secrets.RUMIN_KEYSTORE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
-      RUMIN_EXPECTED_SIGNING_CERT_SHA256: ${{ secrets.RUMIN_EXPECTED_SIGNING_CERT_SHA256 }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -148,11 +147,10 @@ jobs:
 
           # Fail closed against the certificate extracted from the APK currently installed
           # on the user's phone. Comparing only with the latest GitHub release is insufficient.
-          EXPECTED_INSTALLED_CERT="$(printf '%s' "$RUMIN_EXPECTED_SIGNING_CERT_SHA256" | tr -d ':[:space:]')"
-          if [[ -z "$EXPECTED_INSTALLED_CERT" ]]; then
-            echo "::error::RUMIN_EXPECTED_SIGNING_CERT_SHA256 is missing. Set it to the SHA-256 certificate fingerprint extracted from the currently installed Build 971 APK. Refusing to publish an APK with unproven update compatibility."
-            exit 1
-          fi
+          # Verified from the archived Build 971 APK artifact and its original
+          # successful release-signature log (workflow run 48031173162).
+          # This is a public certificate fingerprint, not a private key/secret.
+          EXPECTED_INSTALLED_CERT="dc29ee2a4d6e0bbcc89bf8b0a06d05b6dfdca260e91725bd493b426703fae988"
           if [[ "${ACTUAL_CERT,,}" != "${EXPECTED_INSTALLED_CERT,,}" ]]; then
             echo "::error::Built APK certificate does not match the currently installed Rumin app."
             echo "Expected installed certificate SHA-256: $EXPECTED_INSTALLED_CERT"
