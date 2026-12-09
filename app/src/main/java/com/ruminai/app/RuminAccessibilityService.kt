@@ -572,7 +572,7 @@ class RuminAccessibilityService : AccessibilityService() {
                         JSONObject().put("ok", false).put("message", "Long press-এর জন্য x,y coordinate দরকার।")
                     } else {
                         val ok = gesture(listOf(parts[0]!! to parts[1]!!), 900L)
-                        JSONObject().put("ok", ok).put("message", if (ok) "নির্দিষ্ট অবস্থানে long-press gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "Long press gesture পাঠানো যায়নি।")
+                        JSONObject().put("ok", ok).put("verificationRequired", ok).put("message", if (ok) "নির্দিষ্ট অবস্থানে long-press gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "Long press gesture পাঠানো যায়নি।")
                     }
                 }
                 "tap" -> {
@@ -581,7 +581,7 @@ class RuminAccessibilityService : AccessibilityService() {
                         JSONObject().put("ok", false).put("message", "Tap-এর জন্য x,y coordinate দরকার।")
                     } else {
                         val ok = gesture(listOf(parts[0]!! to parts[1]!!))
-                        JSONObject().put("ok", ok).put("message", if (ok) "নির্দিষ্ট অবস্থানে tap gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "অবস্থানভিত্তিক tap পাঠানো যায়নি।")
+                        JSONObject().put("ok", ok).put("verificationRequired", ok).put("message", if (ok) "নির্দিষ্ট অবস্থানে tap gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "অবস্থানভিত্তিক tap পাঠানো যায়নি।")
                     }
                 }
                 "swipe" -> {
@@ -591,7 +591,7 @@ class RuminAccessibilityService : AccessibilityService() {
                     } else {
                         val points = listOf(parts[0]!! to parts[1]!!, parts[2]!! to parts[3]!!)
                         val ok = gesture(points, 500L)
-                        JSONObject().put("ok", ok).put("message", if (ok) "Swipe gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "Swipe gesture পাঠানো যায়নি।")
+                        JSONObject().put("ok", ok).put("verificationRequired", ok).put("message", if (ok) "Swipe gesture পাঠানো হয়েছে; স্ক্রিন দেখে ফল যাচাই করো।" else "Swipe gesture পাঠানো যায়নি।")
                     }
                 }
                 "type_text" -> {
@@ -681,11 +681,11 @@ class RuminAccessibilityService : AccessibilityService() {
                             ok = gesture(listOf(x to startY, x to endY), 500L)
                         }
                     }
-                    JSONObject().put("ok", ok).put("message", if (ok) "স্ক্রল করার চেষ্টা করা হয়েছে।" else "এই স্ক্রিনে স্ক্রল করা যায়নি।")
+                    JSONObject().put("ok", ok).put("verificationRequired", ok).put("message", if (ok) "স্ক্রল করার চেষ্টা করা হয়েছে।" else "এই স্ক্রিনে স্ক্রল করা যায়নি।")
                 }
                 "back", "home", "recents", "notifications", "quicksettings", "power" -> {
                     val ok = runGlobalAction(name)
-                    JSONObject().put("ok", ok).put("message", if (ok) "ফোনের কমান্ড চালানো হয়েছে।" else "ফোনের কমান্ড চালানো যায়নি।")
+                    JSONObject().put("ok", ok).put("verificationRequired", ok).put("message", if (ok) "ফোনের কমান্ড চালানো হয়েছে।" else "ফোনের কমান্ড চালানো যায়নি।")
                 }
                 else -> JSONObject().put("ok", false).put("message", "এই Native Action সমর্থিত নয়।")
             }

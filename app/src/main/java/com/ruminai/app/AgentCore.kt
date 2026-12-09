@@ -84,16 +84,20 @@ internal class AgentExecutor(private val logger: AgentLogger) {
         return true
     }
 
-    fun complete(taskId: String, ok: Boolean, message: String): Boolean {
+    fun complete(taskId: String, ok: Boolean, message: String, verificationPending: Boolean = false): Boolean {
         val plan = running.remove(taskId) ?: return false
         val verified = AgentVerifier.verifyCallback(ok, message)
-        logger.record(
-            AgentLogEvent(
-                System.currentTimeMillis(), taskId, plan.action,
-                if (verified) "succeeded" else "failed",
-                if (verified) "Native callback verified" else "Native callback reported failure"
-            )
-        )
+        val state = when {
+            verified && verificationPending -> "awaiting_verification"
+            verified -> "succeeded"
+            else -> "failed"
+        }
+        val detail = when (state) {
+            "awaiting_verification" -> "Android accepted the action dispatch; a fresh screen check is still required"
+            "succeeded" -> "Native callback verified"
+            else -> "Native callback reported failure"
+        }
+        logger.record(AgentLogEvent(System.currentTimeMillis(), taskId, plan.action, state, detail))
         return verified
     }
 
@@ -122,8 +126,8 @@ class AgentCore {
         return executor.begin(plan)
     }
 
-    fun complete(taskId: String, ok: Boolean, message: String): Boolean =
-        executor.complete(taskId, ok, message)
+    fun complete(taskId: String, ok: Boolean, message: String, verificationPending: Boolean = false): Boolean =
+        executor.complete(taskId, ok, message, verificationPending)
 
     internal fun recentEvents(): List<AgentLogEvent> = executor.recentEvents()
 }

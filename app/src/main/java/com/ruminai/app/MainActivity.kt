@@ -1578,7 +1578,7 @@ class MainActivity : ComponentActivity() {
                     val result = RuminAccessibilityService.nativeAction(actualAction, first)
                     val raw = result.toString()
                     val verified = AgentVerifier.verifyNativeJson(raw)
-                    agentCore.complete(taskId, verified, result.optString("message"))
+                    agentCore.complete(taskId, verified, result.optString("message"), result.optBoolean("verificationRequired", false))
                     AgentTaskCancellation.finish(taskId)
                     webView.evaluateJavascript(
                         "window.onNativeActionResult && window.onNativeActionResult(${JSONObject.quote(raw)}, ${JSONObject.quote(taskId)})",
