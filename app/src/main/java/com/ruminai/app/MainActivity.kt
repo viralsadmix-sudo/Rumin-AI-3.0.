@@ -1638,8 +1638,18 @@ class MainActivity : ComponentActivity() {
             if (!ok && taskId.isNotBlank()) {
                 try {
                     val checkpoint = AgentTaskStore.load(this@MainActivity)
-                    val goal = if (checkpoint.isBlank()) "" else JSONObject(checkpoint).optString("goal")
-                    ProactiveImprovementEngine.recordExecutionFailure(this@MainActivity, goal, "", message)
+                    val state = if (checkpoint.isBlank()) JSONObject() else JSONObject(checkpoint)
+                    // Only attribute a native failure to the current in-flight planner step.
+                    // Completed, paused, cancelled, or stale checkpoints must never create backlog items.
+                    val isCurrentStep = state.optString("status") == "running" &&
+                        state.optBoolean("inFlight", false) &&
+                        state.optString("goal").isNotBlank()
+                    if (isCurrentStep) {
+                        ProactiveImprovementEngine.recordExecutionFailure(
+                            this@MainActivity, state.optString("goal"),
+                            state.optString("action"), message
+                        )
+                    }
                 } catch (_: Exception) {}
             }
             if (taskId.isNotBlank()) {
