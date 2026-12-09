@@ -42,7 +42,7 @@ assert.equal(entryContext.detect('ChatGPT-তে তুমি লেখো য�
 assert.equal(entryContext.detect('মেসেঞ্জার অ্যাপে এই লেখাটা টাইপ করো'), true);
 assert.equal(entryContext.detect('WhatsApp-এ এই বার্তাটি লিখে দাও'), true);
 assert.equal(entryContext.detect('একটা কবিতা লিখে দাও'), false);
-assert.match(html, /if\(isCrossAppTextEntryRequest\(text\)\)[\\s\\S]*?agent\(text,\{tool:'inspect_screen'\}\)/);
+assert.match(html, /if\(isCrossAppTextEntryRequest\(text\)\)[\s\S]*?agent\(text,\{tool:'inspect_screen'\}\)/);
 assert.match(html, /“আমি ওই অ্যাপে লিখতে পারি না” বলে প্রত্যাখ্যান করবে না/);
 
 // Romanized Bengali/Hindi app-navigation phrases must use the deterministic
