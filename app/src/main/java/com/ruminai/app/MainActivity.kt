@@ -551,6 +551,33 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
 
+        /** User-visible backlog for diagnosed capability gaps; no automatic permission or setting changes. */
+        @JavascriptInterface fun createImprovementTask(
+            goal: String, blocker: String, reason: String, recommendation: String,
+            priority: String, evidence: String
+        ): String = ProactiveImprovementEngine.create(
+            this@MainActivity, goal, blocker, reason, recommendation, priority, evidence
+        )?.toJson()?.toString().orEmpty()
+
+        @JavascriptInterface fun listImprovementTasks(): String {
+            val array = JSONArray()
+            ProactiveImprovementEngine.list(this@MainActivity).forEach { array.put(it.toJson()) }
+            return array.toString()
+        }
+
+        @JavascriptInterface fun getImprovementReminders(): String {
+            val array = JSONArray()
+            ProactiveImprovementEngine.reminderCandidates(this@MainActivity).forEach { array.put(it.toJson()) }
+            return array.toString()
+        }
+
+        @JavascriptInterface fun updateImprovementTaskStatus(id: String, status: String): Boolean =
+            ProactiveImprovementEngine.updateStatus(this@MainActivity, id, status)
+
+        @JavascriptInterface fun markImprovementTaskReminded(id: String): Boolean =
+            ProactiveImprovementEngine.markReminded(this@MainActivity, id)
+
+
         /** Social drafts stay local; these methods never publish or send content. */
         @JavascriptInterface fun saveSocialDraft(type: String, content: String, target: String): String =
             RuminSocialDraftStore.save(this@MainActivity, "facebook", type, content, target)?.toString() ?: ""
