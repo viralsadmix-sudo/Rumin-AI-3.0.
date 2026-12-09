@@ -8,6 +8,7 @@ on:
       - "feature/social-whatsapp-unified-integration"
       - "feature/in-app-automation-engine-v1"
       - "fix/screen-agent-app-discovery-2026-12-08"
+      - "feature/proactive-improvement-engine-2026-12-09"
   pull_request:
     branches: ["main"]
 
@@ -27,6 +28,7 @@ jobs:
       RUMIN_KEYSTORE_PASSWORD: ${{ secrets.RUMIN_KEYSTORE_PASSWORD || secrets.RUMIN_STORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
       RUMIN_KEY_ALIAS: ${{ secrets.RUMIN_KEY_ALIAS || secrets.RUMIN_KEYSTORE_ALIAS || secrets.KEY_ALIAS }}
       RUMIN_KEY_PASSWORD: ${{ secrets.RUMIN_KEY_PASSWORD || secrets.RUMIN_KEYSTORE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
+      RUMIN_EXPECTED_SIGNING_CERT_SHA256: ${{ secrets.RUMIN_EXPECTED_SIGNING_CERT_SHA256 }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -144,26 +146,20 @@ jobs:
           fi
           echo "PASS: APK signature matches the configured permanent keystore."
 
-          # Also compare against the most recently published production APK.
-          # This is the compatibility gate for updating an already-installed app.
-          LATEST_RELEASE="$(curl --fail --silent --show-error --location \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            https://api.github.com/repos/viralsadmix-sudo/Rumin-AI-3.0./releases/latest)"
-          PREVIOUS_APK_URL="$(printf '%s' "$LATEST_RELEASE" | jq -r '.assets[] | select(.name == "app-release.apk") | .browser_download_url' | head -n 1)"
-          [[ -n "$PREVIOUS_APK_URL" && "$PREVIOUS_APK_URL" != "null" ]] || { echo "::error::No previous production APK found; cannot prove update-signature compatibility."; exit 1; }
-          curl --fail --silent --show-error --location "$PREVIOUS_APK_URL" --output /tmp/rumin-previous-release.apk
-          test -s /tmp/rumin-previous-release.apk
-          "$APKSIGNER" verify --verbose --print-certs /tmp/rumin-previous-release.apk
-          PREVIOUS_CERT="$("$APKSIGNER" verify --print-certs /tmp/rumin-previous-release.apk | sed -n 's/^[[:space:]]*V2 Signer: certificate SHA-256 digest:[[:space:]]*//p' | head -n 1 | tr -d ':[:space:]')"
-          test -n "$PREVIOUS_CERT"
-          if [[ "${ACTUAL_CERT,,}" == "${PREVIOUS_CERT,,}" ]]; then
-            echo "PASS: new APK certificate matches the latest published production APK. In-place update signing compatibility verified."
-          else
-            echo "::warning::New APK signing certificate differs from the latest production APK. This APK is for a clean install only and cannot update the currently installed app."
-            echo "New APK certificate SHA-256: $ACTUAL_CERT"
-            echo "Previous production certificate SHA-256: $PREVIOUS_CERT"
+          # Fail closed against the certificate extracted from the APK currently installed
+          # on the user's phone. Comparing only with the latest GitHub release is insufficient.
+          EXPECTED_INSTALLED_CERT="$(printf '%s' "$RUMIN_EXPECTED_SIGNING_CERT_SHA256" | tr -d ':[:space:]')"
+          if [[ -z "$EXPECTED_INSTALLED_CERT" ]]; then
+            echo "::error::RUMIN_EXPECTED_SIGNING_CERT_SHA256 is missing. Set it to the SHA-256 certificate fingerprint extracted from the currently installed Build 971 APK. Refusing to publish an APK with unproven update compatibility."
+            exit 1
           fi
+          if [[ "${ACTUAL_CERT,,}" != "${EXPECTED_INSTALLED_CERT,,}" ]]; then
+            echo "::error::Built APK certificate does not match the currently installed Rumin app."
+            echo "Expected installed certificate SHA-256: $EXPECTED_INSTALLED_CERT"
+            echo "Built APK certificate SHA-256: $ACTUAL_CERT"
+            exit 1
+          fi
+          echo "PASS: built APK signing certificate matches the explicitly configured installed-app certificate."
 
       - name: Publish APK as GitHub Release
         if: github.ref == 'refs/heads/main'
