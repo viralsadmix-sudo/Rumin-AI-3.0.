@@ -2,9 +2,9 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
 const start = html.indexOf("const PROVIDER_COOLDOWN_KEY=");
-const end = html.indexOf("function isTransientProviderError(", start);
+const end = html.indexOf("async function requestProviderWithRecovery(", start);
 if (start < 0 || end < 0) throw new Error('Provider cooldown implementation not found');
-const source = html.slice(start, end) + '\nthis.mark = markProviderCooldown; this.cooling = providerCoolingDown; this.remaining = providerCooldownRemaining; this.summary = providerCooldownSummary;';
+const source = html.slice(start, end) + '\nthis.mark = markProviderCooldown; this.cooling = providerCoolingDown; this.remaining = providerCooldownRemaining; this.summary = providerCooldownSummary; this.credentialError = isProviderCredentialError;';
 let now = 1_000_000;
 const values = {};
 const context = {
@@ -13,6 +13,9 @@ const context = {
   Math, Number, String, RegExp, JSON
 };
 vm.runInNewContext(source, context);
+if (!context.credentialError(new Error('HTTP 401 Unauthorized: API key not valid'))) throw new Error('401 invalid API key must be classified as a credential failure');
+if (!context.credentialError(new Error('HTTP 403 permission denied'))) throw new Error('403 permission failure must be classified as a credential failure');
+if (context.credentialError(new Error('HTTP 503 high demand'))) throw new Error('provider overload must not be misclassified as a credential failure');
 context.mark('gemini', new Error('HTTP 429 RESOURCE_EXHAUSTED retryDelay: 12s'));
 if (!context.cooling('gemini')) throw new Error('Gemini 429 must cooldown Gemini model route');
 if (context.cooling('gemini-lite')) throw new Error('Gemini 3.8 cooldown must not disable the separate Flash-Lite model route');
