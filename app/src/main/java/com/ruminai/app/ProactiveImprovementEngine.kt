@@ -171,6 +171,9 @@ internal object ProactiveImprovementEngine {
     }
 
     fun list(context: Context): List<ImprovementTask> = read(context)
+    fun pendingCount(context: Context): Int =
+        read(context).count { it.status != ImprovementStatus.VERIFIED_COMPLETE }
+
         .sortedWith(compareByDescending<ImprovementTask> { it.priority.ordinal }
             .thenBy { it.createdAt })
 
