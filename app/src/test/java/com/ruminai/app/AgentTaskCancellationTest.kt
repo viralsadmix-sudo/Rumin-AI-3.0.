@@ -38,4 +38,16 @@ class AgentTaskCancellationTest {
         AgentTaskCancellation.finish(id)
         assertFalse(AgentTaskCancellation.isCancelled(id))
     }
+
+    @Test fun cancellationBeforeNativeBridgeRegistrationIsNotLost() {
+        val id = "cancel-test-bridge-race"
+        // JavaScript can cancel its waiter before the queued @JavascriptInterface
+        // callback is processed on Android's bridge/UI thread.
+        AgentTaskCancellation.cancel(id)
+        AgentTaskCancellation.register(id)
+        assertTrue(AgentTaskCancellation.isCancelled(id))
+        AgentTaskCancellation.finish(id)
+        assertFalse(AgentTaskCancellation.isCancelled(id))
+        assertEquals(0, AgentTaskCancellation.activeCount())
+    }
 }
