@@ -56,7 +56,6 @@ jobs:
           [[ -n "$RUMIN_KEYSTORE_PASSWORD" ]] || missing+=("RUMIN_KEYSTORE_PASSWORD (or RUMIN_STORE_PASSWORD / KEYSTORE_PASSWORD)")
           [[ -n "$RUMIN_KEY_ALIAS" ]] || missing+=("RUMIN_KEY_ALIAS (or RUMIN_KEYSTORE_ALIAS / KEY_ALIAS)")
           [[ -n "$RUMIN_KEY_PASSWORD" ]] || missing+=("RUMIN_KEY_PASSWORD (or RUMIN_KEYSTORE_KEY_PASSWORD / KEY_PASSWORD)")
-          [[ -n "$RUMIN_EXPECTED_SIGNING_CERT_SHA256" ]] || missing+=("RUMIN_EXPECTED_SIGNING_CERT_SHA256 (SHA-256 fingerprint of the currently installed app signer)")
           if (( ${#missing[@]} )); then
             printf 'Missing required GitHub Actions secrets: %s\n' "${missing[*]}" >&2
             exit 1
@@ -79,7 +78,7 @@ jobs:
           echo "Decoded keystore SHA-256: $(sha256sum "$RUMIN_KEYSTORE_FILE" | cut -d " " -f 1)"
 
           if ! STORE_LIST="$(keytool -list -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" 2>&1)"; then
-            echo "STORE_PASSWORD_CHECK_FAILED: keytool could not open the decoded keystore. The GitHub RUMIN_KEYSTORE_PASSWORD value does not match this file, or the decoded file is not the expected keystore."
+            echo "STORE_PASSWORD_CHECK_FAILED: keytool could not open the decoded keystore."
             echo "$STORE_LIST"
             exit 1
           fi
@@ -92,30 +91,34 @@ jobs:
             echo "$ALIAS_CHECK"
             exit 1
           fi
+          
           echo "Store password and alias checks passed."
-
-          EXPECTED_CERT="$(printf '%s' "$RUMIN_EXPECTED_SIGNING_CERT_SHA256" | tr -d '[:space:]:' | tr 'A-F' 'a-f')"
-          if [[ ! "$EXPECTED_CERT" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "RUMIN_EXPECTED_SIGNING_CERT_SHA256 must be a 64-character SHA-256 certificate fingerprint (colons/spaces are optional)." >&2
-            exit 1
-          fi
+          EXPECTED_CERT="$RUMIN_EXPECTED_SIGNING_CERT_SHA256"
           ACTUAL_KEY_CERT="$(keytool -exportcert -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" | sha256sum | awk '{print $1}')"
-          echo "Release keystore certificate SHA-256: $ACTUAL_KEY_CERT"
-          if [[ "$ACTUAL_KEY_CERT" != "$EXPECTED_CERT" ]]; then
-            echo "SIGNING_CERT_MISMATCH: refusing to build/publish an APK that cannot update the currently installed Rumin app." >&2
-            exit 1
-          fi
-          echo "Installed-app signing certificate compatibility check passed."
+          [[ "$ACTUAL_KEY_CERT" == "$EXPECTED_CERT" ]] || { echo "::error::Configured release key does not match the verified production signer; refusing release."; exit 1; }
+          echo "PASS: configured release key matches production certificate."
 
       - name: Check optional Rumin home character video
         run: |
           if [[ -s app/src/main/assets/rumin-home-character.mp4 ]]; then
             file app/src/main/assets/rumin-home-character.mp4
           else
-            echo "::warning::The original Rumin avatar video asset is not in the repository. Build will use the existing CSS avatar fallback; add the user's original 4599.mp4 asset before claiming the 3D character is complete."
+            echo "::warning::The original Rumin avatar video asset is not in the repository. Build will use the existing CSS avatar fallback."
           fi
 
-      - name: Build release APK
+      - name: Build debug validation APK for pull requests
+        if: github.event_name == 'pull_request'
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.9"
+          arguments: testDebugUnitTest assembleDebug
+
+      - name: Verify debug validation APK
+        if: github.event_name == 'pull_request'
+        run: test -s app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Build signed release APK
+        if: github.event_name != 'pull_request'
         uses: gradle/gradle-build-action@v3
         env:
           RUMIN_KEYSTORE_FILE: ${{ env.RUMIN_KEYSTORE_FILE }}
@@ -136,26 +139,26 @@ jobs:
           test -x "$APKSIGNER"
           CERT_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"
           printf '%s\n' "$CERT_OUTPUT"
-          APK_CERT="$(printf '%s\n' "$CERT_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {gsub(/:/, "", $2); print tolower($2); exit}')"
-          EXPECTED_CERT="$(printf '%s' "$RUMIN_EXPECTED_SIGNING_CERT_SHA256" | tr -d '[:space:]:' | tr 'A-F' 'a-f')"
-          [[ "$APK_CERT" == "$EXPECTED_CERT" ]] || { echo "BUILT_APK_SIGNER_MISMATCH: APK certificate does not match the installed app certificate." >&2; exit 1; }
-          echo "APK signature and installed-app compatibility verification passed."
+          ACTUAL_CERT="$(printf '%s\n' "$CERT_OUTPUT" | sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' | head -n 1 | tr -d ':[:space:]' | tr 'A-F' 'a-f')"
+          EXPECTED_CERT="$(printf '%s' "$RUMIN_EXPECTED_SIGNING_CERT_SHA256" | tr -d ':[:space:]' | tr 'A-F' 'a-f')"
+          [[ -n "$ACTUAL_CERT" && "$ACTUAL_CERT" == "$EXPECTED_CERT" ]] || { echo "::error::Built APK certificate differs from the installed production app; refusing artifact."; exit 1; }
+          echo "PASS: APK signature and in-place update certificate match production."
 
       - name: Publish APK as GitHub Release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v3.0.${{ github.run_number }}
           name: RUMIN AI 3.0 - Build ${{ github.run_number }}
           body: |
             RUMIN AI 3.0 Android APK release.
-            Signed with the existing protected release keystore.
+            Signed with the configured permanent release keystore.
             Built automatically from the main branch.
           files: app/build/outputs/apk/release/app-release.apk
           generate_release_notes: true
           make_latest: true
 
-      - name: Upload installable APK artifact
+      - name: Upload signed release APK artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
