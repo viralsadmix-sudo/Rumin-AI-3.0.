@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.ruminai.app"
     compileSdk = 35
+    buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -87,6 +88,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     // Official sherpa-onnx Android AAR is downloaded and SHA-256 verified in CI.
     // For a local build, place the official v2.0.3 AAR at app/libs/sherpa-onnx-2.0.3.aar.
     implementation(files("libs/sherpa-onnx-2.0.3.aar"))
