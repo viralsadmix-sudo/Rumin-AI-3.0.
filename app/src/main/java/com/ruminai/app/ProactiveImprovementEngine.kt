@@ -164,7 +164,8 @@ internal object ProactiveImprovementEngine {
             ImprovementBlocker.VERIFICATION_FAILED -> "Action-এর পর fresh screen evidence দিয়ে ফলাফল যাচাই করতে হবে।"
             else -> "লগ ও screen evidence দেখে প্রকৃত কারণ নির্ণয় করতে হবে।"
         }
-        val safeGoal = goal.ifBlank { action.ifBlank { "অসম্পূর্ণ Android কাজ" } }
+        val safeGoal = goal.trim()
+        if (safeGoal.isBlank()) return null
         return create(context, safeGoal, blocker.wireValue, message, recommendation,
             if (blocker == ImprovementBlocker.MISSING_PERMISSION || blocker == ImprovementBlocker.OS_RESTRICTION) "high" else "normal",
             "action=$action")
@@ -177,13 +178,19 @@ internal object ProactiveImprovementEngine {
         .sortedWith(compareByDescending<ImprovementTask> { it.priority.ordinal }
             .thenBy { it.createdAt })
 
-    fun updateStatus(context: Context, id: String, statusCode: String): Boolean {
+    fun updateStatus(context: Context, id: String, statusCode: String, verificationEvidence: String = ""): Boolean {
         val status = ImprovementStatus.from(statusCode) ?: return false
+        val evidence = verificationEvidence.trim().take(1000)
+        if (status == ImprovementStatus.VERIFIED_COMPLETE && evidence.isBlank()) return false
         val current = read(context).toMutableList()
         val index = current.indexOfFirst { it.id == id }
         if (index < 0) return false
         val old = current[index]
-        current[index] = old.copy(status = status, updatedAt = System.currentTimeMillis())
+        current[index] = old.copy(
+            status = status,
+            evidence = if (status == ImprovementStatus.VERIFIED_COMPLETE) evidence else old.evidence,
+            updatedAt = System.currentTimeMillis()
+        )
         return write(context, current)
     }
 
