@@ -655,6 +655,10 @@ function isTransientProviderError(error){
   // Quota/high-demand responses should fail over immediately; retrying the same 429/503 wastes time.
   return /HTTP (408|425|500|502|504)/i.test(detail);
 }
+function isProviderCredentialError(error){
+  const detail=String(error&&error.message||error||'');
+  return /HTTP (401|403)\\b|unauthorized|invalid api key|api key not valid|authentication failed|permission denied/i.test(detail);
+}
 async function requestProviderWithRecovery(provider,key,msgs,extra,label,timeoutMs=35000){
   let lastError;
   for(let attempt=0;attempt<2;attempt++){
@@ -683,8 +687,10 @@ async function askAI(msgs=hist,extra='',role='answer'){
   const providers=configuredProviders.filter(x=>!providerCoolingDown(x[0]));
   if(!providers.length)throw new Error('সব সংরক্ষিত AI Provider সাময়িকভাবে cooldown-এ আছে। '+providerCooldownSummary(configuredProviders)+'. সাধারণ Native ফোন-কাজ বন্ধ নয়; AI-নির্ভর পরিকল্পনার জন্য Key/Provider সুস্থ হওয়া দরকার।');
   const failures=[];
+  const rejectedCredentialKeys=new Set();
   for(const [provider,key] of providers){
-    if(providerCoolingDown(provider))continue;
+    // Gemini Flash and Flash-Lite share the same API key; don't retry a rejected key.
+    if(rejectedCredentialKeys.has(key)||providerCoolingDown(provider))continue;
     try{
       status('AI সংযোগ: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+'…');
       return await requestProviderWithRecovery(provider,key,msgs,extra,'AI Provider '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]));
@@ -693,6 +699,7 @@ async function askAI(msgs=hist,extra='',role='answer'){
       // Persist quota/server cooldown immediately so the next user command does not
       // hit the same exhausted Gemini key again.
       markProviderCooldown(provider,e);
+      if(isProviderCredentialError(e))rejectedCredentialKeys.add(key);
       const detail=e&&e.message?e.message:'সংযোগ ব্যর্থ';
       failures.push(provider+': '+detail);
       // Move to the next configured provider after a transient retry or a permanent failure.
@@ -715,7 +722,10 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   const providers=configuredProviders.filter(x=>!providerCoolingDown(x[0]));
   if(!providers.length)throw new Error('সব সংরক্ষিত AI Provider cooldown-এ আছে। '+providerCooldownSummary(configuredProviders)+'. অ্যাপ খোলা ও সমর্থিত Native Action চলবে; জটিল AI পরিকল্পনা আপাতত অপেক্ষা করবে।');
   let last='';
+  const rejectedCredentialKeys=new Set();
   for(const [provider,key] of providers){
+    // Do not retry Gemini Lite with a key already rejected as invalid by Gemini.
+    if(rejectedCredentialKeys.has(key))continue;
     status('Task Agent: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
     // Give multi-step planning enough time; the previous 12s/9s limits
     // discarded valid responses during normal provider latency.
@@ -736,6 +746,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     }
     const e=providerError||new Error('Planner-এর বৈধ উত্তর পাওয়া যায়নি');
     if(!/Planner-এর JSON-এ বৈধ done\/action structure নেই/.test(e.message||''))markProviderCooldown(provider,e);
+    if(isProviderCredentialError(e))rejectedCredentialKeys.add(key);
     last=(provider+': '+(e.message||'সংযোগ ব্যর্থ'));
     add(last+' — পরের Agent চেষ্টা করছি।','s');
   }
