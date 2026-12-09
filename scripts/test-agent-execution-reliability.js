@@ -92,6 +92,11 @@ assert.ok(native.includes("[package=${app.first}]"));
 // Accessibility gestures report Android's actual dispatch acceptance, not a
 // hard-coded success. A dispatch acceptance still requires a fresh-screen check.
 const accessibility = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt', 'utf8');
+// Generic text entry must verify exact text in the fresh live field.
+assert.ok(accessibility.includes("TEXT_SET_VERIFIED"), "text entry must expose a verified success state");
+assert.ok(accessibility.includes("TEXT_NOT_VERIFIED"), "ACTION_SET_TEXT acceptance alone must not count as success");
+assert.ok(accessibility.includes("verifyField?.text?.toString() == value"), "text entry must compare the live field against the requested text");
+assert.ok(accessibility.includes("SENSITIVE_FIELD_BLOCKED"), "PIN/password fields must be left to the user");
 assert.ok(accessibility.includes("dispatchGesture"));
 assert.ok(accessibility.includes("dispatchGesture returns whether Android accepted the gesture"));
 assert.ok(!accessibility.includes(").build(), null, null)\n            true"));
