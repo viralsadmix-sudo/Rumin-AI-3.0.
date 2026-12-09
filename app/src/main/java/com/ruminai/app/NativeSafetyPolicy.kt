@@ -11,7 +11,7 @@ internal object NativeSafetyPolicy {
 
     private val approvalActions = setOf(
         "call", "make_call", "place_call",
-        "sms", "send_sms", "send_message", "reply_sms", "whatsapp_text", "whatsapp_voice", "whatsapp_business_voice", "send_dm", "reply_comment", "post_comment", "publish_story", "social_post",
+        "sms", "send_sms", "send_message", "reply_sms", "whatsapp_text", "whatsapp_business_text", "whatsapp_voice", "whatsapp_business_voice", "send_dm", "reply_comment", "post_comment", "publish_story", "social_post", "send_email", "gmail_send",
         "power", "writesettings", "write_settings",
         "payment", "purchase", "transfer", "send_money", "bank_transfer",
         "delete", "delete_file", "post", "publish", "share"
@@ -75,7 +75,7 @@ internal object NativeSafetyPolicy {
         val account = socialApprovalField(raw, "account")?.trim().orEmpty()
         val target = socialApprovalField(raw, "target")?.trim().orEmpty()
         val content = socialApprovalField(raw, "content")?.trim().orEmpty()
-        return platform in setOf("youtube", "facebook", "instagram", "whatsapp") &&
+        return platform in setOf("youtube", "facebook", "instagram", "whatsapp", "messenger", "telegram", "imo", "sms", "gmail") &&
             account.isNotBlank() && target.isNotBlank() && content.isNotBlank()
     }
 

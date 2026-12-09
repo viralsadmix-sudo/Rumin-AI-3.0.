@@ -145,6 +145,14 @@ const verifyAfterDispatch = native.indexOf("if (sendDispatched)", cancelGuard);
 assert.ok(cancelGuard >= 0 && verifyAfterDispatch > cancelGuard, "cancellation before Send must stop; after dispatch it must continue read-only verification");
 assert.ok(accessibility.includes("previousMatchingMessageCount: Int = 0"), "service verification method must accept the pre-send message baseline");
 assert.ok(accessibility.includes("expectedPackage, expectedRecipient, expectedMessage, previousMatchingMessageCount"), "companion wrapper must forward the baseline to the service instance");
+// WhatsApp Business text must use its own package all the way through composer and post-send verification.
+assert.ok(html.includes("'whatsapp_business_text'"), "WhatsApp Business text must be a first-class planner tool");
+assert.match(html, /WhatsApp Business-এ text পাঠাতে অবশ্যই whatsapp_business_text tool ব্যবহার করবে/);
+assert.ok(native.includes('"whatsapp_business_text" ->'), "Business text needs its own native confirmation path");
+assert.ok(native.includes('preferBusiness = true'), "Business text must select the Business package explicitly");
+assert.ok(native.includes('RuminWhatsAppRouting.targetPackage(preferBusiness)'), "selected app package must be carried to the composer");
+assert.ok(native.includes('setPackage(targetPackage)'), "Business text must open the selected package rather than hard-code personal WhatsApp");
+assert.ok(native.includes('verifyAndSendWhatsAppTextWhenReady(match.name, message, taskId, targetPackage)'), "post-send verification must use the same selected package");
 assert.ok(native.includes("sendWhatsAppTextIfVerified("));
 assert.ok(native.includes("verifyWhatsAppTextSent("));
 assert.ok(native.includes("এই বার্তাটি পাঠাও"));
@@ -170,5 +178,46 @@ assert.ok(html.includes("'com.instagram.android':'Instagram'"));
 assert.ok(html.includes("'com.google.android.youtube':'YouTube'"));
 assert.ok(html.includes("callTool('inspect_screen'"));
 
+// WhatsApp Business text must be treated as a non-repeatable send and
+// included in the same completion-verification gate as Personal WhatsApp.
+assert.ok(html.includes("const nonRepeatable=['call','sms','reply_sms','whatsapp_text','whatsapp_business_text'"), "WhatsApp text sends must not be blindly repeated");
+assert.ok(html.includes(String.raw`/^(sms|whatsapp_text|whatsapp_business_text)\(/i.test(entry)`), "Business text compose must not count as a completed send");
+assert.ok(html.includes("['whatsapp_text','whatsapp_business_text','type_text'].includes(item.tool)"), "Business message payload must be checked against the final screen");
+
+assert.ok(html.includes(`const nativeVerifiedSend=recipe.some(item=>item&&['whatsapp_text','whatsapp_business_text'].includes(item.tool));`), "Live completion must trust the native verified-send result, not only OCR delivery wording");
+
 console.log('Agent reliability regression passed: planner schema, provider recovery, cancellation, evidence-gated app launch, WhatsApp text verification, and warmed Bengali OCR.');
 
+
+
+// Maps and shopping app aliases are deterministic app targets; unknown apps still use generic open_app.
+const commerceAliasSource = html.slice(aliasesStart, aliasesEnd) + '\nthis.target = appLaunchTarget;';
+const commerceAliasContext = {};
+vm.runInNewContext(commerceAliasSource, commerceAliasContext);
+assert.equal(commerceAliasContext.target('দারাজ খুলে দাও', []), 'daraz');
+assert.equal(commerceAliasContext.target('Amazon app open', []), 'amazon');
+assert.equal(commerceAliasContext.target('Google Maps খুলে দাও', []), 'maps');
+assert.match(html, /বিশেষ কাজের নির্দেশনা—Maps\/Navigation/);
+assert.match(html, /বিশেষ কাজের নির্দেশনা—Shopping\/Search/);
+assert.match(html, /Navigation Start চাপবে না/);
+assert.match(html, /Payment কখনো চাপবে না/);
+
+
+const mapsStart = html.indexOf('function isMapsRouteRequest(raw)');
+const mapsEnd = html.indexOf('async function think(text,hidden)', mapsStart);
+assert.ok(mapsStart >= 0 && mapsEnd > mapsStart, 'Maps route request detector must exist');
+const mapsContext = {};
+vm.runInNewContext(html.slice(mapsStart, mapsEnd) + '\nthis.detect = isMapsRouteRequest;', mapsContext);
+assert.equal(mapsContext.detect('ঢাকা থেকে গাইবান্ধা কত কিলোমিটার?'), true);
+assert.equal(mapsContext.detect('গাইবান্ধা থেকে ঢাকা যেতে গাড়িতে কতক্ষণ লাগে?'), true);
+assert.equal(mapsContext.detect('আজ আবহাওয়া কেমন'), false);
+const shoppingStart = html.indexOf('function isShoppingSearchRequest(raw)');
+const shoppingEnd = html.indexOf('async function think(text,hidden)', shoppingStart);
+assert.ok(shoppingStart >= 0 && shoppingEnd > shoppingStart, 'shopping request detector must exist');
+const shoppingContext = {};
+vm.runInNewContext(html.slice(shoppingStart, shoppingEnd) + '\nthis.detect = isShoppingSearchRequest;', shoppingContext);
+assert.equal(shoppingContext.detect('দারাজে একটা লাল শাড়ি খুঁজে দাও'), true);
+assert.equal(shoppingContext.detect('Amazon-এ একটা ঘড়ির দাম দেখো'), true);
+assert.equal(shoppingContext.detect('একটা কবিতা লিখে দাও'), false);
+assert.match(html, /if\(isMapsRouteRequest\(text\)\|\|isShoppingSearchRequest\(text\)\)/, 'Maps and shopping tasks must bypass generic chat classification');
+assert.match(html, /'daraz','amazon'/, 'Daraz and Amazon must be registered as planner openers');
