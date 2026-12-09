@@ -212,7 +212,12 @@ class AgentExecutionService : Service() {
         try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
         wakeLock = null
         isRunning = false
-        AgentWebViewRuntime.webView = null
+        // The Activity owns the WebView while its page is alive. Do not clear the
+        // shared bridge when an agent task finishes in the foreground; that would
+        // silently disconnect notification updates and other service callbacks.
+        // If the Activity was already destroyed, pageReady is false and the retained
+        // WebView can now be released safely.
+        if (!AgentWebViewRuntime.pageReady) AgentWebViewRuntime.webView = null
         super.onDestroy()
     }
 
