@@ -40,6 +40,14 @@ class AgentCoreTest {
         assertFalse(core.complete(taskId, true, "duplicate callback"))
     }
 
+    @Test fun screenActionRequiresFreshChangedFingerprintToVerify() {
+        assertTrue(AgentActionVerification.hasMeaningfulChange("before-123", "after-456"))
+        assertFalse(AgentActionVerification.hasMeaningfulChange("same", "same"))
+        assertFalse(AgentActionVerification.hasMeaningfulChange(null, "after-456"))
+        assertFalse(AgentActionVerification.hasMeaningfulChange("before-123", null))
+        assertFalse(AgentActionVerification.hasMeaningfulChange("", "after-456"))
+    }
+
     @Test fun unknownNativeCommandIsRejected() {
         val core = AgentCore()
         assertFalse(core.begin("read_private_database", "", "", "command", "unknown-tool-test"))

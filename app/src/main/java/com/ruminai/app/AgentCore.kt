@@ -75,6 +75,14 @@ internal class AgentLogger(private val capacity: Int = 120) {
     @Synchronized fun snapshot(): List<AgentLogEvent> = events.toList()
 }
 
+internal object AgentActionVerification {
+    /** Dispatch acceptance alone is never proof; a fresh, non-empty UI fingerprint must change. */
+    fun hasMeaningfulChange(beforeFingerprint: String?, afterFingerprint: String?): Boolean =
+        !beforeFingerprint.isNullOrBlank() &&
+            !afterFingerprint.isNullOrBlank() &&
+            beforeFingerprint != afterFingerprint
+}
+
 internal class AgentExecutor(private val logger: AgentLogger) {
     private val running = ConcurrentHashMap<String, AgentPlan>()
 

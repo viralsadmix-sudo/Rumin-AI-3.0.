@@ -13,6 +13,8 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -694,6 +696,30 @@ class RuminAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun currentScreenFingerprint(): String? {
+        val root = rootInActiveWindow ?: return null
+        val snapshot = AccessibilitySnapshotCollector.collect(root)
+        snapshotCache.update(snapshot)
+        return snapshot.fingerprint
+    }
+
+    private fun verifyActionAfterDispatch(beforeFingerprint: String?, callback: (JSONObject) -> Unit) {
+        Handler(Looper.getMainLooper()).postDelayed({
+            val afterFingerprint = try { currentScreenFingerprint() } catch (_: Exception) { null }
+            val changed = AgentActionVerification.hasMeaningfulChange(beforeFingerprint, afterFingerprint)
+            callback(
+                JSONObject()
+                    .put("ok", changed)
+                    .put("screenVerified", changed)
+                    .put("beforeFingerprint", beforeFingerprint.orEmpty())
+                    .put("afterFingerprint", afterFingerprint.orEmpty())
+                    .put("status", if (changed) "SCREEN_CHANGE_VERIFIED" else "SCREEN_CHANGE_NOT_VERIFIED")
+                    .put("message", if (changed) "অ্যাকশনের পর নতুন Accessibility screen snapshot-এ UI পরিবর্তন নিশ্চিত হয়েছে।"
+                        else "অ্যাকশন পাঠানো হয়েছিল, কিন্তু নতুন স্ক্রিন পর্যবেক্ষণে নিশ্চিত পরিবর্তন পাওয়া যায়নি। কাজ সফল বলা হচ্ছে না।")
+            )
+        }, 550L)
+    }
+
     companion object {
         @Volatile private var instance: RuminAccessibilityService? = null
         internal fun latestSnapshot(): UiSnapshot? = instance?.snapshotCache?.current()
@@ -713,6 +739,13 @@ class RuminAccessibilityService : AccessibilityService() {
                 expectedPackage, expectedRecipient, expectedMessage, previousMatchingMessageCount
             ) ?: JSONObject().put("ok", false).put("status", "ACCESSIBILITY_UNAVAILABLE")
                 .put("message", "Accessibility Service বন্ধ; WhatsApp বার্তা যাচাই করা যায়নি.")
+        fun currentScreenFingerprint(): String? = instance?.currentScreenFingerprint()
+        fun verifyActionAfterDispatch(beforeFingerprint: String?, callback: (JSONObject) -> Unit) {
+            val service = instance
+            if (service == null) callback(JSONObject().put("ok", false).put("screenVerified", false)
+                .put("status", "ACCESSIBILITY_UNAVAILABLE").put("message", "Accessibility Service বন্ধ; স্ক্রিন যাচাই করা যায়নি।"))
+            else service.verifyActionAfterDispatch(beforeFingerprint, callback)
+        }
         fun sensitiveTargetAt(value: String): String = instance?.sensitiveTargetAt(value).orEmpty()
         fun hasSensitiveEditableField(): Boolean = instance?.hasSensitiveEditableField() ?: false
         fun nativeAction(name: String, value: String): JSONObject =
