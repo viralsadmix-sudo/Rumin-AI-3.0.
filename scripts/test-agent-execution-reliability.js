@@ -145,6 +145,14 @@ const verifyAfterDispatch = native.indexOf("if (sendDispatched)", cancelGuard);
 assert.ok(cancelGuard >= 0 && verifyAfterDispatch > cancelGuard, "cancellation before Send must stop; after dispatch it must continue read-only verification");
 assert.ok(accessibility.includes("previousMatchingMessageCount: Int = 0"), "service verification method must accept the pre-send message baseline");
 assert.ok(accessibility.includes("expectedPackage, expectedRecipient, expectedMessage, previousMatchingMessageCount"), "companion wrapper must forward the baseline to the service instance");
+// WhatsApp Business text must use its own package all the way through composer and post-send verification.
+assert.ok(html.includes("'whatsapp_business_text'"), "WhatsApp Business text must be a first-class planner tool");
+assert.match(html, /WhatsApp Business-এ text পাঠাতে অবশ্যই whatsapp_business_text tool ব্যবহার করবে/);
+assert.ok(native.includes('"whatsapp_business_text" ->'), "Business text needs its own native confirmation path");
+assert.ok(native.includes('preferBusiness = true'), "Business text must select the Business package explicitly");
+assert.ok(native.includes('RuminWhatsAppRouting.targetPackage(preferBusiness)'), "selected app package must be carried to the composer");
+assert.ok(native.includes('setPackage(targetPackage)'), "Business text must open the selected package rather than hard-code personal WhatsApp");
+assert.ok(native.includes('verifyAndSendWhatsAppTextWhenReady(match.name, message, taskId, targetPackage)'), "post-send verification must use the same selected package");
 assert.ok(native.includes("sendWhatsAppTextIfVerified("));
 assert.ok(native.includes("verifyWhatsAppTextSent("));
 assert.ok(native.includes("এই বার্তাটি পাঠাও"));
