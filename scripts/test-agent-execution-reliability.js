@@ -113,7 +113,7 @@ assert.ok(accessibility.includes("TEXT_PASTE_VERIFIED"), "clipboard fallback mus
 assert.ok(accessibility.includes("pasteTextIntoField(target, value)"), "third-party editors need a paste fallback when ACTION_SET_TEXT is unsupported");
 assert.ok(accessibility.includes("ACTION_ARGUMENT_SELECTION_START_INT"), "paste fallback must replace existing composer text rather than append blindly");
 assert.ok(accessibility.includes("clipboard.setPrimaryClip(previousClip)"), "paste fallback must restore the user's previous clipboard");
-assert.ok(accessibility.includes("verifyField?.text?.toString() == value"), "text entry must compare the live field against the requested text");
+assert.ok(accessibility.includes("candidate?.text?.toString() == value"), "text entry must compare the live field against the requested text");
 assert.ok(accessibility.includes("SENSITIVE_FIELD_BLOCKED"), "PIN/password fields must be left to the user");
 assert.ok(accessibility.includes("dispatchGesture"));
 assert.ok(accessibility.includes("dispatchGesture returns whether Android accepted the gesture"));
