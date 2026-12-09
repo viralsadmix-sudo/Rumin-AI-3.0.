@@ -291,6 +291,26 @@ window.onNativeAgentCheckpoint=raw=>{
     if(cp.goal&&cp.status!=='completed'&&cp.status!=='cancelled')window.__ruminPendingCheckpoint=cp;
   }catch(e){}
 };
+function refreshImprovementBacklog(show=true){
+  try{
+    if(!N||typeof N.getImprovementReminders!=='function')return [];
+    const tasks=JSON.parse(N.getImprovementReminders()||'[]');
+    if(show&&tasks.length){
+      const lines=tasks.slice(0,3).map((t,i)=>(i+1)+'. '+t.goal+' — '+(t.reason||t.blocker||'অসম্পূর্ণ'));
+      const extra=tasks.length>3?'\\nআরও '+(tasks.length-3)+'টি কাজ বাকি আছে।':'';
+      add('বস, আপনার '+tasks.length+'টি অসম্পূর্ণ উন্নতির কাজ আছে:\\n'+lines.join('\\n')+extra,'s');
+    }
+    return tasks;
+  }catch(e){return []}
+}
+function showImprovementBacklog(){
+  try{
+    const tasks=JSON.parse(N.listImprovementTasks()||'[]');
+    if(!tasks.length){add('এখন কোনো অসম্পূর্ণ উন্নতির কাজ সংরক্ষিত নেই।','s');return}
+    const lines=tasks.map((t,i)=>(i+1)+'. '+t.goal+' ['+t.status+']\\nকারণ: '+(t.reason||t.blocker)+'\\nপরবর্তী পদক্ষেপ: '+(t.recommendation||'পরীক্ষা দরকার'));
+    add('অসম্পূর্ণ কাজের তালিকা\\n'+lines.join('\\n\\n'),'s');
+  }catch(e){add('অসম্পূর্ণ কাজের তালিকা পড়া যায়নি।','b')}
+}
 function sendNative(tool,a,b,id){
   if(!N){add('ফোন কন্ট্রোল শুধু অ্যাপের ভেতরে কাজ করে।','s');return false}
   try{
@@ -1601,6 +1621,7 @@ function stars(){
 try{stars()}catch(e){}
 hist=JSON.parse(LS.get('rumin_text_history','[]'));
 add('আসসালামু আলাইকুম বস! আমি রুমিন AI। মাইক চেপে বলুন, যেমন: “ইউটিউব খোলো”, “ভলিউম বাড়াও”, “আমার মন খারাপ”।','b');
+setTimeout(()=>refreshImprovementBacklog(true),1200);
 if(!LS.get('rumin_gemini_key'))add('শুরু করতে ⚙ সেটিংসে Gemini API Key দিন।','s');
 </script>
 </body>
