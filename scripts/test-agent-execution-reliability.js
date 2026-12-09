@@ -188,3 +188,16 @@ assert.ok(html.includes(`const nativeVerifiedSend=recipe.some(item=>item&&['what
 
 console.log('Agent reliability regression passed: planner schema, provider recovery, cancellation, evidence-gated app launch, WhatsApp text verification, and warmed Bengali OCR.');
 
+
+
+// Maps and shopping app aliases are deterministic app targets; unknown apps still use generic open_app.
+const commerceAliasSource = html.slice(aliasesStart, aliasesEnd) + '\nthis.target = appLaunchTarget;';
+const commerceAliasContext = {};
+vm.runInNewContext(commerceAliasSource, commerceAliasContext);
+assert.equal(commerceAliasContext.target('দারাজ খুলে দাও', []), 'daraz');
+assert.equal(commerceAliasContext.target('Amazon app open', []), 'amazon');
+assert.equal(commerceAliasContext.target('Google Maps খুলে দাও', []), 'maps');
+assert.match(html, /বিশেষ কাজের নির্দেশনা—Maps\/Navigation/);
+assert.match(html, /বিশেষ কাজের নির্দেশনা—Shopping\/Search/);
+assert.match(html, /Navigation Start চাপবে না/);
+assert.match(html, /Payment কখনো চাপবে না/);
