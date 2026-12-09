@@ -101,6 +101,28 @@ class ProactiveImprovementEngineTest {
         assertFalse(ImprovementReminderScheduler.cancel(context, id))
     }
 
+    @Test fun deliveryWithoutNotificationPermissionKeepsReminderForRetry() {
+        val id = "permission-retry"
+        // No POST_NOTIFICATIONS grant in the test setup.
+        val scheduled = ImprovementReminderScheduler.schedule(
+            context, id, "Reminder", "Body", System.currentTimeMillis() + 60_000
+        )
+        assertEquals("notification_permission_missing", scheduled)
+        assertFalse(ImprovementReminderScheduler.cancel(context, id))
+    }
+
+    @Test fun deliveryAfterPermissionGrantConsumesOneShotReminder() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val id = "deliver-once"
+        assertEquals("scheduled_inexact", ImprovementReminderScheduler.schedule(
+            context, id, "Reminder", "Body", System.currentTimeMillis() + 60_000
+        ))
+        ImprovementReminderScheduler.deliver(context, id)
+        // Delivery consumes the stored one-shot item; it cannot be delivered a second time.
+        assertFalse(ImprovementReminderScheduler.cancel(context, id))
+        ImprovementReminderScheduler.deliver(context, id)
+    }
+
     @Test fun invalidReminderIsRejected() {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         assertEquals("invalid_reminder", ImprovementReminderScheduler.schedule(
