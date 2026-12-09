@@ -7,6 +7,7 @@ android {
     namespace = "com.ruminai.app"
     compileSdk = 35
     buildFeatures { buildConfig = true }
+    testOptions { unitTests.isIncludeAndroidResources = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -67,4 +68,5 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Provide a real JVM JSON implementation for local unit tests; Android SDK stubs throw "Method not mocked".
     testImplementation("org.json:json:20240303")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }
