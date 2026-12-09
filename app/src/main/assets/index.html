@@ -1136,7 +1136,8 @@ async function agent(goal,firstAction=null,resume=null){
       const messagePayload=recipe.slice().reverse().find(item=>item&&['whatsapp_text','whatsapp_business_text','type_text'].includes(item.tool)&&String(item.b||'').trim());
       const payloadVisible=!!(messagePayload&&screen.toLocaleLowerCase().includes(String(messagePayload.b).trim().toLocaleLowerCase()));
       const deliveryEvidence=/(sent|delivered|message sent|পাঠানো হয়েছে|পাঠানো হয়েছে|ডেলিভার হয়েছে|ডেলিভার হয়েছে)/i.test(screen);
-      const messageOutcomeVerified=!composeOnlyAction||(sendButtonPressed&&payloadVisible&&deliveryEvidence);
+      const nativeVerifiedSend=recipe.some(item=>item&&['whatsapp_text','whatsapp_business_text'].includes(item.tool));
+      const messageOutcomeVerified=!composeOnlyAction||(nativeVerifiedSend||(sendButtonPressed&&payloadVisible&&deliveryEvidence));
       if(!messageOutcomeVerified)message='বার্তার compose/chat খোলা হয়েছে, কিন্তু Send চাপা এবং স্ক্রিনে বার্তা পাঠানোর প্রমাণ একসঙ্গে পাওয়া যায়নি। তাই পাঠানো হয়েছে বলছি না।';
       const verified=o.verified===true&&screenVerified&&targetVerified&&socialCommitVerified&&messageOutcomeVerified;
       const ok=verified&&failedSteps.length===0;
