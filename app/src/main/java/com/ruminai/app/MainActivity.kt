@@ -581,8 +581,8 @@ class MainActivity : ComponentActivity() {
             return array.toString()
         }
 
-        @JavascriptInterface fun updateImprovementTaskStatus(id: String, status: String): Boolean =
-            ProactiveImprovementEngine.updateStatus(this@MainActivity, id, status)
+        @JavascriptInterface fun updateImprovementTaskStatus(id: String, status: String, evidence: String): Boolean =
+            ProactiveImprovementEngine.updateStatus(this@MainActivity, id, status, evidence)
 
         @JavascriptInterface fun markImprovementTaskReminded(id: String): Boolean =
             ProactiveImprovementEngine.markReminded(this@MainActivity, id)
