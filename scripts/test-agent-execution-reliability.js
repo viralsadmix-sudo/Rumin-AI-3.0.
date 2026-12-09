@@ -181,7 +181,7 @@ assert.ok(html.includes("callTool('inspect_screen'"));
 // WhatsApp Business text must be treated as a non-repeatable send and
 // included in the same completion-verification gate as Personal WhatsApp.
 assert.ok(html.includes("const nonRepeatable=['call','sms','reply_sms','whatsapp_text','whatsapp_business_text'"), "WhatsApp text sends must not be blindly repeated");
-assert.ok(html.includes("/^(sms|whatsapp_text|whatsapp_business_text)\\\\(/i.test(entry)"), "Business text compose must not count as a completed send");
+assert.ok(html.includes(String.raw`/^(sms|whatsapp_text|whatsapp_business_text)\(/i.test(entry)`), "Business text compose must not count as a completed send");
 assert.ok(html.includes("['whatsapp_text','whatsapp_business_text','type_text'].includes(item.tool)"), "Business message payload must be checked against the final screen");
 
 console.log('Agent reliability regression passed: planner schema, provider recovery, cancellation, evidence-gated app launch, WhatsApp text verification, and warmed Bengali OCR.');
