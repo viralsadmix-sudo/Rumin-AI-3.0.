@@ -301,7 +301,33 @@ function persistAgentCheckpoint(data){
 window.onNativeAgentCheckpoint=raw=>{
   try{
     const cp=JSON.parse(raw||'{}');
-    if(cp.goal&&cp.status!=='completed'&&cp.status!=='cancelled')window.__ruminPendingCheckpoint=cp;
+    if(!cp.goal||cp.status==='completed'||cp.status==='cancelled')return;
+    window.__ruminPendingCheckpoint=cp;
+    // Show an explicit, user-controlled recovery action after WebView/process recreation.
+    let banner=document.getElementById('agentResumeBanner');
+    if(!banner){
+      banner=document.createElement('div');
+      banner.id='agentResumeBanner';
+      banner.style.cssText='position:fixed;left:12px;right:12px;bottom:76px;z-index:30;padding:12px;border:1px solid #ff2bd6;border-radius:14px;background:#151331;box-shadow:0 0 18px #ff2bd655;color:#fff;display:flex;align-items:center;gap:10px;font:13px/1.45 system-ui,sans-serif';
+      const text=document.createElement('div');
+      text.style.cssText='flex:1;min-width:0';
+      text.textContent=cp.inFlight?'আগের কাজ মাঝপথে থেমেছে। চালালে আগে স্ক্রিন যাচাই হবে; অনিশ্চিত SMS/কল আবার পাঠানো হবে না।':'আগের একটি কাজ অসমাপ্ত আছে। চাইলে এখান থেকে চালিয়ে যেতে পারেন।';
+      const resume=document.createElement('button');
+      resume.type='button';resume.textContent='চালিয়ে যান';
+      resume.style.cssText='background:#7c3aed;color:white;border-radius:10px;padding:9px 11px;font-weight:700;white-space:nowrap';
+      resume.addEventListener('click',()=>{
+        if(!window.__ruminPendingCheckpoint)return;
+        const saved=window.__ruminPendingCheckpoint;
+        banner.remove();go('chat');
+        add('আগের কাজ নিরাপদভাবে পুনরুদ্ধার করছি: '+saved.goal,'s');
+        agent(saved.goal,null,saved).catch(e=>reply('আগের কাজ পুনরুদ্ধার করা যায়নি: '+(e.message||'অজানা সমস্যা'),'sad'));
+      });
+      const dismiss=document.createElement('button');
+      dismiss.type='button';dismiss.textContent='×';dismiss.setAttribute('aria-label','পরে');
+      dismiss.style.cssText='background:#30304a;color:#ddd;border-radius:9px;padding:7px 10px;font-size:18px';
+      dismiss.addEventListener('click',()=>banner.remove());
+      banner.append(text,resume,dismiss);document.body.appendChild(banner);
+    }
   }catch(e){}
 };
 function sendNative(tool,a,b,id){
@@ -1081,7 +1107,17 @@ async function agent(goal,firstAction=null,resume=null){
       const targetVerified=expected?screenPackage===expected[1]:(dynamicExpectedPackage?screenPackage===dynamicExpectedPackage:(homeRequested?!!screenPackage&&screenPackage!=='com.ruminai.app':true));
       const socialCommitVerified=!socialCommitVerificationFailed&&socialCommitVerifiedCount===socialCommitActions.size;
       if(!socialCommitVerified)message='সোশ্যাল মিডিয়ার চূড়ান্ত কাজের পর সঠিক অ্যাপ, নির্দিষ্ট লেখা ও সফলতার প্রমাণ যাচাই সম্পূর্ণ হয়নি। তাই পাঠানো/প্রকাশ সম্পন্ন হয়েছে বলে নিশ্চিত করছি না।';
-      const verified=o.verified===true&&screenVerified&&targetVerified&&socialCommitVerified;
+      // Opening an SMS/WhatsApp composer is not the same as sending a message.
+      // Require a recorded Send tap plus visible message/delivery evidence before success.
+      const sendRequested=/(পাঠাও|পাঠিয়ে দাও|পাঠিয়ে দাও|send|deliver|এসএমএস.*পাঠ|মেসেজ.*পাঠ|বার্তা.*পাঠ)/i.test(goal);
+      const composeOnlyAction=sendRequested&&log.some(entry=>/^(sms|whatsapp_text)\\(/i.test(entry));
+      const sendButtonPressed=log.some(entry=>/click_text\\([^)]*(send|পাঠান)|click_text\\(.*পাঠাও/i.test(entry));
+      const messagePayload=recipe.slice().reverse().find(item=>item&&['whatsapp_text','type_text'].includes(item.tool)&&String(item.b||'').trim());
+      const payloadVisible=!!(messagePayload&&screen.toLocaleLowerCase().includes(String(messagePayload.b).trim().toLocaleLowerCase()));
+      const deliveryEvidence=/(sent|delivered|message sent|পাঠানো হয়েছে|পাঠানো হয়েছে|ডেলিভার হয়েছে|ডেলিভার হয়েছে)/i.test(screen);
+      const messageOutcomeVerified=!composeOnlyAction||(sendButtonPressed&&payloadVisible&&deliveryEvidence);
+      if(!messageOutcomeVerified)message='বার্তার compose/chat খোলা হয়েছে, কিন্তু Send চাপা এবং স্ক্রিনে বার্তা পাঠানোর প্রমাণ একসঙ্গে পাওয়া যায়নি। তাই পাঠানো হয়েছে বলছি না।';
+      const verified=o.verified===true&&screenVerified&&targetVerified&&socialCommitVerified&&messageOutcomeVerified;
       const ok=verified&&failedSteps.length===0;
       finished=true;busy=false;agentRun=false;
       if(ok){
