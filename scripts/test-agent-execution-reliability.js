@@ -22,7 +22,7 @@ assert.equal(context.validate({ reply: 'not JSON', _parseFailed: true }), false)
 // Keep ordinary task detection out of this obsolete keyword-classifier hook.
 const taskStart = html.indexOf('function looksLikePhoneTask(raw)');
 const taskEnd = html.indexOf('async function think(text,hidden)', taskStart);
-assert.ok(taskStart >= 0 && taskEnd > taskStart, 'fast phone-task classifier must exist');
+assert.ok(taskStart >= 0 && taskEnd > taskStart, 'legacy disabled classifier hook must remain explicit');
 const taskContext = {};
 vm.runInNewContext(html.slice(taskStart, taskEnd) + '\nthis.detect = looksLikePhoneTask;', taskContext);
 assert.equal(taskContext.detect('WhatsApp-এ সাব্বিরকে মেসেজ পাঠাও'), false);
