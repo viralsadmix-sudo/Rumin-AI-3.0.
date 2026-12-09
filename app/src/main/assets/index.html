@@ -900,6 +900,7 @@ function appLaunchTarget(raw,history){
  if(short){for(const item of (Array.isArray(history)?history:[]).slice(-8).reverse()){const found=find(item&&item.t);if(found)return found;}}
  return '';
 }
+// Legacy keyword classifier intentionally stays disabled; deterministic launches use appLaunchTarget.
 function looksLikePhoneTask(raw){
    // No fixed multilingual keyword list: semantic intent router distinguishes
    // phone-operation requests from ordinary conversation, questions, and emotions.
