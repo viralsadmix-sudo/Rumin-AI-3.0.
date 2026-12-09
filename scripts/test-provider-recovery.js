@@ -25,4 +25,6 @@ const summary = context.summary([['gemini','k'],['gemini-lite','k'],['groq','k']
 if (!summary.includes('Gemini 3.8') || !summary.includes('Groq') || !summary.includes('Grok')) throw new Error('Cooldown summary must identify affected providers');
 now += 12001;
 if (context.cooling('gemini')) throw new Error('Expired provider cooldown must become available again');
+context.mark('gemini', new Error('HTTP 429 quota exceeded: limit 20 requests per day. Please retry in 2h26m29s'));
+if (context.remaining('gemini') !== 8789000) throw new Error('Human-readable hour/minute/second retry window must be preserved exactly');
 console.log('Provider cooldown isolation, Retry-After, provider-specific recovery and expiry tests passed.');

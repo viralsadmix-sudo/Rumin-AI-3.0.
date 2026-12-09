@@ -5,10 +5,12 @@ import androidx.core.content.FileProvider
 import java.io.File
 import android.app.AlertDialog
 import android.content.Intent
+import android.media.MediaPlayer
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
 import android.os.Bundle
+import android.os.Looper
 import android.provider.Settings
 import android.content.ComponentName
 import android.speech.RecognizerIntent
@@ -199,6 +201,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Download/verify the Bengali OCR model and initialize Tesseract off the UI
+        // thread; the first user-requested screen read can then start much faster.
+        BengaliScreenOcr.prepareAsync(applicationContext)
         textToSpeech = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
@@ -877,21 +882,82 @@ class MainActivity : ComponentActivity() {
         private fun confirmWhatsAppTextContact(match: RuminContactMatch, message: String, taskId: String) {
             runOnUiThread {
                 AlertDialog.Builder(this@MainActivity).setTitle("WhatsApp টেক্সট নিশ্চিত করুন")
-                    .setMessage("প্রাপক: ${match.name}\nনম্বর: ${match.number}\n\nসম্পূর্ণ বার্তা:\n$message\n\nঅনুমতি দিলে chat খুলে বার্তাটি prefill হবে; এখনো পাঠানো হবে না।")
+                    .setMessage("প্রাপক: ${match.name}\nনম্বর: ${match.number}\n\nসম্পূর্ণ বার্তা:\n$message\n\nঅনুমতি দিলে Rumin WhatsApp-এ সঠিক চ্যাট ও সম্পূর্ণ লেখা মিলিয়ে Send চাপবে। পাঠানোর পর নতুন স্ক্রিনে বার্তাটি দেখা যাচ্ছে কি না যাচাই করবে।")
                     .setNegativeButton("বাতিল") { _, _ -> deliverCommandResult(false, "WhatsApp টেক্সট বাতিল হয়েছে।", taskId) }
-                    .setPositiveButton("প্রাপক ও লেখা ঠিক আছে") { _, _ -> openWhatsAppTextComposer(match, message, taskId) }
+                    .setPositiveButton("এই বার্তাটি পাঠাও") { _, _ -> openWhatsAppTextComposer(match, message, taskId) }
                     .setCancelable(false).show()
             }
+        }
+
+        /**
+         * Poll fresh accessibility snapshots instead of assuming fixed UI delays.
+         * Once Send is dispatched, only verify; never tap Send a second time.
+         */
+        private fun verifyAndSendWhatsAppTextWhenReady(recipient: String, message: String, taskId: String) {
+            val handler = android.os.Handler(Looper.getMainLooper())
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            val timeoutMs = 12_000L
+            var sendDispatched = false
+            var previousMatchingMessageCount = 0
+            fun poll() {
+                if (!sendDispatched && taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                    deliverCommandResult(false, "WhatsApp কাজ বাতিল হয়েছে; Send action দেওয়ার আগেই থামানো হয়েছে।", taskId)
+                    return
+                }
+                // Once Android accepted Send, cancellation cannot retract it. Continue
+                // read-only verification so the UI never claims "cancelled/not sent"
+                // while a message may already have left the device.
+                if (sendDispatched) {
+                    val verified = RuminAccessibilityService.verifyWhatsAppTextSent(
+                        RuminWhatsAppRouting.PERSONAL_PACKAGE, recipient, message, previousMatchingMessageCount
+                    )
+                    if (verified.optBoolean("ok")) {
+                        deliverCommandResult(true, "বস, WhatsApp-এ $recipient-কে বার্তাটি পাঠানো হয়েছে এবং চ্যাটে প্রেরিত মেসেজ হিসেবে দেখা যাচ্ছে। Delivery/read receipt আলাদা।", taskId)
+                        return
+                    }
+                    if (android.os.SystemClock.elapsedRealtime() - startedAt >= timeoutMs) {
+                        deliverCommandResult(false, "Send action দেওয়া হয়েছে, কিন্তু ১২ সেকেন্ডে প্রেরিত বার্তা নিশ্চিত করা যায়নি। " + verified.optString("message"), taskId)
+                        return
+                    }
+                    handler.postDelayed({ poll() }, 250L)
+                    return
+                }
+                val result = RuminAccessibilityService.sendWhatsAppTextIfVerified(
+                    RuminWhatsAppRouting.PERSONAL_PACKAGE, recipient, message
+                )
+                if (result.optBoolean("ok") && result.optString("status") == "SEND_DISPATCHED") {
+                    previousMatchingMessageCount = result.optInt("previousMatchingMessageCount", 0)
+                    sendDispatched = true
+                    handler.postDelayed({ poll() }, 250L)
+                    return
+                }
+                if (result.optString("status") == "SEND_FAILED") {
+                    deliverCommandResult(false, "WhatsApp-এ বার্তা পাঠানো হয়নি। " + result.optString("message"), taskId)
+                    return
+                }
+                if (android.os.SystemClock.elapsedRealtime() - startedAt >= timeoutMs) {
+                    deliverCommandResult(false, "WhatsApp-এ বার্তা পাঠানো হয়নি; নিরাপত্তার যাচাই সম্পন্ন হয়নি। " + result.optString("message"), taskId)
+                    return
+                }
+                handler.postDelayed({ poll() }, 250L)
+            }
+            handler.post({ poll() })
         }
 
         private fun openWhatsAppTextComposer(match: RuminContactMatch, message: String, taskId: String) {
             val phone = RuminMessaging.whatsappNumberForLink(match.number)
             if (phone == null) { deliverCommandResult(false, "নম্বরের country code বোঝা যায়নি; +country code-সহ নম্বর দিন।", taskId); return }
+            if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                deliverCommandResult(false, "কাজ বাতিল হয়েছে; WhatsApp খোলা হয়নি।", taskId)
+                return
+            }
             try {
                 val uri = Uri.parse("https://wa.me/$phone?text=${Uri.encode(message)}")
-                startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.whatsapp"))
-                deliverCommandResult(true, "WhatsApp chat ও prefilled বার্তা খোলা হয়েছে। এখনো পাঠানো হয়নি; স্ক্রিন যাচাই করে চূড়ান্ত অনুমতি নিয়ে Send করতে হবে।", taskId)
-            } catch (e: Exception) { deliverCommandResult(false, "WhatsApp chat খোলা যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId) }
+                startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(RuminWhatsAppRouting.PERSONAL_PACKAGE))
+                verifyAndSendWhatsAppTextWhenReady(match.name, message, taskId)
+            } catch (e: Exception) {
+                deliverCommandResult(false, "WhatsApp chat খোলা যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
+            }
         }
 
         /** Resolve a dynamic phone contact and make the chosen identity explicit before creating the WhatsApp audio share. */
@@ -948,6 +1014,94 @@ class MainActivity : ComponentActivity() {
                     .setPositiveButton("প্রাপক ও বক্তব্য ঠিক আছে") { _, _ -> shareWhatsAppVoiceAudio(recipient, spokenText, taskId, preferBusiness) }
                     .setCancelable(false)
                     .show()
+            }
+        }
+
+        /**
+         * The audio must exist before the final approval dialog. The user can play
+         * the actual generated WAV and review the exact transcript before allowing
+         * WhatsApp to open. Opening the share sheet is not reported as sending.
+         */
+        private fun showPreparedWhatsAppAudioApproval(
+            recipient: String,
+            spokenText: String,
+            audio: File,
+            shareIntent: Intent,
+            taskId: String,
+            preferBusiness: Boolean
+        ) {
+            val appName = if (preferBusiness) "WhatsApp Business" else "WhatsApp"
+            if (!audio.isFile || audio.length() <= 44L) {
+                audio.delete()
+                deliverCommandResult(false, "প্রস্তুত অডিও ফাইলটি আর পাওয়া যাচ্ছে না; শেয়ার করা হয়নি।", taskId)
+                return
+            }
+            var previewPlayer: MediaPlayer? = null
+            val dialog = AlertDialog.Builder(this@MainActivity)
+                .setTitle("$appName অডিও — পাঠানোর আগে শুনে দেখুন")
+                .setMessage("প্রাপক: $recipient\n\nসম্পূর্ণ বক্তব্য:\n$spokenText\n\nপ্রস্তুত WAV ফাইল: ${audio.length()} bytes\n\n‘অডিও শুনুন’ চাপলে তৈরি হওয়া আসল ফাইলটি বাজবে। অনুমতি দিলে শুধু $appName-এর share screen খুলবে; সঠিক চ্যাটে পাঠানো এখনো সম্পন্ন নয়।")
+                .setNeutralButton("অডিও শুনুন", null)
+                .setNegativeButton("বাতিল") { _, _ ->
+                    try { previewPlayer?.stop() } catch (_: Exception) {}
+                    try { previewPlayer?.release() } catch (_: Exception) {}
+                    previewPlayer = null
+                    audio.delete()
+                    deliverCommandResult(false, "$appName অডিও বাতিল হয়েছে; কোনো ফাইল শেয়ার করা হয়নি।", taskId)
+                }
+                .setPositiveButton("অনুমতি দিয়ে WhatsApp খুলুন") { _, _ ->
+                    try { previewPlayer?.stop() } catch (_: Exception) {}
+                    try { previewPlayer?.release() } catch (_: Exception) {}
+                    previewPlayer = null
+                    if (taskId.isNotBlank() && AgentTaskCancellation.isCancelled(taskId)) {
+                        audio.delete()
+                        deliverCommandResult(false, "অনুমোদনের পর কাজ বাতিল হয়েছে; WhatsApp খোলা হয়নি।", taskId)
+                        return@setPositiveButton
+                    }
+                    try {
+                        startActivity(shareIntent)
+                        deliverCommandResult(
+                            false,
+                            "অডিও তৈরি হয়েছে, তুমি বক্তব্য ও আসল অডিও শুনে অনুমতি দিয়েছ, এবং $appName share screen খোলা হয়েছে। কিন্তু '$recipient' চ্যাটে Send এখনো করা/যাচাই করা হয়নি। এটি audio-file share, WhatsApp voice-note bubble নয়।",
+                            taskId
+                        )
+                    } catch (error: Exception) {
+                        audio.delete()
+                        deliverCommandResult(false, "$appName share screen খোলা যায়নি: ${error.message ?: "অজানা সমস্যা"}", taskId)
+                    }
+                }
+                .setCancelable(false)
+                .create()
+            dialog.setOnDismissListener {
+                try { previewPlayer?.stop() } catch (_: Exception) {}
+                try { previewPlayer?.release() } catch (_: Exception) {}
+                previewPlayer = null
+            }
+            dialog.show()
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                try { previewPlayer?.stop() } catch (_: Exception) {}
+                try { previewPlayer?.release() } catch (_: Exception) {}
+                previewPlayer = null
+                try {
+                    val player = MediaPlayer()
+                    previewPlayer = player
+                    player.setDataSource(audio.absolutePath)
+                    player.setOnPreparedListener { it.start() }
+                    player.setOnCompletionListener {
+                        try { it.release() } catch (_: Exception) {}
+                        if (previewPlayer === it) previewPlayer = null
+                    }
+                    player.setOnErrorListener { playerWithError, _, _ ->
+                        try { playerWithError.release() } catch (_: Exception) {}
+                        if (previewPlayer === playerWithError) previewPlayer = null
+                        deliverCommandResult(false, "প্রস্তুত অডিও preview বাজানো যায়নি; চাইলে আবার শুনে অনুমতি দিন।", taskId)
+                        true
+                    }
+                    player.prepareAsync()
+                } catch (error: Exception) {
+                    try { previewPlayer?.release() } catch (_: Exception) {}
+                    previewPlayer = null
+                    deliverCommandResult(false, "অডিও preview চালু হয়নি: ${error.message ?: "অজানা সমস্যা"}", taskId)
+                }
             }
         }
 
@@ -1059,12 +1213,8 @@ class MainActivity : ComponentActivity() {
                                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                 setPackage(targetPackage)
                                             }
-                                            startActivity(share)
-                                            val appName = if (preferBusiness) "WhatsApp Business" else "WhatsApp"
-                                            deliverCommandResult(
-                                                true,
-                                                "রুমিনের বাংলা নারী কণ্ঠে অডিও ফাইল তৈরি হয়েছে এবং $appName share screen খুলেছে। এখন '$recipient' নামটি সার্চ করে সঠিক চ্যাট নির্বাচন করুন; চ্যাটের নাম ও অডিও যাচাই করে শেষ অনুমতি না পাওয়া পর্যন্ত Send হবে না। এটি audio-file share, WhatsApp voice-note bubble নয়। Rumin এখনো নিজে পাঠায়নি।",
-                                                taskId
+                                            showPreparedWhatsAppAudioApproval(
+                                                recipient, spokenText, audio, share, taskId, preferBusiness
                                             )
                                         } catch (e: Exception) {
                                             audio.delete()
@@ -1700,7 +1850,7 @@ class MainActivity : ComponentActivity() {
                                 .setClassName(app.first, app.third)
                                 .addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                             startActivity(launch)
-                            deliverCommandResult(true, "বস, ${app.second} অ্যাপ খুলেছি।", taskId)
+                            deliverCommandResult(true, "বস, ${app.second} অ্যাপের launch intent পাঠানো হয়েছে। [package=${app.first}]", taskId)
                         } catch (e: Exception) {
                             deliverCommandResult(false, "‘${app.second}’ অ্যাপ খোলা যায়নি: ${e.message ?: "Android launch error"}", taskId)
                         }

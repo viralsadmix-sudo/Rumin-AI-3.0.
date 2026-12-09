@@ -32,6 +32,21 @@ internal object BengaliScreenOcr {
 
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    // All Tesseract access stays on the single OCR executor. Keeping the native
+    // engine warm avoids reloading the Bengali model for every screen inspection.
+    private var cachedApi: TessBaseAPI? = null
+    private var cachedDataRoot: String? = null
+
+    /** Warm the verified Bengali model in the background so the first screen read
+     * does not pay the model download and native initialization latency. */
+    fun prepareAsync(context: Context) {
+        val appContext = context.applicationContext
+        executor.execute {
+            try { getOrCreateApi(appContext) } catch (_: Exception) {
+                // The next explicit OCR request returns the detailed failure to its caller.
+            }
+        }
+    }
 
     data class Result(val text: String, val available: Boolean, val error: String = "")
 
@@ -58,17 +73,42 @@ internal object BengaliScreenOcr {
             downloadModel(model)
         }
 
-        val api = TessBaseAPI()
-        try {
-            if (!api.init(dataRoot.absolutePath, MODEL_NAME)) {
-                throw IllegalStateException("বাংলা OCR মডেল চালু করা যায়নি।")
-            }
+        val api = getOrCreateApi(context, dataRoot)
+        return try {
             api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
             api.setImage(bitmap)
-            return api.getUTF8Text().orEmpty()
-        } finally {
-            api.recycle()
+            api.getUTF8Text().orEmpty()
+        } catch (error: Exception) {
+            // A native OCR failure can leave the engine in an unknown state.
+            // Recycle it so the next request can initialize a clean instance.
+            try { api.recycle() } catch (_: Exception) {}
+            cachedApi = null
+            cachedDataRoot = null
+            throw error
         }
+    }
+
+    private fun getOrCreateApi(context: Context, knownDataRoot: File? = null): TessBaseAPI {
+        val dataRoot = knownDataRoot ?: File(context.filesDir, "rumin-screen-ocr")
+        val tessdata = File(dataRoot, "tessdata")
+        if (!tessdata.exists() && !tessdata.mkdirs()) {
+            throw IllegalStateException("বাংলা OCR-এর ব্যক্তিগত স্টোরেজ তৈরি করা যায়নি।")
+        }
+        val model = File(tessdata, "$MODEL_NAME.traineddata")
+        if (!model.isFile || model.length() !in MIN_MODEL_BYTES..MAX_MODEL_BYTES) {
+            downloadModel(model)
+        }
+        val root = dataRoot.absolutePath
+        cachedApi?.let { if (cachedDataRoot == root) return it }
+        try { cachedApi?.recycle() } catch (_: Exception) {}
+        val api = TessBaseAPI()
+        if (!api.init(root, MODEL_NAME)) {
+            api.recycle()
+            throw IllegalStateException("বাংলা OCR মডেল চালু করা যায়নি।")
+        }
+        cachedApi = api
+        cachedDataRoot = root
+        return api
     }
 
     private fun downloadModel(destination: File) {
