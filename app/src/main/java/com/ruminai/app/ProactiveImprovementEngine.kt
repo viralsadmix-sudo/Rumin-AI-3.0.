@@ -120,8 +120,54 @@ internal object ProactiveImprovementEngine {
             lastRemindedAt = 0L
         )
         val current = read(context).toMutableList()
+        val duplicate = current.firstOrNull {
+            it.goal.equals(task.goal, ignoreCase = true) &&
+                it.blocker == task.blocker &&
+                it.status != ImprovementStatus.VERIFIED_COMPLETE
+        }
+        if (duplicate != null) return duplicate
         current.add(task)
         return if (write(context, current)) task else null
+    }
+
+    /** Convert only recognizable execution failures into actionable backlog entries. */
+    fun recordExecutionFailure(context: Context, goal: String, action: String, message: String): ImprovementTask? {
+        val text = message.lowercase()
+        val blocker = when {
+            listOf("permission denied", "permission not granted", "অনুমতি দেওয়া হয়নি",
+                "অনুমতি মেলেনি", "অনুমতি দিন", "permission required").any { it in text } ->
+                ImprovementBlocker.MISSING_PERMISSION
+            listOf("not allowed on this device", "restricted by android", "os restriction",
+                "সিস্টেম সীমাবদ্ধ", "android সীমাবদ্ধ", "সরাসরি পরিবর্তন করা যায় না").any { it in text } ->
+                ImprovementBlocker.OS_RESTRICTION
+            listOf("tool registry", "tool is not registered", "এই tool registry-তে কমান্ডটি নেই",
+                "unsupported action", "capability unavailable").any { it in text } ->
+                ImprovementBlocker.MISSING_CAPABILITY
+            listOf("provider", "http 429", "http 503", "network", "timeout", "সংযোগ ব্যর্থ",
+                "ইন্টারনেট", "সময়সীমা").any { it in text } ->
+                if (text.contains("network") || text.contains("ইন্টারনেট") || text.contains("সংযোগ"))
+                    ImprovementBlocker.NETWORK_UNAVAILABLE else ImprovementBlocker.PROVIDER_UNAVAILABLE
+            listOf("foreground package", "ভুল অ্যাপ", "app state mismatch").any { it in text } ->
+                ImprovementBlocker.APP_STATE_MISMATCH
+            listOf("verify", "verification", "যাচাই করা যায়নি", "প্রমাণ পাওয়া যায়নি").any { it in text } ->
+                ImprovementBlocker.VERIFICATION_FAILED
+            else -> ImprovementBlocker.UNKNOWN
+        }
+        if (blocker == ImprovementBlocker.UNKNOWN) return null
+        val recommendation = when (blocker) {
+            ImprovementBlocker.MISSING_PERMISSION -> "প্রয়োজনীয় Android permission/Settings access পরীক্ষা করে বসের অনুমতি নিয়ে চালু করতে হবে।"
+            ImprovementBlocker.OS_RESTRICTION -> "Android সংস্করণে সমর্থিত API ও নিরাপদ বিকল্প (যেমন Quick Settings) যাচাই করতে হবে।"
+            ImprovementBlocker.MISSING_CAPABILITY -> "Native tool ও তার verification flow বাস্তবায়ন করে regression test যোগ করতে হবে।"
+            ImprovementBlocker.PROVIDER_UNAVAILABLE -> "Provider health, quota, cooldown ও fallback পরীক্ষা করতে হবে।"
+            ImprovementBlocker.NETWORK_UNAVAILABLE -> "নেটওয়ার্ক সংযোগ পুনরুদ্ধার করে নিরাপদে আবার চেষ্টা করতে হবে।"
+            ImprovementBlocker.APP_STATE_MISMATCH -> "সঠিক foreground app/package নিশ্চিত করে নতুন screen snapshot নিতে হবে।"
+            ImprovementBlocker.VERIFICATION_FAILED -> "Action-এর পর fresh screen evidence দিয়ে ফলাফল যাচাই করতে হবে।"
+            else -> "লগ ও screen evidence দেখে প্রকৃত কারণ নির্ণয় করতে হবে।"
+        }
+        val safeGoal = goal.ifBlank { action.ifBlank { "অসম্পূর্ণ Android কাজ" } }
+        return create(context, safeGoal, blocker.wireValue, message, recommendation,
+            if (blocker == ImprovementBlocker.MISSING_PERMISSION || blocker == ImprovementBlocker.OS_RESTRICTION) "high" else "normal",
+            "action=$action")
     }
 
     fun list(context: Context): List<ImprovementTask> = read(context)
