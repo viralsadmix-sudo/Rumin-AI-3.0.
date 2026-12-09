@@ -527,6 +527,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun deliverNativeActionResult(ok: Boolean, message: String, taskId: String = "") {
+        if (!ok && taskId.isNotBlank()) {
+            try {
+                val checkpoint = AgentTaskStore.load(this)
+                val goal = if (checkpoint.isBlank()) "" else JSONObject(checkpoint).optString("goal")
+                ProactiveImprovementEngine.recordExecutionFailure(this, goal, "", message)
+            } catch (_: Exception) {}
+        }
         if (taskId.isNotBlank()) AgentTaskCancellation.finish(taskId)
         val raw = JSONObject().put("ok", ok).put("message", message).toString()
         val rawJson = JSONObject.quote(raw)
@@ -1617,6 +1624,13 @@ class MainActivity : ComponentActivity() {
         }
 
         private fun deliverCommandResult(ok: Boolean, message: String, taskId: String) {
+            if (!ok && taskId.isNotBlank()) {
+                try {
+                    val checkpoint = AgentTaskStore.load(this@MainActivity)
+                    val goal = if (checkpoint.isBlank()) "" else JSONObject(checkpoint).optString("goal")
+                    ProactiveImprovementEngine.recordExecutionFailure(this@MainActivity, goal, "", message)
+                } catch (_: Exception) {}
+            }
             if (taskId.isNotBlank()) {
                 agentCore.complete(taskId, ok, message)
                 AgentTaskCancellation.finish(taskId)
