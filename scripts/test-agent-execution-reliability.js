@@ -36,7 +36,7 @@ assert.equal(taskContext.detect('আজকে আবহাওয়া কেম
 const aliasesStart = html.indexOf('const APP_ALIASES=[');
 const aliasesEnd = html.indexOf('function looksLikePhoneTask(raw)', aliasesStart);
 assert.ok(aliasesStart >= 0 && aliasesEnd > aliasesStart, 'app aliases and direct app target must exist');
-const appTargetSource = html.slice(aliasesStart, aliasesEnd) + '\\nthis.target = appLaunchTarget;';
+const appTargetSource = html.slice(aliasesStart, aliasesEnd) + '\nthis.target = appLaunchTarget;';
 const appTargetContext = {};
 vm.runInNewContext(appTargetSource, appTargetContext);
 assert.equal(appTargetContext.target('Achha, tum WhatsApp pe dhuke', []), 'whatsapp');
@@ -48,7 +48,7 @@ assert.equal(appTargetContext.target('WhatsApp', []), '');
 const screenStart = html.indexOf('function isScreenReadRequest(raw)');
 const screenEnd = html.indexOf('async function readCurrentScreen', screenStart);
 assert.ok(screenStart >= 0 && screenEnd > screenStart, 'screen-read intent detector must exist');
-const screenSource = html.slice(screenStart, screenEnd) + '\\nthis.detect = isScreenReadRequest;';
+const screenSource = html.slice(screenStart, screenEnd) + '\nthis.detect = isScreenReadRequest;';
 const screenContext = {};
 vm.runInNewContext(screenSource, screenContext);
 assert.equal(screenContext.detect('screen dekhao'), true);
