@@ -70,7 +70,7 @@ internal class UiSnapshotCache(private val maxAgeMs: Long = 5_000L) {
     fun invalidate() { latest = null }
 }
 
-internal enum class TargetStatus { FOUND, AMBIGUOUS, NOT_FOUND }
+internal enum class TargetStatus { FOUND, PARTIAL_MATCH, AMBIGUOUS, NOT_FOUND }
 
 internal data class TargetResolution(
     val status: TargetStatus,
@@ -111,9 +111,14 @@ internal object UiTargetResolver {
             reason = "Multiple nodes have the same best match; no action is safe"
         )
         val (node, score) = best.single()
+        if (score < 0.98) return TargetResolution(
+            TargetStatus.PARTIAL_MATCH,
+            confidence = score,
+            candidateIndices = listOf(node.index),
+            reason = "Partial selector match; exact label or view ID is required before dispatch"
+        )
         return TargetResolution(
-            TargetStatus.FOUND, node, score, listOf(node.index),
-            if (score >= 0.98) "Exact selector match" else "Partial selector match; require caller policy"
+            TargetStatus.FOUND, node, score, listOf(node.index), "Exact selector match"
         )
     }
 }
