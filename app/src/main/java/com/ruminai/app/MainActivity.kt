@@ -566,6 +566,9 @@ class MainActivity : ComponentActivity() {
             this@MainActivity, goal, blocker, reason, recommendation, priority, evidence
         )?.toJson()?.toString().orEmpty()
 
+        @JavascriptInterface fun getImprovementTaskCount(): Int =
+            ProactiveImprovementEngine.pendingCount(this@MainActivity)
+
         @JavascriptInterface fun listImprovementTasks(): String {
             val array = JSONArray()
             ProactiveImprovementEngine.list(this@MainActivity).forEach { array.put(it.toJson()) }
