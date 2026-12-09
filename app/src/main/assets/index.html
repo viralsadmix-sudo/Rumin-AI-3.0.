@@ -299,6 +299,7 @@ function refreshImprovementBacklog(show=true){
       const lines=tasks.slice(0,3).map((t,i)=>(i+1)+'. '+t.goal+' — '+(t.reason||t.blocker||'অসম্পূর্ণ'));
       const extra=tasks.length>3?'\\nআরও '+(tasks.length-3)+'টি কাজ বাকি আছে।':'';
       add('বস, আপনার '+tasks.length+'টি অসম্পূর্ণ উন্নতির কাজ আছে:\\n'+lines.join('\\n')+extra,'s');
+      if(typeof N.markImprovementTaskReminded==='function')tasks.forEach(t=>{try{N.markImprovementTaskReminded(t.id)}catch(e){}});
     }
     return tasks;
   }catch(e){return []}
@@ -1564,7 +1565,7 @@ on('bText',()=>{smartMode=false;promptMode=false;live=false;voiceMode=false;hist
 on('bSmart',()=>{smartMode=true;promptMode=false;go('chat');add('স্মার্ট মোড চালু। যেকোনো কাজ বলুন, ধাপে ধাপে করব। বন্ধ করতে “টেক্সট চ্যাট” চাপুন।','s')});
 on('bQuick',()=>sheet('দ্রুত কাজ',b=>QUICK.forEach(q=>opt(b,q,()=>{go('chat');handle(q)}))));
 on('bAct',()=>go('act'));on('bSet',openSettings);on('gear',openSettings);
-on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল | Sabbir Rubel Tech | কম্পিউটার ও রুবেল টেলিকম';b.appendChild(p);opt(b,'কথোপকথন মুছুন',()=>{hist=[];$('log').innerHTML=''});opt(b,'অনুমতি চালু করুন',()=>$('perm').click())}));
+on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল | Sabbir Rubel Tech | কম্পিউটার ও রুবেল টেলিকম';b.appendChild(p);opt(b,'অসম্পূর্ণ উন্নতির কাজ দেখুন',showImprovementBacklog);opt(b,'কথোপকথন মুছুন',()=>{hist=[];$('log').innerHTML=''});opt(b,'অনুমতি চালু করুন',()=>$('perm').click())}));
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='set')openSettings();else go(b.dataset.v)}));
 
 on('send',()=>handle($('txt').value));
