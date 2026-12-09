@@ -776,13 +776,13 @@ class MainActivity : ComponentActivity() {
                     }
                     try {
                         if (connection.responseCode !in 200..299) throw IllegalStateException("APK ডাউনলোড HTTP \${connection.responseCode}")
-                        if (connection.contentLengthLong > 120L * 1024L * 1024L) throw IllegalStateException("APK ফাইল অস্বাভাবিক বড়")
+                        if (connection.contentLengthLong > 300L * 1024L * 1024L) throw IllegalStateException("APK ফাইল অস্বাভাবিক বড়")
                         connection.inputStream.use { input -> apk.outputStream().use { output ->
                             val buffer = ByteArray(8192); var total = 0L
                             while (true) {
                                 val count = input.read(buffer); if (count < 0) break
                                 total += count
-                                if (total > 120L * 1024L * 1024L) throw IllegalStateException("APK ফাইল সীমার চেয়ে বড়")
+                                if (total > 300L * 1024L * 1024L) throw IllegalStateException("APK ফাইল সীমার চেয়ে বড়")
                                 output.write(buffer, 0, count)
                             }
                         } }
