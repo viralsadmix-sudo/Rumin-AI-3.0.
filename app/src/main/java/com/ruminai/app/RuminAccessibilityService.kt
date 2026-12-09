@@ -120,13 +120,21 @@ class RuminAccessibilityService : AccessibilityService() {
                             }
                         }
 
-                        recognizer.process(InputImage.fromBitmap(softwareBitmap, 0))
-                            .addOnSuccessListener { visionText ->
-                                finishOcr(visionText.text.trim().take(8000))
-                            }
-                            .addOnFailureListener { error ->
-                                finishOcr("", error.message ?: "Latin OCR পড়া যায়নি।")
-                            }
+                        try {
+                            recognizer.process(InputImage.fromBitmap(softwareBitmap, 0))
+                                .addOnSuccessListener { visionText ->
+                                    finishOcr(visionText.text.trim().take(8000))
+                                }
+                                .addOnFailureListener { error ->
+                                    finishOcr("", error.message ?: "Latin OCR পড়া যায়নি।")
+                                }
+                        } catch (error: Exception) {
+                            // ML Kit may throw before returning a Task (for example,
+                            // if its native recognizer is unavailable). Route this
+                            // through the same completion path so Bengali OCR still
+                            // runs and the bitmap/recognizer are released exactly once.
+                            finishOcr("", error.message ?: "Latin OCR শুরু করা যায়নি।")
+                        }
                     } catch (error: Exception) {
                         try { hardwareBuffer?.close() } catch (_: Exception) {}
                         base.put("ocrAvailable", false)
