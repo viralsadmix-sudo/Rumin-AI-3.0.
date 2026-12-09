@@ -184,5 +184,7 @@ assert.ok(html.includes("const nonRepeatable=['call','sms','reply_sms','whatsapp
 assert.ok(html.includes(String.raw`/^(sms|whatsapp_text|whatsapp_business_text)\(/i.test(entry)`), "Business text compose must not count as a completed send");
 assert.ok(html.includes("['whatsapp_text','whatsapp_business_text','type_text'].includes(item.tool)"), "Business message payload must be checked against the final screen");
 
+assert.ok(html.includes(`const nativeVerifiedSend=recipe.some(item=>item&&['whatsapp_text','whatsapp_business_text'].includes(item.tool));`), "Live completion must trust the native verified-send result, not only OCR delivery wording");
+
 console.log('Agent reliability regression passed: planner schema, provider recovery, cancellation, evidence-gated app launch, WhatsApp text verification, and warmed Bengali OCR.');
 
