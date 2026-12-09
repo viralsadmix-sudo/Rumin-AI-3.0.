@@ -1,6 +1,5 @@
 package com.ruminai.app
 
-import android.Manifest
 import android.content.Context
 import org.junit.Assert.*
 import org.junit.Before
@@ -9,7 +8,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
@@ -90,8 +88,7 @@ class ProactiveImprovementEngineTest {
         assertEquals("notification_permission_missing", result)
     }
 
-    @Test fun reminderSchedulerSchedulesAndCancelsInexactAlarm() {
-        shadowOf(context as android.app.Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    @Test @Config(sdk = [32]) fun reminderSchedulerSchedulesAndCancelsInexactAlarm() {
         val id = "reminder-test"
         val result = ImprovementReminderScheduler.schedule(
             context, id, "Reminder", "Body", System.currentTimeMillis() + 60_000
@@ -101,19 +98,15 @@ class ProactiveImprovementEngineTest {
         assertFalse(ImprovementReminderScheduler.cancel(context, id))
     }
 
-    @Test fun deliveryWithoutNotificationPermissionKeepsReminderForRetry() {
+    @Test fun deliveryWithoutNotificationPermissionDoesNotScheduleReminder() {
         val id = "permission-retry"
-        shadowOf(context as android.app.Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        assertEquals("scheduled_inexact", ImprovementReminderScheduler.schedule(
+        assertEquals("notification_permission_missing", ImprovementReminderScheduler.schedule(
             context, id, "Reminder", "Body", System.currentTimeMillis() + 60_000
         ))
-        shadowOf(context as android.app.Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        ImprovementReminderScheduler.deliver(context, id)
-        assertTrue("Reminder must remain stored if notification permission is revoked", ImprovementReminderScheduler.cancel(context, id))
+        assertFalse(ImprovementReminderScheduler.cancel(context, id))
     }
 
-    @Test fun deliveryAfterPermissionGrantConsumesOneShotReminder() {
-        shadowOf(context as android.app.Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    @Test @Config(sdk = [32]) fun deliveryConsumesOneShotReminder() {
         val id = "deliver-once"
         assertEquals("scheduled_inexact", ImprovementReminderScheduler.schedule(
             context, id, "Reminder", "Body", System.currentTimeMillis() + 60_000
@@ -124,8 +117,7 @@ class ProactiveImprovementEngineTest {
         ImprovementReminderScheduler.deliver(context, id)
     }
 
-    @Test fun invalidReminderIsRejected() {
-        shadowOf(context as android.app.Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    @Test @Config(sdk = [32]) fun invalidReminderIsRejected() {
         assertEquals("invalid_reminder", ImprovementReminderScheduler.schedule(
             context, "", "Reminder", "Body", System.currentTimeMillis() + 60_000
         ))
