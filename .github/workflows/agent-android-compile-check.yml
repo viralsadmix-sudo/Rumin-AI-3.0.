@@ -92,7 +92,7 @@ jobs:
           parser.feed(Path("app/src/main/assets/index.html").read_text(encoding="utf-8"))
           if not parser.blocks:
               raise SystemExit("No executable JavaScript blocks found")
-          Path("/tmp/rumin-inline.js").write_text("\\n;\\n".join(parser.blocks), encoding="utf-8")
+          Path("/tmp/rumin-inline.js").write_text("\n;\n".join(parser.blocks), encoding="utf-8")
           print(f"Extracted {len(parser.blocks)} executable JavaScript block(s)")
           PY
           node --check /tmp/rumin-inline.js
