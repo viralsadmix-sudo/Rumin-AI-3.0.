@@ -1505,8 +1505,11 @@ class MainActivity : ComponentActivity() {
                 accessibility && (actualAction == "tap" || actualAction == "long_press") -> RuminAccessibilityService.sensitiveTargetAt(first)
                 else -> ""
             }
+            // A structured message envelope must trigger the native approval dialog
+            // for both label-based clicks and coordinate-based taps/long-presses.
+            // This prevents a planner from bypassing the final confirmation by choosing click_text.
             val structuredSocialCommit = accessibility &&
-                (actualAction == "tap" || actualAction == "long_press") &&
+                actualAction in setOf("click_text", "tap", "long_press") &&
                 NativeSafetyPolicy.hasCompleteSocialApprovalDetails(second)
             if (socialCommitTarget.isNotBlank() &&
                 NativeSafetyPolicy.isSocialPublishingTarget(socialCommitTarget) && !NativeSafetyPolicy.hasCompleteSocialApprovalDetails(second)) {
