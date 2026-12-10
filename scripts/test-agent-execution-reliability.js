@@ -199,10 +199,26 @@ assert.ok(html.includes("callTool('inspect_screen'"));
 // WhatsApp Business text must be treated as a non-repeatable send and
 // included in the same completion-verification gate as Personal WhatsApp.
 assert.ok(html.includes("const nonRepeatable=['call','sms','reply_sms','whatsapp_text','whatsapp_business_text'"), "WhatsApp text sends must not be blindly repeated");
-assert.ok(html.includes(String.raw`/^(sms|whatsapp_text|whatsapp_business_text)\(/i.test(entry)`), "Business text compose must not count as a completed send");
+assert.ok(html.includes(String.raw`/^(sms|whatsapp_text|whatsapp_business_text|type_text)\(/i.test(entry)`), "Generic cross-app text compose must enter the send-verification gate");
 assert.ok(html.includes("['whatsapp_text','whatsapp_business_text','type_text'].includes(item.tool)"), "Business message payload must be checked against the final screen");
 
 assert.ok(html.includes(`const nativeVerifiedSend=recipe.some(item=>item&&['whatsapp_text','whatsapp_business_text'].includes(item.tool));`), "Live completion must trust the native verified-send result, not only OCR delivery wording");
+const taskMemory = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.kt', 'utf8');
+assert.ok(taskMemory.includes('getSharedPreferences(PREFS'), "Persistent task memory must survive process restarts through durable preferences");
+assert.ok(taskMemory.includes('.commit()'), "Task memory writes must be committed before reporting persistence success");
+assert.ok(taskMemory.includes('STATUS_BLOCKED') && taskMemory.includes('STATUS_COMPLETED'), "Task memory must distinguish blocked from completed work");
+assert.ok(taskMemory.includes('evidence.isNotBlank()'), "Task completion must require verification evidence");
+assert.ok(html.includes('window.onRuminTaskMemoryLoaded'), "WebView must receive unfinished tasks on startup");
+assert.ok(html.includes('N.listPersistentTasks(true)'), "Bengali task recall must read the persistent native store");
+assert.ok(html.includes('N.createPersistentTask'), "Users must be able to save a task explicitly");
+assert.ok(html.includes('messageSendAttempted'), "Generic text sending must block a second Send attempt");
+assert.ok(html.includes("'messenger','imo'"), "Messenger and IMO must use structured recipient/content verification");
+assert.ok(native.includes('actualAction in setOf("click_text", "tap", "long_press")'), "structured recipient/content approval must gate label clicks as well as coordinate taps");
+assert.ok(native.includes('actualAction == "click_text" && sensitiveTarget(first) && !structuredSocialCommit'), "structured message approval must not trigger a duplicate generic confirmation dialog");
+assert.ok(html.includes("visibleScreen.includes(normalizeSocialText(pendingSocialCommit.target))"), "Chat sends must verify the exact recipient in the resulting screen");
+assert.ok(html.includes("shareActionReportScreenshot"), "Saved screenshots must have an explicit Android share route");
+assert.ok(html.includes("user_screenshot"), "Users must be able to request a screenshot directly");
+
 
 
 // Android 13+ cross-app typing must try the focused editor's InputConnection

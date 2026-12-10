@@ -237,6 +237,8 @@ class MainActivity : ComponentActivity() {
                 if (checkpoint.isNotBlank()) {
                     webView.evaluateJavascript("window.onNativeAgentCheckpoint && window.onNativeAgentCheckpoint(${JSONObject.quote(checkpoint)})", null)
                 }
+                val persistentTasks = RuminTaskMemoryStore.list(this@MainActivity, unfinishedOnly = true).toString()
+                webView.evaluateJavascript("window.onRuminTaskMemoryLoaded && window.onRuminTaskMemoryLoaded(${JSONObject.quote(persistentTasks)})", null)
                 val phoneEvents = RuminPhoneEventStore.drain(this@MainActivity)
                 webView.evaluateJavascript("window.onRuminPendingPhoneEvents && window.onRuminPendingPhoneEvents(${JSONObject.quote(phoneEvents)})", null)
                 val latestPhoneContext = RuminQuickReplyStore.latestContext().ifBlank { "null" }
@@ -547,6 +549,17 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun loadAgentCheckpoint(): String = AgentTaskStore.load(this@MainActivity)
 
+        /** Creates a durable task record; this is separate from transient execution checkpoints. */
+        @JavascriptInterface fun createPersistentTask(description: String, origin: String): String =
+            RuminTaskMemoryStore.create(this@MainActivity, description, origin)?.toString() ?: ""
+
+        /** Completion requires non-empty evidence; progress/blocked states do not. */
+        @JavascriptInterface fun updatePersistentTask(taskId: String, status: String, progress: String, evidence: String): Boolean =
+            RuminTaskMemoryStore.update(this@MainActivity, taskId, status, progress, evidence)
+
+        @JavascriptInterface fun listPersistentTasks(unfinishedOnly: Boolean): String =
+            RuminTaskMemoryStore.list(this@MainActivity, unfinishedOnly).toString()
+
         @JavascriptInterface fun appendAgentAuditEvent(eventJson: String): Boolean =
             AgentTaskStore.appendAudit(this@MainActivity, eventJson)
         @JavascriptInterface fun captureActionReportScreenshot(reportJson: String, taskId: String): Boolean {
@@ -558,6 +571,26 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript("window.onNativeActionReportSaved && window.onNativeActionReportSaved(" + JSONObject.quote(captured.toString()) + ")", null) }
             }
             return true
+        }
+
+        @JavascriptInterface fun shareActionReportScreenshot(contentUri: String): Boolean {
+            if (contentUri.isBlank()) return false
+            return try {
+                val uri = android.net.Uri.parse(contentUri)
+                runOnUiThread {
+                    try {
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/png"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(Intent.createChooser(sendIntent, "স্ক্রিনশট শেয়ার করুন"))
+                    } catch (e: Exception) {
+                        reportLiveVoice("স্ক্রিনশট শেয়ার করা যায়নি: ${e.message ?: "অজানা সমস্যা"}", "stopped")
+                    }
+                }
+                true
+            } catch (_: Exception) { false }
         }
 
         @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
@@ -700,14 +733,27 @@ class MainActivity : ComponentActivity() {
             AgentTaskStore.clear(this@MainActivity)
         }
 
-        @JavascriptInterface fun startAgentExecution(goal: String) {
+        @JavascriptInterface fun startAgentExecution(goal: String, existingTaskId: String): String {
+            val task = RuminTaskMemoryStore.create(
+                this@MainActivity, goal, "agent_execution",
+                existingTaskId.takeIf { it.isNotBlank() } ?: java.util.UUID.randomUUID().toString()
+            ) ?: return ""
+            val taskId = task.optString("id")
+            RuminTaskMemoryStore.update(this@MainActivity, taskId, RuminTaskMemoryStore.STATUS_IN_PROGRESS, "Agent execution শুরু হয়েছে")
             runOnUiThread {
                 try {
                     AgentWebViewRuntime.webView = webView
                     AgentExecutionService.start(this@MainActivity, goal)
+                } catch (e: Exception) {
+                    val reason = e.message ?: "Android সীমাবদ্ধতা"
+                    RuminTaskMemoryStore.update(
+                        this@MainActivity, taskId, RuminTaskMemoryStore.STATUS_BLOCKED,
+                        "Agent service শুরু করা যায়নি: $reason"
+                    )
+                    reportLiveVoice("Agent foreground service চালু হয়নি: $reason", "stopped")
                 }
-                catch (e: Exception) { reportLiveVoice("Agent foreground service চালু হয়নি: ${e.message ?: "Android সীমাবদ্ধতা"}", "stopped") }
             }
+            return taskId
         }
 
         @JavascriptInterface fun stopAgentExecution(clearCheckpoint: Boolean) {
@@ -1459,8 +1505,11 @@ class MainActivity : ComponentActivity() {
                 accessibility && (actualAction == "tap" || actualAction == "long_press") -> RuminAccessibilityService.sensitiveTargetAt(first)
                 else -> ""
             }
+            // A structured message envelope must trigger the native approval dialog
+            // for both label-based clicks and coordinate-based taps/long-presses.
+            // This prevents a planner from bypassing the final confirmation by choosing click_text.
             val structuredSocialCommit = accessibility &&
-                (actualAction == "tap" || actualAction == "long_press") &&
+                actualAction in setOf("click_text", "tap", "long_press") &&
                 NativeSafetyPolicy.hasCompleteSocialApprovalDetails(second)
             if (socialCommitTarget.isNotBlank() &&
                 NativeSafetyPolicy.isSocialPublishingTarget(socialCommitTarget) && !NativeSafetyPolicy.hasCompleteSocialApprovalDetails(second)) {
@@ -1485,7 +1534,7 @@ class MainActivity : ComponentActivity() {
                     return
                 }
             }
-            if (accessibility && actualAction == "click_text" && sensitiveTarget(first)) {
+            if (accessibility && actualAction == "click_text" && sensitiveTarget(first) && !structuredSocialCommit) {
                 val token = approvalToken(actualAction, first, second)
                 if (nativeApprovalTokens.remove(token) != true) {
                     runOnUiThread {
