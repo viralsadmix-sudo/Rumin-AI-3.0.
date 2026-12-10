@@ -1556,6 +1556,26 @@ class MainActivity : ComponentActivity() {
                 }
                 if (accessibility) {
                     if (actualAction == "inspect_screen") {
+                        if (first == "smart") {
+                            RuminAccessibilityService.inspectSmart { result ->
+                                runOnUiThread {
+                                    if (AgentTaskCancellation.isCancelled(taskId)) {
+                                        agentCore.complete(taskId, false, "Native screen inspection cancelled")
+                                        AgentTaskCancellation.finish(taskId)
+                                        return@runOnUiThread
+                                    }
+                                    val raw = result.toString()
+                                    val verified = AgentVerifier.verifyNativeJson(raw)
+                                    agentCore.complete(taskId, verified, result.optString("message"))
+                                    AgentTaskCancellation.finish(taskId)
+                                    webView.evaluateJavascript(
+                                        "window.onNativeActionResult && window.onNativeActionResult(${JSONObject.quote(raw)}, ${JSONObject.quote(taskId)})",
+                                        null
+                                    )
+                                }
+                            }
+                            return@runOnUiThread
+                        }
                         if (first == "fast") {
                             val result = RuminAccessibilityService.nativeAction("inspect_screen", "")
                             val raw = result.toString()
