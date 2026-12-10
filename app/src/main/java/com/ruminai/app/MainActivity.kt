@@ -454,7 +454,7 @@ class MainActivity : ComponentActivity() {
             }
             override fun onResults(results: Bundle?) {
                 val candidates = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                val text = candidates.firstOrNull { candidate -> candidate.any { it in '\\u0980'..'\\u09FF' } }
+                val text = candidates.firstOrNull { candidate -> candidate.any { it in '\u0980'..'\u09FF' } }
                     ?: candidates.firstOrNull().orEmpty()
                 deliverSpeechRecognition(text)
             }
