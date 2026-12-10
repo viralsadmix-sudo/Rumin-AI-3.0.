@@ -40,7 +40,7 @@ internal object RuminTaskMemoryStore {
             .put("evidence", "")
         tasks.put(item)
         trimOldCompleted(tasks)
-        persist(context, tasks)
+        if (!persist(context, tasks)) return@synchronized null
         JSONObject(item.toString())
     }
 
@@ -63,8 +63,7 @@ internal object RuminTaskMemoryStore {
                 .put("progress", progress.trim().take(2000))
             if (evidence.isNotBlank()) item.put("evidence", evidence.trim().take(4000))
             tasks.put(i, item)
-            persist(context, tasks)
-            return@synchronized true
+            return@synchronized persist(context, tasks)
         }
         false
     }
@@ -86,10 +85,9 @@ internal object RuminTaskMemoryStore {
         return try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
     }
 
-    private fun persist(context: Context, tasks: JSONArray) {
+    private fun persist(context: Context, tasks: JSONArray): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_TASKS, tasks.toString()).apply()
-    }
+            .edit().putString(KEY_TASKS, tasks.toString()).commit()
 
     private fun trimOldCompleted(tasks: JSONArray) {
         while (tasks.length() > MAX_TASKS) {
