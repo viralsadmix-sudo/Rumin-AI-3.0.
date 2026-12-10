@@ -24,7 +24,7 @@ const normalizeStart = html.indexOf('function normalizeAgentPlan(');
 const normalizeEnd = html.indexOf('function isValidAgentPlan(', normalizeStart);
 assert.ok(normalizeStart >= 0 && normalizeEnd > normalizeStart, 'planner schema normalizer must exist');
 const normalizerContext = { TOOLS: ['open_app', 'inspect_screen', 'click_text'], String, Array };
-vm.runInNewContext(html.slice(normalizeStart, normalizeEnd) + '\\nthis.normalize = normalizeAgentPlan;', normalizerContext);
+vm.runInNewContext(html.slice(normalizeStart, normalizeEnd) + '\nthis.normalize = normalizeAgentPlan;', normalizerContext);
 const recoveredPlan = normalizerContext.normalize({ done: false, actions: [{ tool: 'open_app', args: { app: 'CCTV 2' } }] });
 assert.equal(JSON.stringify(recoveredPlan), JSON.stringify({ done: false, action: { tool: 'open_app', a: 'CCTV 2' } }));
 assert.equal(context.validate(recoveredPlan), true, 'a single allowlisted action may be recovered from actions[]');
