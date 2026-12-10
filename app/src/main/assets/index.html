@@ -738,7 +738,8 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     const plannerTimeout=provider==='gemini'?12000:(provider==='gemini-lite'?9000:16000);
     try{
       const raw=await requestProviderWithRecovery(provider,key,msgs,extra,'Task Agent '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]),plannerTimeout);
-      if(isValidAgentPlan(parse(raw)))return raw;
+      const normalizedPlan=normalizeAgentPlan(parse(raw));
+      if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);
       throw new Error('Planner-এর JSON-এ বৈধ done/action structure নেই');
     }catch(e){
       if(e&&e.cancelled)throw e;
@@ -755,6 +756,25 @@ function parse(s){
   try{return JSON.parse(s)}catch(e){const m=s.match(/\{[\s\S]*\}/);if(m){try{return JSON.parse(m[0])}catch(_){}}return{reply:s,emotion:'calm',actions:[],_parseFailed:true}}
 }
 
+function normalizeAgentPlan(value){
+  if(!value||typeof value!=='object'||Array.isArray(value))return value;
+  const normalized={...value};
+  if(normalized.done===false){
+    let action=normalized.action;
+    if(!action&&Array.isArray(normalized.actions)&&normalized.actions.length===1)action=normalized.actions[0];
+    if(action&&typeof action==='object'&&!Array.isArray(action)){
+      const args=action.args&&typeof action.args==='object'&&!Array.isArray(action.args)?action.args:{};
+      const mapped={tool:String(action.tool||action.name||'').trim()};
+      const a=action.a??args.a??args.app??args.target??args.query??args.text;
+      const b=action.b??args.b??args.message??args.content;
+      if(a!==undefined&&a!==null)mapped.a=a;
+      if(b!==undefined&&b!==null)mapped.b=b;
+      normalized.action=mapped;
+      delete normalized.actions;
+    }
+  }
+  return normalized;
+}
 function isValidAgentPlan(value){
   if(!value||typeof value!=='object'||Array.isArray(value)||value._parseFailed)return false;
   if(value.done===true)return typeof value.reply==='string'&&value.reply.trim().length>0;
