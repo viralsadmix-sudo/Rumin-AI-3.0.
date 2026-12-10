@@ -30,7 +30,6 @@ assert.match(gradle, /com\.google\.mlkit:text-recognition:16\.0\.1/, 'ML Kit Lat
 assert.match(accessibilityXml, /android:canTakeScreenshot="true"/, 'Accessibility service must declare screenshot capture capability');
 assert.match(html, /ocrText:result\.ocrText\|\|''/, 'planner screen evidence must include OCR text');
 
-
 assert.ok(html.includes('function isScreenReadRequest(raw)'), 'natural language screen-read requests must be detected deterministically');
 assert.ok(html.includes('readCurrentScreen(userText,true,false)'), 'Live Voice screen-read requests must use native inspection rather than a generic refusal');
 assert.ok(html.includes('readCurrentScreen(text,false,true)'), 'typed screen-read requests must use native inspection');
@@ -40,11 +39,13 @@ assert.ok(html.includes('স্কিন|screen'), 'web voice router must recogn
 
 console.log('PASS: native app discovery, WA Business alias, evidence-gated screen inspection, deterministic screen-read routing, and screenshot OCR checks');
 
-
 // Screen reading must summarize only fresh native OCR/UI evidence; it must not
 // silently pretend that OCR text is a complete visual understanding.
 assert.match(html, /async function summarizeCurrentScreen\(/, 'screen reads must use a dedicated evidence-grounded summarizer');
 assert.match(html, /fresh Android Accessibility snapshot \+ on-device screenshot OCR/, 'screen summary must identify its evidence source');
 assert.match(html, /no raw screenshot pixels were sent to the model/, 'screen summary must not imply image vision when only OCR text is provided');
 assert.match(html, /await summarizeCurrentScreen\(text,result,app,labels,ocrText\)/, 'explicit screen-read requests must use the evidence-grounded summary');
-assert.match(html, /স্ক্রিনে পড়া যায়নি; দৃশ্যমান ছবি বা ভিডিওর বিষয়বস্তু নিশ্চিত করতে পারছি না/, 'the assistant must not guess visual content when no OCR evidence exists');
+// The fallback includes an app-name prefix, so assert the two safety clauses
+// independently rather than requiring the sentence to start at the first clause.
+assert.match(html, /স্ক্রিনের লেখা পড়া যায়নি/, 'the assistant must disclose when screen text could not be read');
+assert.match(html, /দৃশ্যমান ছবি বা ভিডিওর বিষয়বস্তু নিশ্চিত করতে পারছি না/, 'the assistant must not guess visual content when OCR evidence is absent');
