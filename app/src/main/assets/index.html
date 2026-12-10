@@ -491,17 +491,22 @@ function local(raw){
 }
 async function runVerifiedFastAppByName(appName){
   const runId=agentGeneration;
+  let fastTaskId='';
+  try{const raw=N&&N.createPersistentTask?N.createPersistentTask(appName+' অ্যাপ খোলা ও স্ক্রিনে যাচাই করা','fast_app'):'';fastTaskId=raw?String(JSON.parse(raw).id||''):'';if(fastTaskId)window.__ruminPersistentTasks.push({id:fastTaskId,description:appName+' অ্যাপ খোলা ও স্ক্রিনে যাচাই করা',status:'in_progress',progress:'অ্যাপ খোলা হচ্ছে'})}catch(e){}
+  const finishFastTask=(statusValue,progress,evidence='')=>{if(fastTaskId)updatePersistentTaskMemory(fastTaskId,statusValue,progress,evidence)};
   busy=true;status(appName+' খুলছি…');mood('thinking',true);
   try{
     const launched=await callTool('open_app',appName,'',8000);
-    if(runId!==agentGeneration)return;
+    if(runId!==agentGeneration){finishFastTask('blocked','নতুন নির্দেশের কারণে অ্যাপ খোলার কাজ থেমেছে।');return;}
     if(!launched||!launched.ok){
+      finishFastTask('blocked','Android থেকে অ্যাপ launch ব্যর্থ হয়েছে।',String(launched&&launched.message||'').slice(0,1000));
       busy=false;mood('sad',false);
       reply('বস, '+appName+' খোলা যায়নি: '+((launched&&launched.message)||'Android launch ব্যর্থ হয়েছে'),'sad');
       idle();return;
     }
     const packageMatch=String(launched.message||'').match(/\[package=([^\]\s]+)\]/);
     if(!packageMatch){
+      finishFastTask('blocked','অ্যাপ খোলার package পরিচয় পাওয়া যায়নি।',String(launched.message||'').slice(0,1000));
       busy=false;mood('sad',false);
       reply('বস, '+appName+' খোলার নির্দেশ পাঠানো হয়েছে, কিন্তু Android থেকে অ্যাপের package পরিচয় পাইনি। তাই খোলা নিশ্চিত বলছি না।','sad');
       idle();return;
@@ -512,21 +517,24 @@ async function runVerifiedFastAppByName(appName){
     // Poll the foreground package with a bounded deadline instead of a single 550ms guess.
     for(let attempt=0;attempt<6;attempt++){
       await sleep(attempt===0?350:400);
-      if(runId!==agentGeneration)return;
+      if(runId!==agentGeneration){finishFastTask('blocked','নতুন নির্দেশের কারণে যাচাই থেমেছে।');return;}
       snapshot=await callTool('inspect_screen','','',2500);
-      if(runId!==agentGeneration)return;
+      if(runId!==agentGeneration){finishFastTask('blocked','নতুন নির্দেশের কারণে যাচাই থেমেছে।');return;}
       if(snapshot&&snapshot.ok&&String(snapshot.packageName||'')===expectedPackage)break;
     }
     if(snapshot&&snapshot.ok&&String(snapshot.packageName||'')===expectedPackage){
+      finishFastTask('completed','অ্যাপ খোলা এবং foreground package যাচাই সফল হয়েছে।','expectedPackage='+expectedPackage+'; actualPackage='+String(snapshot.packageName||'')+'; inspect_screen ok=true');
       busy=false;mood('happy',false);
       reply('বস, '+appName+' খুলেছে—নতুন স্ক্রিনের package মিলিয়ে নিশ্চিত হয়েছি।','happy');
     }else{
-      busy=false;mood('sad',false);
       const actual=String(snapshot&&snapshot.packageName||'পাওয়া যায়নি');
+      finishFastTask('blocked','অ্যাপ খোলার নির্দেশ গিয়েছে, কিন্তু foreground package মেলেনি।','expectedPackage='+expectedPackage+'; actualPackage='+actual);
+      busy=false;mood('sad',false);
       reply('বস, '+appName+' খোলার নির্দেশ পাঠানো হয়েছে, কিন্তু স্ক্রিনে সেটি খোলা আছে বলে নিশ্চিত হতে পারিনি। প্রত্যাশিত package: '+expectedPackage+'; বর্তমান: '+actual,'sad');
     }
     idle();
   }catch(e){
+    finishFastTask('blocked','অ্যাপ খোলার সময় exception হয়েছে।',String(e&&e.message||'অজানা সমস্যা').slice(0,1000));
     busy=false;mood('sad',false);
     reply('বস, '+appName+' খোলার সময় সমস্যা হয়েছে: '+(e.message||'অজানা সমস্যা'),'sad');
     idle();
