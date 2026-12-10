@@ -415,6 +415,20 @@ function local(raw){
   if(skillSave){if(!lastAgentRecipe.length){reply('বস, আগে একটি ফোনের কাজ সফলভাবে শেষ হতে দিন, তারপর সেটিকে Skill হিসেবে সংরক্ষণ করতে পারব।','calm');return true;}const name=(skillSave[4]||'আমার সংরক্ষিত কাজ').trim();const ok=SkillVault.save(name,'বসের সফলভাবে সম্পন্ন করা কাজ থেকে তৈরি পুনর্ব্যবহারযোগ্য রুটিন',lastAgentRecipe);reply(ok?'বস, “'+name+'” Skill হিসেবে ফোনে সংরক্ষণ করেছি।':'এই কাজটিকে নিরাপদ Skill হিসেবে সংরক্ষণ করা যায়নি।','happy');return true;}
   const listSkills=/^(আমার )?(সংরক্ষিত )?স্কিল(গুলো|সমূহ)? (দেখাও|তালিকা দেখাও|কি কি আছে)$/i.test(raw.trim());
   if(listSkills){const skills=SkillVault.list();reply(skills.length?'বস, সংরক্ষিত Skill: '+skills.map(x=>x.name).join('، '):'বস, এখনো কোনো Skill সংরক্ষণ করা নেই।','calm');return true;}
+  const listTasks=/(অসমাপ্ত কাজ|বাকি কাজ|কাজের তালিকা|কী কী কাজ বাকি|কি কি কাজ বাকি|আমার টাস্ক|আমার কাজগুলো).*(দেখাও|তালিকা|বল|কী|কি)?$|^(কাজের তালিকা|অসমাপ্ত কাজ|বাকি কাজ)( দেখাও|গুলো দেখাও)?$/i.test(raw.trim());
+  if(listTasks){
+    let tasks=window.__ruminPersistentTasks||[];
+    try{if(N&&typeof N.listPersistentTasks==='function')tasks=JSON.parse(N.listPersistentTasks(true)||'[]')}catch(e){}
+    window.__ruminPersistentTasks=Array.isArray(tasks)?tasks:[];
+    const rows=window.__ruminPersistentTasks.filter(t=>t&&t.status!=='completed');
+    const statusLabel={not_started:'শুরু হয়নি',in_progress:'চলছে',blocked:'আটকে আছে'};
+    const message=rows.length?'বস, স্থায়ী Task Memory-তে '+rows.length+'টি অসমাপ্ত কাজ আছে:\\n'+rows.map((t,i)=>(i+1)+'. '+t.description+' — '+(statusLabel[t.status]||t.status||'অজানা')+(t.progress?' ('+t.progress+')':'')).join('\\n'):'বস, স্থায়ী Task Memory-তে এখন কোনো অসমাপ্ত কাজ নেই।';
+    reply(message,'calm');return true;
+  }
+  const rememberTask=raw.trim().match(/^(?:এই কাজটা|এই কাজটি|কাজটা|কাজটি)\\s+(?:অসমাপ্ত হিসেবে\\s+)?(?:মনে রাখো|সেভ করো|সংরক্ষণ করো)\\s*[:：-]?\\s*(.+)$/i);
+  if(rememberTask){
+    try{const created=N&&N.createPersistentTask?N.createPersistentTask(rememberTask[1].trim(),'user_manual'):'';const item=created?JSON.parse(created):null;if(item){window.__ruminPersistentTasks.push(item);reply('বস, কাজটি স্থায়ী Task Memory-তে সংরক্ষণ করেছি: '+item.description,'happy')}else reply('বস, কাজটি Task Memory-তে সংরক্ষণ করা যায়নি।','sad')}catch(e){reply('বস, কাজটি সংরক্ষণে সমস্যা হয়েছে: '+(e.message||'অজানা'),'sad')}return true;
+  }
   const runSkill=raw.trim().match(/^(?:স্কিল|skill)\s+(.+?)\s+(?:চালাও|ব্যবহার করো|run|use)$/i);
   if(runSkill){const skill=SkillVault.find(runSkill[1]);if(!skill){reply('বস, “'+runSkill[1]+'” নামে কোনো সংরক্ষিত Skill পেলাম না। “আমার স্কিলগুলো দেখাও” বললে তালিকা দেখাব।','sad');return true;}window.__ruminSelectedSkillName=skill.name;go('chat');agent('সংরক্ষিত Skill “'+skill.name+'” ব্যবহার করে কাজটি করো। Skill-এর ধাপগুলো কেবল অভিযোজিত নির্দেশনা: বর্তমান স্ক্রিন নতুন করে পড়ে প্রতিটি ধাপ যাচাই ও প্রয়োজনে বদলাবে; পুরোনো coordinates বা side-effect অন্ধভাবে পুনরাবৃত্তি করবে না। Skill-এর লক্ষ্য: '+skill.description,{tool:'inspect_screen'});return true;}
   const mem=raw.trim().match(/^(মনে রেখো|মনে রাখো|এটা মনে রেখো|remember)\s+(.+)/i);
@@ -1156,6 +1170,8 @@ async function agent(goal,firstAction=null,resume=null){
   let checkpointStep=Number(resume?.step||0);
   const isWhatsAppGoal=/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|wa business|ওয়াটসঅ্যাপ/i.test(goal)||hist.slice(-8).some(x=>/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ/i.test(x.t||''));
   const maxSteps=isWhatsAppGoal?10:20;
+  const sendRequestedGoal=/(পাঠাও|পাঠিয়ে দাও|পাঠিয়ে দাও|send|deliver|এসএমএস.*পাঠ|মেসেজ.*পাঠ|বার্তা.*পাঠ)/i.test(goal);
+  let messageSendAttempted=false;
   let memoryTaskId=String(resume?.memoryTaskId||'');
   activePersistentTaskId=memoryTaskId;
   try{if(N&&typeof N.startAgentExecution==='function'){memoryTaskId=String(N.startAgentExecution(goal,memoryTaskId)||memoryTaskId);activePersistentTaskId=memoryTaskId;if(memoryTaskId){const existing=(window.__ruminPersistentTasks||[]).find(t=>t&&t.id===memoryTaskId);if(existing){existing.status='in_progress';existing.progress='Agent execution চলছে'}else{window.__ruminPersistentTasks.push({id:memoryTaskId,description:goal,status:'in_progress',progress:'Agent execution চলছে',createdAt:Date.now()})}}}}catch(e){}
@@ -1216,7 +1232,7 @@ async function agent(goal,firstAction=null,resume=null){
       // Opening an SMS/WhatsApp composer is not the same as sending a message.
       // Require a recorded Send tap plus visible message/delivery evidence before success.
       const sendRequested=/(পাঠাও|পাঠিয়ে দাও|পাঠিয়ে দাও|send|deliver|এসএমএস.*পাঠ|মেসেজ.*পাঠ|বার্তা.*পাঠ)/i.test(goal);
-      const composeOnlyAction=sendRequested&&log.some(entry=>/^(sms|whatsapp_text|whatsapp_business_text)\(/i.test(entry));
+      const composeOnlyAction=sendRequested&&log.some(entry=>/^(sms|whatsapp_text|whatsapp_business_text|type_text)\\(/i.test(entry)i.test(entry));
       const sendButtonPressed=log.some(entry=>/click_text\([^)]*(send|পাঠান)|click_text\(.*পাঠাও/i.test(entry));
       const messagePayload=recipe.slice().reverse().find(item=>item&&['whatsapp_text','whatsapp_business_text','type_text'].includes(item.tool)&&String(item.b||'').trim());
       const payloadVisible=!!(messagePayload&&screen.toLocaleLowerCase().includes(String(messagePayload.b).trim().toLocaleLowerCase()));
@@ -1284,6 +1300,13 @@ async function agent(goal,firstAction=null,resume=null){
         }
       }catch(e){}
     }
+    const isMessageSendButton=sendRequestedGoal&&x.tool==='click_text'&&/(send|পাঠান|পাঠাও|প্রেরণ)/i.test(String(x.a||''));
+    if(isMessageSendButton&&messageSendAttempted){
+      lastError='বার্তা পাঠানোর বোতাম একবার চাপার চেষ্টা হয়েছে; duplicate send ঠেকাতে দ্বিতীয়বার চাপছি না। আগে স্ক্রিন যাচাই করতে হবে.';
+      log.push(lastError);
+      continue;
+    }
+    if(isMessageSendButton)messageSendAttempted=true;
     const nonRepeatable=['call','sms','reply_sms','whatsapp_text','whatsapp_business_text','whatsapp_voice','whatsapp_business_voice','alarm','timer'];
     if(nonRepeatable.includes(x.tool)&&executedActions.has(actionKey)){
       lastError='একই side-effect action দ্বিতীয়বার চালানো বন্ধ করা হয়েছে: '+x.tool;
