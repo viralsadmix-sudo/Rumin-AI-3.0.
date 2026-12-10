@@ -426,7 +426,7 @@ function local(raw){
     const report={type:'user_screenshot',reportVersion:1,createdAt:new Date().toISOString(),goal:'ব্যবহারকারীর নির্দেশে বর্তমান স্ক্রিনশট নেওয়া',taskId,status:'requested'};
     try{const accepted=N&&typeof N.captureActionReportScreenshot==='function'&&N.captureActionReportScreenshot(JSON.stringify(report),taskId||('user-shot-'+Date.now()));if(!accepted){if(taskId)updatePersistentTaskMemory(taskId,'blocked','Native screenshot request rejected','স্ক্রিনশট bridge অনুপলব্ধ বা অনুরোধ বাতিল হয়েছে।');reply('বস, স্ক্রিনশটের অনুরোধ Android-এ পাঠানো যায়নি।','sad')}else status('স্ক্রিনশট নিচ্ছি…')}catch(e){if(taskId)updatePersistentTaskMemory(taskId,'blocked','স্ক্রিনশট শুরু করা যায়নি',String(e&&e.message||'').slice(0,1000));reply('বস, স্ক্রিনশট নেওয়া যায়নি: '+(e.message||'অজানা সমস্যা'),'sad')}return true;
   }
-  const listTasks=/(অসমাপ্ত কাজ|বাকি কাজ|কাজের তালিকা|কী কী কাজ বাকি|কি কি কাজ বাকি|আমার টাস্ক|আমার কাজগুলো).*(দেখাও|তালিকা|বল|কী|কি)?$|^(কাজের তালিকা|অসমাপ্ত কাজ|বাকি কাজ)( দেখাও|গুলো দেখাও)?$/i.test(raw.trim());
+  const listTasks=/^(?:আমার\\s*)?(?:অসমাপ্ত কাজ(?:গুলো)?|বাকি কাজ(?:গুলো)?|কাজের তালিকা|কী কী কাজ বাকি|কি কি কাজ বাকি|টাস্ক লিস্ট|task list|কাজগুলো)(?:\\s*(?:দেখাও|তালিকা|বল|কি|কী|আছে))?$/i.test(t);
   if(listTasks){
     let tasks=window.__ruminPersistentTasks||[];
     try{if(N&&typeof N.listPersistentTasks==='function')tasks=JSON.parse(N.listPersistentTasks(true)||'[]')}catch(e){}
