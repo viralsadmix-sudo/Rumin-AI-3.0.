@@ -20,9 +20,13 @@ internal object RuminChatHistoryStore {
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
     }
 
-    private fun database(context: Context) = Helper(context.applicationContext).writableDatabase
+    @Volatile private var cachedHelper: Helper? = null
+    private fun helper(context: Context): Helper = cachedHelper ?: synchronized(this) {
+        cachedHelper ?: Helper(context.applicationContext).also { cachedHelper = it }
+    }
+    private fun database(context: Context) = helper(context).writableDatabase
 
-    fun append(context: Context, role: String, content: String): Boolean {
+    @Synchronized fun append(context: Context, role: String, content: String): Boolean {
         val normalized = when (role.trim().lowercase()) {
             "u", "user" -> "user"
             "b", "assistant", "rumin" -> "assistant"
@@ -41,7 +45,7 @@ internal object RuminChatHistoryStore {
     }
 
     /** Imports the legacy WebView histories exactly once, without overwriting archived rows. */
-    fun importLegacy(context: Context, raw: String): Boolean {
+    @Synchronized fun importLegacy(context: Context, raw: String): Boolean {
         return try {
             val db = database(context)
             val hasRows = db.rawQuery("SELECT COUNT(*) FROM $TABLE", null).use { cursor ->
@@ -75,7 +79,7 @@ internal object RuminChatHistoryStore {
     }
 
     /** Returns newest entries in chronological order for current AI context. */
-    fun loadRecent(context: Context, requestedLimit: Int): String {
+    @Synchronized fun loadRecent(context: Context, requestedLimit: Int): String {
         val limit = requestedLimit.coerceIn(1, 200)
         return try {
             val rows = JSONArray()
