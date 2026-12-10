@@ -69,6 +69,9 @@ assert.equal(appTargetContext.target('Achha, tum WhatsApp pe dhuke', []), 'whats
 assert.equal(appTargetContext.target('WhatsApp mein jao', []), 'whatsapp');
 assert.equal(appTargetContext.target('WhatsApp kholo', []), 'whatsapp');
 assert.equal(appTargetContext.target('open WhatsApp', []), 'whatsapp');
+assert.equal(appTargetContext.target('Chat GPT', []), 'chatgpt');
+assert.equal(appTargetContext.target('চ্যাট জিপিটি', []), 'chatgpt');
+assert.equal(appTargetContext.target('open Chat GPT', []), 'chatgpt');
 assert.equal(appTargetContext.target('CCTV 2 খোলো, তারপর অসমাপ্ত কাজ শেষ করো', []), 'cctv 2');
 assert.equal(appTargetContext.target('WhatsApp', []), '');
 
