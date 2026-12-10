@@ -573,6 +573,26 @@ class MainActivity : ComponentActivity() {
             return true
         }
 
+        @JavascriptInterface fun shareActionReportScreenshot(contentUri: String): Boolean {
+            if (contentUri.isBlank()) return false
+            return try {
+                val uri = android.net.Uri.parse(contentUri)
+                runOnUiThread {
+                    try {
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/png"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(Intent.createChooser(sendIntent, "স্ক্রিনশট শেয়ার করুন"))
+                    } catch (e: Exception) {
+                        reportLiveVoice("স্ক্রিনশট শেয়ার করা যায়নি: ${e.message ?: "অজানা সমস্যা"}", "stopped")
+                    }
+                }
+                true
+            } catch (_: Exception) { false }
+        }
+
         @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
 
         /** Social drafts stay local; these methods never publish or send content. */
