@@ -201,6 +201,21 @@ assert.ok(html.includes("['whatsapp_text','whatsapp_business_text','type_text'].
 
 assert.ok(html.includes(`const nativeVerifiedSend=recipe.some(item=>item&&['whatsapp_text','whatsapp_business_text'].includes(item.tool));`), "Live completion must trust the native verified-send result, not only OCR delivery wording");
 
+
+// Android 13+ cross-app typing must try the focused editor's InputConnection
+// between ACTION_SET_TEXT and clipboard paste, and report success only after read-back.
+assert.ok(accessibility.includes("onCreateInputMethod(): InputMethod = InputMethod(this)"), "AccessibilityService must expose its InputMethod bridge");
+assert.ok(accessibility.includes("getInputMethod()?.currentInputConnection"), "custom chat composers need the editor InputConnection fallback");
+assert.ok(accessibility.includes("inputConnection.commitText(value, 1, null)"), "text must be committed through the target editor, not simulated keyboard taps");
+assert.ok(accessibility.includes("TEXT_INPUT_CONNECTION_VERIFIED"), "InputConnection success must have a distinct verified result");
+assert.ok(accessibility.includes("verified = fieldHasExactText(verifyField)"), "InputConnection must be read back before reporting success");
+const a11yConfig = fs.readFileSync('app/src/main/res/xml/rumin_accessibility_service.xml', 'utf8');
+assert.ok(a11yConfig.includes("flagInputMethodEditor"), "Android 13+ InputConnection access requires flagInputMethodEditor");
+assert.ok(accessibility.includes("inspectScreenSmart"), "agent startup must use adaptive semantic-first inspection");
+assert.ok(accessibility.includes("readableCount >= 6 && readableChars >= 70"), "full OCR should be skipped only when the accessibility tree already has enough text");
+assert.ok(native.includes('if (first == "smart")'), "native bridge must expose adaptive screen inspection");
+assert.ok(html.includes("callTool('inspect_screen','smart','',12000)"), "agent startup must use adaptive screen inspection");
+
 console.log('Agent reliability regression passed: planner schema, provider recovery, cancellation, evidence-gated app launch, WhatsApp text verification, and warmed Bengali OCR.');
 
 
