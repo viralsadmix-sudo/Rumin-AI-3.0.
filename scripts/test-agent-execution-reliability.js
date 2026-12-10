@@ -225,7 +225,7 @@ assert.match(html, /'daraz','amazon'/, 'Daraz and Amazon must be registered as p
 
 // Core reliability regressions: WhatsApp Business must not be shadowed by Personal WhatsApp;
 // slow app launches must be polled; Bengali recognition alternatives are preferred.
-assert.match(html, /whatsapp\\s\*business[\\s\\S]*?com\\.whatsapp\\.w4b/);
+assert.match(html, /whatsapp\\s\*business[\s\S]*?com\.whatsapp\.w4b/);
 assert.ok(html.includes("for(let attempt=0;attempt<8;attempt++)"), "app launch verification must poll a bounded interval");
 assert.ok(!native.includes("EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE"), "language-details-only extra must not be sent with speech recognition intents");
 assert.ok(native.includes("candidates.firstOrNull { candidate -> candidate.any"), "Bengali-script recognition alternative must be preferred when supplied");
