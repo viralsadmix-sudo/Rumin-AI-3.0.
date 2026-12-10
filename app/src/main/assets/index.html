@@ -415,7 +415,7 @@ function local(raw){
   if(skillSave){if(!lastAgentRecipe.length){reply('বস, আগে একটি ফোনের কাজ সফলভাবে শেষ হতে দিন, তারপর সেটিকে Skill হিসেবে সংরক্ষণ করতে পারব।','calm');return true;}const name=(skillSave[4]||'আমার সংরক্ষিত কাজ').trim();const ok=SkillVault.save(name,'বসের সফলভাবে সম্পন্ন করা কাজ থেকে তৈরি পুনর্ব্যবহারযোগ্য রুটিন',lastAgentRecipe);reply(ok?'বস, “'+name+'” Skill হিসেবে ফোনে সংরক্ষণ করেছি।':'এই কাজটিকে নিরাপদ Skill হিসেবে সংরক্ষণ করা যায়নি।','happy');return true;}
   const listSkills=/^(আমার )?(সংরক্ষিত )?স্কিল(গুলো|সমূহ)? (দেখাও|তালিকা দেখাও|কি কি আছে)$/i.test(raw.trim());
   if(listSkills){const skills=SkillVault.list();reply(skills.length?'বস, সংরক্ষিত Skill: '+skills.map(x=>x.name).join('، '):'বস, এখনো কোনো Skill সংরক্ষণ করা নেই।','calm');return true;}
-  if(/^(?:স্ক্রিন ?শট|screenshot)(?:\\s*(?:নাও|তুলে দাও|ক্যাপচার করো|take|capture))?$/i.test(raw.trim())){
+  if(/^(?:স্ক্রিন ?শট|screenshot)(?:\s*(?:নাও|তুলে দাও|ক্যাপচার করো|take|capture))?$/i.test(raw.trim())){
     let taskId='';
     try{const saved=N&&N.createPersistentTask?N.createPersistentTask('বর্তমান স্ক্রিনের স্ক্রিনশট নেওয়া','user_screenshot'):'';taskId=saved?String(JSON.parse(saved).id||''):''}catch(e){}
     const report={type:'user_screenshot',reportVersion:1,createdAt:new Date().toISOString(),goal:'ব্যবহারকারীর নির্দেশে বর্তমান স্ক্রিনশট নেওয়া',taskId,status:'requested'};
@@ -431,7 +431,7 @@ function local(raw){
     const message=rows.length?'বস, স্থায়ী Task Memory-তে '+rows.length+'টি অসমাপ্ত কাজ আছে:\\n'+rows.map((t,i)=>(i+1)+'. '+t.description+' — '+(statusLabel[t.status]||t.status||'অজানা')+(t.progress?' ('+t.progress+')':'')).join('\\n'):'বস, স্থায়ী Task Memory-তে এখন কোনো অসমাপ্ত কাজ নেই।';
     reply(message,'calm');return true;
   }
-  const rememberTask=raw.trim().match(/^(?:এই কাজটা|এই কাজটি|কাজটা|কাজটি)\\s+(?:অসমাপ্ত হিসেবে\\s+)?(?:মনে রাখো|সেভ করো|সংরক্ষণ করো)\\s*[:：-]?\\s*(.+)$/i);
+  const rememberTask=raw.trim().match(/^(?:এই কাজটা|এই কাজটি|কাজটা|কাজটি)\s+(?:অসমাপ্ত হিসেবে\s+)?(?:মনে রাখো|সেভ করো|সংরক্ষণ করো)\s*[:：-]?\s*(.+)$/i);
   if(rememberTask){
     try{const created=N&&N.createPersistentTask?N.createPersistentTask(rememberTask[1].trim(),'user_manual'):'';const item=created?JSON.parse(created):null;if(item){window.__ruminPersistentTasks.push(item);reply('বস, কাজটি স্থায়ী Task Memory-তে সংরক্ষণ করেছি: '+item.description,'happy')}else reply('বস, কাজটি Task Memory-তে সংরক্ষণ করা যায়নি।','sad')}catch(e){reply('বস, কাজটি সংরক্ষণে সমস্যা হয়েছে: '+(e.message||'অজানা'),'sad')}return true;
   }
