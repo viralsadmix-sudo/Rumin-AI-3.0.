@@ -924,8 +924,8 @@ function appLaunchTarget(raw,history){
   const launchVerb=s.match(/খোলো|খুলে দাও|ওপেন করো|ওপেন|চালু করো|লঞ্চ করো|open|launch|start|khol(?:o|e)|kholo/i);
   if(launchVerb&&launchVerb.index>0){
    const candidate=s.slice(0,launchVerb.index)
-    .replace(/^(দয়া করে|দয়া করে|একটু|এখন|please)\\s*/i,'')
-    .replace(/\\b(app|application)\\b/gi,' ')
+    .replace(/^(দয়া করে|দয়া করে|একটু|এখন|please)\s*/i,'')
+    .replace(/\b(app|application)\b/gi,' ')
     .trim();
    if(candidate&&candidate.length<=60)return candidate;
   }
