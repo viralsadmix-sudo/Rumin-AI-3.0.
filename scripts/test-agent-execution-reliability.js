@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 
 const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
 const native = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
+const guard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuard.kt', 'utf8');
 
 // Exercise the real validator used before a planner response is accepted.
 const start = html.indexOf('function isValidAgentPlan(');
@@ -17,6 +18,17 @@ assert.equal(context.validate({ done: true, reply: 'অ্যাপ খোলা
 assert.equal(context.validate({ done: false, action: { tool: 'not_a_real_tool' } }), false);
 assert.equal(context.validate({ done: false, action: 'open_app' }), false);
 assert.equal(context.validate({ reply: 'not JSON', _parseFailed: true }), false);
+
+// Safely normalize one unambiguous action when a provider uses an actions[] or args wrapper.
+const normalizeStart = html.indexOf('function normalizeAgentPlan(');
+const normalizeEnd = html.indexOf('function isValidAgentPlan(', normalizeStart);
+assert.ok(normalizeStart >= 0 && normalizeEnd > normalizeStart, 'planner schema normalizer must exist');
+const normalizerContext = { TOOLS: ['open_app', 'inspect_screen', 'click_text'], String, Array };
+vm.runInNewContext(html.slice(normalizeStart, normalizeEnd) + '\nthis.normalize = normalizeAgentPlan;', normalizerContext);
+const recoveredPlan = normalizerContext.normalize({ done: false, actions: [{ tool: 'open_app', args: { app: 'CCTV 2' } }] });
+assert.equal(JSON.stringify(recoveredPlan), JSON.stringify({ done: false, action: { tool: 'open_app', a: 'CCTV 2' } }));
+assert.equal(context.validate(recoveredPlan), true, 'a single allowlisted action may be recovered from actions[]');
+assert.equal(context.validate(normalizerContext.normalize({ done: false, actions: [{ tool: 'unknown_tool' }] })), false, 'schema recovery must not allow unknown tools');
 
 // Legacy classifier is deliberately disabled; direct app routing is tested below.
 // Keep ordinary task detection out of this obsolete keyword-classifier hook.
@@ -57,6 +69,7 @@ assert.equal(appTargetContext.target('Achha, tum WhatsApp pe dhuke', []), 'whats
 assert.equal(appTargetContext.target('WhatsApp mein jao', []), 'whatsapp');
 assert.equal(appTargetContext.target('WhatsApp kholo', []), 'whatsapp');
 assert.equal(appTargetContext.target('open WhatsApp', []), 'whatsapp');
+assert.equal(appTargetContext.target('CCTV 2 খোলো, তারপর অসমাপ্ত কাজ শেষ করো', []), 'cctv 2');
 assert.equal(appTargetContext.target('WhatsApp', []), '');
 
 const screenStart = html.indexOf('function isScreenReadRequest(raw)');
@@ -71,7 +84,7 @@ assert.equal(screenContext.detect('WhatsApp kholo'), false);
 
 
 // Provider failover must reject malformed action plans before accepting them.
-assert.match(html, /if\(isValidAgentPlan\(parse\(raw\)\)\)return raw;/, 'only a schema-valid plan may be accepted');
+assert.ok(html.includes("const normalizedPlan=normalizeAgentPlan(parse(raw));") && html.includes("if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);"), "only a normalized schema-valid plan may be accepted");
 assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat a full provider request for malformed schema');
 assert.match(html, /const plannerTimeout=provider==='gemini'\?12000:\(provider==='gemini-lite'\?9000:16000\)/, 'planner requests must fail over within bounded time');
 
@@ -89,7 +102,8 @@ assert.match(native, /if \(AgentTaskCancellation\.isCancelled\(taskId\)\) \{/);
 // Simple app launches bypass the AI planner and use the native launcher.
 assert.ok(html.includes("const directApp=appLaunchTarget(text,hist.slice(0,-1))"));
 assert.ok(html.includes("await runVerifiedFastAppByName(directApp)"));
-assert.ok(html.includes("if(agentRun||busy)cancelAgentTask("), 'a new user instruction must cancel any in-flight request before starting');
+assert.ok(html.includes("if(agentRun||busy||window.__ruminPendingCheckpoint)cancelAgentTask("), 'a new user instruction must cancel in-flight work and stale checkpoints before starting');
+assert.ok(html.includes("if(resumeBanner)resumeBanner.remove()"), "cancelling stale work must remove its resume banner");
 assert.ok(native.includes("startActivity(launch)"));
 
 // Generic fast app launches must verify the actual foreground package, not only
@@ -97,6 +111,7 @@ assert.ok(native.includes("startActivity(launch)"));
 assert.ok(html.includes("async function runVerifiedFastAppByName(appName)"));
 assert.ok(html.includes("match(/\\[package="));
 assert.ok(html.includes("callTool('inspect_screen'"));
+assert.ok(html.includes("const sc=await callTool('inspect_screen','fast','',8000);"), "post-action verification must use the fast snapshot path rather than rerun OCR on every step");
 assert.ok(html.includes("expectedPackage"));
 assert.ok(html.includes("dynamicExpectedPackage"));
 assert.ok(html.includes("actionResultDetail"));
@@ -186,6 +201,21 @@ assert.ok(html.includes("['whatsapp_text','whatsapp_business_text','type_text'].
 
 assert.ok(html.includes(`const nativeVerifiedSend=recipe.some(item=>item&&['whatsapp_text','whatsapp_business_text'].includes(item.tool));`), "Live completion must trust the native verified-send result, not only OCR delivery wording");
 
+
+// Android 13+ cross-app typing must try the focused editor's InputConnection
+// between ACTION_SET_TEXT and clipboard paste, and report success only after read-back.
+assert.ok(accessibility.includes("onCreateInputMethod(): InputMethod = InputMethod(this)"), "AccessibilityService must expose its InputMethod bridge");
+assert.ok(accessibility.includes("getInputMethod()?.currentInputConnection"), "custom chat composers need the editor InputConnection fallback");
+assert.ok(accessibility.includes("inputConnection.commitText(value, 1, null)"), "text must be committed through the target editor, not simulated keyboard taps");
+assert.ok(accessibility.includes("TEXT_INPUT_CONNECTION_VERIFIED"), "InputConnection success must have a distinct verified result");
+assert.ok(accessibility.includes("verified = fieldHasExactText(verifyField)"), "InputConnection must be read back before reporting success");
+const a11yConfig = fs.readFileSync('app/src/main/res/xml/rumin_accessibility_service.xml', 'utf8');
+assert.ok(a11yConfig.includes("flagInputMethodEditor"), "Android 13+ InputConnection access requires flagInputMethodEditor");
+assert.ok(accessibility.includes("inspectScreenSmart"), "agent startup must use adaptive semantic-first inspection");
+assert.ok(accessibility.includes("readableCount >= 6 && readableChars >= 70"), "full OCR should be skipped only when the accessibility tree already has enough text");
+assert.ok(native.includes('if (first == "smart")'), "native bridge must expose adaptive screen inspection");
+assert.ok(html.includes("callTool('inspect_screen','smart','',12000)"), "agent startup must use adaptive screen inspection");
+
 console.log('Agent reliability regression passed: planner schema, provider recovery, cancellation, evidence-gated app launch, WhatsApp text verification, and warmed Bengali OCR.');
 
 
@@ -221,3 +251,35 @@ assert.equal(shoppingContext.detect('Amazon-এ একটা ঘড়ির দা
 assert.equal(shoppingContext.detect('একটা কবিতা লিখে দাও'), false);
 assert.match(html, /if\(isMapsRouteRequest\(text\)\|\|isShoppingSearchRequest\(text\)\)/, 'Maps and shopping tasks must bypass generic chat classification');
 assert.match(html, /'daraz','amazon'/, 'Daraz and Amazon must be registered as planner openers');
+
+// Core reliability regressions: WhatsApp Business must not be shadowed by Personal WhatsApp;
+// slow app launches must be polled; Bengali recognition alternatives are preferred.
+assert.match(html, /whatsapp\\s\*business[\s\S]*?com\.whatsapp\.w4b/);
+assert.ok(html.includes("for(let attempt=0;attempt<6;attempt++)"), "app launch verification must poll a bounded interval");
+assert.ok(!native.includes("EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE"), "language-details-only extra must not be sent with speech recognition intents");
+assert.ok(native.includes("candidates.firstOrNull { candidate -> candidate.any"), "Bengali-script recognition alternative must be preferred when supplied");
+assert.ok(guard.includes("পরিষ্কারভাবে শনাক্ত করতে পারিনি"), "speech mismatch response must not blame the user or tell them to speak Bengali again");
+
+// Screen verification waits for a bounded fresh snapshot and explicitly says that
+// a UI change is not proof that the requested task itself completed.
+const verification = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt', 'utf8');
+assert.ok(verification.includes('handler.postDelayed(this, 250L)'), 'action verification must poll for delayed screen transitions');
+assert.ok(verification.includes('attempts >= 12'), 'screen settling poll must have a hard upper bound');
+assert.ok(verification.includes('stablePolls >= 2'), 'screen verification must wait for repeated stable fingerprints');
+assert.ok(verification.includes('SCREEN_SETTLED'), 'screen verification must distinguish a settled screen from a transient change');
+assert.ok(verification.includes('স্ক্রিন পরিবর্তন হওয়া নিজে কাজ সম্পন্ন হওয়ার প্রমাণ নয়'), 'screen change alone must not equal task completion');
+assert.ok(verification.includes('"screenSettled", settled'), 'screen settling evidence must be returned to the caller');
+assert.ok(verification.includes('স্ক্রিন পরিবর্তন হওয়া নিজে কাজ সম্পন্ন হওয়ার প্রমাণ নয়'), 'screen change must not be reported as task completion');
+assert.ok(html.includes("type:'agent_action_report'"), 'each completed or paused agent run must create a structured action report');
+assert.ok(html.includes('captureActionReportScreenshot'), 'action report must request a real screenshot');
+assert.ok(native.includes('fun captureActionReportScreenshot(reportJson: String, taskId: String)'), 'native bridge must persist the screenshot report');
+assert.ok(verification.includes('Bitmap.CompressFormat.PNG'), 'real screenshot image must be saved as PNG');
+assert.ok(verification.includes('FileProvider.getUriForFile'), 'screenshot must have a content URI');
+assert.ok(verification.includes('hasSensitiveEditableField()'), 'sensitive input screens must not be captured');
+assert.ok(native.includes('AgentTaskStore.appendAudit(this@MainActivity, captured.toString())'), 'combined report must be persisted in native audit history');
+assert.ok(fs.readFileSync('app/src/main/res/xml/rumin_share_paths.xml', 'utf8').includes('action_reports/'), 'FileProvider must expose the private report image directory');
+assert.ok(html.includes("N.appendAgentAuditEvent"), 'structured action reports must be persisted in the native audit history');
+assert.ok(html.includes("screenEvidence:(screen||'').slice(0,4000)"), 'action reports must retain bounded screen evidence');
+const reliabilityStore = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentReliability.kt', 'utf8');
+assert.ok(reliabilityStore.includes('fun appendAudit(context: Context, raw: String)'), 'native audit history must persist report events');
+assert.ok(reliabilityStore.includes('old.length() - 99'), 'native audit history must remain bounded to 100 entries');

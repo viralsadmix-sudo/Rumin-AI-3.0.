@@ -2,4 +2,5 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="whatsapp_voice" path="whatsapp_voice/" />
     <cache-path name="rumin_updates" path="updates/" />
+    <files-path name="rumin_action_reports" path="action_reports/" />
 </paths>

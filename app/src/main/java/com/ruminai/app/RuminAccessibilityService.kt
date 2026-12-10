@@ -1,12 +1,16 @@
 package com.ruminai.app
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.InputMethod
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Bitmap
 import android.graphics.Rect
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
 import android.hardware.HardwareBuffer
 import android.view.Display
 import com.google.mlkit.vision.common.InputImage
@@ -49,6 +53,10 @@ class RuminAccessibilityService : AccessibilityService() {
         }
     }
     override fun onInterrupt() { snapshotCache.invalidate() }
+
+    // Android 13+: lets AccessibilityService write through the focused editor's
+    // own InputConnection, even when a third-party chat view rejects ACTION_SET_TEXT.
+    override fun onCreateInputMethod(): InputMethod = InputMethod(this)
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
@@ -65,6 +73,29 @@ class RuminAccessibilityService : AccessibilityService() {
      * Reads semantic Android UI nodes, Latin text via ML Kit, and Bengali script
      * via on-device Tesseract. Screenshot pixels stay on device.
      */
+    /**
+     * Agent startup path: use the cheap Accessibility tree when it already
+     * contains enough readable content; run screenshot OCR only for sparse or
+     * image-heavy screens. Explicit user screen-read requests still use full OCR.
+     */
+    fun inspectScreenSmart(callback: (JSONObject) -> Unit) {
+        val snapshot = runNativeAction("inspect_screen", "")
+        val elements = snapshot.optJSONArray("elements")
+        val labels = snapshot.optJSONArray("items")
+        var readableChars = 0
+        if (labels != null) for (i in 0 until labels.length()) {
+            readableChars += labels.optString(i).length
+        }
+        val readableCount = labels?.length() ?: 0
+        if (snapshot.optBoolean("ok") && readableCount >= 6 && readableChars >= 70) {
+            snapshot.put("ocrSkipped", true)
+                .put("ocrReason", "Accessibility tree already contains sufficient readable text")
+            callback(snapshot)
+        } else {
+            inspectScreenWithOcr(callback)
+        }
+    }
+
     fun inspectScreenWithOcr(callback: (JSONObject) -> Unit) {
         val base = runNativeAction("inspect_screen", "")
         if (Build.VERSION.SDK_INT < 30) {
@@ -645,25 +676,50 @@ class RuminAccessibilityService : AccessibilityService() {
                         }
                         var verifyField = exactField()
                         var verified = setTextAccepted && fieldHasExactText(verifyField)
+                        var inputConnectionAccepted = false
                         var pasteAccepted = false
+                        // Android 13+ fallback: write through the focused app editor's
+                        // own InputConnection. This handles custom chat composers that
+                        // expose an editable node but reject ACTION_SET_TEXT.
+                        if (!verified && Build.VERSION.SDK_INT >= 33) {
+                            try {
+                                val inputConnection = getInputMethod()?.currentInputConnection
+                                if (inputConnection != null) {
+                                    inputConnection.deleteSurroundingText(100000, 100000)
+                                    inputConnection.commitText(value, 1, null)
+                                    inputConnectionAccepted = true
+                                    verifyField = exactField()
+                                    verified = fieldHasExactText(verifyField)
+                                }
+                            } catch (_: Exception) {
+                                inputConnectionAccepted = false
+                            }
+                        }
                         if (!verified) {
                             pasteAccepted = pasteTextIntoField(target, value)
                             verifyField = exactField()
                             verified = pasteAccepted && fieldHasExactText(verifyField)
                         }
-                        val method = if (verified && pasteAccepted) "CLIPBOARD_PASTE" else "ACTION_SET_TEXT"
+                        val method = when {
+                            verified && inputConnectionAccepted -> "INPUT_CONNECTION"
+                            verified && pasteAccepted -> "CLIPBOARD_PASTE"
+                            verified -> "ACTION_SET_TEXT"
+                            else -> "NONE"
+                        }
                         JSONObject().put("ok", verified).put("verified", verified)
                             .put("method", method)
                             .put("status", when {
+                                verified && inputConnectionAccepted -> "TEXT_INPUT_CONNECTION_VERIFIED"
                                 verified && pasteAccepted -> "TEXT_PASTE_VERIFIED"
                                 verified -> "TEXT_SET_VERIFIED"
-                                !setTextAccepted && !pasteAccepted -> "ACTION_FAILED"
+                                !setTextAccepted && !inputConnectionAccepted && !pasteAccepted -> "ACTION_FAILED"
                                 else -> "TEXT_NOT_VERIFIED"
                             })
                             .put("message", when {
+                                verified && inputConnectionAccepted -> "অ্যাপের নিজস্ব InputConnection দিয়ে লেখা বসেছে এবং হুবহু মিলিয়ে যাচাই করা হয়েছে।"
                                 verified && pasteAccepted -> "লেখাটি Paste করে ইনপুট ঘরে বসেছে এবং হুবহু মিলিয়ে যাচাই করা হয়েছে।"
                                 verified -> "লেখাটি ইনপুট ঘরে বসেছে এবং হুবহু মিলিয়ে যাচাই করা হয়েছে।"
-                                !setTextAccepted && !pasteAccepted -> "Android-এর Text ও Paste—কোনো পদ্ধতিই লেখার অনুরোধ গ্রহণ করেনি; লেখা বসেনি।"
+                                !setTextAccepted && !inputConnectionAccepted && !pasteAccepted -> "Text, InputConnection ও Paste—কোনো পদ্ধতিতেই লেখা বসেনি। কাজটি সফল বলা হচ্ছে না।"
                                 else -> "Android লেখার অনুরোধ গ্রহণ করেছে, কিন্তু ঘরে হুবহু লেখা পাওয়া যায়নি। কাজটি সফল বলা হচ্ছে না।"
                             })
                     }
@@ -696,6 +752,37 @@ class RuminAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Capture a local PNG and attach its metadata to the same action report. */
+    private fun captureActionReportScreenshot(report: JSONObject, callback: (JSONObject) -> Unit) {
+        if (Build.VERSION.SDK_INT < 30 || hasSensitiveEditableField()) {
+            report.put("screenshotCaptured", false).put("screenshotError", if (Build.VERSION.SDK_INT < 30) "Android 11 বা নতুন সংস্করণে স্ক্রিনশট API প্রয়োজন।" else "PIN/পাসওয়ার্ড/OTP field খোলা থাকায় গোপনীয়তার জন্য স্ক্রিনশট বাদ দেওয়া হয়েছে।")
+            callback(report); return
+        }
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(screenshot: ScreenshotResult) {
+                    var buffer: HardwareBuffer? = null
+                    var bitmap: Bitmap? = null
+                    try {
+                        buffer = screenshot.hardwareBuffer
+                        bitmap = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
+                        buffer.close(); buffer = null
+                        val image = bitmap ?: throw IllegalStateException("স্ক্রিনশট Bitmap তৈরি করা যায়নি")
+                        val directory = File(filesDir, "action_reports")
+                        if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("রিপোর্ট ফোল্ডার তৈরি করা যায়নি")
+                        val name = "rumin-action-" + System.currentTimeMillis() + "-" + java.util.UUID.randomUUID().toString().take(8) + ".png"
+                        val file = File(directory, name)
+                        FileOutputStream(file).use { out -> if (!image.compress(Bitmap.CompressFormat.PNG, 100, out)) throw IllegalStateException("PNG সংরক্ষণ ব্যর্থ") }
+                        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) }
+                        val uri = FileProvider.getUriForFile(this@RuminAccessibilityService, "$packageName.fileprovider", file)
+                        report.put("screenshotCaptured", true).put("screenshotError", "").put("screenshot", JSONObject().put("fileName", name).put("contentUri", uri.toString()).put("bytes", file.length()).put("sha256", hash).put("storage", "app-private/action_reports"))
+                    } catch (e: Exception) { report.put("screenshotCaptured", false).put("screenshotError", e.message ?: "স্ক্রিনশট সংরক্ষণ ব্যর্থ") }
+                    finally { try { buffer?.close() } catch (_: Exception) {}; try { bitmap?.recycle() } catch (_: Exception) {}; callback(report) }
+                }
+                override fun onFailure(errorCode: Int) { report.put("screenshotCaptured", false).put("screenshotError", "Android স্ক্রিনশট নিতে পারেনি (কোড $errorCode)।"); callback(report) }
+            })
+        } catch (e: Exception) { report.put("screenshotCaptured", false).put("screenshotError", e.message ?: "স্ক্রিনশট শুরু করা যায়নি"); callback(report) }
+    }
     private fun currentScreenFingerprint(): String? {
         val root = rootInActiveWindow ?: return null
         val snapshot = AccessibilitySnapshotCollector.collect(root)
@@ -704,20 +791,42 @@ class RuminAccessibilityService : AccessibilityService() {
     }
 
     private fun verifyActionAfterDispatch(beforeFingerprint: String?, callback: (JSONObject) -> Unit) {
-        Handler(Looper.getMainLooper()).postDelayed({
-            val afterFingerprint = try { currentScreenFingerprint() } catch (_: Exception) { null }
-            val changed = AgentActionVerification.hasMeaningfulChange(beforeFingerprint, afterFingerprint)
-            callback(
-                JSONObject()
-                    .put("ok", changed)
-                    .put("screenVerified", changed)
-                    .put("beforeFingerprint", beforeFingerprint.orEmpty())
-                    .put("afterFingerprint", afterFingerprint.orEmpty())
-                    .put("status", if (changed) "SCREEN_CHANGE_VERIFIED" else "SCREEN_CHANGE_NOT_VERIFIED")
-                    .put("message", if (changed) "অ্যাকশনের পর নতুন Accessibility screen snapshot-এ UI পরিবর্তন নিশ্চিত হয়েছে।"
-                        else "অ্যাকশন পাঠানো হয়েছিল, কিন্তু নতুন স্ক্রিন পর্যবেক্ষণে নিশ্চিত পরিবর্তন পাওয়া যায়নি। কাজ সফল বলা হচ্ছে না।")
-            )
-        }, 550L)
+        val handler = Handler(Looper.getMainLooper())
+        var attempts = 0
+        var stablePolls = 0
+        var lastFingerprint: String? = null
+        val poll = object : Runnable {
+            override fun run() {
+                val afterFingerprint = try { currentScreenFingerprint() } catch (_: Exception) { null }
+                val changed = AgentActionVerification.hasMeaningfulChange(beforeFingerprint, afterFingerprint)
+                if (changed && !afterFingerprint.isNullOrBlank() && afterFingerprint == lastFingerprint) {
+                    stablePolls++
+                } else {
+                    stablePolls = 0
+                }
+                lastFingerprint = afterFingerprint
+                val settled = changed && stablePolls >= 2
+                if (settled || attempts >= 12) {
+                    callback(
+                        JSONObject()
+                            .put("ok", settled)
+                            .put("screenVerified", settled)
+                            .put("screenChanged", changed)
+                            .put("screenSettled", settled)
+                            .put("stableSamples", stablePolls + if (settled) 1 else 0)
+                            .put("beforeFingerprint", beforeFingerprint.orEmpty())
+                            .put("afterFingerprint", afterFingerprint.orEmpty())
+                            .put("status", if (settled) "SCREEN_SETTLED" else "SCREEN_CHANGE_NOT_SETTLED")
+                            .put("message", if (settled) "অ্যাকশনের পর স্ক্রিন পরিবর্তন হয়েছে এবং পরপর পর্যবেক্ষণে স্থিতিশীল আছে; এখন লক্ষ্য ফল আলাদাভাবে যাচাই করতে হবে।"
+                                else "৩ সেকেন্ড পর্যবেক্ষণেও স্ক্রিন স্থিতিশীল পরিবর্তন নিশ্চিত হয়নি। স্ক্রিন পরিবর্তন হওয়া নিজে কাজ সম্পন্ন হওয়ার প্রমাণ নয়; কাজ সফল বলা হচ্ছে না।")
+                    )
+                } else {
+                    attempts++
+                    handler.postDelayed(this, 250L)
+                }
+            }
+        }
+        handler.postDelayed(poll, 250L)
     }
 
     companion object {
@@ -739,6 +848,11 @@ class RuminAccessibilityService : AccessibilityService() {
                 expectedPackage, expectedRecipient, expectedMessage, previousMatchingMessageCount
             ) ?: JSONObject().put("ok", false).put("status", "ACCESSIBILITY_UNAVAILABLE")
                 .put("message", "Accessibility Service বন্ধ; WhatsApp বার্তা যাচাই করা যায়নি.")
+        fun captureActionReportScreenshot(report: JSONObject, callback: (JSONObject) -> Unit) {
+            val service = instance
+            if (service == null) { report.put("screenshotCaptured", false).put("screenshotError", "Accessibility Service বন্ধ; স্ক্রিনশট নেওয়া যায়নি।"); callback(report) }
+            else service.captureActionReportScreenshot(report, callback)
+        }
         fun currentScreenFingerprint(): String? = instance?.currentScreenFingerprint()
         fun verifyActionAfterDispatch(beforeFingerprint: String?, callback: (JSONObject) -> Unit) {
             val service = instance
@@ -755,6 +869,11 @@ class RuminAccessibilityService : AccessibilityService() {
             val service = instance
             if (service == null) callback(JSONObject().put("ok", false).put("message", "RUMIN AI Accessibility Service চালু নেই।"))
             else service.inspectScreenWithOcr(callback)
+        }
+        fun inspectSmart(callback: (JSONObject) -> Unit) {
+            val service = instance
+            if (service == null) callback(JSONObject().put("ok", false).put("message", "RUMIN AI Accessibility Service চালু নেই।"))
+            else service.inspectScreenSmart(callback)
         }
     }
 }

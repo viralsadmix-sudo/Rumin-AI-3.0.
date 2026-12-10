@@ -281,7 +281,7 @@ function likelyWrongSpeechLanguage(t){
 }
 function onHeard(t){
  $('mic').classList.remove('on');t=(t||'').trim();
- if(t&&likelyWrongSpeechLanguage(t)){const m='বস, কথাটি বাংলা হিসেবে ঠিকভাবে শনাক্ত হয়নি। ভুল ভাষার কমান্ড চালাইনি। বাংলায় আরেকবার বলুন।';add(m,'b');speak(m);idle();return}
+ if(t&&likelyWrongSpeechLanguage(t)){const m='বস, আপনার কথাটি পরিষ্কারভাবে শনাক্ত করতে পারিনি, তাই ভুল কাজ চালাইনি। আরেকবার বলুন অথবা লিখে দিন।';add(m,'b');speak(m);idle();return}
  if(t)handle(t);else if(live)setTimeout(startListening,500);else idle()
 }
 /* Native layer may call any of these names with the recognized text */
@@ -479,11 +479,17 @@ async function runVerifiedFastAppByName(appName){
       reply('বস, '+appName+' খোলার নির্দেশ পাঠানো হয়েছে, কিন্তু Android থেকে অ্যাপের package পরিচয় পাইনি। তাই খোলা নিশ্চিত বলছি না।','sad');
       idle();return;
     }
-    await sleep(550);
-    if(runId!==agentGeneration)return;
-    const snapshot=await callTool('inspect_screen','','',10000);
-    if(runId!==agentGeneration)return;
     const expectedPackage=packageMatch[1];
+    let snapshot=null;
+    // App launches can take longer than one frame on low-memory devices.
+    // Poll the foreground package with a bounded deadline instead of a single 550ms guess.
+    for(let attempt=0;attempt<6;attempt++){
+      await sleep(attempt===0?350:400);
+      if(runId!==agentGeneration)return;
+      snapshot=await callTool('inspect_screen','','',2500);
+      if(runId!==agentGeneration)return;
+      if(snapshot&&snapshot.ok&&String(snapshot.packageName||'')===expectedPackage)break;
+    }
     if(snapshot&&snapshot.ok&&String(snapshot.packageName||'')===expectedPackage){
       busy=false;mood('happy',false);
       reply('বস, '+appName+' খুলেছে—নতুন স্ক্রিনের package মিলিয়ে নিশ্চিত হয়েছি।','happy');
@@ -732,7 +738,8 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     const plannerTimeout=provider==='gemini'?12000:(provider==='gemini-lite'?9000:16000);
     try{
       const raw=await requestProviderWithRecovery(provider,key,msgs,extra,'Task Agent '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]),plannerTimeout);
-      if(isValidAgentPlan(parse(raw)))return raw;
+      const normalizedPlan=normalizeAgentPlan(parse(raw));
+      if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);
       throw new Error('Planner-এর JSON-এ বৈধ done/action structure নেই');
     }catch(e){
       if(e&&e.cancelled)throw e;
@@ -749,6 +756,25 @@ function parse(s){
   try{return JSON.parse(s)}catch(e){const m=s.match(/\{[\s\S]*\}/);if(m){try{return JSON.parse(m[0])}catch(_){}}return{reply:s,emotion:'calm',actions:[],_parseFailed:true}}
 }
 
+function normalizeAgentPlan(value){
+  if(!value||typeof value!=='object'||Array.isArray(value))return value;
+  const normalized={...value};
+  if(normalized.done===false){
+    let action=normalized.action;
+    if(!action&&Array.isArray(normalized.actions)&&normalized.actions.length===1)action=normalized.actions[0];
+    if(action&&typeof action==='object'&&!Array.isArray(action)){
+      const args=action.args&&typeof action.args==='object'&&!Array.isArray(action.args)?action.args:{};
+      const mapped={tool:String(action.tool||action.name||'').trim()};
+      const a=action.a??args.a??args.app??args.target??args.query??args.text;
+      const b=action.b??args.b??args.message??args.content;
+      if(a!==undefined&&a!==null)mapped.a=a;
+      if(b!==undefined&&b!==null)mapped.b=b;
+      normalized.action=mapped;
+      delete normalized.actions;
+    }
+  }
+  return normalized;
+}
 function isValidAgentPlan(value){
   if(!value||typeof value!=='object'||Array.isArray(value)||value._parseFailed)return false;
   if(value.done===true)return typeof value.reply==='string'&&value.reply.trim().length>0;
@@ -893,6 +919,16 @@ function appLaunchTarget(raw,history){
  const find=value=>{const v=String(value||'').toLowerCase();for(const entry of APP_ALIASES){for(const alias of entry.slice(1)){if(v.includes(alias))return entry[0];}}return '';};
  if(launch){
   const known=find(s);if(known)return known;
+  // If a multi-part command names an app before the launch verb, isolate that
+  // app name so trailing instructions do not become part of the package search.
+  const launchVerb=s.match(/খোলো|খুলে দাও|ওপেন করো|ওপেন|চালু করো|লঞ্চ করো|open|launch|start|khol(?:o|e)|kholo/i);
+  if(launchVerb&&launchVerb.index>0){
+   const candidate=s.slice(0,launchVerb.index)
+    .replace(/^(দয়া করে|দয়া করে|একটু|এখন|please)\s*/i,'')
+    .replace(/\b(app|application)\b/gi,' ')
+    .trim();
+   if(candidate&&candidate.length<=60)return candidate;
+  }
   const cleaned=s.replace(/\b(please|open|launch|start|karo|koro|kar|do|app|pe|mein|me|to|the|into|dhuke|dhuko|dhukao|ghuso|jao|enter|go)\b/gi,' ')
    .replace(/দয়া করে|দয়া করে|একটু|এখন|অ্যাপটি|অ্যাপ|খুলে দাও|খোলো|ওপেন করো|ওপেন|চালু করো|লঞ্চ করো|করো|করুন|খুলুন|দাও/g,' ')
    .replace(/\s+/g,' ').trim();
@@ -1076,11 +1112,14 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   }
   try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(true)}catch(e){}
   window.__ruminPendingCheckpoint=null;
+  const resumeBanner=document.getElementById('agentResumeBanner');
+  if(resumeBanner)resumeBanner.remove();
   window.__ruminSelectedSkillName='';
   status('কাজ বাতিল হয়েছে');
   mood('calm',false);
   return true;
 }
+window.onNativeActionReportSaved=raw=>{try{const report=JSON.parse(String(raw||'{}'));if(report.screenshotCaptured)status('কাজের রিপোর্ট ও আসল স্ক্রিনশট ফোনে সংরক্ষিত হয়েছে।');else status('রিপোর্ট সংরক্ষিত; স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'));}catch(e){}};
 function screenEvidence(result){
   if(!result||!result.ok)return '(স্ক্রিন পড়া যায়নি: '+(result&&result.message||'অজানা সমস্যা')+')';
   return 'PACKAGE='+(result.packageName||'')+'\\nUI উপাদান: '+JSON.stringify({windowClass:result.windowClass||'',items:Array.from(result.items||[]).slice(0,90),elements:Array.from(result.elements||[]).slice(0,100),ocrText:result.ocrText||''});
@@ -1108,7 +1147,7 @@ async function agent(goal,firstAction=null,resume=null){
   // The first screen read also recovers an action whose completion was interrupted.
   if(firstAction&&firstAction.tool==='inspect_screen'){
     status('ফোনের স্ক্রিন দেখছি…');
-    const initial=await callTool('inspect_screen','','',15000);
+    const initial=await callTool('inspect_screen','smart','',12000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=screenEvidence(initial);
     log.push('inspect_screen → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
@@ -1146,7 +1185,7 @@ async function agent(goal,firstAction=null,resume=null){
       const failedSteps=log.filter(x=>!x.startsWith('inspect_screen(')&&x.includes('→ ব্যর্থ'));
       const screenVerified=!!(screen&&screen.trim())&&!screen.startsWith('(স্ক্রিন পড়া যায়নি:')&&!screen.startsWith('স্ক্রিন পড়া যায়নি:');
       const screenPackage=(screen.match(/PACKAGE=([a-zA-Z0-9._]+)/)||[])[1]||'';
-      const expectedPackages=[[/youtube|ইউটিউব/i,'com.google.android.youtube'],[/facebook|ফেসবুক/i,'com.facebook.katana'],[/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ/i,'com.whatsapp'],[/instagram|ইনস্টাগ্রাম/i,'com.instagram.android'],[/gmail|জি.?মেইল/i,'com.google.android.gm'],[/play ?store|প্লে ?স্টোর/i,'com.android.vending'],[/maps|ম্যাপ/i,'com.google.android.apps.maps'],[/daraz|দারাজ/i,'com.daraz.android'],[/amazon|অ্যামাজন|আমাজন/i,'com.amazon.mShop.android.shopping'],[/chatgpt|চ্যাট ?জিপিটি/i,'com.openai.chatgpt']];
+      const expectedPackages=[[/youtube|ইউটিউব/i,'com.google.android.youtube'],[/facebook|ফেসবুক/i,'com.facebook.katana'],[/whatsapp\s*business|whatsappbusiness|wa\s*business|ওয়াটসঅ্যাপ\s*বিজনেস|হোয়াটসঅ্যাপ\s*বিজনেস|হোয়াটসঅ্যাপ\s*বিজনেস/i,'com.whatsapp.w4b'],[/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ/i,'com.whatsapp'],[/instagram|ইনস্টাগ্রাম/i,'com.instagram.android'],[/gmail|জি.?মেইল/i,'com.google.android.gm'],[/play ?store|প্লে ?স্টোর/i,'com.android.vending'],[/maps|ম্যাপ/i,'com.google.android.apps.maps'],[/daraz|দারাজ/i,'com.daraz.android'],[/amazon|অ্যামাজন|আমাজন/i,'com.amazon.mShop.android.shopping'],[/chatgpt|চ্যাট ?জিপিটি/i,'com.openai.chatgpt']];
       const expected=expectedPackages.find(([pattern])=>pattern.test(goal));
       const dynamicExpectedPackage=(log.map(entry=>(entry.match(/\[package=([a-zA-Z0-9._]+)\]/)||[])[1]).filter(Boolean).slice(-1)[0])||'';
       const homeRequested=/(হোম.?স্ক্রিন|home.?screen|হোম পেজ)/i.test(goal);
@@ -1177,6 +1216,13 @@ async function agent(goal,firstAction=null,resume=null){
         persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'paused'});
         try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
       }
+      const actionReport={type:'agent_action_report',reportVersion:2,createdAt:new Date().toISOString(),goal,status:ok?'completed':'paused',verified,actionLog:log.slice(-30),screenEvidence:(screen||'').slice(0,4000),recipe:recipe.slice(-12),screenshotCaptured:false,screenshotPending:true};
+      try{
+        if(N&&typeof N.captureActionReportScreenshot==='function'){
+          const accepted=N.captureActionReportScreenshot(JSON.stringify(actionReport),String(runId));
+          if(!accepted&&typeof N.appendAgentAuditEvent==='function')N.appendAgentAuditEvent(JSON.stringify({...actionReport,screenshotPending:false,screenshotError:'Native screenshot request rejected'}));
+        }else if(N&&typeof N.appendAgentAuditEvent==='function')N.appendAgentAuditEvent(JSON.stringify({...actionReport,screenshotPending:false,screenshotError:'Native screenshot capture unavailable'}));
+      }catch(e){try{if(N&&typeof N.appendAgentAuditEvent==='function')N.appendAgentAuditEvent(JSON.stringify({...actionReport,screenshotPending:false,screenshotError:String(e&&e.message||e)}));}catch(ignore){}}
       const resultContext='ব্যবহারকারীর মূল অনুরোধ: '+goal+'\\nAgent-এর ধাপ ও ফলাফল: '+log.join(' ; ')+'\\nশেষ স্ক্রিনের প্রমাণ: '+(screen||'পাওয়া যায়নি')+'\\nPlanner-এর নোট: '+message;
       if(live){
         // Live mode: do not ask a second Gemini HTTP session to compose a reply.
@@ -1256,7 +1302,7 @@ async function agent(goal,firstAction=null,resume=null){
       persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
       continue;
     }
-    const sc=await callTool('inspect_screen','','',15000);
+    const sc=await callTool('inspect_screen','fast','',8000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=screenEvidence(sc);
     if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
@@ -1330,7 +1376,7 @@ function handle(text){
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
     if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, বাতিল করলাম।','calm');return}
   }
-  if(agentRun||busy)cancelAgentTask('নতুন নির্দেশ এসেছে; আগের অপেক্ষমাণ কাজ থামানো হয়েছে।');
+  if(agentRun||busy||window.__ruminPendingCheckpoint)cancelAgentTask('নতুন নির্দেশ এসেছে; আগের চলমান/অসমাপ্ত কাজ বাতিল করা হয়েছে।');
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
   think(text);
 }
