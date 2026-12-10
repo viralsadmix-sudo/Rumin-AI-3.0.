@@ -230,3 +230,10 @@ assert.ok(html.includes("for(let attempt=0;attempt<8;attempt++)"), "app launch v
 assert.ok(!native.includes("EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE"), "language-details-only extra must not be sent with speech recognition intents");
 assert.ok(native.includes("candidates.firstOrNull { candidate -> candidate.any"), "Bengali-script recognition alternative must be preferred when supplied");
 assert.ok(guard.includes("পরিষ্কারভাবে শনাক্ত করতে পারিনি"), "speech mismatch response must not blame the user or tell them to speak Bengali again");
+
+// Screen verification waits for a bounded fresh snapshot and explicitly says that
+// a UI change is not proof that the requested task itself completed.
+const verification = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt', 'utf8');
+assert.ok(verification.includes('handler.postDelayed(this, 250L)'), 'action verification must poll for delayed screen transitions');
+assert.ok(verification.includes('attempts >= 9'), 'screen polling must have a hard upper bound');
+assert.ok(verification.includes('এটি কাজ সম্পন্ন হওয়ার প্রমাণ নয়'), 'screen change must not be reported as task completion');
