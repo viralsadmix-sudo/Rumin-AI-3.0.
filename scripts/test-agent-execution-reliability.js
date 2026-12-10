@@ -39,6 +39,7 @@ assert.ok(entryStart >= 0 && entryEnd > entryStart, 'cross-app text entry detect
 const entryContext = {};
 vm.runInNewContext(html.slice(entryStart, entryEnd) + '\nthis.detect = isCrossAppTextEntryRequest;', entryContext);
 assert.equal(entryContext.detect('ChatGPT-তে তুমি লেখো যে আমাদের Rumin AI আপডেট কিভাবে করব'), true);
+assert.equal(entryContext.detect('Chat GPT-তে Rumin আপডেটের কথা লেখো'), true);
 assert.equal(entryContext.detect('মেসেঞ্জার অ্যাপে এই লেখাটা টাইপ করো'), true);
 assert.equal(entryContext.detect('WhatsApp-এ এই বার্তাটি লিখে দাও'), true);
 assert.equal(entryContext.detect('একটা কবিতা লিখে দাও'), false);
@@ -57,6 +58,9 @@ assert.equal(appTargetContext.target('Achha, tum WhatsApp pe dhuke', []), 'whats
 assert.equal(appTargetContext.target('WhatsApp mein jao', []), 'whatsapp');
 assert.equal(appTargetContext.target('WhatsApp kholo', []), 'whatsapp');
 assert.equal(appTargetContext.target('open WhatsApp', []), 'whatsapp');
+assert.equal(appTargetContext.target('Chat GPT', []), 'chatgpt');
+assert.equal(appTargetContext.target('চ্যাট জিপিটি', []), 'chatgpt');
+assert.equal(appTargetContext.target('open Chat GPT', []), 'chatgpt');
 assert.equal(appTargetContext.target('WhatsApp', []), '');
 
 const screenStart = html.indexOf('function isScreenReadRequest(raw)');
