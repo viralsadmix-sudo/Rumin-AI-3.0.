@@ -237,6 +237,8 @@ class MainActivity : ComponentActivity() {
                 if (checkpoint.isNotBlank()) {
                     webView.evaluateJavascript("window.onNativeAgentCheckpoint && window.onNativeAgentCheckpoint(${JSONObject.quote(checkpoint)})", null)
                 }
+                val persistentTasks = RuminTaskMemoryStore.list(this@MainActivity, unfinishedOnly = true).toString()
+                webView.evaluateJavascript("window.onRuminTaskMemoryLoaded && window.onRuminTaskMemoryLoaded(${JSONObject.quote(persistentTasks)})", null)
                 val phoneEvents = RuminPhoneEventStore.drain(this@MainActivity)
                 webView.evaluateJavascript("window.onRuminPendingPhoneEvents && window.onRuminPendingPhoneEvents(${JSONObject.quote(phoneEvents)})", null)
                 val latestPhoneContext = RuminQuickReplyStore.latestContext().ifBlank { "null" }
@@ -547,6 +549,17 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun loadAgentCheckpoint(): String = AgentTaskStore.load(this@MainActivity)
 
+        /** Creates a durable task record; this is separate from transient execution checkpoints. */
+        @JavascriptInterface fun createPersistentTask(description: String, origin: String): String =
+            RuminTaskMemoryStore.create(this@MainActivity, description, origin)?.toString() ?: ""
+
+        /** Completion requires non-empty evidence; progress/blocked states do not. */
+        @JavascriptInterface fun updatePersistentTask(taskId: String, status: String, progress: String, evidence: String): Boolean =
+            RuminTaskMemoryStore.update(this@MainActivity, taskId, status, progress, evidence)
+
+        @JavascriptInterface fun listPersistentTasks(unfinishedOnly: Boolean): String =
+            RuminTaskMemoryStore.list(this@MainActivity, unfinishedOnly).toString()
+
         @JavascriptInterface fun appendAgentAuditEvent(eventJson: String): Boolean =
             AgentTaskStore.appendAudit(this@MainActivity, eventJson)
         @JavascriptInterface fun captureActionReportScreenshot(reportJson: String, taskId: String): Boolean {
@@ -700,14 +713,24 @@ class MainActivity : ComponentActivity() {
             AgentTaskStore.clear(this@MainActivity)
         }
 
-        @JavascriptInterface fun startAgentExecution(goal: String) {
+        @JavascriptInterface fun startAgentExecution(goal: String): String {
+            val task = RuminTaskMemoryStore.create(this@MainActivity, goal, "agent_execution")
+                ?: return ""
+            val taskId = task.optString("id")
             runOnUiThread {
                 try {
                     AgentWebViewRuntime.webView = webView
                     AgentExecutionService.start(this@MainActivity, goal)
+                } catch (e: Exception) {
+                    val reason = e.message ?: "Android সীমাবদ্ধতা"
+                    RuminTaskMemoryStore.update(
+                        this@MainActivity, taskId, RuminTaskMemoryStore.STATUS_BLOCKED,
+                        "Agent service শুরু করা যায়নি: $reason"
+                    )
+                    reportLiveVoice("Agent foreground service চালু হয়নি: $reason", "stopped")
                 }
-                catch (e: Exception) { reportLiveVoice("Agent foreground service চালু হয়নি: ${e.message ?: "Android সীমাবদ্ধতা"}", "stopped") }
             }
+            return taskId
         }
 
         @JavascriptInterface fun stopAgentExecution(clearCheckpoint: Boolean) {
