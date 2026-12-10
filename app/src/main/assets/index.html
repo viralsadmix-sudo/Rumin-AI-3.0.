@@ -281,7 +281,7 @@ function likelyWrongSpeechLanguage(t){
 }
 function onHeard(t){
  $('mic').classList.remove('on');t=(t||'').trim();
- if(t&&likelyWrongSpeechLanguage(t)){const m='বস, কথাটি বাংলা হিসেবে ঠিকভাবে শনাক্ত হয়নি। ভুল ভাষার কমান্ড চালাইনি। বাংলায় আরেকবার বলুন।';add(m,'b');speak(m);idle();return}
+ if(t&&likelyWrongSpeechLanguage(t)){const m='বস, আপনার কথাটি পরিষ্কারভাবে শনাক্ত করতে পারিনি, তাই ভুল কাজ চালাইনি। আরেকবার বলুন অথবা লিখে দিন।';add(m,'b');speak(m);idle();return}
  if(t)handle(t);else if(live)setTimeout(startListening,500);else idle()
 }
 /* Native layer may call any of these names with the recognized text */
@@ -479,11 +479,17 @@ async function runVerifiedFastAppByName(appName){
       reply('বস, '+appName+' খোলার নির্দেশ পাঠানো হয়েছে, কিন্তু Android থেকে অ্যাপের package পরিচয় পাইনি। তাই খোলা নিশ্চিত বলছি না।','sad');
       idle();return;
     }
-    await sleep(550);
-    if(runId!==agentGeneration)return;
-    const snapshot=await callTool('inspect_screen','','',10000);
-    if(runId!==agentGeneration)return;
     const expectedPackage=packageMatch[1];
+    let snapshot=null;
+    // App launches can take longer than one frame on low-memory devices.
+    // Poll the foreground package with a bounded deadline instead of a single 550ms guess.
+    for(let attempt=0;attempt<8;attempt++){
+      await sleep(attempt===0?350:400);
+      if(runId!==agentGeneration)return;
+      snapshot=await callTool('inspect_screen','','',6500);
+      if(runId!==agentGeneration)return;
+      if(snapshot&&snapshot.ok&&String(snapshot.packageName||'')===expectedPackage)break;
+    }
     if(snapshot&&snapshot.ok&&String(snapshot.packageName||'')===expectedPackage){
       busy=false;mood('happy',false);
       reply('বস, '+appName+' খুলেছে—নতুন স্ক্রিনের package মিলিয়ে নিশ্চিত হয়েছি।','happy');
@@ -1146,7 +1152,7 @@ async function agent(goal,firstAction=null,resume=null){
       const failedSteps=log.filter(x=>!x.startsWith('inspect_screen(')&&x.includes('→ ব্যর্থ'));
       const screenVerified=!!(screen&&screen.trim())&&!screen.startsWith('(স্ক্রিন পড়া যায়নি:')&&!screen.startsWith('স্ক্রিন পড়া যায়নি:');
       const screenPackage=(screen.match(/PACKAGE=([a-zA-Z0-9._]+)/)||[])[1]||'';
-      const expectedPackages=[[/youtube|ইউটিউব/i,'com.google.android.youtube'],[/facebook|ফেসবুক/i,'com.facebook.katana'],[/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ/i,'com.whatsapp'],[/instagram|ইনস্টাগ্রাম/i,'com.instagram.android'],[/gmail|জি.?মেইল/i,'com.google.android.gm'],[/play ?store|প্লে ?স্টোর/i,'com.android.vending'],[/maps|ম্যাপ/i,'com.google.android.apps.maps'],[/daraz|দারাজ/i,'com.daraz.android'],[/amazon|অ্যামাজন|আমাজন/i,'com.amazon.mShop.android.shopping'],[/chatgpt|চ্যাট ?জিপিটি/i,'com.openai.chatgpt']];
+      const expectedPackages=[[/youtube|ইউটিউব/i,'com.google.android.youtube'],[/facebook|ফেসবুক/i,'com.facebook.katana'],[/whatsapp\s*business|whatsappbusiness|wa\s*business|ওয়াটসঅ্যাপ\s*বিজনেস|হোয়াটসঅ্যাপ\s*বিজনেস|হোয়াটসঅ্যাপ\s*বিজনেস/i,'com.whatsapp.w4b'],[/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ/i,'com.whatsapp'],[/instagram|ইনস্টাগ্রাম/i,'com.instagram.android'],[/gmail|জি.?মেইল/i,'com.google.android.gm'],[/play ?store|প্লে ?স্টোর/i,'com.android.vending'],[/maps|ম্যাপ/i,'com.google.android.apps.maps'],[/daraz|দারাজ/i,'com.daraz.android'],[/amazon|অ্যামাজন|আমাজন/i,'com.amazon.mShop.android.shopping'],[/chatgpt|চ্যাট ?জিপিটি/i,'com.openai.chatgpt']];
       const expected=expectedPackages.find(([pattern])=>pattern.test(goal));
       const dynamicExpectedPackage=(log.map(entry=>(entry.match(/\[package=([a-zA-Z0-9._]+)\]/)||[])[1]).filter(Boolean).slice(-1)[0])||'';
       const homeRequested=/(হোম.?স্ক্রিন|home.?screen|হোম পেজ)/i.test(goal);
