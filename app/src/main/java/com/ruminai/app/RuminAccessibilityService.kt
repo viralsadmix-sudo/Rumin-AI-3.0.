@@ -1,6 +1,7 @@
 package com.ruminai.app
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.InputMethod
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.accessibilityservice.GestureDescription
@@ -49,6 +50,10 @@ class RuminAccessibilityService : AccessibilityService() {
         }
     }
     override fun onInterrupt() { snapshotCache.invalidate() }
+
+    // Android 13+: lets AccessibilityService write through the focused editor's
+    // own InputConnection, even when a third-party chat view rejects ACTION_SET_TEXT.
+    override fun onCreateInputMethod(): InputMethod = InputMethod(this)
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
@@ -645,25 +650,50 @@ class RuminAccessibilityService : AccessibilityService() {
                         }
                         var verifyField = exactField()
                         var verified = setTextAccepted && fieldHasExactText(verifyField)
+                        var inputConnectionAccepted = false
                         var pasteAccepted = false
+                        // Android 13+ fallback: write through the focused app editor's
+                        // own InputConnection. This handles custom chat composers that
+                        // expose an editable node but reject ACTION_SET_TEXT.
+                        if (!verified && Build.VERSION.SDK_INT >= 33) {
+                            try {
+                                val inputConnection = getInputMethod()?.currentInputConnection
+                                if (inputConnection != null) {
+                                    inputConnection.deleteSurroundingText(100000, 100000)
+                                    inputConnection.commitText(value, 1, null)
+                                    inputConnectionAccepted = true
+                                    verifyField = exactField()
+                                    verified = fieldHasExactText(verifyField)
+                                }
+                            } catch (_: Exception) {
+                                inputConnectionAccepted = false
+                            }
+                        }
                         if (!verified) {
                             pasteAccepted = pasteTextIntoField(target, value)
                             verifyField = exactField()
                             verified = pasteAccepted && fieldHasExactText(verifyField)
                         }
-                        val method = if (verified && pasteAccepted) "CLIPBOARD_PASTE" else "ACTION_SET_TEXT"
+                        val method = when {
+                            verified && inputConnectionAccepted -> "INPUT_CONNECTION"
+                            verified && pasteAccepted -> "CLIPBOARD_PASTE"
+                            verified -> "ACTION_SET_TEXT"
+                            else -> "NONE"
+                        }
                         JSONObject().put("ok", verified).put("verified", verified)
                             .put("method", method)
                             .put("status", when {
+                                verified && inputConnectionAccepted -> "TEXT_INPUT_CONNECTION_VERIFIED"
                                 verified && pasteAccepted -> "TEXT_PASTE_VERIFIED"
                                 verified -> "TEXT_SET_VERIFIED"
-                                !setTextAccepted && !pasteAccepted -> "ACTION_FAILED"
+                                !setTextAccepted && !inputConnectionAccepted && !pasteAccepted -> "ACTION_FAILED"
                                 else -> "TEXT_NOT_VERIFIED"
                             })
                             .put("message", when {
+                                verified && inputConnectionAccepted -> "অ্যাপের নিজস্ব InputConnection দিয়ে লেখা বসেছে এবং হুবহু মিলিয়ে যাচাই করা হয়েছে।"
                                 verified && pasteAccepted -> "লেখাটি Paste করে ইনপুট ঘরে বসেছে এবং হুবহু মিলিয়ে যাচাই করা হয়েছে।"
                                 verified -> "লেখাটি ইনপুট ঘরে বসেছে এবং হুবহু মিলিয়ে যাচাই করা হয়েছে।"
-                                !setTextAccepted && !pasteAccepted -> "Android-এর Text ও Paste—কোনো পদ্ধতিই লেখার অনুরোধ গ্রহণ করেনি; লেখা বসেনি।"
+                                !setTextAccepted && !inputConnectionAccepted && !pasteAccepted -> "Text, InputConnection ও Paste—কোনো পদ্ধতিতেই লেখা বসেনি। কাজটি সফল বলা হচ্ছে না।"
                                 else -> "Android লেখার অনুরোধ গ্রহণ করেছে, কিন্তু ঘরে হুবহু লেখা পাওয়া যায়নি। কাজটি সফল বলা হচ্ছে না।"
                             })
                     }
