@@ -720,8 +720,10 @@ class RuminAccessibilityService : AccessibilityService() {
                                     inputConnection.deleteSurroundingText(100000, 100000)
                                     inputConnection.commitText(value, 1, null)
                                     verifyField = exactField()
-                                    inputConnectionAccepted = fieldHasExactText(verifyField)
-                                    verified = inputConnectionAccepted
+                                    // The InputConnection call itself is only a dispatch attempt;
+                                    // the freshly read editor contents are the success criterion.
+                                    verified = fieldHasExactText(verifyField)
+                                    inputConnectionAccepted = verified
                                 }
                             } catch (_: Exception) {
                                 inputConnectionAccepted = false
