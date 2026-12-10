@@ -1,0 +1,19 @@
+package com.ruminai.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RuminLiveVoiceProfileTest {
+    @Test fun selectsWarmFemaleGeminiLiveVoice() {
+        assertEquals("Sulafat", RuminLiveVoiceProfile.VOICE_NAME)
+    }
+
+    @Test fun guidanceDefinesNaturalBangladeshiBengaliDelivery() {
+        val guidance = RuminLiveVoiceProfile.SYSTEM_GUIDANCE
+        assertTrue(guidance.contains("স্বাভাবিক বাংলাদেশি বাংলা নারী কণ্ঠ"))
+        assertTrue(guidance.contains("যান্ত্রিক রোবটের মতো"))
+        assertTrue(guidance.contains("স্বাভাবিক বিরতি"))
+        assertTrue(guidance.contains("যাচাইকৃত ফল"))
+    }
+}

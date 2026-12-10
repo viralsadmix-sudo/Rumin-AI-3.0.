@@ -479,40 +479,66 @@ class RuminAccessibilityService : AccessibilityService() {
      * ACTION_SET_TEXT. The caller has already selected the intended field and
      * checked that it is not a password/PIN/OTP field.
      *
-     * Preserve the user's previous clipboard contents and restore them immediately
-     * after ACTION_PASTE has synchronously consumed the temporary text.
+     * Preserve the user's previous clipboard contents and restore them after the
+     * editor has had time to consume ACTION_PASTE.
      */
     private fun pasteTextIntoField(target: AccessibilityNodeInfo, value: String): Boolean {
         val clipboard = getSystemService(ClipboardManager::class.java) ?: return false
+        // Reacquire the live focused editor immediately before paste. Never paste
+        // into a stale node or whichever field happens to be focused now.
+        val liveRoot = rootInActiveWindow ?: return false
+        val focusedTarget = walk(liveRoot) {
+            it.isEditable && it.isVisibleToUser && it.isEnabled && it.isFocused
+        } ?: return false
+        val expectedBounds = Rect().also { target.getBoundsInScreen(it) }
+        val focusedBounds = Rect().also { focusedTarget.getBoundsInScreen(it) }
+        if (target.packageName != focusedTarget.packageName || expectedBounds != focusedBounds) return false
+        val metadata = listOf(
+            focusedTarget.hintText?.toString(),
+            focusedTarget.contentDescription?.toString(),
+            focusedTarget.viewIdResourceName,
+            focusedTarget.className?.toString(),
+            focusedTarget.text?.toString()
+        ).filterNotNull().joinToString(" ")
+        if (RuminTextInputPolicy.isSensitiveField(focusedTarget.isPassword, metadata)) return false
+
         val previousClip = try {
             if (clipboard.hasPrimaryClip()) clipboard.primaryClip else null
         } catch (_: Exception) { null }
-        return try {
-            val existingText = target.text?.toString().orEmpty()
+        val pasted = try {
+            val existingText = focusedTarget.text?.toString().orEmpty()
             if (existingText.isNotEmpty()) {
                 val selection = Bundle().apply {
                     putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
                     putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, existingText.length)
                 }
-                if (!target.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection)) {
+                if (!focusedTarget.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection)) {
                     return false
                 }
             }
             clipboard.setPrimaryClip(ClipData.newPlainText("Rumin text", value))
-            target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            focusedTarget.performAction(AccessibilityNodeInfo.ACTION_PASTE)
         } catch (_: Exception) {
             false
-        } finally {
+        }
+
+        // ACTION_PASTE can be consumed asynchronously by custom chat editors.
+        // Restore only after a short delay, and only if the clipboard still
+        // contains Rumin's temporary text (do not overwrite a newer user copy).
+        val restore = Runnable {
             try {
-                if (previousClip != null) {
-                    clipboard.setPrimaryClip(previousClip)
-                } else if (Build.VERSION.SDK_INT >= 28) {
-                    clipboard.clearPrimaryClip()
-                } else {
-                    clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
-                }
+                val currentText = if (clipboard.hasPrimaryClip() && (clipboard.primaryClip?.itemCount ?: 0) > 0) {
+                    clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+                } else null
+                if (!RuminTextInputPolicy.shouldRestoreClipboard(currentText, value)) return@Runnable
+                if (previousClip != null) clipboard.setPrimaryClip(previousClip)
+                else if (Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip()
+                else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
             } catch (_: Exception) { }
         }
+        if (pasted) Handler(Looper.getMainLooper()).postDelayed(restore, 900L)
+        else restore.run()
+        return pasted
     }
 
     fun runNativeAction(name: String, value: String): JSONObject {
@@ -636,13 +662,19 @@ class RuminAccessibilityService : AccessibilityService() {
                         for (i in 0 until node.childCount) collectEditable(node.getChild(i), depth + 1)
                     }
                     collectEditable(root, 0)
-                    val field = editable.firstOrNull { it.isFocused } ?: editable.singleOrNull()
+                    val selectedIndex = RuminTextInputPolicy.selectEditableIndex(editable.map { it.isFocused })
+                    val field = selectedIndex?.let { editable.getOrNull(it) }
                     if (field == null) {
                         val ambiguous = editable.size > 1
                         JSONObject().put("ok", false).put("verified", false)
                             .put("status", if (ambiguous) "AMBIGUOUS" else "NOT_FOUND")
                             .put("message", if (ambiguous) "একাধিক লেখার ঘর আছে; সঠিক ঘর নিশ্চিত না হওয়ায় লেখা বসাইনি। আগে নির্দিষ্ট Message/Search ঘর নির্বাচন করুন।" else "সক্রিয় অ্যাপে কোনো দৃশ্যমান editable লেখার ঘর পাওয়া যায়নি; লেখা প্রবেশ করানো হয়নি।")
-                    } else if (field.isPassword) {
+                    } else if (RuminTextInputPolicy.isSensitiveField(
+                            field.isPassword,
+                            listOf(field.hintText?.toString(), field.contentDescription?.toString(),
+                                field.viewIdResourceName, field.className?.toString(), field.text?.toString())
+                                .filterNotNull().joinToString(" ")
+                        )) {
                         JSONObject().put("ok", false).put("verified", false)
                             .put("status", "SENSITIVE_FIELD_BLOCKED")
                             .put("message", "এটি PIN/পাসওয়ার্ডের মতো সংবেদনশীল ঘর। নিরাপত্তার জন্য Rumin এখানে নিজে লেখা দেবে না; বস নিজে লিখুন।")
@@ -687,9 +719,11 @@ class RuminAccessibilityService : AccessibilityService() {
                                 if (inputConnection != null) {
                                     inputConnection.deleteSurroundingText(100000, 100000)
                                     inputConnection.commitText(value, 1, null)
-                                    inputConnectionAccepted = true
                                     verifyField = exactField()
+                                    // The InputConnection call itself is only a dispatch attempt;
+                                    // the freshly read editor contents are the success criterion.
                                     verified = fieldHasExactText(verifyField)
+                                    inputConnectionAccepted = verified
                                 }
                             } catch (_: Exception) {
                                 inputConnectionAccepted = false
