@@ -48,6 +48,8 @@ jobs:
         run: echo "Static screen-agent regression and JavaScript syntax checks only; Android runtime test remains required."
       - name: Run native app and screen evidence regression checks
         run: node scripts/test-screen-agent-app-discovery.js
+      - name: Run grounded screen understanding regression
+        run: node scripts/test-screen-understanding-evidence.js
       - name: Validate embedded JavaScript syntax
         shell: bash
         run: |
