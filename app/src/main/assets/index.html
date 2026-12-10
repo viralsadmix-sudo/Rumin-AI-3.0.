@@ -483,10 +483,10 @@ async function runVerifiedFastAppByName(appName){
     let snapshot=null;
     // App launches can take longer than one frame on low-memory devices.
     // Poll the foreground package with a bounded deadline instead of a single 550ms guess.
-    for(let attempt=0;attempt<8;attempt++){
+    for(let attempt=0;attempt<6;attempt++){
       await sleep(attempt===0?350:400);
       if(runId!==agentGeneration)return;
-      snapshot=await callTool('inspect_screen','','',6500);
+      snapshot=await callTool('inspect_screen','','',2500);
       if(runId!==agentGeneration)return;
       if(snapshot&&snapshot.ok&&String(snapshot.packageName||'')===expectedPackage)break;
     }
