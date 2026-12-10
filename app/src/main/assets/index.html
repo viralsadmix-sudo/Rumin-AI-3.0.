@@ -1294,7 +1294,7 @@ async function agent(goal,firstAction=null,resume=null){
       persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
       continue;
     }
-    const sc=await callTool('inspect_screen','','',15000);
+    const sc=await callTool('inspect_screen','fast','',8000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=screenEvidence(sc);
     if(!sc.ok)lastError=sc.message||'স্ক্রিন যাচাই করা যায়নি';
