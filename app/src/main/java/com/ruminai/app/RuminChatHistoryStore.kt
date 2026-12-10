@@ -1,0 +1,102 @@
+package com.ruminai.app
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Append-only local archive, separate from planner context and task memory. */
+internal object RuminChatHistoryStore {
+    private const val DB_NAME = "rumin_chat_history_v1.db"
+    private const val TABLE = "messages"
+
+    private class Helper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, 1) {
+        override fun onCreate(db: SQLiteDatabase) {
+            db.execSQL("CREATE TABLE $TABLE (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, content TEXT NOT NULL, created_at INTEGER NOT NULL)")
+            db.execSQL("CREATE INDEX idx_\${TABLE}_created_at ON $TABLE(created_at)")
+        }
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    }
+
+    @Volatile private var cachedHelper: Helper? = null
+    private fun helper(context: Context): Helper = cachedHelper ?: synchronized(this) {
+        cachedHelper ?: Helper(context.applicationContext).also { cachedHelper = it }
+    }
+    private fun database(context: Context) = helper(context).writableDatabase
+
+    @Synchronized fun append(context: Context, role: String, content: String): Boolean {
+        val normalized = when (role.trim().lowercase()) {
+            "u", "user" -> "user"
+            "b", "assistant", "rumin" -> "assistant"
+            else -> return false
+        }
+        val clean = content.trim().take(20000)
+        if (clean.isBlank()) return false
+        return try {
+            val values = ContentValues().apply {
+                put("role", normalized)
+                put("content", clean)
+                put("created_at", System.currentTimeMillis())
+            }
+            database(context).insertOrThrow(TABLE, null, values) > 0
+        } catch (_: Exception) { false }
+    }
+
+    /** Imports the legacy WebView histories exactly once, without overwriting archived rows. */
+    @Synchronized fun importLegacy(context: Context, raw: String): Boolean {
+        return try {
+            val db = database(context)
+            val hasRows = db.rawQuery("SELECT COUNT(*) FROM $TABLE", null).use { cursor ->
+                cursor.moveToFirst()
+                cursor.getLong(0) > 0L
+            }
+            if (hasRows) return true
+            val source = JSONArray(raw)
+            db.beginTransaction()
+            try {
+                for (i in 0 until source.length()) {
+                    val item = source.optJSONObject(i) ?: continue
+                    val role = when (item.optString("r")) {
+                        "u", "user" -> "user"
+                        "b", "assistant" -> "assistant"
+                        else -> continue
+                    }
+                    val content = item.optString("t").trim().take(20000)
+                    if (content.isBlank()) continue
+                    val values = ContentValues().apply {
+                        put("role", role)
+                        put("content", content)
+                        put("created_at", System.currentTimeMillis() + i)
+                    }
+                    db.insertOrThrow(TABLE, null, values)
+                }
+                db.setTransactionSuccessful()
+            } finally { db.endTransaction() }
+            true
+        } catch (_: Exception) { false }
+    }
+
+    /** Returns newest entries in chronological order for current AI context. */
+    @Synchronized fun loadRecent(context: Context, requestedLimit: Int): String {
+        val limit = requestedLimit.coerceIn(1, 200)
+        return try {
+            val rows = JSONArray()
+            database(context).rawQuery(
+                "SELECT role, content, created_at FROM $TABLE ORDER BY id DESC LIMIT ?",
+                arrayOf(limit.toString())
+            ).use { cursor ->
+                val reversed = ArrayList<JSONObject>()
+                while (cursor.moveToNext()) {
+                    reversed.add(JSONObject()
+                        .put("r", if (cursor.getString(0) == "user") "u" else "b")
+                        .put("t", cursor.getString(1))
+                        .put("at", cursor.getLong(2)))
+                }
+                reversed.asReversed().forEach { rows.put(it) }
+            }
+            rows.toString()
+        } catch (_: Exception) { "[]" }
+    }
+}

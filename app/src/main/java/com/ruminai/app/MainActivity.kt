@@ -593,6 +593,15 @@ class MainActivity : ComponentActivity() {
             } catch (_: Exception) { false }
         }
 
+        @JavascriptInterface fun appendChatHistory(role: String, content: String): Boolean =
+            RuminChatHistoryStore.append(this@MainActivity, role, content)
+
+        @JavascriptInterface fun importLegacyChatHistory(raw: String): Boolean =
+            RuminChatHistoryStore.importLegacy(this@MainActivity, raw)
+
+        @JavascriptInterface fun loadChatHistory(limit: Int = 30): String =
+            RuminChatHistoryStore.loadRecent(this@MainActivity, limit)
+
         @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
 
         /** Social drafts stay local; these methods never publish or send content. */

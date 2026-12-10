@@ -334,7 +334,7 @@ const ACC=['inspect_screen','click_text','tap','long_press','type_text','swipe',
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
 /* ---------- UI helpers ---------- */
-function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9;if(cls==='b'){const bb=$('bubble');if(bb)bb.textContent=text.length>90?text.slice(0,88)+'…':text}const ht=$('homeTranscriptText');if(ht)ht.textContent=(cls==='u'?'আপনি: ':'রুমিন: ')+text;const hr=$('homeRecentText');if(hr)hr.textContent=text.slice(0,140);return d}
+function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;if(cls==='u'||cls==='b'){try{if(N&&typeof N.appendChatHistory==='function')N.appendChatHistory(cls==='u'?'user':'assistant',text)}catch(e){}}$('log').appendChild(d);$('log').scrollTop=1e9;if(cls==='b'){const bb=$('bubble');if(bb)bb.textContent=text.length>90?text.slice(0,88)+'…':text}const ht=$('homeTranscriptText');if(ht)ht.textContent=(cls==='u'?'আপনি: ':'রুমিন: ')+text;const hr=$('homeRecentText');if(hr)hr.textContent=text.slice(0,140);return d}
 function status(t){$('status').textContent=t}
 function mood(m,on){$('hero').style.setProperty('--c',MOODS[m]||MOODS.calm);$('orb').classList.toggle('on',!!on);$('pill').classList.toggle('on',!!on)}
 
@@ -410,7 +410,7 @@ function persistAgentCheckpoint(data){
     return true;
   }catch(e){status('কাজের অগ্রগতি সংরক্ষণে সমস্যা: '+(e.message||'অজানা'));return false}
 }
-window.onRuminTaskMemoryLoaded=raw=>{try{window.__ruminPersistentTasks=JSON.parse(raw||'[]');}catch(e){window.__ruminPersistentTasks=[]}const pending=(window.__ruminPersistentTasks||[]).filter(t=>t&&t.status!=='completed'&&t.status!=='cancelled');const count=$('homePendingCount'),label=$('homePendingText');if(count)count.textContent=String(pending.length);if(label)label.textContent=pending.length?String(pending[0].description||pending[0].task||'একটি অসমাপ্ত কাজ আছে')+(pending.length>1?' — আরও '+(pending.length-1)+' টি':''):'কোনো কাজ বাকি নেই — বস, নতুন নির্দেশ দিন।'};
+window.onRuminTaskMemoryLoaded=raw=>{try{window.__ruminPersistentTasks=JSON.parse(raw||'[]');}catch(e){window.__ruminPersistentTasks=[]}try{if(N&&typeof N.importLegacyChatHistory==='function'){const legacyText=JSON.parse(LS.get('rumin_text_history','[]'));const legacyVoice=JSON.parse(LS.get('rumin_voice_history','[]'));N.importLegacyChatHistory(JSON.stringify([...(Array.isArray(legacyText)?legacyText:[]),...(Array.isArray(legacyVoice)?legacyVoice:[])]));const archived=JSON.parse(N.loadChatHistory(30)||'[]');if(Array.isArray(archived))hist=archived.map(x=>({r:x.r,t:x.t}));}}catch(e){status('পুরোনো কথোপকথনের ইতিহাস পড়তে সমস্যা হয়েছে');}const pending=(window.__ruminPersistentTasks||[]).filter(t=>t&&t.status!=='completed'&&t.status!=='cancelled');const count=$('homePendingCount'),label=$('homePendingText');if(count)count.textContent=String(pending.length);if(label)label.textContent=pending.length?String(pending[0].description||pending[0].task||'একটি অসমাপ্ত কাজ আছে')+(pending.length>1?' — আরও '+(pending.length-1)+' টি':''):'কোনো কাজ বাকি নেই — বস, নতুন নির্দেশ দিন।';if(pending.length&&!window.__ruminStartupPendingAnnounced){window.__ruminStartupPendingAnnounced=true;const notice='বস, আপনার '+pending.length+'টি অসমাপ্ত কাজ মনে আছে। প্রথম কাজটি হলো: '+String(pending[0].description||pending[0].task||'আগের কাজটি')+'। চাইলে বাকি কাজের তালিকা বলতে পারি।';add(notice,'s');try{if(N&&typeof N.speakText==='function')N.speakText(notice)}catch(e){}}};
 window.onNativeAgentCheckpoint=raw=>{
   try{
     const cp=JSON.parse(raw||'{}');
@@ -933,7 +933,7 @@ function isValidAgentPlan(value){
 }
 /* ---------- Main flow ---------- */
 function reply(text,emotion){
-  const bubble=add(text,'b');hist.push({r:'b',t:text});if(!live){const th=JSON.parse(LS.get('rumin_text_history','[]'));th.push({r:'b',t:text});LS.set('rumin_text_history',JSON.stringify(th.slice(-80)))}mood(emotion||'calm',true);
+  const bubble=add(text,'b');hist.push({r:'b',t:text});mood(emotion||'calm',true);
   if(voiceMode&&!live){status('বলছি…');afterSpeak=()=>{afterSpeak=null;mood('calm',false);status('শুনছি…');if(voiceMode&&!busy)startListening()};speak(text);if(!(N&&typeof N.speakText==='function'))setTimeout(()=>{if(afterSpeak){afterSpeak();afterSpeak=null}},Math.min(9000,900+text.length*65))}
   else{status('মাইক চেপে কথা বলুন');mood(emotion||'calm',false)}
   return bubble;
@@ -1070,8 +1070,8 @@ window.onLiveVoiceTurn=(userText,assistantText,audioReceived)=>{
     return;
   }
   liveToolCallHandled=false;
-  if(userText){add(userText,'u');const vh=JSON.parse(LS.get('rumin_voice_history','[]'));vh.push({r:'u',t:userText});LS.set('rumin_voice_history',JSON.stringify(vh.slice(-80)));hist.push({r:'u',t:userText})}
-  if(assistantText){add(assistantText,'b');const vh=JSON.parse(LS.get('rumin_voice_history','[]'));vh.push({r:'b',t:assistantText});LS.set('rumin_voice_history',JSON.stringify(vh.slice(-80)));hist.push({r:'b',t:assistantText})}
+  if(userText){add(userText,'u');hist.push({r:'u',t:userText})}
+  if(assistantText){add(assistantText,'b');hist.push({r:'b',t:assistantText})}
   hist=hist.slice(-30);
   status(audioReceived?'লাইভ ভয়েসে কথা হচ্ছে…':'উত্তর প্রস্তুত');
 };
@@ -1560,7 +1560,7 @@ async function execConfirmed(p){
 }
 function handle(text){
   text=text.trim();if(!text)return;
-  add(text,'u');if(!live){const th=JSON.parse(LS.get('rumin_text_history','[]'));th.push({r:'u',t:text});LS.set('rumin_text_history',JSON.stringify(th.slice(-80)))}$('txt').value='';stopSpeaking();
+  add(text,'u');$('txt').value='';stopSpeaking();
   const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim());
   if(cancelText){pendingConfirm=null;cancelAgentTask();reply('ঠিক আছে বস, আগের কাজটি বাতিল করেছি। এখন নতুন নির্দেশ দিতে পারেন।','calm');return}
   const smsMatch=text.match(/^(.+?)কে\\s+(?:একটা\\s+)?(?:এসএমএস|sms|মেসেজ)\\s+(?:পাঠাও|দাও|করো)\\s*(?:যে\\s*)?(.+)$/i);
