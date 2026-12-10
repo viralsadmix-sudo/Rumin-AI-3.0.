@@ -69,6 +69,7 @@ assert.equal(appTargetContext.target('Achha, tum WhatsApp pe dhuke', []), 'whats
 assert.equal(appTargetContext.target('WhatsApp mein jao', []), 'whatsapp');
 assert.equal(appTargetContext.target('WhatsApp kholo', []), 'whatsapp');
 assert.equal(appTargetContext.target('open WhatsApp', []), 'whatsapp');
+assert.equal(appTargetContext.target('CCTV 2 খোলো, তারপর অসমাপ্ত কাজ শেষ করো', []), 'CCTV 2');
 assert.equal(appTargetContext.target('WhatsApp', []), '');
 
 const screenStart = html.indexOf('function isScreenReadRequest(raw)');
