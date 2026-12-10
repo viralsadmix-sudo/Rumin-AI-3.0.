@@ -368,7 +368,7 @@ function persistAgentCheckpoint(data){
     return true;
   }catch(e){status('কাজের অগ্রগতি সংরক্ষণে সমস্যা: '+(e.message||'অজানা'));return false}
 }
-window.onRuminTaskMemoryLoaded=raw=>{try{window.__ruminPersistentTasks=JSON.parse(raw||'[]');}catch(e){window.__ruminPersistentTasks=[]}};
+window.onRuminTaskMemoryLoaded=raw=>{try{window.__ruminPersistentTasks=JSON.parse(raw||'[]');}catch(e){window.__ruminPersistentTasks=[]}const pending=(window.__ruminPersistentTasks||[]).filter(t=>t&&t.status!=='completed'&&t.status!=='cancelled');const count=$('homePendingCount'),label=$('homePendingText');if(count)count.textContent=String(pending.length);if(label)label.textContent=pending.length?String(pending[0].description||pending[0].task||'একটি অসমাপ্ত কাজ আছে')+(pending.length>1?' — আরও '+(pending.length-1)+' টি':''):'কোনো কাজ বাকি নেই — বস, নতুন নির্দেশ দিন।'};
 window.onNativeAgentCheckpoint=raw=>{
   try{
     const cp=JSON.parse(raw||'{}');
