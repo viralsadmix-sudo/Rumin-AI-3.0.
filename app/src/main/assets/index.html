@@ -991,9 +991,25 @@ function isScreenReadRequest(raw){
   const asksCurrentLocation=/((এখন|বর্তমানে|এই মুহূর্তে).{0,24}(আমি|আমরা)|(আমি|আমরা).{0,16}(এখন|বর্তমানে)).{0,24}(কোথায়|কোথায়|কোন অ্যাপে|কোন পেজে|কোন স্ক্রিনে)/i.test(text);
   return (visibleContext&&inspectIntent)||asksCurrentLocation;
 }
+async function summarizeCurrentScreen(question,result,appName,labels,ocrText){
+  const packageName=String(result.packageName||'');
+  const evidence={
+    activeApp:appName,
+    packageName,
+    visibleAccessibilityLabels:labels.slice(0,45),
+    screenshotOcrText:String(ocrText||'').slice(0,5000),
+    evidenceSource:'fresh Android Accessibility snapshot + on-device screenshot OCR; no raw screenshot pixels were sent to the model'
+  };
+  const prompt='তুমি Rumin AI-এর Screen Understanding assistant। ব্যবহারকারীর প্রশ্নের উত্তর কেবল নিচের বর্তমান ফোন-স্ক্রিনের বাস্তব evidence থেকে দেবে। কোনো ভিডিওর thumbnail, ছবি বা দৃশ্যমান বস্তু OCR-এ ধরা না পড়লে সেগুলো সম্পর্কে অনুমান করবে না। OCR-এ পাওয়া লেখা ও Accessibility label-কে দৃশ্যমান তথ্য হিসেবে ধরবে, কিন্তু স্ক্রিনে নেই এমন পোস্ট/ভিডিও/ব্যক্তি/সংখ্যা বানাবে না। প্রাসঙ্গিক হলে অ্যাপ, পেজের ধরন, দৃশ্যমান শিরোনাম, পোস্ট/ভিডিওর টেক্সট এবং বোতাম সংক্ষেপে বলবে। তথ্য অপর্যাপ্ত হলে স্পষ্টভাবে বলবে কোন অংশ পড়া যায়নি। উত্তর স্বাভাবিক, সংক্ষিপ্ত বাংলায় দেবে; JSON ছাড়া কিছু নয়: {"reply":"...","emotion":"calm|sad"}। ব্যবহারকারীর প্রশ্ন: '+String(question||'এই স্ক্রিনে কী দেখা যাচ্ছে?')+'\nSCREEN EVIDENCE: '+JSON.stringify(evidence);
+  const answer=await askAI([{r:'u',t:'বর্তমান স্ক্রিনটি ব্যাখ্যা করো।'}],prompt,'answer');
+  const parsed=parse(answer);
+  const message=String(parsed.reply||'').trim();
+  if(!message||parsed._parseFailed)throw new Error('স্ক্রিন ব্যাখ্যার উত্তরটি যাচাইযোগ্য JSON ছিল না।');
+  return {message,emotion:parsed.emotion==='sad'?'sad':'calm'};
+}
 async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
   if(busy){const message='বস, অন্য একটি কাজ এখনো চলছে। সেটি শেষ হলে আবার স্ক্রিন পড়তে পারব; চাইলে আগে কাজটি বাতিল করতে বলুন।';reply(message,'calm');if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);return;}
-  busy=true;status('বর্তমান স্ক্রিনের লেখা পড়ছি…');mood('thinking',true);
+  busy=true;status('বর্তমান স্ক্রিনের লেখা ও UI পড়ছি…');mood('thinking',true);
   const restoreVoice=()=>{if(fromLive){status('লাইভ ভয়েসে কথা হচ্ছে…');$('mic').classList.add('on');mood('listening',true)}else idle()};
   if(!alreadyLogged)add(text,'u');
   if(text)hist.push({r:'u',t:text});
@@ -1003,14 +1019,16 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
   }
   try{
     const result=await callTool('inspect_screen','','',60000);
-    busy=false;
     if(!result||(!result.packageName&&!result.ocrText&&!(result.items||[]).length)){
+      busy=false;
       const message='বস, বর্তমান স্ক্রিন পড়তে পারিনি। '+((result&&result.message)||'Accessibility বা Screen Capture অনুমতি পরীক্ষা করতে হবে।');
       reply(message,'sad');
-      if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);
+      if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
       status('স্ক্রিন পড়া যায়নি');restoreVoice();return;
     }
-    const ocrText=/(password|passcode|one.?time|verification|security.?code|enter.?code|otp|cvv|pin|code|\\bcode\\b|পাসওয়ার্ড|পাসওয়ার্ড|ওটিপি|যাচাইকরণ|নিরাপত্তা কোড|পিন|কোড|যাচাই)/i.test(String(result.ocrText||''))?'':String(result.ocrText||'');
+    const sensitivePattern=/(password|passcode|one.?time|verification|security.?code|enter.?code|otp|cvv|pin|পাসওয়ার্ড|পাসওয়ার্ড|ওটিপি|যাচাইকরণ|নিরাপত্তা কোড|পিন|কোড|যাচাই)/i;
+    const rawOcr=String(result.ocrText||'');
+    const ocrText=sensitivePattern.test(rawOcr)?'':rawOcr;
     const labels=[...new Set([...(result.items||[]),...ocrText.split(String.fromCharCode(10))].map(x=>String(x||'').trim()).filter(Boolean))].slice(0,50);
     const appNames={
       'com.whatsapp.w4b':'WhatsApp Business','com.whatsapp':'WhatsApp',
@@ -1020,18 +1038,28 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
       'com.google.android.apps.photos':'Google Photos'
     };
     const app=appNames[result.packageName]||result.appLabel||(result.packageName?'বর্তমান অ্যাপ':'অ্যাপ শনাক্ত করা যায়নি');
-    const message=labels.length
-      ? 'বস, আপনি এখন '+app+'-এ আছেন। স্ক্রিনে যে লেখাগুলো পড়তে পেরেছি: '+labels.join('। ')+'.'
-      : 'বস, আপনি এখন '+app+'-এ আছেন। স্ক্রিনের সক্রিয় অ্যাপ শনাক্ত হয়েছে, কিন্তু পড়ার মতো লেখা পাওয়া যায়নি। '+(result.ocrError||'');
-    reply(message,labels.length?'calm':'sad');
-    if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);
+    let message='',emotion='calm';
+    if(!labels.length){
+      message='বস, আপনি এখন '+app+'-এ আছেন। স্ক্রিনের লেখা পড়া যায়নি; দৃশ্যমান ছবি বা ভিডিওর বিষয়বস্তু নিশ্চিত করতে পারছি না। '+(result.ocrError||'');
+      emotion='sad';
+    }else{
+      try{
+        const summary=await summarizeCurrentScreen(text,result,app,labels,ocrText);
+        message=summary.message;emotion=summary.emotion;
+      }catch(error){
+        message='বস, আপনি এখন '+app+'-এ আছেন। স্ক্রিনে পড়তে পেরেছি: '+labels.slice(0,16).join('। ')+'. AI দিয়ে সারাংশ করা যায়নি, তাই এর বাইরে কিছু অনুমান করছি না।';
+      }
+    }
+    busy=false;
+    reply(message,emotion);
+    if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
     if(fromLive){const vh=JSON.parse(LS.get('rumin_voice_history','[]'));vh.push({r:'b',t:message});LS.set('rumin_voice_history',JSON.stringify(vh.slice(-80)));}
-    status(labels.length?'স্ক্রিন পড়া সম্পন্ন':'স্ক্রিনে লেখা পাওয়া যায়নি');restoreVoice();
+    status(labels.length?'স্ক্রিন বিশ্লেষণ সম্পন্ন':'স্ক্রিনে লেখা পাওয়া যায়নি');restoreVoice();
   }catch(e){
     busy=false;
     const message='বস, স্ক্রিন পড়তে গিয়ে সমস্যা হয়েছে: '+(e.message||'অজানা সমস্যা');
     reply(message,'sad');
-    if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);
+    if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
     status('স্ক্রিন পড়া যায়নি');restoreVoice();
   }
 }
