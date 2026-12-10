@@ -525,7 +525,7 @@ class RuminAccessibilityService : AccessibilityService() {
             // contains Rumin's temporary text (do not overwrite a newer user copy).
             val restore = Runnable {
                 try {
-                    val currentText = if (clipboard.hasPrimaryClip() && clipboard.primaryClip?.itemCount ?: 0 > 0) {
+                    val currentText = if (clipboard.hasPrimaryClip() && (clipboard.primaryClip?.itemCount ?: 0) > 0) {
                         clipboard.primaryClip?.getItemAt(0)?.text?.toString()
                     } else null
                     if (!RuminTextInputPolicy.shouldRestoreClipboard(currentText, value)) return@Runnable
