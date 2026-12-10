@@ -93,6 +93,97 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
 #voiceCapture .vc-meta{display:flex;justify-content:space-between;font-size:12px;color:#9da9d0}
 #voiceCapture .vc-timer{font-size:36px;font-weight:700;color:#ff8be8;margin:12px 0}
 #voiceCapture .vc-note{font-size:12px;color:#8995bc;margin-top:18px;line-height:1.6}
+
+/* Video-matched home screen: deep royal-blue panel, transcript, connected actions and dotted AI core. */
+body{background:linear-gradient(160deg,#092b83 0%,#102b79 48%,#071b58 100%);font-family:'Noto Sans Bengali',system-ui,sans-serif}
+header{background:linear-gradient(90deg,#09246e,#103b9a);border-bottom:1px solid #36d9ff55;padding:7px 12px}
+#brand b{letter-spacing:.3px}#brand i{color:#58efff}
+#net{color:#d6faff}.dot{background:#34e6d0;box-shadow:0 0 10px #34e6d0}
+#v-home{padding:0 10px 10px;overflow-y:auto;background:linear-gradient(180deg,#10317f,#09235f)}
+#hello{padding:8px 7px 5px;text-align:center}#hello h2{font-size:18px;color:#fff}#hello h2 span{color:#64f5ff}#hello p{max-width:none;margin-top:3px;color:#bfeeff;font-size:11px}
+#homeTranscript{margin:5px 2px 0;padding:9px 11px 10px;border:2px solid #50e6e8;border-radius:15px;background:#102d79;box-shadow:0 0 12px #36d9ff33;min-height:95px}
+.home-panel-head{display:flex;align-items:center;gap:8px;color:#69ffe4;font-size:10px;font-weight:800;letter-spacing:.7px;margin-bottom:7px}
+.home-panel-head i{height:2px;flex:1;background:linear-gradient(90deg,#5bfff0,transparent)}
+#homeTranscriptText{font-size:12px;line-height:1.55;color:#fff;white-space:pre-wrap;max-height:72px;overflow:hidden}
+.home-modes{display:flex;justify-content:center;align-items:center;gap:8px;padding:7px 0 2px}
+.mode-chip,.mode-gear{border:1.5px solid #65cfff;border-radius:20px;padding:5px 15px;color:#e7faff;font-size:11px;background:#0c2b78}
+.mode-chip.active{background:#e84fb9;border-color:#ff9bdf;box-shadow:0 0 12px #f45bc4}
+.mode-gear{width:36px;height:32px;padding:0;font-size:17px}
+#hero.video-home{height:250px;min-height:250px;margin:0;overflow:visible}
+#arch{display:none}#plat{position:absolute;left:auto;right:5%;bottom:23px;margin:0;width:46%;height:20px;border:1px solid #49eaff;background:#0d317c;box-shadow:0 0 18px #3cecff}
+#scene{left:auto;right:4%;margin:0;bottom:45px;width:190px;height:190px;perspective:700px;animation:fl 4s ease-in-out infinite}
+#scene .ring{width:190px;height:190px;border:2px solid #4eeeff;box-shadow:0 0 16px #31dfff,inset 0 0 16px #31dfff;opacity:.85}
+#scene .r2{border-color:#9bffff;animation:s2 8s linear infinite}
+#scene .r3{width:148px;height:148px;top:21px;left:21px;border-style:dashed}
+#orb{top:28px;left:28px;width:134px;height:134px;border-radius:50%;background-color:#0ccdf7;background-image:radial-gradient(circle,#b7ffff 1.3px,transparent 1.8px),radial-gradient(circle,#54f5ff 1px,transparent 1.7px),radial-gradient(circle at 50% 50%,#d9ffff 0%,#25dfff 13%,#0875dd 44%,#052d86 72%);background-size:12px 12px,9px 9px,100% 100%;background-position:0 0,4px 5px,0 0;box-shadow:0 0 24px #16dfff,0 0 58px #0cbbff;overflow:hidden}
+#orb:after{content:"";position:absolute;inset:12px;border:1px dotted #d4ffff;border-radius:50%;box-shadow:inset 0 0 20px #7df7ff}
+#bubble{right:4px;top:0;max-width:115px;font-size:10px;padding:5px 8px;border:1px solid #69edff;background:#0a286acc;color:#dffcff}
+.home-action-stack{position:absolute;left:0;top:20px;bottom:10px;width:45%;display:flex;flex-direction:column;justify-content:space-between;z-index:4}
+.home-link{position:relative;width:83%;height:36px;border:2px solid #70dcff;border-radius:22px;background:#102a75;color:#fff;text-align:left;padding:0 10px;font-size:11px;box-shadow:0 0 9px #3bdfff55;white-space:nowrap}
+.home-link:nth-child(2),.home-link:nth-child(4){border-color:#ffb45f}
+.home-link:nth-child(3){border-color:#e5eaff}
+.home-link:nth-child(5){border-color:#5df0c6}
+.link-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#63fff0;box-shadow:0 0 7px currentColor;margin-right:7px}
+.home-connectors{position:absolute;inset:0;z-index:1;pointer-events:none}
+.home-connectors svg{width:100%;height:100%;overflow:visible}
+.home-connectors path{fill:none;stroke:#5ceeff;stroke-width:2;filter:drop-shadow(0 0 3px #4ceaff)}
+.home-controls{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;height:auto;min-height:58px;margin:0 0 8px;padding:5px 0 20px;border:0;background:none;box-shadow:none;position:relative}
+#mic,#homeStop{position:static;transform:none;left:auto;top:auto;margin:0;width:auto;height:42px;min-width:120px;padding:0 17px;border-radius:24px;font-size:13px;font-weight:800;color:#fff;background:linear-gradient(90deg,#d94aaf,#f06a8e);border:1px solid #ffb5e1;box-shadow:0 0 15px #f05ba8}
+#homeStop{background:linear-gradient(90deg,#ee4d70,#e72e55);border-color:#ff9aa9}
+#status{position:absolute;bottom:0;left:0;right:0;font-size:10px;color:#bcefff;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wave{display:none}
+.home-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 1px 6px}
+.home-info-card{min-height:82px;padding:9px 10px;border:2px solid #ffc36b;border-radius:14px;background:#102d78;box-shadow:0 0 10px #ffba5555;display:flex;flex-direction:column;gap:7px}
+.home-info-card b{font-size:11px;color:#ffe38c}.home-info-card span{font-size:11px;line-height:1.45;color:#f1f7ff}
+.home-info-card.pending{border-color:#64dfff;box-shadow:0 0 10px #43cfff44}.home-info-card.pending b{color:#77edff}
+nav{background:#071b55;border-top:1px solid #48dfff66}
+nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff}
+#v-chat.on{background:#0b205a}
+@media(max-height:760px){#hello{padding:4px 6px 2px}#homeTranscript{min-height:75px;padding:7px 9px}#homeTranscriptText{max-height:55px}#hero.video-home{height:210px;min-height:210px}#scene{width:160px;height:160px;bottom:35px}#scene .ring{width:160px;height:160px}#scene .r3{width:124px;height:124px;top:18px;left:18px}#orb{top:23px;left:23px;width:114px;height:114px}.home-link{height:32px;font-size:10px}.home-info-card{min-height:68px;padding:7px 8px}}
+@media(prefers-reduced-motion:reduce){#scene,.ring{animation:none}}
+
+
+/* Final approved reference layout: Rumin identity and exact left-action/orb composition. */
+@media (min-width:0px){
+ body:has(#v-home.on)>header, body:has(#v-home.on)>nav{display:none!important}
+}
+#v-home{padding:8px 10px 14px!important;background:radial-gradient(ellipse at 72% 55%,#082b78 0%,#061b55 55%,#04123e 100%)!important}
+#hello.rumin-title{padding:4px 6px 6px!important;text-align:center}
+#hello.rumin-title h2{font-size:29px!important;font-weight:800;letter-spacing:1px;color:#f5fdff!important;text-shadow:0 0 14px #28dfff}
+#hello.rumin-title p{font-size:13px!important;color:#78eaff!important;margin:0 0 8px!important}
+.rumin-online{height:34px;border:2px solid #47dfff;border-radius:22px;display:flex;align-items:center;gap:9px;padding:0 14px;color:#e8faff;background:#071d58;box-shadow:0 0 12px #28cfff66;font-size:12px;text-align:left}
+.rumin-online span{width:10px;height:10px;border-radius:50%;background:#ff4b4b;box-shadow:0 0 8px #ff4b4b}
+#homeTranscript{margin:8px 2px 0!important;min-height:116px!important;padding:12px 14px!important;border:2px solid #29dfff!important;border-radius:18px!important;background:#061b55!important;box-shadow:0 0 15px #20cfff55!important}
+.home-panel-head{font-size:12px!important;color:#36edff!important;margin-bottom:10px!important}
+#homeTranscriptText{font-size:14px!important;line-height:1.6!important;max-height:78px!important}
+.home-modes{gap:7px!important;padding:10px 0 4px!important}
+.mode-chip,.mode-gear{min-height:38px!important;padding:7px 14px!important;border:2px solid #20cfff!important;border-radius:24px!important;background:#061b55!important;font-size:12px!important}
+.mode-chip.active{background:#d91a9a!important;border-color:#ff64cf!important;box-shadow:0 0 15px #f42ac0!important}
+.mode-gear{width:42px!important;padding:0!important}
+#hero.video-home{height:294px!important;min-height:294px!important;margin:0!important}
+.home-action-stack{top:23px!important;bottom:15px!important;width:48%!important}
+.home-link{width:78%!important;height:39px!important;border-radius:24px!important;font-size:12px!important;padding:0 12px!important;background:#061b55!important}
+.home-link:nth-child(1){border-color:#19eaff!important}.home-link:nth-child(2){border-color:#ff4a37!important}.home-link:nth-child(3){border-color:#f2f7ff!important}.home-link:nth-child(4){border-color:#f4ef28!important}.home-link:nth-child(5){border-color:#27ee8b!important}
+.home-link:nth-child(2) .link-dot{background:#ff8a1e}.home-link:nth-child(3) .link-dot{background:#fff}.home-link:nth-child(4) .link-dot{background:#fff000}.home-link:nth-child(5) .link-dot{background:#20ed82}
+#scene{right:2%!important;bottom:47px!important;width:188px!important;height:188px!important}
+#scene .ring{width:188px!important;height:188px!important}
+#scene .r3{width:148px!important;height:148px!important;top:20px!important;left:20px!important}
+#orb{top:27px!important;left:27px!important;width:134px!important;height:134px!important}
+#bubble{display:none!important}
+#plat{display:none!important}
+.home-connectors svg path:nth-child(2){stroke:#ff563f!important}.home-connectors svg path:nth-child(3){stroke:#eaf7ff!important}.home-connectors svg path:nth-child(4){stroke:#eff52c!important}.home-connectors svg path:nth-child(5){stroke:#24ef8a!important}
+.home-controls{gap:12px!important;min-height:66px!important;padding:7px 0 23px!important}
+#mic,#homeStop{height:52px!important;min-width:0!important;flex:1!important;border-radius:30px!important;font-size:15px!important}
+#mic{background:linear-gradient(90deg,#d90b9c,#f22a9e)!important;border:2px solid #ff69d4!important;box-shadow:0 0 18px #f018b8!important}
+#homeStop{background:linear-gradient(90deg,#f00039,#c90032)!important;border:2px solid #ff526d!important;box-shadow:0 0 18px #f00039!important}
+.home-info-grid{gap:9px!important;padding:0 0 8px!important}
+.home-info-card{min-height:104px!important;padding:11px!important;border:2px solid #f4c52d!important;border-radius:18px!important;background:#061b55!important}
+.home-info-card b{font-size:12px!important;color:#ffe44b!important}
+.home-info-card span{font-size:12px!important;line-height:1.5!important}
+.home-info-card.pending{border-color:#20dfff!important}
+.home-info-card.pending b{color:#35eaff!important}
+@media(max-height:760px){#hero.video-home{height:245px!important;min-height:245px!important}#scene{width:156px!important;height:156px!important;bottom:38px!important}#scene .ring{width:156px!important;height:156px!important}#scene .r3{width:122px!important;height:122px!important;top:17px!important;left:17px!important}#orb{width:110px!important;height:110px!important;top:23px!important;left:23px!important}.home-link{height:33px!important;font-size:11px!important}.home-info-card{min-height:86px!important}}
+
 </style>
 <script>window.addEventListener('error',function(e){var d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99;background:#c92a2a;color:#fff;font:12px/1.4 sans-serif;padding:6px 10px';(document.body||document.documentElement).appendChild(d)}d.textContent='JS ত্রুটি: '+e.message+' (লাইন '+e.lineno+')'});</script>
 </head>
@@ -106,25 +197,34 @@ nav button span{font-size:20px}nav button.on{color:#ff2bd6;text-shadow:0 0 8px #
 </header>
 <main>
  <section class="view on" id="v-home">
-  <div id="hello"><h2>আসসালামু আলাইকুম<br>আমি রুমিন <span>♥</span></h2><p>আমি আপনার ব্যক্তিগত AI সহকারী। কীভাবে সাহায্য করতে পারি?</p></div>
-  <div id="hero">
+  <div id="hello" class="rumin-title"><h2>রুমিন</h2><p>আপনার ব্যক্তিগত এআই সহকারী</p><div class="rumin-online"><span></span> অনলাইন | প্রস্তুত আছি...</div></div>
+  <div id="homeTranscript">
+    <div class="home-panel-head"><span>TRANSCRIPT</span><i></i></div>
+    <div id="homeTranscriptText">রুমিন: আসসালামু আলাইকুম বস! আমি প্রস্তুত। আপনার নির্দেশের অপেক্ষায় আছি।</div>
+  </div>
+  <div class="home-modes"><span class="mode-chip active">Orb</span><span class="mode-chip">Female</span><span class="mode-chip">Male</span><button id="bSet" class="mode-gear" aria-label="সেটিংস">⚙</button></div>
+  <div id="hero" class="video-home">
+    <div class="home-connectors" aria-hidden="true"><svg viewBox="0 0 360 260" preserveAspectRatio="none"><path d="M90 25 C150 25 150 90 220 120"/><path d="M90 76 C150 76 160 112 220 126"/><path d="M90 128 C150 128 165 130 220 132"/><path d="M90 180 C150 180 160 150 220 138"/><path d="M90 232 C150 232 155 170 220 144"/></svg></div>
+    <div class="home-action-stack">
+      <button class="home-link" id="bVoice"><span class="link-dot"></span>অ্যাপ খোলা</button>
+      <button class="home-link" id="bText"><span class="link-dot"></span>সার্চ করুন</button>
+      <button class="home-link" id="bSmart"><span class="link-dot"></span>লেখা লিখুন</button>
+      <button class="home-link" id="bQuick"><span class="link-dot"></span>কল করুন</button>
+      <button class="home-link" id="bAct"><span class="link-dot"></span>আরও কাজ</button>
+    </div>
     <div id="arch"></div><div id="plat"></div>
-    <video id="meVideo" autoplay muted loop playsinline preload="auto" aria-label="Rumin AI animated character" oncanplay="this.parentNode.classList.add(&quot;video-ready&quot;)" onerror="this.style.display=&quot;none&quot;"><source src="rumin-home-character.mp4" type="video/mp4"></video>
-    <img id="me" src="profile.jpg" alt="" onload="this.parentNode.classList.add('photo')" onerror="this.style.display='none'">
     <div id="scene"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div id="orb"></div></div>
     <div id="bubble">আমি রুমিন…<br>সবসময় আপনার সাথে ♥</div>
-    <div class="side l">
-      <button class="sb" id="bVoice" style="--k:#7c3aed"><span>🎙</span>ভয়েস চ্যাট</button>
-      <button class="sb" id="bText" style="--k:#2563eb"><span>💬</span>টেক্সট চ্যাট</button>
-      <button class="sb" id="bSmart" style="--k:#7c3aed"><span>🧠</span>স্মার্ট অ্যাসিস্ট্যান্ট</button>
-    </div>
-    <div class="side r">
-      <button class="sb" id="bQuick" style="--k:#be185d"><span>⚡</span>দ্রুত কাজ</button>
-      <button class="sb" id="bAct" style="--k:#2563eb"><span>▦</span>অ্যাকশনস</button>
-      <button class="sb" id="bSet" style="--k:#6d28d9"><span>⚙</span>সেটিংস</button>
-    </div>
   </div>
-  <div id="pill"><div class="wave l"><i></i><i></i><i></i><i></i></div><button id="mic" aria-label="ভয়েস">🎙</button><div class="wave r"><i></i><i></i><i></i><i></i></div><div id="status">কথা বলতে শুরু করুন…</div></div>
+  <div id="pill" class="home-controls">
+    <button id="mic" aria-label="ভয়েস">🎙 কথা বলুন</button>
+    <button id="homeStop" aria-label="Stop AI">■ STOP AI</button>
+    <div id="status">কথা বলতে শুরু করুন…</div>
+  </div>
+  <div class="home-info-grid">
+    <div class="home-info-card recent"><b>সাম্প্রতিক কথা</b><span id="homeRecentText">এখনো নতুন কোনো নির্দেশ দেওয়া হয়নি।</span></div>
+    <div class="home-info-card pending"><b>অসমাপ্ত কাজ · <span id="homePendingCount">0</span> টি</b><span id="homePendingText">কোনো কাজ বাকি নেই — বস, নতুন নির্দেশ দিন।</span></div>
+  </div>
  </section>
  <section class="view" id="v-chat"><div id="log"></div></section>
  <section class="view" id="v-act"><div id="grid"></div></section>
@@ -234,7 +334,7 @@ const ACC=['inspect_screen','click_text','tap','long_press','type_text','swipe',
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
 /* ---------- UI helpers ---------- */
-function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9;if(cls==='b'){const bb=$('bubble');if(bb)bb.textContent=text.length>90?text.slice(0,88)+'…':text}return d}
+function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9;if(cls==='b'){const bb=$('bubble');if(bb)bb.textContent=text.length>90?text.slice(0,88)+'…':text}const ht=$('homeTranscriptText');if(ht)ht.textContent=(cls==='u'?'আপনি: ':'রুমিন: ')+text;const hr=$('homeRecentText');if(hr)hr.textContent=text.slice(0,140);return d}
 function status(t){$('status').textContent=t}
 function mood(m,on){$('hero').style.setProperty('--c',MOODS[m]||MOODS.calm);$('orb').classList.toggle('on',!!on);$('pill').classList.toggle('on',!!on)}
 
@@ -310,7 +410,7 @@ function persistAgentCheckpoint(data){
     return true;
   }catch(e){status('কাজের অগ্রগতি সংরক্ষণে সমস্যা: '+(e.message||'অজানা'));return false}
 }
-window.onRuminTaskMemoryLoaded=raw=>{try{window.__ruminPersistentTasks=JSON.parse(raw||'[]');}catch(e){window.__ruminPersistentTasks=[]}};
+window.onRuminTaskMemoryLoaded=raw=>{try{window.__ruminPersistentTasks=JSON.parse(raw||'[]');}catch(e){window.__ruminPersistentTasks=[]}const pending=(window.__ruminPersistentTasks||[]).filter(t=>t&&t.status!=='completed'&&t.status!=='cancelled');const count=$('homePendingCount'),label=$('homePendingText');if(count)count.textContent=String(pending.length);if(label)label.textContent=pending.length?String(pending[0].description||pending[0].task||'একটি অসমাপ্ত কাজ আছে')+(pending.length>1?' — আরও '+(pending.length-1)+' টি':''):'কোনো কাজ বাকি নেই — বস, নতুন নির্দেশ দিন।'};
 window.onNativeAgentCheckpoint=raw=>{
   try{
     const cp=JSON.parse(raw||'{}');
@@ -1769,6 +1869,7 @@ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()
 
 on('send',()=>handle($('txt').value));
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')handle($('txt').value)});
+on('homeStop',()=>{live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('STOP AI — বন্ধ করা হয়েছে');mood('calm',false);$('mic').classList.remove('on')});
 on('mic',()=>{
   if(agentRun||live||voiceMode||$('mic').classList.contains('on')){live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('বন্ধ করা হয়েছে');return}
   startVoice()
