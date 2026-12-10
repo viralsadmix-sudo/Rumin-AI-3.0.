@@ -1146,7 +1146,7 @@ async function agent(goal,firstAction=null,resume=null){
   // The first screen read also recovers an action whose completion was interrupted.
   if(firstAction&&firstAction.tool==='inspect_screen'){
     status('ফোনের স্ক্রিন দেখছি…');
-    const initial=await callTool('inspect_screen','','',15000);
+    const initial=await callTool('inspect_screen','smart','',12000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=screenEvidence(initial);
     log.push('inspect_screen → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
