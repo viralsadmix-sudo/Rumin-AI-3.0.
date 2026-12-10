@@ -1534,7 +1534,7 @@ class MainActivity : ComponentActivity() {
                     return
                 }
             }
-            if (accessibility && actualAction == "click_text" && sensitiveTarget(first)) {
+            if (accessibility && actualAction == "click_text" && sensitiveTarget(first) && !structuredSocialCommit) {
                 val token = approvalToken(actualAction, first, second)
                 if (nativeApprovalTokens.remove(token) != true) {
                     runOnUiThread {
