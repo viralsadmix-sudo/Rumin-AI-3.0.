@@ -479,8 +479,8 @@ class RuminAccessibilityService : AccessibilityService() {
      * ACTION_SET_TEXT. The caller has already selected the intended field and
      * checked that it is not a password/PIN/OTP field.
      *
-     * Preserve the user's previous clipboard contents and restore them immediately
-     * after ACTION_PASTE has synchronously consumed the temporary text.
+     * Preserve the user's previous clipboard contents and restore them after the
+     * editor has had time to consume ACTION_PASTE.
      */
     private fun pasteTextIntoField(target: AccessibilityNodeInfo, value: String): Boolean {
         val clipboard = getSystemService(ClipboardManager::class.java) ?: return false
@@ -490,6 +490,9 @@ class RuminAccessibilityService : AccessibilityService() {
         val focusedTarget = walk(liveRoot) {
             it.isEditable && it.isVisibleToUser && it.isEnabled && it.isFocused
         } ?: return false
+        val expectedBounds = Rect().also { target.getBoundsInScreen(it) }
+        val focusedBounds = Rect().also { focusedTarget.getBoundsInScreen(it) }
+        if (target.packageName != focusedTarget.packageName || expectedBounds != focusedBounds) return false
         val metadata = listOf(
             focusedTarget.hintText?.toString(),
             focusedTarget.contentDescription?.toString(),
