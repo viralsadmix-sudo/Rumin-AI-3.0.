@@ -562,6 +562,16 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
 
+        /** Persistent task memory survives Activity/process restarts; distinct from checkpoints. */
+        @JavascriptInterface fun saveUserTask(taskId: String, goal: String, status: String, detail: String = ""): Boolean =
+            AgentTaskStore.upsertUserTask(this@MainActivity, taskId, goal, status, detail)
+
+        @JavascriptInterface fun listUserTasks(includeCompleted: Boolean = false): String =
+            AgentTaskStore.listUserTasks(this@MainActivity, includeCompleted)
+
+        @JavascriptInterface fun updateUserTaskStatus(taskId: String, status: String, detail: String = "", evidence: String = ""): Boolean =
+            AgentTaskStore.updateUserTaskStatus(this@MainActivity, taskId, status, detail, evidence)
+
         /** Social drafts stay local; these methods never publish or send content. */
         @JavascriptInterface fun saveSocialDraft(type: String, content: String, target: String): String =
             RuminSocialDraftStore.save(this@MainActivity, "facebook", type, content, target)?.toString() ?: ""
@@ -1564,6 +1574,13 @@ class MainActivity : ComponentActivity() {
                     deliverCommandResult(false, "এই Tool Registry-তে কমান্ডটি নেই: $actualAction", taskId)
                     return@runOnUiThread
                 }
+                AgentTaskStore.upsertUserTask(
+                    this@MainActivity,
+                    taskId,
+                    listOf(actualAction, first, second).filter { it.isNotBlank() }.joinToString(" ").ifBlank { actualAction },
+                    "in_progress",
+                    "Native action accepted for execution; completion awaits result verification."
+                )
                 if (accessibility) {
                     if (actualAction == "inspect_screen") {
                         if (first == "smart") {
@@ -1655,6 +1672,7 @@ class MainActivity : ComponentActivity() {
 
         private fun deliverCommandResult(ok: Boolean, message: String, taskId: String) {
             if (taskId.isNotBlank()) {
+                AgentTaskStore.updateUserTaskStatus(this@MainActivity, taskId, if (ok) "completed" else "blocked", message, if (ok) "Native command callback returned success: $message" else "")
                 agentCore.complete(taskId, ok, message)
                 AgentTaskCancellation.finish(taskId)
             }
