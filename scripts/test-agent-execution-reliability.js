@@ -269,7 +269,7 @@ assert.ok(verification.includes('stablePolls >= 2'), 'screen verification must w
 assert.ok(verification.includes('SCREEN_SETTLED'), 'screen verification must distinguish a settled screen from a transient change');
 assert.ok(verification.includes('স্ক্রিন পরিবর্তন হওয়া নিজে কাজ সম্পন্ন হওয়ার প্রমাণ নয়'), 'screen change alone must not equal task completion');
 assert.ok(verification.includes('"screenSettled", settled'), 'screen settling evidence must be returned to the caller');
-assert.ok(verification.includes('এটি কাজ সম্পন্ন হওয়ার প্রমাণ নয়'), 'screen change must not be reported as task completion');
+assert.ok(verification.includes('স্ক্রিন পরিবর্তন হওয়া নিজে কাজ সম্পন্ন হওয়ার প্রমাণ নয়'), 'screen change must not be reported as task completion');
 assert.ok(html.includes("type:'agent_action_report'"), 'each completed or paused agent run must create a structured action report');
 assert.ok(html.includes('captureActionReportScreenshot'), 'action report must request a real screenshot');
 assert.ok(native.includes('fun captureActionReportScreenshot(reportJson: String, taskId: String)'), 'native bridge must persist the screenshot report');
