@@ -290,14 +290,16 @@ function onHeard(t){
 
 /* ---------- Phone tools ---------- */
 const waiters={};const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let activePersistentTaskId='';window.__ruminPersistentTasks=[];
 function persistAgentCheckpoint(data){
   try{
     if(!N||typeof N.saveAgentCheckpoint!=='function')return false;
-    const saved=N.saveAgentCheckpoint(JSON.stringify({...data,status:data.status||'running'}));
+    const saved=N.saveAgentCheckpoint(JSON.stringify({...data,memoryTaskId:activePersistentTaskId||data.memoryTaskId||'',status:data.status||'running'}));
     if(saved===false){status('কাজের অগ্রগতি ফোনে সংরক্ষণ করা যায়নি');return false}
     return true;
   }catch(e){status('কাজের অগ্রগতি সংরক্ষণে সমস্যা: '+(e.message||'অজানা'));return false}
 }
+window.onRuminTaskMemoryLoaded=raw=>{try{window.__ruminPersistentTasks=JSON.parse(raw||'[]');}catch(e){window.__ruminPersistentTasks=[]}};
 window.onNativeAgentCheckpoint=raw=>{
   try{
     const cp=JSON.parse(raw||'{}');
@@ -562,7 +564,9 @@ function system(extra=''){
   const facts=JSON.parse(LS.get('rumin_saved_facts','[]')).slice(-20);
   const learnedSkills=SkillVault.context(window.__ruminSelectedSkillName);
   const pendingCheckpoint=window.__ruminPendingCheckpoint;
-  const recoveryContext=pendingCheckpoint?('অসমাপ্ত কাজের checkpoint: '+JSON.stringify({goal:pendingCheckpoint.goal,step:pendingCheckpoint.step,status:pendingCheckpoint.status,action:pendingCheckpoint.action,first:pendingCheckpoint.first,second:pendingCheckpoint.second})+'। ব্যবহারকারী স্বাভাবিক ভাষায় এই কাজ চালিয়ে যেতে বললে resume_pending:true দেবে এবং একই checkpoint ব্যবহার করবে।'): 'কোনো অসমাপ্ত checkpoint নেই।';
+  const memoryTasks=(window.__ruminPersistentTasks||[]).filter(t=>t&&t.status!=='completed').slice(-12);
+  const taskMemoryContext=memoryTasks.length?'Rumin-এর স্থায়ী অসমাপ্ত কাজের তালিকা: '+JSON.stringify(memoryTasks.map(t=>({id:t.id,task:t.description,status:t.status,progress:t.progress})))+'। ব্যবহারকারী আগের কাজ/অসমাপ্ত কাজ/কাজের তালিকা জানতে চাইলে এই তালিকা ব্যবহার করবে; সম্পন্ন বলার আগে প্রমাণ আবশ্যক।':'স্থায়ী Task Memory-তে বর্তমানে কোনো অসমাপ্ত কাজ লোড হয়নি।';
+  const recoveryContext=(pendingCheckpoint?('অসমাপ্ত কাজের checkpoint: '+JSON.stringify({goal:pendingCheckpoint.goal,step:pendingCheckpoint.step,status:pendingCheckpoint.status,action:pendingCheckpoint.action,first:pendingCheckpoint.first,second:pendingCheckpoint.second})+'। ব্যবহারকারী স্বাভাবিক ভাষায় এই কাজ চালিয়ে যেতে বললে resume_pending:true দেবে এবং একই checkpoint ব্যবহার করবে।'):'কোনো অসমাপ্ত checkpoint নেই।')+' '+taskMemoryContext;
   return `তুমি Rumin AI — বসের ব্যক্তিগত বাংলা AI Agent। তোমার নির্মাতা সাব্বির আহমেদ রুবেল।
 মূল আচরণ:
 - বস স্বাভাবিক ভাষায়, অসম্পূর্ণ বাক্যে, কথ্য বাংলা, আঞ্চলিক উচ্চারণ, ভুল উচ্চারণ, বিরতি বা অতিরিক্ত শব্দসহ যা বলবেন তার উদ্দেশ্য বুঝবে। কোনো নির্দিষ্ট command phrase, মুখস্থ syntax, exact keyword বা নির্দিষ্ট শব্দক্রম দাবি করবে না। আগের কথার প্রসঙ্গ ধরে সর্বনাম/ইঙ্গিতের অর্থ বুঝবে; অস্পষ্ট হলে একটিমাত্র পরিষ্কার প্রশ্ন করবে।
@@ -1095,6 +1099,7 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   agentRun=false;
   busy=false;
   // Persist a terminal audit event before clearing the recovery checkpoint.
+  try{if(activePersistentTaskId&&N&&typeof N.updatePersistentTask==='function')N.updatePersistentTask(activePersistentTaskId,'blocked','ব্যবহারকারীর নির্দেশে কাজ বাতিল হয়েছে।',String(reason||'cancelled').slice(0,1000))}catch(e){}
   try{if(N&&typeof N.appendAgentAuditEvent==='function')N.appendAgentAuditEvent(JSON.stringify({goal:window.__ruminPendingCheckpoint?.goal||'',status:'cancelled',reason,step:window.__ruminPendingCheckpoint?.step||0}))}catch(e){}
   // Mark native task IDs cancelled immediately; queued UI-thread work checks this
   // token before touching Accessibility or launching an Android intent.
@@ -1139,13 +1144,15 @@ async function agent(goal,firstAction=null,resume=null){
   let checkpointStep=Number(resume?.step||0);
   const isWhatsAppGoal=/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|wa business|ওয়াটসঅ্যাপ/i.test(goal)||hist.slice(-8).some(x=>/whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ/i.test(x.t||''));
   const maxSteps=isWhatsAppGoal?10:20;
-  try{if(N&&typeof N.startAgentExecution==='function')N.startAgentExecution(goal)}catch(e){}
+  let memoryTaskId=String(resume?.memoryTaskId||'');
+  activePersistentTaskId=memoryTaskId;
+  try{if(N&&typeof N.startAgentExecution==='function'){memoryTaskId=String(N.startAgentExecution(goal,memoryTaskId)||memoryTaskId);activePersistentTaskId=memoryTaskId}}catch(e){}
   if(resume?.inFlight){
     const attempted=[resume.action,resume.first,resume.second].filter(Boolean).join(' | ');
     log.push('RECOVERY: আগের ধাপে interruption হয়েছে; actionটি সম্পন্ন হয়েছিল কি না নিশ্চিত নয়'+(attempted?' — সম্ভাব্য action: '+attempted:'')+'। আগে স্ক্রিন যাচাই করো; প্রমাণ ছাড়া call/SMS/alarm/payment বা অন্য side-effect action পুনরাবৃত্তি করবে না।');
     firstAction={tool:'inspect_screen'};
   }
-  persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:!!resume?.inFlight,screen,log,recipe});
+  persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:!!resume?.inFlight,screen,log,recipe,memoryTaskId});
   // The first screen read also recovers an action whose completion was interrupted.
   if(firstAction&&firstAction.tool==='inspect_screen'){
     status('ফোনের স্ক্রিন দেখছি…');
@@ -1209,12 +1216,14 @@ async function agent(goal,firstAction=null,resume=null){
       const ok=verified&&failedSteps.length===0;
       finished=true;busy=false;agentRun=false;
       if(ok){
+        if(memoryTaskId&&N&&typeof N.updatePersistentTask==='function')N.updatePersistentTask(memoryTaskId,'completed','Agent-এর শেষ স্ক্রিন যাচাই সফল হয়েছে।','শেষ স্ক্রিনের প্রমাণ: '+String(screen||'').slice(0,2500)+'; action log: '+log.slice(-8).join(' | '));
         lastAgentRecipe=recipe.slice(0,12);
         persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'completed'});
         try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(true)}catch(e){}
         window.__ruminPendingCheckpoint=null;
         window.__ruminSelectedSkillName='';
       }else{
+        if(memoryTaskId&&N&&typeof N.updatePersistentTask==='function')N.updatePersistentTask(memoryTaskId,'blocked','কাজ সম্পন্ন হয়েছে বলে স্ক্রিনে যাচাই করা যায়নি।','শেষ স্ক্রিন: '+String(screen||'').slice(0,1800)+'; সমস্যা: '+String(message||'').slice(0,500));
         persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'paused'});
         try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
       }
@@ -1340,6 +1349,7 @@ async function agent(goal,firstAction=null,resume=null){
   if(!finished){
     const was=agentRun;agentRun=false;
     try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
+    if(memoryTaskId&&N&&typeof N.updatePersistentTask==='function')N.updatePersistentTask(memoryTaskId,'blocked','কাজ থেমেছে; পুনরায় চালানো প্রয়োজন।',String(lastError||'ধাপের সীমা শেষ হয়েছে').slice(0,1000));
     persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'paused'});
     const message=was
       ? (lastError?'বস, কাজটি শেষ করতে পারিনি। শেষ সমস্যাটি হলো: '+lastError:'বস, '+maxSteps+'টি ধাপের মধ্যেও কাজটি যাচাই করে শেষ করা যায়নি।')
