@@ -549,6 +549,16 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun appendAgentAuditEvent(eventJson: String): Boolean =
             AgentTaskStore.appendAudit(this@MainActivity, eventJson)
+        @JavascriptInterface fun captureActionReportScreenshot(reportJson: String, taskId: String): Boolean {
+            val report = try { JSONObject(reportJson) } catch (_: Exception) { return false }
+            report.put("taskId", taskId)
+            RuminAccessibilityService.captureActionReportScreenshot(report) { captured ->
+                val saved = AgentTaskStore.appendAudit(this@MainActivity, captured.toString())
+                captured.put("auditPersisted", saved)
+                runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript("window.onNativeActionReportSaved && window.onNativeActionReportSaved(" + JSONObject.quote(captured.toString()) + ")", null) }
+            }
+            return true
+        }
 
         @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
 

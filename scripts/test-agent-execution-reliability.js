@@ -267,9 +267,17 @@ assert.ok(verification.includes('handler.postDelayed(this, 250L)'), 'action veri
 assert.ok(verification.includes('attempts >= 12'), 'screen settling poll must have a hard upper bound');
 assert.ok(verification.includes('stablePolls >= 2'), 'screen verification must wait for repeated stable fingerprints');
 assert.ok(verification.includes('SCREEN_SETTLED'), 'screen verification must distinguish a settled screen from a transient change');
+assert.ok(verification.includes('স্ক্রিন পরিবর্তন হওয়া নিজে কাজ সম্পন্ন হওয়ার প্রমাণ নয়'), 'screen change alone must not equal task completion');
 assert.ok(verification.includes('"screenSettled", settled'), 'screen settling evidence must be returned to the caller');
 assert.ok(verification.includes('এটি কাজ সম্পন্ন হওয়ার প্রমাণ নয়'), 'screen change must not be reported as task completion');
 assert.ok(html.includes("type:'agent_action_report'"), 'each completed or paused agent run must create a structured action report');
+assert.ok(html.includes('captureActionReportScreenshot'), 'action report must request a real screenshot');
+assert.ok(main.includes('fun captureActionReportScreenshot(reportJson: String, taskId: String)'), 'native bridge must persist the screenshot report');
+assert.ok(verification.includes('Bitmap.CompressFormat.PNG'), 'real screenshot image must be saved as PNG');
+assert.ok(verification.includes('FileProvider.getUriForFile'), 'screenshot must have a content URI');
+assert.ok(verification.includes('hasSensitiveEditableField()'), 'sensitive input screens must not be captured');
+assert.ok(main.includes('AgentTaskStore.appendAudit(this@MainActivity, captured.toString())'), 'combined report must be persisted in native audit history');
+assert.ok(fs.readFileSync('app/src/main/res/xml/rumin_share_paths.xml', 'utf8').includes('action_reports/'), 'FileProvider must expose the private report image directory');
 assert.ok(html.includes("N.appendAgentAuditEvent"), 'structured action reports must be persisted in the native audit history');
 assert.ok(html.includes("screenEvidence:(screen||'').slice(0,4000)"), 'action reports must retain bounded screen evidence');
 const reliabilityStore = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentReliability.kt', 'utf8');

@@ -8,6 +8,9 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Bitmap
 import android.graphics.Rect
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
 import android.hardware.HardwareBuffer
 import android.view.Display
 import com.google.mlkit.vision.common.InputImage
@@ -749,6 +752,37 @@ class RuminAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Capture a local PNG and attach its metadata to the same action report. */
+    private fun captureActionReportScreenshot(report: JSONObject, callback: (JSONObject) -> Unit) {
+        if (Build.VERSION.SDK_INT < 30 || hasSensitiveEditableField()) {
+            report.put("screenshotCaptured", false).put("screenshotError", if (Build.VERSION.SDK_INT < 30) "Android 11 বা নতুন সংস্করণে স্ক্রিনশট API প্রয়োজন।" else "PIN/পাসওয়ার্ড/OTP field খোলা থাকায় গোপনীয়তার জন্য স্ক্রিনশট বাদ দেওয়া হয়েছে।")
+            callback(report); return
+        }
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(screenshot: ScreenshotResult) {
+                    var buffer: HardwareBuffer? = null
+                    var bitmap: Bitmap? = null
+                    try {
+                        buffer = screenshot.hardwareBuffer
+                        bitmap = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
+                        buffer.close(); buffer = null
+                        val image = bitmap ?: throw IllegalStateException("স্ক্রিনশট Bitmap তৈরি করা যায়নি")
+                        val directory = File(filesDir, "action_reports")
+                        if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("রিপোর্ট ফোল্ডার তৈরি করা যায়নি")
+                        val name = "rumin-action-" + System.currentTimeMillis() + "-" + java.util.UUID.randomUUID().toString().take(8) + ".png"
+                        val file = File(directory, name)
+                        FileOutputStream(file).use { out -> if (!image.compress(Bitmap.CompressFormat.PNG, 100, out)) throw IllegalStateException("PNG সংরক্ষণ ব্যর্থ") }
+                        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) }
+                        val uri = FileProvider.getUriForFile(this@RuminAccessibilityService, "$packageName.fileprovider", file)
+                        report.put("screenshotCaptured", true).put("screenshotError", "").put("screenshot", JSONObject().put("fileName", name).put("contentUri", uri.toString()).put("bytes", file.length()).put("sha256", hash).put("storage", "app-private/action_reports"))
+                    } catch (e: Exception) { report.put("screenshotCaptured", false).put("screenshotError", e.message ?: "স্ক্রিনশট সংরক্ষণ ব্যর্থ") }
+                    finally { try { buffer?.close() } catch (_: Exception) {}; try { bitmap?.recycle() } catch (_: Exception) {}; callback(report) }
+                }
+                override fun onFailure(errorCode: Int) { report.put("screenshotCaptured", false).put("screenshotError", "Android স্ক্রিনশট নিতে পারেনি (কোড $errorCode)।"); callback(report) }
+            })
+        } catch (e: Exception) { report.put("screenshotCaptured", false).put("screenshotError", e.message ?: "স্ক্রিনশট শুরু করা যায়নি"); callback(report) }
+    }
     private fun currentScreenFingerprint(): String? {
         val root = rootInActiveWindow ?: return null
         val snapshot = AccessibilitySnapshotCollector.collect(root)
@@ -784,7 +818,7 @@ class RuminAccessibilityService : AccessibilityService() {
                             .put("afterFingerprint", afterFingerprint.orEmpty())
                             .put("status", if (settled) "SCREEN_SETTLED" else "SCREEN_CHANGE_NOT_SETTLED")
                             .put("message", if (settled) "অ্যাকশনের পর স্ক্রিন পরিবর্তন হয়েছে এবং পরপর পর্যবেক্ষণে স্থিতিশীল আছে; এখন লক্ষ্য ফল আলাদাভাবে যাচাই করতে হবে।"
-                                else "৩ সেকেন্ড পর্যবেক্ষণেও স্ক্রিন স্থিতিশীল পরিবর্তন নিশ্চিত হয়নি। কাজ সফল বলা হচ্ছে না।")
+                                else "৩ সেকেন্ড পর্যবেক্ষণেও স্ক্রিন স্থিতিশীল পরিবর্তন নিশ্চিত হয়নি। স্ক্রিন পরিবর্তন হওয়া নিজে কাজ সম্পন্ন হওয়ার প্রমাণ নয়; কাজ সফল বলা হচ্ছে না।")
                     )
                 } else {
                     attempts++
@@ -814,6 +848,11 @@ class RuminAccessibilityService : AccessibilityService() {
                 expectedPackage, expectedRecipient, expectedMessage, previousMatchingMessageCount
             ) ?: JSONObject().put("ok", false).put("status", "ACCESSIBILITY_UNAVAILABLE")
                 .put("message", "Accessibility Service বন্ধ; WhatsApp বার্তা যাচাই করা যায়নি.")
+        fun captureActionReportScreenshot(report: JSONObject, callback: (JSONObject) -> Unit) {
+            val service = instance
+            if (service == null) { report.put("screenshotCaptured", false).put("screenshotError", "Accessibility Service বন্ধ; স্ক্রিনশট নেওয়া যায়নি।"); callback(report) }
+            else service.captureActionReportScreenshot(report, callback)
+        }
         fun currentScreenFingerprint(): String? = instance?.currentScreenFingerprint()
         fun verifyActionAfterDispatch(beforeFingerprint: String?, callback: (JSONObject) -> Unit) {
             val service = instance

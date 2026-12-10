@@ -1119,6 +1119,7 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   mood('calm',false);
   return true;
 }
+window.onNativeActionReportSaved=raw=>{try{const report=JSON.parse(String(raw||'{}'));if(report.screenshotCaptured)status('কাজের রিপোর্ট ও আসল স্ক্রিনশট ফোনে সংরক্ষিত হয়েছে।');else status('রিপোর্ট সংরক্ষিত; স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'));}catch(e){}};
 function screenEvidence(result){
   if(!result||!result.ok)return '(স্ক্রিন পড়া যায়নি: '+(result&&result.message||'অজানা সমস্যা')+')';
   return 'PACKAGE='+(result.packageName||'')+'\\nUI উপাদান: '+JSON.stringify({windowClass:result.windowClass||'',items:Array.from(result.items||[]).slice(0,90),elements:Array.from(result.elements||[]).slice(0,100),ocrText:result.ocrText||''});
@@ -1215,8 +1216,13 @@ async function agent(goal,firstAction=null,resume=null){
         persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'paused'});
         try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
       }
-      const actionReport={type:'agent_action_report',reportVersion:1,createdAt:new Date().toISOString(),goal,status:ok?'completed':'paused',verified,actionLog:log.slice(-30),screenEvidence:(screen||'').slice(0,4000),recipe:recipe.slice(-12)};
-      try{if(N&&typeof N.appendAgentAuditEvent==='function')N.appendAgentAuditEvent(JSON.stringify(actionReport));}catch(e){}
+      const actionReport={type:'agent_action_report',reportVersion:2,createdAt:new Date().toISOString(),goal,status:ok?'completed':'paused',verified,actionLog:log.slice(-30),screenEvidence:(screen||'').slice(0,4000),recipe:recipe.slice(-12),screenshotCaptured:false,screenshotPending:true};
+      try{
+        if(N&&typeof N.captureActionReportScreenshot==='function'){
+          const accepted=N.captureActionReportScreenshot(JSON.stringify(actionReport),String(runId));
+          if(!accepted&&typeof N.appendAgentAuditEvent==='function')N.appendAgentAuditEvent(JSON.stringify({...actionReport,screenshotPending:false,screenshotError:'Native screenshot request rejected'}));
+        }else if(N&&typeof N.appendAgentAuditEvent==='function')N.appendAgentAuditEvent(JSON.stringify({...actionReport,screenshotPending:false,screenshotError:'Native screenshot capture unavailable'}));
+      }catch(e){try{if(N&&typeof N.appendAgentAuditEvent==='function')N.appendAgentAuditEvent(JSON.stringify({...actionReport,screenshotPending:false,screenshotError:String(e&&e.message||e)}));}catch(ignore){}}
       const resultContext='ব্যবহারকারীর মূল অনুরোধ: '+goal+'\\nAgent-এর ধাপ ও ফলাফল: '+log.join(' ; ')+'\\nশেষ স্ক্রিনের প্রমাণ: '+(screen||'পাওয়া যায়নি')+'\\nPlanner-এর নোট: '+message;
       if(live){
         // Live mode: do not ask a second Gemini HTTP session to compose a reply.
