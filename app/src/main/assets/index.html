@@ -1381,7 +1381,7 @@ async function agent(goal,firstAction=null,resume=null){
       const currentSocialPackage=(screen.match(/PACKAGE=([a-zA-Z0-9._]+)/)||[])[1]||'';
       const knownPackages=socialPlatformPackages[pendingSocialCommit.platform]||[];
       const socialAppMatches=knownPackages.length?knownPackages.includes(currentSocialPackage):!!pendingSocialCommit.packageName&&currentSocialPackage===pendingSocialCommit.packageName;
-      const recipientVisible=!['messenger','imo'].includes(pendingSocialCommit.platform)||visibleScreen.includes(normalizeSocialText(pendingSocialCommit.target));
+      const recipientVisible=!['messenger','imo','whatsapp'].includes(pendingSocialCommit.platform)||visibleScreen.includes(normalizeSocialText(pendingSocialCommit.target));
       const whatsappAudioEvidence=pendingSocialCommit.platform==='whatsapp'&&
         visibleScreen.includes(normalizeSocialText(pendingSocialCommit.target))&&
         /(audio|voice|wav|ogg|play|অডিও|ভয়েস|ভয়েস|শুনুন)/i.test(screen)&&successMarker;
