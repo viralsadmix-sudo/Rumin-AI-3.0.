@@ -70,6 +70,29 @@ class RuminAccessibilityService : AccessibilityService() {
      * Reads semantic Android UI nodes, Latin text via ML Kit, and Bengali script
      * via on-device Tesseract. Screenshot pixels stay on device.
      */
+    /**
+     * Agent startup path: use the cheap Accessibility tree when it already
+     * contains enough readable content; run screenshot OCR only for sparse or
+     * image-heavy screens. Explicit user screen-read requests still use full OCR.
+     */
+    fun inspectScreenSmart(callback: (JSONObject) -> Unit) {
+        val snapshot = runNativeAction("inspect_screen", "")
+        val elements = snapshot.optJSONArray("elements")
+        val labels = snapshot.optJSONArray("items")
+        var readableChars = 0
+        if (labels != null) for (i in 0 until labels.length()) {
+            readableChars += labels.optString(i).length
+        }
+        val readableCount = labels?.length() ?: 0
+        if (snapshot.optBoolean("ok") && readableCount >= 6 && readableChars >= 70) {
+            snapshot.put("ocrSkipped", true)
+                .put("ocrReason", "Accessibility tree already contains sufficient readable text")
+            callback(snapshot)
+        } else {
+            inspectScreenWithOcr(callback)
+        }
+    }
+
     fun inspectScreenWithOcr(callback: (JSONObject) -> Unit) {
         val base = runNativeAction("inspect_screen", "")
         if (Build.VERSION.SDK_INT < 30) {
@@ -795,6 +818,11 @@ class RuminAccessibilityService : AccessibilityService() {
             val service = instance
             if (service == null) callback(JSONObject().put("ok", false).put("message", "RUMIN AI Accessibility Service চালু নেই।"))
             else service.inspectScreenWithOcr(callback)
+        }
+        fun inspectSmart(callback: (JSONObject) -> Unit) {
+            val service = instance
+            if (service == null) callback(JSONObject().put("ok", false).put("message", "RUMIN AI Accessibility Service চালু নেই।"))
+            else service.inspectScreenSmart(callback)
         }
     }
 }
