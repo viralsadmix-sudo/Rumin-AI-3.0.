@@ -221,3 +221,11 @@ assert.equal(shoppingContext.detect('Amazon-এ একটা ঘড়ির দা
 assert.equal(shoppingContext.detect('একটা কবিতা লিখে দাও'), false);
 assert.match(html, /if\(isMapsRouteRequest\(text\)\|\|isShoppingSearchRequest\(text\)\)/, 'Maps and shopping tasks must bypass generic chat classification');
 assert.match(html, /'daraz','amazon'/, 'Daraz and Amazon must be registered as planner openers');
+
+// Core reliability regressions: WhatsApp Business must not be shadowed by Personal WhatsApp;
+// slow app launches must be polled; Bengali recognition alternatives are preferred.
+assert.match(html, /whatsapp\\s\*business[\\s\\S]*?com\\.whatsapp\\.w4b/);
+assert.ok(html.includes("for(let attempt=0;attempt<8;attempt++)"), "app launch verification must poll a bounded interval");
+assert.ok(!native.includes("EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE"), "language-details-only extra must not be sent with speech recognition intents");
+assert.ok(native.includes("candidates.firstOrNull { candidate -> candidate.any"), "Bengali-script recognition alternative must be preferred when supplied");
+assert.ok(guard.includes("পরিষ্কারভাবে শনাক্ত করতে পারিনি"), "speech mismatch response must not blame the user or tell them to speak Bengali again");
