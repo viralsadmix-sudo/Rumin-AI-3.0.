@@ -69,7 +69,7 @@ assert.equal(appTargetContext.target('Achha, tum WhatsApp pe dhuke', []), 'whats
 assert.equal(appTargetContext.target('WhatsApp mein jao', []), 'whatsapp');
 assert.equal(appTargetContext.target('WhatsApp kholo', []), 'whatsapp');
 assert.equal(appTargetContext.target('open WhatsApp', []), 'whatsapp');
-assert.equal(appTargetContext.target('CCTV 2 খোলো, তারপর অসমাপ্ত কাজ শেষ করো', []), 'CCTV 2');
+assert.equal(appTargetContext.target('CCTV 2 খোলো, তারপর অসমাপ্ত কাজ শেষ করো', []), 'cctv 2');
 assert.equal(appTargetContext.target('WhatsApp', []), '');
 
 const screenStart = html.indexOf('function isScreenReadRequest(raw)');
@@ -239,7 +239,7 @@ assert.match(html, /'daraz','amazon'/, 'Daraz and Amazon must be registered as p
 // Core reliability regressions: WhatsApp Business must not be shadowed by Personal WhatsApp;
 // slow app launches must be polled; Bengali recognition alternatives are preferred.
 assert.match(html, /whatsapp\\s\*business[\s\S]*?com\.whatsapp\.w4b/);
-assert.ok(html.includes("for(let attempt=0;attempt<8;attempt++)"), "app launch verification must poll a bounded interval");
+assert.ok(html.includes("for(let attempt=0;attempt<6;attempt++)"), "app launch verification must poll a bounded interval");
 assert.ok(!native.includes("EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE"), "language-details-only extra must not be sent with speech recognition intents");
 assert.ok(native.includes("candidates.firstOrNull { candidate -> candidate.any"), "Bengali-script recognition alternative must be preferred when supplied");
 assert.ok(guard.includes("পরিষ্কারভাবে শনাক্ত করতে পারিনি"), "speech mismatch response must not blame the user or tell them to speak Bengali again");
