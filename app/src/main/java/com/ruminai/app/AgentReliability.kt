@@ -100,6 +100,92 @@ internal object AgentTaskStore {
         } catch (_: Exception) { false }
     }
 
+    private const val TASKS = "persistent_user_tasks"
+
+    /** Persist a user-assigned task independently of the transient WebView checkpoint. */
+    @Synchronized fun upsertUserTask(
+        context: Context,
+        taskId: String,
+        goal: String,
+        status: String,
+        detail: String = "",
+        evidence: String = ""
+    ): Boolean {
+        if (taskId.isBlank() || goal.isBlank()) return false
+        val allowed = setOf("not_started", "in_progress", "completed", "blocked")
+        if (status !in allowed) return false
+        return try {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val old = try { JSONArray(prefs.getString(TASKS, "[]").orEmpty()) } catch (_: Exception) { JSONArray() }
+            val next = JSONArray()
+            val now = System.currentTimeMillis()
+            var found = false
+            for (i in 0 until old.length()) {
+                val item = old.optJSONObject(i) ?: continue
+                if (item.optString("taskId") == taskId) {
+                    item.put("goal", goal.take(4000))
+                        .put("status", status)
+                        .put("detail", detail.take(2000))
+                        .put("updatedAt", now)
+                    if (evidence.isNotBlank()) item.put("evidence", evidence.take(2000))
+                    next.put(item)
+                    found = true
+                } else next.put(item)
+            }
+            if (!found) {
+                next.put(JSONObject()
+                    .put("taskId", taskId)
+                    .put("goal", goal.take(4000))
+                    .put("status", status)
+                    .put("detail", detail.take(2000))
+                    .put("evidence", evidence.take(2000))
+                    .put("createdAt", now)
+                    .put("updatedAt", now))
+            }
+            val bounded = JSONArray()
+            val start = maxOf(0, next.length() - 300)
+            for (i in start until next.length()) bounded.put(next.get(i))
+            prefs.edit().putString(TASKS, bounded.toString()).commit()
+        } catch (_: Exception) { false }
+    }
+
+    fun listUserTasks(context: Context, includeCompleted: Boolean = false): String = try {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TASKS, "[]").orEmpty()
+        val source = JSONArray(raw)
+        val result = JSONArray()
+        for (i in 0 until source.length()) {
+            val item = source.optJSONObject(i) ?: continue
+            if (includeCompleted || item.optString("status") != "completed") result.put(item)
+        }
+        result.toString()
+    } catch (_: Exception) { "[]" }
+
+    fun updateUserTaskStatus(
+        context: Context,
+        taskId: String,
+        status: String,
+        detail: String = "",
+        evidence: String = ""
+    ): Boolean {
+        if (taskId.isBlank() || status !in setOf("not_started", "in_progress", "completed", "blocked")) return false
+        return try {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val old = JSONArray(prefs.getString(TASKS, "[]").orEmpty())
+            val next = JSONArray()
+            var found = false
+            for (i in 0 until old.length()) {
+                val item = old.optJSONObject(i) ?: continue
+                if (item.optString("taskId") == taskId) {
+                    item.put("status", status).put("detail", detail.take(2000)).put("updatedAt", System.currentTimeMillis())
+                    if (evidence.isNotBlank()) item.put("evidence", evidence.take(2000))
+                    next.put(item)
+                    found = true
+                } else next.put(item)
+            }
+            found && prefs.edit().putString(TASKS, next.toString()).commit()
+        } catch (_: Exception) { false }
+    }
+
     fun save(context: Context, raw: String): Boolean {
         return try {
             val json = JSONObject(raw)
