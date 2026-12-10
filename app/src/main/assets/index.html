@@ -1111,6 +1111,7 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   busy=false;
   // Persist a terminal audit event before clearing the recovery checkpoint.
   try{if(activePersistentTaskId&&N&&typeof N.updatePersistentTask==='function')updatePersistentTaskMemory(activePersistentTaskId,'blocked','ব্যবহারকারীর নির্দেশে কাজ বাতিল হয়েছে।',String(reason||'cancelled').slice(0,1000))}catch(e){}
+  activePersistentTaskId='';
   try{if(N&&typeof N.appendAgentAuditEvent==='function')N.appendAgentAuditEvent(JSON.stringify({goal:window.__ruminPendingCheckpoint?.goal||'',status:'cancelled',reason,step:window.__ruminPendingCheckpoint?.step||0}))}catch(e){}
   // Mark native task IDs cancelled immediately; queued UI-thread work checks this
   // token before touching Accessibility or launching an Android intent.
@@ -1238,6 +1239,7 @@ async function agent(goal,firstAction=null,resume=null){
         persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'paused'});
         try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
       }
+      activePersistentTaskId='';
       const actionReport={type:'agent_action_report',reportVersion:2,createdAt:new Date().toISOString(),goal,status:ok?'completed':'paused',verified,actionLog:log.slice(-30),screenEvidence:(screen||'').slice(0,4000),recipe:recipe.slice(-12),screenshotCaptured:false,screenshotPending:true};
       try{
         if(N&&typeof N.captureActionReportScreenshot==='function'){
@@ -1362,6 +1364,7 @@ async function agent(goal,firstAction=null,resume=null){
     try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
     if(memoryTaskId&&N&&typeof N.updatePersistentTask==='function')updatePersistentTaskMemory(memoryTaskId,'blocked','কাজ থেমেছে; পুনরায় চালানো প্রয়োজন।',String(lastError||'ধাপের সীমা শেষ হয়েছে').slice(0,1000));
     persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'paused'});
+    activePersistentTaskId='';
     const message=was
       ? (lastError?'বস, কাজটি শেষ করতে পারিনি। শেষ সমস্যাটি হলো: '+lastError:'বস, '+maxSteps+'টি ধাপের মধ্যেও কাজটি যাচাই করে শেষ করা যায়নি।')
       : 'ঠিক আছে বস, কাজ থামালাম।';
