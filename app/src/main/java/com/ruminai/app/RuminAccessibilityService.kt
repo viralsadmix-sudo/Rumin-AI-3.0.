@@ -704,20 +704,30 @@ class RuminAccessibilityService : AccessibilityService() {
     }
 
     private fun verifyActionAfterDispatch(beforeFingerprint: String?, callback: (JSONObject) -> Unit) {
-        Handler(Looper.getMainLooper()).postDelayed({
-            val afterFingerprint = try { currentScreenFingerprint() } catch (_: Exception) { null }
-            val changed = AgentActionVerification.hasMeaningfulChange(beforeFingerprint, afterFingerprint)
-            callback(
-                JSONObject()
-                    .put("ok", changed)
-                    .put("screenVerified", changed)
-                    .put("beforeFingerprint", beforeFingerprint.orEmpty())
-                    .put("afterFingerprint", afterFingerprint.orEmpty())
-                    .put("status", if (changed) "SCREEN_CHANGE_VERIFIED" else "SCREEN_CHANGE_NOT_VERIFIED")
-                    .put("message", if (changed) "অ্যাকশনের পর নতুন Accessibility screen snapshot-এ UI পরিবর্তন নিশ্চিত হয়েছে।"
-                        else "অ্যাকশন পাঠানো হয়েছিল, কিন্তু নতুন স্ক্রিন পর্যবেক্ষণে নিশ্চিত পরিবর্তন পাওয়া যায়নি। কাজ সফল বলা হচ্ছে না।")
-            )
-        }, 550L)
+        val handler = Handler(Looper.getMainLooper())
+        var attempts = 0
+        val poll = object : Runnable {
+            override fun run() {
+                val afterFingerprint = try { currentScreenFingerprint() } catch (_: Exception) { null }
+                val changed = AgentActionVerification.hasMeaningfulChange(beforeFingerprint, afterFingerprint)
+                if (changed || attempts >= 9) {
+                    callback(
+                        JSONObject()
+                            .put("ok", changed)
+                            .put("screenVerified", changed)
+                            .put("beforeFingerprint", beforeFingerprint.orEmpty())
+                            .put("afterFingerprint", afterFingerprint.orEmpty())
+                            .put("status", if (changed) "SCREEN_CHANGE_DETECTED" else "SCREEN_CHANGE_NOT_VERIFIED")
+                            .put("message", if (changed) "অ্যাকশনের পর স্ক্রিন বদলেছে; এটি কাজ সম্পন্ন হওয়ার প্রমাণ নয়। পরের ধাপে লক্ষ্য অ্যাপ ও প্রত্যাশিত UI ফল যাচাই করতে হবে।"
+                                else "২.৫ সেকেন্ড পর্যবেক্ষণেও স্ক্রিন পরিবর্তন নিশ্চিত হয়নি। কাজ সফল বলা হচ্ছে না।")
+                    )
+                } else {
+                    attempts++
+                    handler.postDelayed(this, 250L)
+                }
+            }
+        }
+        handler.postDelayed(poll, 250L)
     }
 
     companion object {
