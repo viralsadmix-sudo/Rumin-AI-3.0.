@@ -505,8 +505,7 @@ class RuminAccessibilityService : AccessibilityService() {
         val previousClip = try {
             if (clipboard.hasPrimaryClip()) clipboard.primaryClip else null
         } catch (_: Exception) { null }
-        var pasted = false
-        try {
+        val pasted = try {
             val existingText = focusedTarget.text?.toString().orEmpty()
             if (existingText.isNotEmpty()) {
                 val selection = Bundle().apply {
@@ -518,28 +517,28 @@ class RuminAccessibilityService : AccessibilityService() {
                 }
             }
             clipboard.setPrimaryClip(ClipData.newPlainText("Rumin text", value))
-            pasted = focusedTarget.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-            pasted
+            focusedTarget.performAction(AccessibilityNodeInfo.ACTION_PASTE)
         } catch (_: Exception) {
             false
-        } finally {
-            // ACTION_PASTE can be consumed asynchronously by custom chat editors.
-            // Restore only after a short delay, and only if the clipboard still
-            // contains Rumin's temporary text (do not overwrite a newer user copy).
-            val restore = Runnable {
-                try {
-                    val currentText = if (clipboard.hasPrimaryClip() && (clipboard.primaryClip?.itemCount ?: 0) > 0) {
-                        clipboard.primaryClip?.getItemAt(0)?.text?.toString()
-                    } else null
-                    if (!RuminTextInputPolicy.shouldRestoreClipboard(currentText, value)) return@Runnable
-                    if (previousClip != null) clipboard.setPrimaryClip(previousClip)
-                    else if (Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip()
-                    else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
-                } catch (_: Exception) { }
-            }
-            if (pasted) Handler(Looper.getMainLooper()).postDelayed(restore, 900L)
-            else restore.run()
         }
+
+        // ACTION_PASTE can be consumed asynchronously by custom chat editors.
+        // Restore only after a short delay, and only if the clipboard still
+        // contains Rumin's temporary text (do not overwrite a newer user copy).
+        val restore = Runnable {
+            try {
+                val currentText = if (clipboard.hasPrimaryClip() && (clipboard.primaryClip?.itemCount ?: 0) > 0) {
+                    clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+                } else null
+                if (!RuminTextInputPolicy.shouldRestoreClipboard(currentText, value)) return@Runnable
+                if (previousClip != null) clipboard.setPrimaryClip(previousClip)
+                else if (Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip()
+                else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+            } catch (_: Exception) { }
+        }
+        if (pasted) Handler(Looper.getMainLooper()).postDelayed(restore, 900L)
+        else restore.run()
+        return pasted
     }
 
     fun runNativeAction(name: String, value: String): JSONObject {
@@ -718,10 +717,11 @@ class RuminAccessibilityService : AccessibilityService() {
                             try {
                                 val inputConnection = getInputMethod()?.currentInputConnection
                                 if (inputConnection != null) {
-                                    val cleared = inputConnection.deleteSurroundingText(100000, 100000)
-                                    inputConnectionAccepted = cleared && inputConnection.commitText(value, 1, null)
+                                    inputConnection.deleteSurroundingText(100000, 100000)
+                                    inputConnection.commitText(value, 1, null)
                                     verifyField = exactField()
-                                    verified = inputConnectionAccepted && fieldHasExactText(verifyField)
+                                    inputConnectionAccepted = fieldHasExactText(verifyField)
+                                    verified = inputConnectionAccepted
                                 }
                             } catch (_: Exception) {
                                 inputConnectionAccepted = false
