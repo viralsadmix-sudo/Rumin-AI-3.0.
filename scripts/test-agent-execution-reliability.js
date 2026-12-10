@@ -19,6 +19,17 @@ assert.equal(context.validate({ done: false, action: { tool: 'not_a_real_tool' }
 assert.equal(context.validate({ done: false, action: 'open_app' }), false);
 assert.equal(context.validate({ reply: 'not JSON', _parseFailed: true }), false);
 
+// Safely normalize one unambiguous action when a provider uses an actions[] or args wrapper.
+const normalizeStart = html.indexOf('function normalizeAgentPlan(');
+const normalizeEnd = html.indexOf('function isValidAgentPlan(', normalizeStart);
+assert.ok(normalizeStart >= 0 && normalizeEnd > normalizeStart, 'planner schema normalizer must exist');
+const normalizerContext = { TOOLS: ['open_app', 'inspect_screen', 'click_text'], String, Array };
+vm.runInNewContext(html.slice(normalizeStart, normalizeEnd) + '\\nthis.normalize = normalizeAgentPlan;', normalizerContext);
+const recoveredPlan = normalizerContext.normalize({ done: false, actions: [{ tool: 'open_app', args: { app: 'CCTV 2' } }] });
+assert.equal(JSON.stringify(recoveredPlan), JSON.stringify({ done: false, action: { tool: 'open_app', a: 'CCTV 2' } }));
+assert.equal(context.validate(recoveredPlan), true, 'a single allowlisted action may be recovered from actions[]');
+assert.equal(context.validate(normalizerContext.normalize({ done: false, actions: [{ tool: 'unknown_tool' }] })), false, 'schema recovery must not allow unknown tools');
+
 // Legacy classifier is deliberately disabled; direct app routing is tested below.
 // Keep ordinary task detection out of this obsolete keyword-classifier hook.
 const taskStart = html.indexOf('function looksLikePhoneTask(raw)');
