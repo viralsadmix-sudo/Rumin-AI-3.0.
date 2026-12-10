@@ -919,6 +919,16 @@ function appLaunchTarget(raw,history){
  const find=value=>{const v=String(value||'').toLowerCase();for(const entry of APP_ALIASES){for(const alias of entry.slice(1)){if(v.includes(alias))return entry[0];}}return '';};
  if(launch){
   const known=find(s);if(known)return known;
+  // If a multi-part command names an app before the launch verb, isolate that
+  // app name so trailing instructions do not become part of the package search.
+  const launchVerb=s.match(/খোলো|খুলে দাও|ওপেন করো|ওপেন|চালু করো|লঞ্চ করো|open|launch|start|khol(?:o|e)|kholo/i);
+  if(launchVerb&&launchVerb.index>0){
+   const candidate=s.slice(0,launchVerb.index)
+    .replace(/^(দয়া করে|দয়া করে|একটু|এখন|please)\\s*/i,'')
+    .replace(/\\b(app|application)\\b/gi,' ')
+    .trim();
+   if(candidate&&candidate.length<=60)return candidate;
+  }
   const cleaned=s.replace(/\b(please|open|launch|start|karo|koro|kar|do|app|pe|mein|me|to|the|into|dhuke|dhuko|dhukao|ghuso|jao|enter|go)\b/gi,' ')
    .replace(/দয়া করে|দয়া করে|একটু|এখন|অ্যাপটি|অ্যাপ|খুলে দাও|খোলো|ওপেন করো|ওপেন|চালু করো|লঞ্চ করো|করো|করুন|খুলুন|দাও/g,' ')
    .replace(/\s+/g,' ').trim();
