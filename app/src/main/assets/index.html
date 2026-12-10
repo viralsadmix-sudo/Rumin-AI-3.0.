@@ -1082,6 +1082,8 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   }
   try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(true)}catch(e){}
   window.__ruminPendingCheckpoint=null;
+  const resumeBanner=document.getElementById('agentResumeBanner');
+  if(resumeBanner)resumeBanner.remove();
   window.__ruminSelectedSkillName='';
   status('কাজ বাতিল হয়েছে');
   mood('calm',false);
@@ -1336,7 +1338,7 @@ function handle(text){
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
     if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, বাতিল করলাম।','calm');return}
   }
-  if(agentRun||busy)cancelAgentTask('নতুন নির্দেশ এসেছে; আগের অপেক্ষমাণ কাজ থামানো হয়েছে।');
+  if(agentRun||busy||window.__ruminPendingCheckpoint)cancelAgentTask('নতুন নির্দেশ এসেছে; আগের চলমান/অসমাপ্ত কাজ বাতিল করা হয়েছে।');
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
   think(text);
 }
