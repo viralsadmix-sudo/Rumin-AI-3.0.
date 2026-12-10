@@ -759,20 +759,32 @@ class RuminAccessibilityService : AccessibilityService() {
     private fun verifyActionAfterDispatch(beforeFingerprint: String?, callback: (JSONObject) -> Unit) {
         val handler = Handler(Looper.getMainLooper())
         var attempts = 0
+        var stablePolls = 0
+        var lastFingerprint: String? = null
         val poll = object : Runnable {
             override fun run() {
                 val afterFingerprint = try { currentScreenFingerprint() } catch (_: Exception) { null }
                 val changed = AgentActionVerification.hasMeaningfulChange(beforeFingerprint, afterFingerprint)
-                if (changed || attempts >= 9) {
+                if (changed && !afterFingerprint.isNullOrBlank() && afterFingerprint == lastFingerprint) {
+                    stablePolls++
+                } else {
+                    stablePolls = 0
+                }
+                lastFingerprint = afterFingerprint
+                val settled = changed && stablePolls >= 2
+                if (settled || attempts >= 12) {
                     callback(
                         JSONObject()
-                            .put("ok", changed)
-                            .put("screenVerified", changed)
+                            .put("ok", settled)
+                            .put("screenVerified", settled)
+                            .put("screenChanged", changed)
+                            .put("screenSettled", settled)
+                            .put("stableSamples", stablePolls + if (settled) 1 else 0)
                             .put("beforeFingerprint", beforeFingerprint.orEmpty())
                             .put("afterFingerprint", afterFingerprint.orEmpty())
-                            .put("status", if (changed) "SCREEN_CHANGE_DETECTED" else "SCREEN_CHANGE_NOT_VERIFIED")
-                            .put("message", if (changed) "অ্যাকশনের পর স্ক্রিন বদলেছে; এটি কাজ সম্পন্ন হওয়ার প্রমাণ নয়। পরের ধাপে লক্ষ্য অ্যাপ ও প্রত্যাশিত UI ফল যাচাই করতে হবে।"
-                                else "২.৫ সেকেন্ড পর্যবেক্ষণেও স্ক্রিন পরিবর্তন নিশ্চিত হয়নি। কাজ সফল বলা হচ্ছে না।")
+                            .put("status", if (settled) "SCREEN_SETTLED" else "SCREEN_CHANGE_NOT_SETTLED")
+                            .put("message", if (settled) "অ্যাকশনের পর স্ক্রিন পরিবর্তন হয়েছে এবং পরপর পর্যবেক্ষণে স্থিতিশীল আছে; এখন লক্ষ্য ফল আলাদাভাবে যাচাই করতে হবে।"
+                                else "৩ সেকেন্ড পর্যবেক্ষণেও স্ক্রিন স্থিতিশীল পরিবর্তন নিশ্চিত হয়নি। কাজ সফল বলা হচ্ছে না।")
                     )
                 } else {
                     attempts++

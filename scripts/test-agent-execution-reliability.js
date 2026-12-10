@@ -264,5 +264,8 @@ assert.ok(guard.includes("পরিষ্কারভাবে শনাক্�
 // a UI change is not proof that the requested task itself completed.
 const verification = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt', 'utf8');
 assert.ok(verification.includes('handler.postDelayed(this, 250L)'), 'action verification must poll for delayed screen transitions');
-assert.ok(verification.includes('attempts >= 9'), 'screen polling must have a hard upper bound');
+assert.ok(verification.includes('attempts >= 12'), 'screen settling poll must have a hard upper bound');
+assert.ok(verification.includes('stablePolls >= 2'), 'screen verification must wait for repeated stable fingerprints');
+assert.ok(verification.includes('SCREEN_SETTLED'), 'screen verification must distinguish a settled screen from a transient change');
+assert.ok(verification.includes('"screenSettled", settled'), 'screen settling evidence must be returned to the caller');
 assert.ok(verification.includes('এটি কাজ সম্পন্ন হওয়ার প্রমাণ নয়'), 'screen change must not be reported as task completion');
