@@ -214,6 +214,7 @@ assert.ok(html.includes('N.createPersistentTask'), "Users must be able to save a
 assert.ok(html.includes('messageSendAttempted'), "Generic text sending must block a second Send attempt");
 assert.ok(html.includes("'messenger','imo'"), "Messenger and IMO must use structured recipient/content verification");
 assert.ok(native.includes('actualAction in setOf("click_text", "tap", "long_press")'), "structured recipient/content approval must gate label clicks as well as coordinate taps");
+assert.ok(native.includes('actualAction == "click_text" && sensitiveTarget(first) && !structuredSocialCommit'), "structured message approval must not trigger a duplicate generic confirmation dialog");
 assert.ok(html.includes("visibleScreen.includes(normalizeSocialText(pendingSocialCommit.target))"), "Chat sends must verify the exact recipient in the resulting screen");
 assert.ok(html.includes("shareActionReportScreenshot"), "Saved screenshots must have an explicit Android share route");
 assert.ok(html.includes("user_screenshot"), "Users must be able to request a screenshot directly");
