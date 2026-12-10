@@ -90,7 +90,8 @@ assert.match(native, /if \(AgentTaskCancellation\.isCancelled\(taskId\)\) \{/);
 // Simple app launches bypass the AI planner and use the native launcher.
 assert.ok(html.includes("const directApp=appLaunchTarget(text,hist.slice(0,-1))"));
 assert.ok(html.includes("await runVerifiedFastAppByName(directApp)"));
-assert.ok(html.includes("if(agentRun||busy)cancelAgentTask("), 'a new user instruction must cancel any in-flight request before starting');
+assert.ok(html.includes("if(agentRun||busy||window.__ruminPendingCheckpoint)cancelAgentTask("), 'a new user instruction must cancel in-flight work and stale checkpoints before starting');
+assert.ok(html.includes("if(resumeBanner)resumeBanner.remove()"), "cancelling stale work must remove its resume banner");
 assert.ok(native.includes("startActivity(launch)"));
 
 // Generic fast app launches must verify the actual foreground package, not only
