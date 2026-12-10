@@ -269,3 +269,9 @@ assert.ok(verification.includes('stablePolls >= 2'), 'screen verification must w
 assert.ok(verification.includes('SCREEN_SETTLED'), 'screen verification must distinguish a settled screen from a transient change');
 assert.ok(verification.includes('"screenSettled", settled'), 'screen settling evidence must be returned to the caller');
 assert.ok(verification.includes('এটি কাজ সম্পন্ন হওয়ার প্রমাণ নয়'), 'screen change must not be reported as task completion');
+assert.ok(html.includes("type:'agent_action_report'"), 'each completed or paused agent run must create a structured action report');
+assert.ok(html.includes("N.appendAgentAuditEvent"), 'structured action reports must be persisted in the native audit history');
+assert.ok(html.includes("screenEvidence:(screen||'').slice(0,4000)"), 'action reports must retain bounded screen evidence');
+const reliabilityStore = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentReliability.kt', 'utf8');
+assert.ok(reliabilityStore.includes('fun appendAudit(context: Context, raw: String)'), 'native audit history must persist report events');
+assert.ok(reliabilityStore.includes('old.length() - 99'), 'native audit history must remain bounded to 100 entries');
