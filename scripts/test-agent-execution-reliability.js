@@ -276,7 +276,7 @@ assert.ok(native.includes('fun captureActionReportScreenshot(reportJson: String,
 assert.ok(verification.includes('Bitmap.CompressFormat.PNG'), 'real screenshot image must be saved as PNG');
 assert.ok(verification.includes('FileProvider.getUriForFile'), 'screenshot must have a content URI');
 assert.ok(verification.includes('hasSensitiveEditableField()'), 'sensitive input screens must not be captured');
-assert.ok(main.includes('AgentTaskStore.appendAudit(this@MainActivity, captured.toString())'), 'combined report must be persisted in native audit history');
+assert.ok(native.includes('AgentTaskStore.appendAudit(this@MainActivity, captured.toString())'), 'combined report must be persisted in native audit history');
 assert.ok(fs.readFileSync('app/src/main/res/xml/rumin_share_paths.xml', 'utf8').includes('action_reports/'), 'FileProvider must expose the private report image directory');
 assert.ok(html.includes("N.appendAgentAuditEvent"), 'structured action reports must be persisted in the native audit history');
 assert.ok(html.includes("screenEvidence:(screen||'').slice(0,4000)"), 'action reports must retain bounded screen evidence');
