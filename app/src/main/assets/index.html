@@ -889,7 +889,7 @@ function appLaunchTarget(raw,history){
  const s=String(raw||'').toLowerCase().replace(/[؟?!.,،।]/g,' ').replace(/\s+/g,' ').trim();
  if(!s||/কীভাবে|কিভাবে|how to|কেন|why/.test(s))return '';
  // A standalone explicit product name is a valid launch request for ChatGPT.
- if(/^(chat\\s*gpt|chatgpt|চ্যাট\\s*জিপিটি|চ্যাটজিপিটি)$/.test(s))return 'chatgpt';
+ if(/^(chat\s*gpt|chatgpt|চ্যাট\s*জিপিটি|চ্যাটজিপিটি)$/.test(s))return 'chatgpt';
  const launch=/খোলো|খুলে দাও|ওপেন|চালু করো|লঞ্চ করো|open|launch|start|khol|kholo|karo|koro|dhuk(?:e|o|ao)|ghuso|jao|enter|go\s+to|mein\\s+jao/i.test(s);
  const short=/^(open|open karo|open koro|launch|start|খোলো|ওপেন করো|চালু করো|খুলে দাও|করো)[.! ]*$/i.test(s);
  const find=value=>{const v=String(value||'').toLowerCase();for(const entry of APP_ALIASES){for(const alias of entry.slice(1)){if(v.includes(alias))return entry[0];}}return '';};
@@ -908,7 +908,7 @@ function appLaunchTarget(raw,history){
 function isCrossAppTextEntryRequest(raw){
  const text=String(raw||'').trim();
  const asksToEnterText=/(লিখে দাও|লিখে দে|লিখো|লেখো|টাইপ করো|টাইপ করে|কম্পোজ করো|পেস্ট করো|write|type|compose|paste)/i.test(text);
- const namesDestination=/(অ্যাপ|চ্যাটজিপিটি|চ্যাট জিপিটি|chat\\s*gpt|chatgpt|মেসেঞ্জার|messenger|ইমো|imo|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|whatsapp|চ্যাট|এখানে|ওখানে|ভিতরে|ইনপুট|লেখার ঘর|মেসেজ বক্স|composer)/i.test(text);
+ const namesDestination=/(অ্যাপ|চ্যাটজিপিটি|চ্যাট জিপিটি|chat\s*gpt|chatgpt|মেসেঞ্জার|messenger|ইমো|imo|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|whatsapp|চ্যাট|এখানে|ওখানে|ভিতরে|ইনপুট|লেখার ঘর|মেসেজ বক্স|composer)/i.test(text);
  return asksToEnterText && namesDestination;
 }
 // Legacy keyword classifier intentionally stays disabled; deterministic launches use appLaunchTarget.
