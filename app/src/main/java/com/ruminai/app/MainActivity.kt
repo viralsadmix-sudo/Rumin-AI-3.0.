@@ -713,10 +713,13 @@ class MainActivity : ComponentActivity() {
             AgentTaskStore.clear(this@MainActivity)
         }
 
-        @JavascriptInterface fun startAgentExecution(goal: String): String {
-            val task = RuminTaskMemoryStore.create(this@MainActivity, goal, "agent_execution")
-                ?: return ""
+        @JavascriptInterface fun startAgentExecution(goal: String, existingTaskId: String): String {
+            val task = RuminTaskMemoryStore.create(
+                this@MainActivity, goal, "agent_execution",
+                existingTaskId.takeIf { it.isNotBlank() } ?: java.util.UUID.randomUUID().toString()
+            ) ?: return ""
             val taskId = task.optString("id")
+            RuminTaskMemoryStore.update(this@MainActivity, taskId, RuminTaskMemoryStore.STATUS_IN_PROGRESS, "Agent execution শুরু হয়েছে")
             runOnUiThread {
                 try {
                     AgentWebViewRuntime.webView = webView
