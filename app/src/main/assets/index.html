@@ -142,6 +142,48 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
 @media(max-height:760px){#hello{padding:4px 6px 2px}#homeTranscript{min-height:75px;padding:7px 9px}#homeTranscriptText{max-height:55px}#hero.video-home{height:210px;min-height:210px}#scene{width:160px;height:160px;bottom:35px}#scene .ring{width:160px;height:160px}#scene .r3{width:124px;height:124px;top:18px;left:18px}#orb{top:23px;left:23px;width:114px;height:114px}.home-link{height:32px;font-size:10px}.home-info-card{min-height:68px;padding:7px 8px}}
 @media(prefers-reduced-motion:reduce){#scene,.ring{animation:none}}
 
+
+/* Final approved reference layout: Rumin identity and exact left-action/orb composition. */
+@media (min-width:0px){
+ body:has(#v-home.on)>header, body:has(#v-home.on)>nav{display:none!important}
+}
+#v-home{padding:8px 10px 14px!important;background:radial-gradient(ellipse at 72% 55%,#082b78 0%,#061b55 55%,#04123e 100%)!important}
+#hello.rumin-title{padding:4px 6px 6px!important;text-align:center}
+#hello.rumin-title h2{font-size:29px!important;font-weight:800;letter-spacing:1px;color:#f5fdff!important;text-shadow:0 0 14px #28dfff}
+#hello.rumin-title p{font-size:13px!important;color:#78eaff!important;margin:0 0 8px!important}
+.rumin-online{height:34px;border:2px solid #47dfff;border-radius:22px;display:flex;align-items:center;gap:9px;padding:0 14px;color:#e8faff;background:#071d58;box-shadow:0 0 12px #28cfff66;font-size:12px;text-align:left}
+.rumin-online span{width:10px;height:10px;border-radius:50%;background:#ff4b4b;box-shadow:0 0 8px #ff4b4b}
+#homeTranscript{margin:8px 2px 0!important;min-height:116px!important;padding:12px 14px!important;border:2px solid #29dfff!important;border-radius:18px!important;background:#061b55!important;box-shadow:0 0 15px #20cfff55!important}
+.home-panel-head{font-size:12px!important;color:#36edff!important;margin-bottom:10px!important}
+#homeTranscriptText{font-size:14px!important;line-height:1.6!important;max-height:78px!important}
+.home-modes{gap:7px!important;padding:10px 0 4px!important}
+.mode-chip,.mode-gear{min-height:38px!important;padding:7px 14px!important;border:2px solid #20cfff!important;border-radius:24px!important;background:#061b55!important;font-size:12px!important}
+.mode-chip.active{background:#d91a9a!important;border-color:#ff64cf!important;box-shadow:0 0 15px #f42ac0!important}
+.mode-gear{width:42px!important;padding:0!important}
+#hero.video-home{height:294px!important;min-height:294px!important;margin:0!important}
+.home-action-stack{top:23px!important;bottom:15px!important;width:48%!important}
+.home-link{width:78%!important;height:39px!important;border-radius:24px!important;font-size:12px!important;padding:0 12px!important;background:#061b55!important}
+.home-link:nth-child(1){border-color:#19eaff!important}.home-link:nth-child(2){border-color:#ff4a37!important}.home-link:nth-child(3){border-color:#f2f7ff!important}.home-link:nth-child(4){border-color:#f4ef28!important}.home-link:nth-child(5){border-color:#27ee8b!important}
+.home-link:nth-child(2) .link-dot{background:#ff8a1e}.home-link:nth-child(3) .link-dot{background:#fff}.home-link:nth-child(4) .link-dot{background:#fff000}.home-link:nth-child(5) .link-dot{background:#20ed82}
+#scene{right:2%!important;bottom:47px!important;width:188px!important;height:188px!important}
+#scene .ring{width:188px!important;height:188px!important}
+#scene .r3{width:148px!important;height:148px!important;top:20px!important;left:20px!important}
+#orb{top:27px!important;left:27px!important;width:134px!important;height:134px!important}
+#bubble{display:none!important}
+#plat{display:none!important}
+.home-connectors svg path:nth-child(2){stroke:#ff563f!important}.home-connectors svg path:nth-child(3){stroke:#eaf7ff!important}.home-connectors svg path:nth-child(4){stroke:#eff52c!important}.home-connectors svg path:nth-child(5){stroke:#24ef8a!important}
+.home-controls{gap:12px!important;min-height:66px!important;padding:7px 0 23px!important}
+#mic,#homeStop{height:52px!important;min-width:0!important;flex:1!important;border-radius:30px!important;font-size:15px!important}
+#mic{background:linear-gradient(90deg,#d90b9c,#f22a9e)!important;border:2px solid #ff69d4!important;box-shadow:0 0 18px #f018b8!important}
+#homeStop{background:linear-gradient(90deg,#f00039,#c90032)!important;border:2px solid #ff526d!important;box-shadow:0 0 18px #f00039!important}
+.home-info-grid{gap:9px!important;padding:0 0 8px!important}
+.home-info-card{min-height:104px!important;padding:11px!important;border:2px solid #f4c52d!important;border-radius:18px!important;background:#061b55!important}
+.home-info-card b{font-size:12px!important;color:#ffe44b!important}
+.home-info-card span{font-size:12px!important;line-height:1.5!important}
+.home-info-card.pending{border-color:#20dfff!important}
+.home-info-card.pending b{color:#35eaff!important}
+@media(max-height:760px){#hero.video-home{height:245px!important;min-height:245px!important}#scene{width:156px!important;height:156px!important;bottom:38px!important}#scene .ring{width:156px!important;height:156px!important}#scene .r3{width:122px!important;height:122px!important;top:17px!important;left:17px!important}#orb{width:110px!important;height:110px!important;top:23px!important;left:23px!important}.home-link{height:33px!important;font-size:11px!important}.home-info-card{min-height:86px!important}}
+
 </style>
 <script>window.addEventListener('error',function(e){var d=document.getElementById('err');if(!d){d=document.createElement('div');d.id='err';d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99;background:#c92a2a;color:#fff;font:12px/1.4 sans-serif;padding:6px 10px';(document.body||document.documentElement).appendChild(d)}d.textContent='JS ত্রুটি: '+e.message+' (লাইন '+e.lineno+')'});</script>
 </head>
@@ -155,27 +197,27 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
 </header>
 <main>
  <section class="view on" id="v-home">
-  <div id="hello"><h2>আসসালামু আলাইকুম, বস!<br>আমি রুমিন <span>♥</span></h2><p>আপনার ব্যক্তিগত AI সহকারী — বলুন, কী করতে হবে?</p></div>
+  <div id="hello" class="rumin-title"><h2>রুমিন</h2><p>আপনার ব্যক্তিগত এআই সহকারী</p><div class="rumin-online"><span></span> অনলাইন | প্রস্তুত আছি...</div></div>
   <div id="homeTranscript">
     <div class="home-panel-head"><span>TRANSCRIPT</span><i></i></div>
     <div id="homeTranscriptText">রুমিন: আসসালামু আলাইকুম বস! আমি প্রস্তুত। আপনার নির্দেশের অপেক্ষায় আছি।</div>
   </div>
-  <div class="home-modes"><span class="mode-chip">Orb</span><span class="mode-chip active">Female</span><span class="mode-chip">Male</span><button id="bSet" class="mode-gear" aria-label="সেটিংস">⚙</button></div>
+  <div class="home-modes"><span class="mode-chip active">Orb</span><span class="mode-chip">Female</span><span class="mode-chip">Male</span><button id="bSet" class="mode-gear" aria-label="সেটিংস">⚙</button></div>
   <div id="hero" class="video-home">
     <div class="home-connectors" aria-hidden="true"><svg viewBox="0 0 360 260" preserveAspectRatio="none"><path d="M90 25 C150 25 150 90 220 120"/><path d="M90 76 C150 76 160 112 220 126"/><path d="M90 128 C150 128 165 130 220 132"/><path d="M90 180 C150 180 160 150 220 138"/><path d="M90 232 C150 232 155 170 220 144"/></svg></div>
     <div class="home-action-stack">
-      <button class="home-link" id="bVoice"><span class="link-dot"></span>ভয়েস চ্যাট</button>
-      <button class="home-link" id="bText"><span class="link-dot"></span>টেক্সট চ্যাট</button>
-      <button class="home-link" id="bSmart"><span class="link-dot"></span>স্মার্ট অ্যাসিস্ট্যান্ট</button>
-      <button class="home-link" id="bQuick"><span class="link-dot"></span>দ্রুত কাজ</button>
-      <button class="home-link" id="bAct"><span class="link-dot"></span>অ্যাকশনস</button>
+      <button class="home-link" id="bVoice"><span class="link-dot"></span>অ্যাপ খোলা</button>
+      <button class="home-link" id="bText"><span class="link-dot"></span>সার্চ করুন</button>
+      <button class="home-link" id="bSmart"><span class="link-dot"></span>লেখা লিখুন</button>
+      <button class="home-link" id="bQuick"><span class="link-dot"></span>কল করুন</button>
+      <button class="home-link" id="bAct"><span class="link-dot"></span>আরও কাজ</button>
     </div>
     <div id="arch"></div><div id="plat"></div>
     <div id="scene"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div id="orb"></div></div>
     <div id="bubble">আমি রুমিন…<br>সবসময় আপনার সাথে ♥</div>
   </div>
   <div id="pill" class="home-controls">
-    <button id="mic" aria-label="ভয়েস">▶ কথা বলুন</button>
+    <button id="mic" aria-label="ভয়েস">🎙 কথা বলুন</button>
     <button id="homeStop" aria-label="Stop AI">■ STOP AI</button>
     <div id="status">কথা বলতে শুরু করুন…</div>
   </div>
