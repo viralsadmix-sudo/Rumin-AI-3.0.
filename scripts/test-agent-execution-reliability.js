@@ -111,6 +111,7 @@ assert.ok(native.includes("startActivity(launch)"));
 assert.ok(html.includes("async function runVerifiedFastAppByName(appName)"));
 assert.ok(html.includes("match(/\\[package="));
 assert.ok(html.includes("callTool('inspect_screen'"));
+assert.ok(html.includes("const sc=await callTool('inspect_screen','fast','',8000);"), "post-action verification must use the fast snapshot path rather than rerun OCR on every step");
 assert.ok(html.includes("expectedPackage"));
 assert.ok(html.includes("dynamicExpectedPackage"));
 assert.ok(html.includes("actionResultDetail"));
