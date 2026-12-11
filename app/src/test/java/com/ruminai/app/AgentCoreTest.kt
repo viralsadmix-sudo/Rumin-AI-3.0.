@@ -48,6 +48,16 @@ class AgentCoreTest {
         assertFalse(AgentActionVerification.hasMeaningfulChange("", "after-456"))
     }
 
+    @Test fun reminderToolsAreRegistered() {
+        val core = AgentCore()
+        assertTrue(core.begin("schedule_reminder", "পরীক্ষা", "{\\"atMillis\\":9999999999999}", "command", "reminder-schedule-test"))
+        assertTrue(core.complete("reminder-schedule-test", true, "reminder scheduled"))
+        assertTrue(core.begin("cancel_reminder", "reminder-id", "", "command", "reminder-cancel-test"))
+        assertTrue(core.complete("reminder-cancel-test", true, "reminder cancelled"))
+        assertTrue(core.begin("list_reminders", "", "", "command", "reminder-list-test"))
+        assertTrue(core.complete("reminder-list-test", true, "[]"))
+    }
+
     @Test fun unknownNativeCommandIsRejected() {
         val core = AgentCore()
         assertFalse(core.begin("read_private_database", "", "", "command", "unknown-tool-test"))
