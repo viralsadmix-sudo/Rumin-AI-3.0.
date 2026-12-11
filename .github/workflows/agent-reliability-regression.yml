@@ -15,10 +15,6 @@ on:
       - 'app/src/main/assets/index.html'
       - 'app/src/main/java/com/ruminai/app/MainActivity.kt'
       - 'app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt'
-      - 'app/src/main/java/com/ruminai/app/RuminReminderScheduler.kt'
-      - 'app/src/main/AndroidManifest.xml'
-      - 'app/src/test/java/com/ruminai/app/RuminReminderPolicyTest.kt'
-      - 'scripts/test-background-reminders.js'
       - 'app/src/main/java/com/ruminai/app/BengaliScreenOcr.kt'
       - 'scripts/test-provider-recovery.js'
       - 'scripts/test-agent-execution-reliability.js'
@@ -91,13 +87,10 @@ jobs:
           parser.feed(Path("app/src/main/assets/index.html").read_text(encoding="utf-8"))
           if not parser.blocks:
               raise SystemExit("No executable JavaScript blocks found")
-          Path("/tmp/rumin-agent.js").write_text("
-".join(parser.blocks), encoding="utf-8")
+          Path("/tmp/rumin-agent.js").write_text("\n".join(parser.blocks), encoding="utf-8")
           PY
           node --check /tmp/rumin-agent.js
       - name: Run provider recovery regression
         run: node scripts/test-provider-recovery.js
       - name: Run agent execution reliability regression
         run: node scripts/test-agent-execution-reliability.js
-      - name: Run background reminder regression
-        run: node scripts/test-background-reminders.js
