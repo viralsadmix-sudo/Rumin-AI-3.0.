@@ -1516,6 +1516,36 @@ class MainActivity : ComponentActivity() {
                 deliverNativeActionResult(false, "কাজ বাতিল করা হয়েছে; Native action চালানো হয়নি।", taskId)
                 return
             }
+            if (action == "screenshot") {
+                val report = JSONObject()
+                    .put("type", "user_requested_screenshot")
+                    .put("requestedAt", System.currentTimeMillis())
+                RuminAccessibilityService.captureActionReportScreenshot(report) { captured ->
+                    val saved = AgentTaskStore.appendAudit(this@MainActivity, captured.toString())
+                    captured.put("auditPersisted", saved)
+                    val screenshot = captured.optJSONObject("screenshot")
+                    val uri = screenshot?.optString("contentUri").orEmpty()
+                    val ok = captured.optBoolean("screenshotCaptured", false) && uri.isNotBlank()
+                    runOnUiThread {
+                        if (ok) {
+                            val chooserOpened = shareActionReportScreenshot(uri)
+                            deliverNativeActionResult(
+                                true,
+                                if (chooserOpened) "স্ক্রিনশট নেওয়া হয়েছে এবং অ্যাপের private storage-এ সংরক্ষিত। এখন Android share sheet থেকে Photos/Files বা অন্য গন্তব্য বেছে নিতে পারো।"
+                                else "স্ক্রিনশট নেওয়া হয়েছে এবং private storage-এ সংরক্ষিত। ফাইল URI: $uri",
+                                taskId
+                            )
+                        } else {
+                            deliverNativeActionResult(
+                                false,
+                                captured.optString("screenshotError").ifBlank { "স্ক্রিনশট নেওয়া যায়নি।" },
+                                taskId
+                            )
+                        }
+                    }
+                }
+                return
+            }
             if (action == "schedule_reminder") {
                 val payload = try { JSONObject(second) } catch (_: Exception) { JSONObject() }
                 val at = payload.optLong("atMillis", 0L)
