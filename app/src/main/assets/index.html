@@ -677,8 +677,18 @@ function looksLikePhoneTask(raw){
    // phone-operation requests from ordinary conversation, questions, and emotions.
    return false;
  }
+function isInAppSearchRequest(raw){
+ const text=String(raw||'').trim();
+ const asksSearch=/(সার্চ|খুঁজে\s*(দাও|দে|দেখাও|বের করো)|অনুসন্ধান|search|find)/i.test(text);
+ const targetsApp=/(অ্যাপের?\s*(ভিতরে|মধ্যে)|এই\s*অ্যাপ|বর্তমান\s*অ্যাপ|অ্যাপ\s*(খুলে|এর)|ফেসবুক|facebook|ইউটিউব|youtube|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|whatsapp|মেসেঞ্জার|messenger|ইনস্টাগ্রাম|instagram|ইমো|imo|chatgpt|চ্যাটজিপিটি)/i.test(text);
+ return asksSearch && targetsApp && !isShoppingSearchRequest(text);
+}
+function buildInAppSearchGoal(raw){
+ return 'অ্যাপের ভেতরে সার্চ করার কাজ: '+String(raw||'').trim()+'। বাধ্যতামূলক ধাপ: (১) প্রথমে inspect_screen দিয়ে বর্তমান স্ক্রিন দেখো। (২) Accessibility label, hint, viewId ও editable বৈশিষ্ট্য দেখে সার্চ ইনপুট নির্ধারণ করো; একাধিক সম্ভাব্য ইনপুট থাকলে অনুমান না করে ব্যবহারকারীকে জিজ্ঞেস করো। (৩) নির্দিষ্ট সার্চ ফিল্ডে click_text বা নিরাপদ tap করে type_text দিয়ে শুধু ব্যবহারকারীর চাওয়া query বসাও। (৪) Search বোতাম/কীবোর্ড Search action চালাও; blind coordinate tap কোরো না। (৫) fresh inspect_screen নিয়ে ফলাফল আসা পর্যন্ত সর্বোচ্চ ৩ বার ৫০০ms ব্যবধানে পুনরায় পরীক্ষা করো; প্রয়োজনে scroll করে ফলাফলের লেখা পড়ো। (৬) ফলাফলে query বা প্রাসঙ্গিক ফল দৃশ্যমান না হলে সফল বলবে না; loading, no-results, permission wall, inaccessible custom UI বা ambiguity হলে নির্দিষ্ট কারণ জানাও। (৭) ব্যবহারকারী শুধু search চাইলে কোনো ফলাফলে প্রবেশ, লাইক, মেসেজ, পোস্ট বা অন্য side effect কোরো না। প্রমাণ ছাড়া সার্চ সম্পন্ন হয়েছে বলবে না।';
+}
  async function think(text,hidden){
-  if(busy)return;busy=true;status('ভাবছি…');mood('thinking',true);
+  if(busy)return;
+  if(isInAppSearchRequest(text))return agent(buildInAppSearchGoal(text),{tool:'inspect_screen'});busy=true;status('ভাবছি…');mood('thinking',true);
   hist.push({r:'u',t:text});hist=hist.slice(-14);
   // Skip the chat classifier for recognizable phone-task language. This avoids
   // a second model round-trip and prevents an ordinary chat reply from swallowing
