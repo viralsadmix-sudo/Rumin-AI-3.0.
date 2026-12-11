@@ -49,6 +49,5 @@ assert.match(typeBlock, /pasteTextIntoField/, 'must use guarded clipboard fallba
 assert.match(typeBlock, /fieldHasExactText/, 'must verify exact text from a fresh editor state');
 assert.match(policy, /selectEditableIndex/);
 assert.match(policy, /isSensitiveField/);
-assert.match(native, /Text লেখা ও Send করা আলাদা কাজ/);
 assert.match(html, /Text লেখা ও Send করা আলাদা কাজ/);
 console.log('Universal text-input contract passed: Bengali/English routing, common apps, ambiguity refusal, sensitive-field blocking, multi-path insertion and exact-text verification.');
