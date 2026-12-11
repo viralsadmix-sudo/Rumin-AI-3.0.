@@ -50,7 +50,7 @@ class AgentCoreTest {
 
     @Test fun reminderToolsAreRegistered() {
         val core = AgentCore()
-        assertTrue(core.begin("schedule_reminder", "পরীক্ষা", "{\\"atMillis\\":9999999999999}", "command", "reminder-schedule-test"))
+        assertTrue(core.begin("schedule_reminder", "পরীক্ষা", "{}", "command", "reminder-schedule-test"))
         assertTrue(core.complete("reminder-schedule-test", true, "reminder scheduled"))
         assertTrue(core.begin("cancel_reminder", "reminder-id", "", "command", "reminder-cancel-test"))
         assertTrue(core.complete("reminder-cancel-test", true, "reminder cancelled"))
