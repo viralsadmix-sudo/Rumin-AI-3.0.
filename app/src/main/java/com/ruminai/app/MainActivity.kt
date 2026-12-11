@@ -1509,8 +1509,9 @@ class MainActivity : ComponentActivity() {
             if (action == "schedule_reminder") {
                 val payload = try { JSONObject(second) } catch (_: Exception) { JSONObject() }
                 val at = payload.optLong("atMillis", 0L)
-                val ok = RuminReminderScheduler.schedule(this@MainActivity, taskId.ifBlank { java.util.UUID.randomUUID().toString() }, first, payload.optString("message"), at)
-                deliverNativeActionResult(ok, if (ok) "স্মরণবার্তা নির্ধারিত হয়েছে। Android-এর idle/battery নীতির কারণে নোটিফিকেশন কয়েক মিনিট দেরিতে আসতে পারে।" else "স্মরণবার্তা নির্ধারণ করা যায়নি। সময়, শিরোনাম ও Notification permission যাচাই করুন।", taskId)
+                val reminderId = taskId.ifBlank { java.util.UUID.randomUUID().toString() }
+                val ok = RuminReminderScheduler.schedule(this@MainActivity, reminderId, first, payload.optString("message"), at)
+                deliverNativeActionResult(ok, if (ok) "স্মরণবার্তা নির্ধারিত হয়েছে। ID: $reminderId। Android-এর idle/battery নীতির কারণে নোটিফিকেশন কয়েক মিনিট দেরিতে আসতে পারে।" else "স্মরণবার্তা নির্ধারণ করা যায়নি। সময়, শিরোনাম ও Notification permission যাচাই করুন।", taskId)
                 return
             }
             if (action == "cancel_reminder") {
