@@ -75,6 +75,7 @@ jobs:
           node scripts/test-whatsapp-business-contract.js
           node scripts/test-update-contract.js
           node scripts/test-screen-agent-contract.js
+          node scripts/test-background-reminders.js
 
       - name: Configure Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
