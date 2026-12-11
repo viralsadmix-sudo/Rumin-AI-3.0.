@@ -1506,6 +1506,23 @@ class MainActivity : ComponentActivity() {
                 deliverNativeActionResult(false, "কাজ বাতিল করা হয়েছে; Native action চালানো হয়নি।", taskId)
                 return
             }
+            if (action == "schedule_reminder") {
+                val payload = try { JSONObject(second) } catch (_: Exception) { JSONObject() }
+                val at = payload.optLong("atMillis", 0L)
+                val reminderId = taskId.ifBlank { java.util.UUID.randomUUID().toString() }
+                val ok = RuminReminderScheduler.schedule(this@MainActivity, reminderId, first, payload.optString("message"), at)
+                deliverNativeActionResult(ok, if (ok) "স্মরণবার্তা নির্ধারিত হয়েছে। ID: $reminderId। Android-এর idle/battery নীতির কারণে নোটিফিকেশন কয়েক মিনিট দেরিতে আসতে পারে।" else "স্মরণবার্তা নির্ধারণ করা যায়নি। সময়, শিরোনাম ও Notification permission যাচাই করুন।", taskId)
+                return
+            }
+            if (action == "cancel_reminder") {
+                val ok = RuminReminderScheduler.cancel(this@MainActivity, first)
+                deliverNativeActionResult(ok, if (ok) "স্মরণবার্তা বাতিল করা হয়েছে।" else "এই ID-র স্মরণবার্তা পাওয়া যায়নি।", taskId)
+                return
+            }
+            if (action == "list_reminders") {
+                deliverNativeActionResult(true, RuminReminderScheduler.list(this@MainActivity), taskId)
+                return
+            }
             val accessibility = action.startsWith("accessibility:")
             val actualAction = if (accessibility) action.removePrefix("accessibility:") else action
             val category = if (accessibility) "accessibility" else "command"
