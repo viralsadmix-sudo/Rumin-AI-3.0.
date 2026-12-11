@@ -1122,7 +1122,7 @@ function isCrossAppTextEntryRequest(raw){
  const text=String(raw||'').trim();
  const asksToEnterText=/(লিখে\s*(দাও|দে|পাঠাও|পাঠিয়ে\s*দাও|পাঠিয়ে\s*দাও)|লিখো|লেখো|টাইপ\s*(করো|করে\s*দাও)|কম্পোজ\s*করো|পেস্ট\s*করো|write|type|compose|paste)/i.test(text);
  const namesDestination=/(অ্যাপ|চ্যাটজিপিটি|চ্যাট জিপিটি|chat\s*gpt|chatgpt|মেসেঞ্জার|messenger|ইমো|imo|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|whatsapp|এসএমএস|sms|চ্যাট|এখানে|ওখানে|ভিতরে|ইনপুট|লেখার ঘর|মেসেজ বক্স|এই\s*(ঘর|ফিল্ড|বক্স)|composer)/i.test(text);
- const asksHowTo=/(কীভাবে|কিভাবে|how\\s+to|কেমন\\s+করে)/i.test(text);
+ const asksHowTo=/(কীভাবে|কিভাবে|how\s+to|কেমন\s+করে)/i.test(text);
  return asksToEnterText && namesDestination && !asksHowTo;
 }
 // Legacy keyword classifier intentionally stays disabled; deterministic launches use appLaunchTarget.
