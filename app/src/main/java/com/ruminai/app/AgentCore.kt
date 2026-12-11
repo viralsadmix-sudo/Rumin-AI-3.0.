@@ -29,7 +29,7 @@ internal data class AgentLogEvent(
 
 internal class AgentToolRegistry {
     private val commandTools = setOf(
-        "home", "back", "recents", "notifications", "quicksettings", "power",
+        "schedule_reminder", "cancel_reminder", "list_reminders", "home", "back", "recents", "notifications", "quicksettings", "power",
         "writesettings", "volumeup", "volumedown", "volumemute", "volumeunmute",
         "alarm", "timer", "showalarms", "showtimers", "call", "sms", "reply_sms", "recent_calls", "list_notifications", "dialer",
         "accessibility", "notificationaccess", "apppermissions", "ttssettings",
