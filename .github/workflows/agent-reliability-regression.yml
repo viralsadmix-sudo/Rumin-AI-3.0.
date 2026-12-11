@@ -14,7 +14,7 @@ on:
     paths:
       - 'app/src/main/assets/index.html'
       - 'app/src/main/java/com/ruminai/app/MainActivity.kt'
-      - 'app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt'
+      - 'app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt'\n      - 'app/src/main/java/com/ruminai/app/RuminReminderScheduler.kt'\n      - 'app/src/main/AndroidManifest.xml'\n      - 'app/src/test/java/com/ruminai/app/RuminReminderPolicyTest.kt'\n      - 'scripts/test-background-reminders.js'
       - 'app/src/main/java/com/ruminai/app/BengaliScreenOcr.kt'
       - 'scripts/test-provider-recovery.js'
       - 'scripts/test-agent-execution-reliability.js'
