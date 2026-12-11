@@ -1,0 +1,23 @@
+name: In-App Search Regression
+on:
+  pull_request:
+    paths:
+      - "app/src/main/assets/index.html"
+      - "scripts/test-in-app-search-routing.js"
+      - ".github/workflows/in-app-search-regression.yml"
+  push:
+    branches: [main]
+    paths:
+      - "app/src/main/assets/index.html"
+      - "scripts/test-in-app-search-routing.js"
+      - ".github/workflows/in-app-search-regression.yml"
+jobs:
+  in-app-search-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify evidence-based in-app search routing
+        run: node scripts/test-in-app-search-routing.js
