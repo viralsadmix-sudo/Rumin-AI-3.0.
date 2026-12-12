@@ -101,6 +101,41 @@ class GeminiLiveVoice(
                                     .put("type", "OBJECT")
                                     .put("properties", JSONObject())
                                 )
+                        ).put(
+                            JSONObject()
+                                .put("name", "get_rumin_visual_capabilities")
+                                .put("description", "ক্যামেরা, ছবি বিশ্লেষণ ও স্ক্রিন শেয়ারের বাস্তব বর্তমান অবস্থা যাচাই করো।")
+                                .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject()))
+                        ).put(
+                            JSONObject()
+                                .put("name", "start_live_camera")
+                                .put("description", "ব্যবহারকারী স্পষ্টভাবে ক্যামেরা চালু করতে বললে ফোনের ক্যামেরা permission prompt দেখিয়ে preview চালু করো।")
+                                .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject()))
+                        ).put(
+                            JSONObject()
+                                .put("name", "capture_camera_photo")
+                                .put("description", "ক্যামেরা চালু ও preview প্রস্তুত থাকলে একটি ছবি তোলো; আগে ক্যামেরা চালু না থাকলে ব্যর্থতা জানাও।")
+                                .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject()))
+                        ).put(
+                            JSONObject()
+                                .put("name", "analyze_camera_photo")
+                                .put("description", "সর্বশেষ তোলা ক্যামেরার ছবিটি Gemini দিয়ে বিশ্লেষণ করো; এটি live video stream নয়।")
+                                .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject()))
+                        ).put(
+                            JSONObject()
+                                .put("name", "stop_live_camera")
+                                .put("description", "ক্যামেরার stream বন্ধ করো।")
+                                .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject()))
+                        ).put(
+                            JSONObject()
+                                .put("name", "start_screen_share")
+                                .put("description", "ব্যবহারকারী স্পষ্টভাবে স্ক্রিন শেয়ার চাইলে Android-এর MediaProjection consent prompt দেখাও। অনুমতি না পাওয়া পর্যন্ত active বলবে না।")
+                                .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject()))
+                        ).put(
+                            JSONObject()
+                                .put("name", "stop_screen_share")
+                                .put("description", "চলমান স্ক্রিন শেয়ার বন্ধ করো।")
+                                .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject()))
                         )
                     )))
                         .put("generationConfig", JSONObject()
