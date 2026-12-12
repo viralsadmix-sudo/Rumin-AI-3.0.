@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
 const native = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
 const guard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuard.kt', 'utf8');
+const store = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.kt', 'utf8');
 
 // Exercise the real validator used before a planner response is accepted.
 const start = html.indexOf('function isValidAgentPlan(');
@@ -309,7 +310,7 @@ assert.ok(reliabilityStore.includes('old.length() - 99'), 'native audit history 
 assert.match(html, /function cancelAllUnfinishedTasks\(\)/, 'explicit cancel-all request must clear queued and persistent unfinished tasks');
 assert.match(html, /pendingUserCommands\.length=0/, 'cancel-all must clear queued user commands');
 assert.match(html, /অসমাপ্ত\|বাকি\|সব\|সমস্ত/, 'natural Bengali cancel-all wording must be recognized');
-assert.match(html, /N\.updatePersistentTask\(String\(task\.id\),'blocked'/, 'persistent unfinished tasks must receive a terminal blocked/cancelled audit state');
+assert.match(html, /N\.updatePersistentTask\(String\(task\.id\),'cancelled'/, 'persistent unfinished tasks must receive a terminal blocked/cancelled audit state');
 
 assert.match(html, /হ্যালো রুমিন\|হাই\|নমস্কার\|hello\|hi\|hey/, 'standalone greetings must be answered immediately even while another task is busy');
 
