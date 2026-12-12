@@ -202,6 +202,21 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <div class="home-panel-head"><span>TRANSCRIPT</span><i></i></div>
     <div id="homeTranscriptText">রুমিন: আসসালামু আলাইকুম বস! আমি প্রস্তুত। আপনার নির্দেশের অপেক্ষায় আছি।</div>
   </div>
+  <section id="cameraPanel" class="home-info-card" style="margin:10px 2px;padding:12px;border:1px solid #27dfff;border-radius:16px;background:rgba(5,20,55,.9)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <b>লাইভ ক্যামেরা · Live Camera</b>
+      <span id="cameraState" style="font-size:11px;opacity:.75">বন্ধ</span>
+    </div>
+    <video id="ruminCameraPreview" autoplay playsinline muted style="display:none;width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin-top:9px;background:#000"></video>
+    <canvas id="ruminCameraCanvas" style="display:none"></canvas>
+    <img id="ruminCameraStill" alt="ক্যামেরা থেকে তোলা ছবি" style="display:none;width:100%;max-height:220px;object-fit:contain;border-radius:10px;margin-top:8px;background:#000">
+    <div style="display:flex;gap:8px;margin-top:9px">
+      <button id="startRuminCamera" type="button" style="flex:1;padding:9px;border-radius:10px;background:#164e8a">ক্যামেরা চালু</button>
+      <button id="captureRuminCamera" type="button" disabled style="flex:1;padding:9px;border-radius:10px;background:#245c75">ছবি তুলুন</button>
+      <button id="stopRuminCamera" type="button" disabled style="padding:9px;border-radius:10px;background:#71334a">বন্ধ</button>
+    </div>
+    <small style="display:block;opacity:.7;margin-top:7px">ক্যামেরা কেবল আপনার বোতাম চাপার পর চালু হবে। ছবি এই স্ক্রিনেই দেখানো হবে; স্বয়ংক্রিয়ভাবে কোথাও পাঠানো হবে না।</small>
+  </section>
   <div class="home-modes"><span class="mode-chip active" aria-label="বর্তমান ভিজ্যুয়াল মোড">Orb</span><button id="bSet" class="mode-gear" aria-label="সেটিংস">⚙</button></div>
   <div id="hero" class="video-home">
     <div class="home-connectors" aria-hidden="true"><svg viewBox="0 0 360 260" preserveAspectRatio="none"><path d="M90 25 C150 25 150 90 220 120"/><path d="M90 76 C150 76 160 112 220 126"/><path d="M90 128 C150 128 165 130 220 132"/><path d="M90 180 C150 180 160 150 220 138"/><path d="M90 232 C150 232 155 170 220 144"/></svg></div>
@@ -1633,6 +1648,40 @@ function handle(text){
 
 /* ---------- Views, sheets, buttons ---------- */
 const on=(id,fn)=>{const e=$(id);if(e)e.addEventListener('click',fn)};
+let ruminCameraStream=null;
+async function startRuminCamera(){
+  const video=$('ruminCameraPreview'),state=$('cameraState');
+  if(!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'){
+    state.textContent='এই WebView-তে Camera API নেই';status('লাইভ ক্যামেরা চালু করা যায়নি: WebView Camera API অনুপলব্ধ।');return;
+  }
+  try{
+    state.textContent='অনুমতি অপেক্ষা…';
+    ruminCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+    video.srcObject=ruminCameraStream;video.style.display='block';$('ruminCameraStill').style.display='none';
+    await video.play();
+    $('captureRuminCamera').disabled=false;$('stopRuminCamera').disabled=false;
+    $('startRuminCamera').disabled=true;state.textContent='চালু · Live';
+  }catch(e){
+    state.textContent='চালু হয়নি';
+    const msg=e&&e.name==='NotAllowedError'?'ক্যামেরার অনুমতি দেওয়া হয়নি।':(e&&e.name==='NotFoundError'?'ক্যামেরা পাওয়া যায়নি।':'ক্যামেরা চালু করা যায়নি: '+String(e&&e.message||'অজানা সমস্যা'));
+    status(msg);
+  }
+}
+function captureRuminCamera(){
+  const video=$('ruminCameraPreview'),canvas=$('ruminCameraCanvas'),still=$('ruminCameraStill');
+  if(!ruminCameraStream||!video.videoWidth){status('আগে লাইভ ক্যামেরা চালু করুন।');return}
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+  still.src=canvas.toDataURL('image/jpeg',.88);still.style.display='block';
+  status('ছবি তোলা হয়েছে; এটি শুধু এই স্ক্রিনে দেখানো হচ্ছে।');
+}
+function stopRuminCamera(){
+  if(ruminCameraStream){ruminCameraStream.getTracks().forEach(t=>t.stop());ruminCameraStream=null}
+  const video=$('ruminCameraPreview');if(video){video.pause();video.srcObject=null;video.style.display='none'}
+  $('captureRuminCamera').disabled=true;$('stopRuminCamera').disabled=true;$('startRuminCamera').disabled=false;
+  $('cameraState').textContent='বন্ধ';
+}
+window.onRuminCameraPermission=granted=>{if(!granted){$('cameraState').textContent='অনুমতি মেলেনি';status('ক্যামেরার অনুমতি দেওয়া হয়নি।')}};
 function refreshTodayTasks(){
   const host=$('todayTasksList');if(!host)return;
   if(!N||typeof N.listPersistentTasks!=='function'){host.textContent='এই অ্যাপ সংস্করণে Persistent Task bridge পাওয়া যায়নি।';return}
@@ -1999,6 +2048,9 @@ on('mic',()=>{
   startVoice()
 });
 on('close',()=>$('set').classList.remove('open'));
+on('startRuminCamera',startRuminCamera);
+on('captureRuminCamera',captureRuminCamera);
+on('stopRuminCamera',stopRuminCamera);
 on('refreshTodayTasks',refreshTodayTasks);
 on('refreshTodayHeadlines',refreshTodayHeadlines);
 
