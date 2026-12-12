@@ -1788,6 +1788,10 @@ document.addEventListener('visibilitychange',()=>{
 async function startRuminCamera(facingMode='environment'){
   const requestedFacing=typeof facingMode==='string'&&['user','environment'].includes(facingMode)?facingMode:'environment';
   const video=$('ruminCameraPreview'),state=$('cameraState');
+  const existingTrack=ruminCameraStream&&ruminCameraStream.getVideoTracks()[0];
+  const existingFacing=existingTrack&&existingTrack.getSettings?existingTrack.getSettings().facingMode:'';
+  if(existingTrack&&existingTrack.readyState==='live'&&existingFacing===requestedFacing)return true;
+  if(ruminCameraStream)stopRuminCamera();
   if(!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'){
     state.textContent='এই WebView-তে Camera API নেই';status('লাইভ ক্যামেরা চালু করা যায়নি: WebView Camera API অনুপলব্ধ।');return;
   }
