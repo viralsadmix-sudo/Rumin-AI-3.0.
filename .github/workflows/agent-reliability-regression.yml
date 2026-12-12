@@ -19,6 +19,7 @@ on:
       - 'scripts/test-provider-recovery.js'
       - 'scripts/test-agent-execution-reliability.js'
       - 'scripts/test-universal-text-input.js'
+      - 'scripts/test-screen-capture-contract.js'
       - '.github/workflows/agent-reliability-regression.yml'
       - '.github/workflows/agent-android-compile-check.yml'
 
@@ -97,3 +98,5 @@ jobs:
         run: node scripts/test-agent-execution-reliability.js
       - name: Run universal text input regression
         run: node scripts/test-universal-text-input.js
+      - name: Run Screen Agent screenshot capture regression
+        run: node scripts/test-screen-capture-contract.js
