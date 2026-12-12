@@ -1725,7 +1725,22 @@ function refreshTodayHeadlines(){
     if(!host.children.length)host.textContent='এই মুহূর্তে কোনো শিরোনাম পাওয়া যায়নি।';
   }catch(e){host.textContent='খবর লোডে সমস্যা: '+(e.message||'অজানা ত্রুটি')}
 }
-function go(v){document.body.dataset.v=v;['home','chat','act'].forEach(k=>$('v-'+k).classList.toggle('on',k===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='chat')$('log').scrollTop=1e9}
+function renderStoredChatHistory(){
+  const log=$('log');if(!log)return;
+  try{
+    if(N&&typeof N.loadChatHistory==='function'){
+      const rows=JSON.parse(N.loadChatHistory(100)||'[]');
+      if(Array.isArray(rows))hist=rows.map(x=>({r:x.r,t:x.t}));
+    }
+    log.textContent='';
+    hist.forEach(x=>{
+      if(!x||!x.t)return;
+      const d=document.createElement('div');d.className='m '+(x.r==='u'?'u':'b');d.textContent=String(x.t);log.appendChild(d);
+    });
+    log.scrollTop=log.scrollHeight;
+  }catch(e){status('কথোপকথনের ইতিহাস লোড হয়নি: '+String(e&&e.message||'অজানা সমস্যা'))}
+}
+function go(v){document.body.dataset.v=v;['home','chat','act'].forEach(k=>$('v-'+k).classList.toggle('on',k===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='chat')renderStoredChatHistory()}
 function sheet(title,build){const b=$('sheetBox');b.innerHTML='';const h=document.createElement('h3');h.textContent=title;b.appendChild(h);build(b);$('sheet').classList.add('open')}
 function closeSheet(){$('sheet').classList.remove('open')}
 
@@ -2032,12 +2047,11 @@ TILES.forEach(([ic,nm,t])=>{const b=document.createElement('button');b.className
 on('phoneAccess',()=>{if(N&&typeof N.openPhoneNotificationAccessSettings==='function')N.openPhoneNotificationAccessSettings()});
 on('phoneAutoRead',()=>{if(N&&typeof N.setPhoneAwarenessAutoRead==='function'){N.setPhoneAwarenessAutoRead(!N.isPhoneAwarenessAutoRead());updatePhoneAwarenessSettings()}});
 on('bVoice',startVoice);
-on('bText',()=>{smartMode=false;promptMode=false;live=false;voiceMode=false;hist=JSON.parse(LS.get('rumin_text_history','[]'));
-refreshTodayTasks();go('chat')});
+on('bText',()=>{smartMode=false;promptMode=false;live=false;voiceMode=false;refreshTodayTasks();go('chat')});
 on('bSmart',()=>{smartMode=true;promptMode=false;go('chat');add('স্মার্ট মোড চালু। যেকোনো কাজ বলুন, ধাপে ধাপে করব। বন্ধ করতে “টেক্সট চ্যাট” চাপুন।','s')});
 on('bQuick',()=>sheet('দ্রুত কাজ',b=>QUICK.forEach(q=>opt(b,q,()=>{go('chat');handle(q)}))));
 on('bAct',()=>go('act'));on('bSet',openSettings);on('gear',openSettings);
-on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল | Sabbir Rubel Tech | কম্পিউটার ও রুবেল টেলিকম';b.appendChild(p);opt(b,'কথোপকথন মুছুন',()=>{hist=[];$('log').innerHTML=''});opt(b,'অনুমতি চালু করুন',()=>$('perm').click())}));
+on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল | Sabbir Rubel Tech | কম্পিউটার ও রুবেল টেলিকম';b.appendChild(p);opt(b,'কথোপকথনের ইতিহাস দেখুন',()=>go('chat'));opt(b,'কথোপকথন মুছুন',()=>{hist=[];$('log').innerHTML='';LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]')});opt(b,'অনুমতি চালু করুন',()=>$('perm').click())}));
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='set')openSettings();else go(b.dataset.v)}));
 
 on('send',()=>handle($('txt').value));
