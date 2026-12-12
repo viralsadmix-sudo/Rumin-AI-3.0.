@@ -527,7 +527,7 @@ function getRuminVisualCapabilities(){
   let photoReady=!!($('ruminCameraStill')&&$('ruminCameraStill').src&&$('ruminCameraStill').style.display!=='none');
   let screenShareActive=false;
   try{screenShareActive=!!(N&&typeof N.isScreenShareActive==='function'&&N.isScreenShareActive())}catch(e){}
-  return {ok:true,camera_api_available:cameraApi,camera_active:cameraActive,camera_preview_ready:previewReady,photo_captured:photoReady,photo_analysis_available:!!(N&&typeof N.analyzeImageDataUrl==='function'),screen_share_active:screenShareActive,live_voice_connected:!!live,continuous_camera_video_to_gemini:false,notes:'ক্যামেরার still photo Gemini-তে বিশ্লেষণ করা যায়; একটানা camera video forwarding এখনো চালু নয়। Screen share active কেবল Android permission অনুমোদনের পর true হবে।'};
+  return {ok:true,camera_api_available:cameraApi,camera_active:cameraActive,camera_preview_ready:previewReady,photo_captured:photoReady,photo_analysis_available:!!(N&&typeof N.analyzeImageDataUrl==='function'),screen_share_active:screenShareActive,live_voice_connected:!!live,continuous_camera_video_to_gemini:!!(cameraActive&&live&&ruminCameraFrameTimer),notes:'ক্যামেরা চালু ও Live Voice সংযুক্ত থাকলে opt-in live frames প্রতি 1.8 সেকেন্ডে পাঠানো হয়; app background হলে frame পাঠানো থামে। Still photo আলাদাও বিশ্লেষণ করা যায়। Screen share active কেবল Android permission অনুমোদনের পর true হবে।'};
 }
 window.onLiveToolCall=async(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
@@ -1717,6 +1717,41 @@ function handle(text){
 /* ---------- Views, sheets, buttons ---------- */
 const on=(id,fn)=>{const e=$(id);if(e)e.addEventListener('click',fn)};
 let ruminCameraStream=null;
+let ruminCameraFrameTimer=null;
+let ruminCameraFrameInFlight=false;
+function stopRuminCameraFrameStream(){
+  if(ruminCameraFrameTimer){clearInterval(ruminCameraFrameTimer);ruminCameraFrameTimer=null}
+  ruminCameraFrameInFlight=false;
+}
+function startRuminCameraFrameStream(){
+  stopRuminCameraFrameStream();
+  if(!live||!ruminCameraStream||!N||typeof N.sendLiveCameraFrame!=='function'){
+    $('cameraState').textContent='ক্যামেরা চালু; Live Voice frame সংযোগ প্রস্তুত নয়';
+    return false;
+  }
+  const video=$('ruminCameraPreview'),canvas=$('ruminCameraCanvas');
+  const sendFrame=()=>{
+    if(!live||!ruminCameraStream||document.hidden||ruminCameraFrameInFlight||!video||!video.videoWidth)return;
+    try{
+      canvas.width=640;canvas.height=Math.max(1,Math.round(640*video.videoHeight/video.videoWidth));
+      const ctx=canvas.getContext('2d',{alpha:false});ctx.drawImage(video,0,0,canvas.width,canvas.height);
+      const data=canvas.toDataURL('image/jpeg',.58).split(',')[1];
+      if(!data)return;
+      ruminCameraFrameInFlight=true;
+      const sent=N.sendLiveCameraFrame(data);
+      ruminCameraFrameInFlight=false;
+      if(!sent)$('cameraState').textContent='ক্যামেরা চলছে; Gemini Live-এ frame পাঠানো যাচ্ছে না';
+      else $('cameraState').textContent='Live Camera + Voice সংযুক্ত';
+    }catch(e){ruminCameraFrameInFlight=false;$('cameraState').textContent='ক্যামেরা frame পাঠাতে সমস্যা';}
+  };
+  sendFrame();
+  ruminCameraFrameTimer=setInterval(sendFrame,1800);
+  return true;
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)stopRuminCameraFrameStream();
+  else if(live&&ruminCameraStream)startRuminCameraFrameStream();
+});
 async function startRuminCamera(){
   const video=$('ruminCameraPreview'),state=$('cameraState');
   if(!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'){
@@ -1729,6 +1764,7 @@ async function startRuminCamera(){
     await video.play();
     $('captureRuminCamera').disabled=false;$('stopRuminCamera').disabled=false;
     $('startRuminCamera').disabled=true;state.textContent='চালু · Live';
+    if(live)startRuminCameraFrameStream();
   }catch(e){
     state.textContent='চালু হয়নি';
     const msg=e&&e.name==='NotAllowedError'?'ক্যামেরার অনুমতি দেওয়া হয়নি।':(e&&e.name==='NotFoundError'?'ক্যামেরা পাওয়া যায়নি।':'ক্যামেরা চালু করা যায়নি: '+String(e&&e.message||'অজানা সমস্যা'));
@@ -1754,6 +1790,7 @@ function analyzeRuminCamera(){
   if(!accepted){$('analyzeRuminCamera').disabled=false;$('cameraState').textContent='বিশ্লেষণ শুরু হয়নি';}
 }
 function stopRuminCamera(){
+  stopRuminCameraFrameStream();
   if(ruminCameraStream){ruminCameraStream.getTracks().forEach(t=>t.stop());ruminCameraStream=null}
   const video=$('ruminCameraPreview');if(video){video.pause();video.srcObject=null;video.style.display='none'}
   $('captureRuminCamera').disabled=true;$('analyzeRuminCamera').disabled=true;$('stopRuminCamera').disabled=true;$('startRuminCamera').disabled=false;
@@ -1958,6 +1995,7 @@ function startVoice(){
   if(!key){status('প্রথমে Settings-এ Gemini API Key দিন');openSettings();return}
   if(N&&typeof N.startLiveVoice==='function'){
     live=true;status('Gemini Live-এ সংযোগ করছি…');mood('thinking',true);$('mic').classList.add('on');
+    if(ruminCameraStream)startRuminCameraFrameStream();
     try{N.startLiveVoice(key)}catch(e){live=false;status('লাইভ ভয়েস চালু করা যায়নি: '+(e.message||''));mood('sad',false)}
   }else{
     live=false;voiceMode=true;status('ভয়েস ইনপুট চালু হচ্ছে…');startListening();
@@ -2157,9 +2195,9 @@ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()
 
 on('send',()=>handle($('txt').value));
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')handle($('txt').value)});
-on('homeStop',()=>{live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('STOP AI — বন্ধ করা হয়েছে');mood('calm',false);$('mic').classList.remove('on')});
+on('homeStop',()=>{live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();stopRuminCameraFrameStream();stopRuminCamera();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('STOP AI — বন্ধ করা হয়েছে');mood('calm',false);$('mic').classList.remove('on')});
 on('mic',()=>{
-  if(agentRun||live||voiceMode||$('mic').classList.contains('on')){live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('বন্ধ করা হয়েছে');return}
+  if(agentRun||live||voiceMode||$('mic').classList.contains('on')){live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();stopRuminCameraFrameStream();stopRuminCamera();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('বন্ধ করা হয়েছে');return}
   startVoice()
 });
 on('close',()=>$('set').classList.remove('open'));
