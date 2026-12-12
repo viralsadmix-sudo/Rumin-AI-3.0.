@@ -310,3 +310,5 @@ assert.match(html, /function cancelAllUnfinishedTasks\(\)/, 'explicit cancel-all
 assert.match(html, /pendingUserCommands\.length=0/, 'cancel-all must clear queued user commands');
 assert.match(html, /অসমাপ্ত\|বাকি\|সব\|সমস্ত/, 'natural Bengali cancel-all wording must be recognized');
 assert.match(html, /N\.updatePersistentTask\(String\(task\.id\),'blocked'/, 'persistent unfinished tasks must receive a terminal blocked/cancelled audit state');
+
+assert.match(html, /হ্যালো রুমিন\|হাই\|নমস্কার\|hello\|hi\|hey/, 'standalone greetings must be answered immediately even while another task is busy');
