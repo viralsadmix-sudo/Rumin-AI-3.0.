@@ -19,7 +19,7 @@ internal object RuminSpeechGuard {
 
         val normalized = text.lowercase()
             .replace(Regex("[¿?¡!.,;:]"), " ")
-            .replace(Regex("\\\\s+"), " ").trim()
+            .replace(Regex("\\s+"), " ").trim()
         if (normalized in setOf("si", "sí", "por si", "por si por si", "en que puedo ayudarte", "en que puedo ayudarte hoy")) return true
 
         // Devanagari output is a strong mismatch for the Bengali-first voice flow.
