@@ -338,3 +338,5 @@ assert.match(html, /async function startRuminCamera\(facingMode='environment'\)/
 assert.match(html, /requestedFacing==='user'\?\{exact:'user'\}/, 'front camera selection must request the user-facing camera explicitly');
 assert.match(html, /camera_facing_mode:/, 'camera state must expose the actual selected lens');
 assert.match(live, /facing_mode/, 'Live Voice camera tool must accept front/rear camera selection');
+
+assert.match(html, /updatePersistentTaskMemory\(activePersistentTaskId,'cancelled'/, 'explicitly cancelled active tasks must be stored as cancelled, not blocked');
