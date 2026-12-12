@@ -346,3 +346,5 @@ assert.match(html, /if\(existingTrack&&existingTrack\.readyState==='live'&&exist
 assert.match(html, /if\(ruminCameraStream\)stopRuminCamera\(\)/, 'switching camera lenses must stop the previous stream first');
 
 assert.match(html, /requestedFacing==='user'&&actualFacing!=='user'/, 'front camera success must require Android WebView to report the actual user-facing lens');
+
+assert.match(html, /timeoutError=.*সেকেন্ডে উত্তর দেয়নি/, 'provider timeouts must receive a short cooldown so repeated commands skip an unhealthy model');
