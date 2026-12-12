@@ -6,6 +6,7 @@ const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
 const native = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
 const guard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuard.kt', 'utf8');
 const store = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.kt', 'utf8');
+const live = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
 
 // Exercise the real validator used before a planner response is accepted.
 const start = html.indexOf('function isValidAgentPlan(');
