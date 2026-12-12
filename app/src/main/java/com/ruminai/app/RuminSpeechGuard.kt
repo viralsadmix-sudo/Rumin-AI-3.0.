@@ -17,6 +17,11 @@ internal object RuminSpeechGuard {
         val hasBengali = text.any { it in '\u0980'..'\u09FF' }
         if (hasBengali) return false
 
+        val normalized = text.lowercase()
+            .replace(Regex("[¿?¡!.,;:]"), " ")
+            .replace(Regex("\\\\s+"), " ").trim()
+        if (normalized in setOf("si", "sí", "por si", "por si por si", "en que puedo ayudarte", "en que puedo ayudarte hoy")) return true
+
         // Devanagari output is a strong mismatch for the Bengali-first voice flow.
         if (text.any { it in '\u0900'..'\u097F' }) return true
 
