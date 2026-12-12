@@ -624,6 +624,9 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun loadChatHistory(limit: Int = 30): String =
             RuminChatHistoryStore.loadRecent(this@MainActivity, limit)
 
+        @JavascriptInterface fun clearChatHistory(): Boolean =
+            RuminChatHistoryStore.clear(this@MainActivity)
+
         @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
 
         /** Persistent task memory survives Activity/process restarts; distinct from checkpoints. */
