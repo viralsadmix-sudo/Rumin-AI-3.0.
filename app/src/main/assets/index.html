@@ -213,9 +213,10 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <div style="display:flex;gap:8px;margin-top:9px">
       <button id="startRuminCamera" type="button" style="flex:1;padding:9px;border-radius:10px;background:#164e8a">ক্যামেরা চালু</button>
       <button id="captureRuminCamera" type="button" disabled style="flex:1;padding:9px;border-radius:10px;background:#245c75">ছবি তুলুন</button>
+      <button id="analyzeRuminCamera" type="button" disabled style="flex:1;padding:9px;border-radius:10px;background:#5b3c91">Gemini বিশ্লেষণ</button>
       <button id="stopRuminCamera" type="button" disabled style="padding:9px;border-radius:10px;background:#71334a">বন্ধ</button>
     </div>
-    <small style="display:block;opacity:.7;margin-top:7px">ক্যামেরা কেবল আপনার বোতাম চাপার পর চালু হবে। ছবি এই স্ক্রিনেই দেখানো হবে; স্বয়ংক্রিয়ভাবে কোথাও পাঠানো হবে না।</small>
+    <small style="display:block;opacity:.7;margin-top:7px">ক্যামেরা কেবল আপনার বোতাম চাপার পর চালু হবে। ছবি তোলার পর চাইলে আলাদা বোতামে চাপ দিয়ে Gemini-তে বিশ্লেষণ পাঠাতে পারবেন।</small>
   </section>
   <div class="home-modes"><span class="mode-chip active" aria-label="বর্তমান ভিজ্যুয়াল মোড">Orb</span><button id="bSet" class="mode-gear" aria-label="সেটিংস">⚙</button></div>
   <div id="hero" class="video-home">
@@ -1366,7 +1367,8 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   mood('calm',false);
   return true;
 }
-window.onNativeActionReportSaved=raw=>{try{const report=JSON.parse(String(raw||'{}'));if(report.screenshotCaptured&&report.screenshot?.contentUri)window.__lastRuminScreenshotUri=String(report.screenshot.contentUri);if(report.taskId){const evidence=report.screenshotCaptured?'PNG='+String(report.screenshot?.fileName||'')+'; SHA-256='+String(report.screenshot?.sha256||'')+'; URI='+String(report.screenshot?.contentUri||''):'স্ক্রিনশট ব্যর্থ: '+String(report.screenshotError||'অজানা সমস্যা');updatePersistentTaskMemory(report.taskId,report.screenshotCaptured?'completed':'blocked',report.screenshotCaptured?'স্ক্রিনশট PNG ফোনে সংরক্ষিত হয়েছে।':'স্ক্রিনশট নেওয়া যায়নি।',evidence)}if(report.screenshotCaptured){const name=String(report.screenshot?.fileName||'screenshot.png');status('স্ক্রিনশট সংরক্ষিত: '+name);if(report.type==='user_screenshot')reply('বস, স্ক্রিনশট নেওয়া হয়েছে এবং Rumin-এর app-private storage-এ সংরক্ষিত হয়েছে: '+name+'. এটি এখনো Gallery-তে export করা হয়নি।','happy')}else{status('স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'));if(report.type==='user_screenshot')reply('বস, স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'),'sad')}}catch(e){}};
+window.onGeminiImageAnalysis=(id,ok,result)=>{const msg=String(result||'').trim();if(ok){add('Gemini ছবির বিশ্লেষণ:\\n'+msg,'b');status('Gemini ছবির বিশ্লেষণ সম্পন্ন');}else{reply('Gemini ছবির বিশ্লেষণ করা যায়নি: '+msg,'sad');}const b=$('analyzeRuminCamera');if(b)b.disabled=false;const st=$('cameraState');if(st&&String(id).startsWith('camera-'))st.textContent=ok?'বিশ্লেষণ সম্পন্ন':'বিশ্লেষণ ব্যর্থ';};
+window.onNativeActionReportSaved=raw=>{try{const report=JSON.parse(String(raw||'{}'));if(report.screenshotCaptured&&report.screenshot?.contentUri){window.__lastRuminScreenshotUri=String(report.screenshot.contentUri);if(report.type==='user_screenshot'&&confirm('স্ক্রিনশটটি Gemini-তে পাঠিয়ে বিশ্লেষণ করবেন?')){const id='screenshot-'+Date.now();const accepted=N&&N.analyzeScreenshot&&N.analyzeScreenshot(window.__lastRuminScreenshotUri,'এই স্ক্রিনশটের দৃশ্যমান বিষয়বস্তু বাংলায় বিশ্লেষণ করো। স্ক্রিনে থাকা লেখা ও UI উপাদানগুলো পড়ো; পাসওয়ার্ড, OTP বা গোপন তথ্য পুনরাবৃত্তি কোরো না।',id);if(!accepted)reply('স্ক্রিনশট Gemini-তে পাঠানো যায়নি।','sad');}}if(report.taskId){const evidence=report.screenshotCaptured?'PNG='+String(report.screenshot?.fileName||'')+'; SHA-256='+String(report.screenshot?.sha256||'')+'; URI='+String(report.screenshot?.contentUri||''):'স্ক্রিনশট ব্যর্থ: '+String(report.screenshotError||'অজানা সমস্যা');updatePersistentTaskMemory(report.taskId,report.screenshotCaptured?'completed':'blocked',report.screenshotCaptured?'স্ক্রিনশট PNG ফোনে সংরক্ষিত হয়েছে।':'স্ক্রিনশট নেওয়া যায়নি।',evidence)}if(report.screenshotCaptured){const name=String(report.screenshot?.fileName||'screenshot.png');status('স্ক্রিনশট সংরক্ষিত: '+name);if(report.type==='user_screenshot')reply('বস, স্ক্রিনশট নেওয়া হয়েছে এবং Rumin-এর app-private storage-এ সংরক্ষিত হয়েছে: '+name+'. এটি এখনো Gallery-তে export করা হয়নি।','happy')}else{status('স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'));if(report.type==='user_screenshot')reply('বস, স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'),'sad')}}catch(e){}};
 function screenEvidence(result){
   if(!result||!result.ok)return '(স্ক্রিন পড়া যায়নি: '+(result&&result.message||'অজানা সমস্যা')+')';
   return 'PACKAGE='+(result.packageName||'')+'\\nUI উপাদান: '+JSON.stringify({windowClass:result.windowClass||'',items:Array.from(result.items||[]).slice(0,90),elements:Array.from(result.elements||[]).slice(0,100),ocrText:result.ocrText||''});
@@ -1673,12 +1675,22 @@ function captureRuminCamera(){
   canvas.width=video.videoWidth;canvas.height=video.videoHeight;
   canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
   still.src=canvas.toDataURL('image/jpeg',.88);still.style.display='block';
-  status('ছবি তোলা হয়েছে; এটি শুধু এই স্ক্রিনে দেখানো হচ্ছে।');
+  $('analyzeRuminCamera').disabled=false;
+  status('ছবি তোলা হয়েছে। Gemini বিশ্লেষণ করতে আলাদা বোতাম চাপুন।');
+}
+function analyzeRuminCamera(){
+  const still=$('ruminCameraStill');
+  if(!still.src||still.style.display==='none'){status('আগে ক্যামেরায় ছবি তুলুন।');return}
+  if(!N||typeof N.analyzeImageDataUrl!=='function'){status('Gemini image analysis bridge পাওয়া যায়নি।');return}
+  const id='camera-'+Date.now();
+  $('analyzeRuminCamera').disabled=true;$('cameraState').textContent='Gemini বিশ্লেষণ করছে…';
+  const accepted=N.analyzeImageDataUrl(still.src,'এই ক্যামেরার ছবিটি বাংলায় বিশ্লেষণ করো। কী কী দৃশ্যমান আছে, লেখা থাকলে পড়ো, অনিশ্চিত বিষয়কে অনুমান হিসেবে চিহ্নিত করো।',id);
+  if(!accepted){$('analyzeRuminCamera').disabled=false;$('cameraState').textContent='বিশ্লেষণ শুরু হয়নি';}
 }
 function stopRuminCamera(){
   if(ruminCameraStream){ruminCameraStream.getTracks().forEach(t=>t.stop());ruminCameraStream=null}
   const video=$('ruminCameraPreview');if(video){video.pause();video.srcObject=null;video.style.display='none'}
-  $('captureRuminCamera').disabled=true;$('stopRuminCamera').disabled=true;$('startRuminCamera').disabled=false;
+  $('captureRuminCamera').disabled=true;$('analyzeRuminCamera').disabled=true;$('stopRuminCamera').disabled=true;$('startRuminCamera').disabled=false;
   $('cameraState').textContent='বন্ধ';
 }
 window.onRuminCameraPermission=granted=>{if(!granted){$('cameraState').textContent='অনুমতি মেলেনি';status('ক্যামেরার অনুমতি দেওয়া হয়নি।')}};
@@ -2064,6 +2076,7 @@ on('mic',()=>{
 on('close',()=>$('set').classList.remove('open'));
 on('startRuminCamera',startRuminCamera);
 on('captureRuminCamera',captureRuminCamera);
+on('analyzeRuminCamera',analyzeRuminCamera);
 on('stopRuminCamera',stopRuminCamera);
 on('refreshTodayTasks',refreshTodayTasks);
 on('refreshTodayHeadlines',refreshTodayHeadlines);
