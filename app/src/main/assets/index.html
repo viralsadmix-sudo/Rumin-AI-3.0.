@@ -514,26 +514,84 @@ function callTool(tool,a='',b='',ms=9000){
     if(!sendNative(tool,a,b,id)){clearTimeout(t);delete waiters[id];res({ok:false,message:'কমান্ড পাঠানো যায়নি'})}
   });
 }
-window.onLiveToolCall=(callId,functionName,argsJson)=>{
+async function sendLiveToolResult(callId,functionName,payload){
+  if(N&&typeof N.sendLiveToolResponse==='function'){
+    const sent=N.sendLiveToolResponse(callId,functionName,JSON.stringify(payload));
+    if(!sent)status('Live Voice tool-এর ফল Gemini-তে ফেরত পাঠানো যায়নি।');
+  }
+}
+function getRuminVisualCapabilities(){
+  let cameraApi=!!(navigator.mediaDevices&&typeof navigator.mediaDevices.getUserMedia==='function');
+  let cameraActive=!!(ruminCameraStream&&ruminCameraStream.getTracks().some(t=>t.readyState==='live'));
+  let previewReady=!!($('ruminCameraPreview')&&$('ruminCameraPreview').videoWidth>0);
+  let photoReady=!!($('ruminCameraStill')&&$('ruminCameraStill').src&&$('ruminCameraStill').style.display!=='none');
+  let screenShareActive=false;
+  try{screenShareActive=!!(N&&typeof N.isScreenShareActive==='function'&&N.isScreenShareActive())}catch(e){}
+  return {ok:true,camera_api_available:cameraApi,camera_active:cameraActive,camera_preview_ready:previewReady,photo_captured:photoReady,photo_analysis_available:!!(N&&typeof N.analyzeImageDataUrl==='function'),screen_share_active:screenShareActive,live_voice_connected:!!live,continuous_camera_video_to_gemini:false,notes:'ক্যামেরার still photo Gemini-তে বিশ্লেষণ করা যায়; একটানা camera video forwarding এখনো চালু নয়। Screen share active কেবল Android permission অনুমোদনের পর true হবে।'};
+}
+window.onLiveToolCall=async(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
-  if(functionName!=='start_agent_task'){
-    N&&N.sendLiveToolResponse&&N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:'এই Live tool সমর্থিত নয়।'}));return;
+  if(functionName==='start_agent_task'){
+    liveToolCallHandled=true;
+    const goal=String(args.goal||'').trim();
+    const cp=window.__ruminPendingCheckpoint;
+    const resume=!!(cp&&args.resume_pending===true);
+    if(!goal&&!resume){await sendLiveToolResult(callId,functionName,{ok:false,message:'কাজের নির্দেশ পাওয়া যায়নি।'});return}
+    if(resume)window.__ruminPendingCheckpoint=null;
+    try{
+      const result=await agent(resume?cp.goal:goal,null,resume?cp:null);
+      await sendLiveToolResult(callId,functionName,result&&typeof result==='object'?result:{ok:false,message:'Agent Planner কোনো ফল ফেরত দেয়নি।'});
+    }catch(e){await sendLiveToolResult(callId,functionName,{ok:false,message:e.message||'Agent Planner ব্যর্থ হয়েছে।'})}
+    return;
   }
-  liveToolCallHandled=true;
-  const goal=String(args.goal||'').trim();
-  const cp=window.__ruminPendingCheckpoint;
-  const resume=!!(cp&&args.resume_pending===true);
-  if(!goal&&!resume){
-    N&&N.sendLiveToolResponse&&N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:'কাজের নির্দেশ পাওয়া যায়নি।'}));return;
-  }
-  if(resume)window.__ruminPendingCheckpoint=null;
-  agent(resume?cp.goal:goal,null,resume?cp:null).then(result=>{
-    const payload=result&&typeof result==='object'?result:{ok:false,message:'Agent Planner কোনো ফল ফেরত দেয়নি।'};
-    if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify(payload));
-  }).catch(e=>{
-    if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:e.message||'Agent Planner ব্যর্থ হয়েছে।'}));
-  });
+  try{
+    if(functionName==='get_rumin_visual_capabilities'){
+      await sendLiveToolResult(callId,functionName,getRuminVisualCapabilities());return;
+    }
+    if(functionName==='start_live_camera'){
+      await startRuminCamera();
+      const state=getRuminVisualCapabilities();
+      await sendLiveToolResult(callId,functionName,{ok:state.camera_active&&state.camera_preview_ready,...state,message:state.camera_active?'ক্যামেরা চালু এবং preview প্রস্তুত।':String($('cameraState')?.textContent||'ক্যামেরা চালু করা যায়নি।')});return;
+    }
+    if(functionName==='capture_camera_photo'){
+      if(!getRuminVisualCapabilities().camera_active){await sendLiveToolResult(callId,functionName,{ok:false,message:'ক্যামেরা চালু নেই। আগে ক্যামেরা চালু করতে হবে।'});return}
+      captureRuminCamera();
+      const state=getRuminVisualCapabilities();
+      await sendLiveToolResult(callId,functionName,{ok:state.photo_captured,...state,message:state.photo_captured?'ছবি তোলা হয়েছে; Gemini বিশ্লেষণের জন্য প্রস্তুত।':'ছবি তোলা যায়নি।'});return;
+    }
+    if(functionName==='analyze_camera_photo'){
+      const still=$('ruminCameraStill');
+      if(!still||!still.src||still.style.display==='none'){await sendLiveToolResult(callId,functionName,{ok:false,message:'বিশ্লেষণের জন্য কোনো ক্যাপচার করা ছবি নেই।'});return}
+      if(!N||typeof N.analyzeImageDataUrl!=='function'){await sendLiveToolResult(callId,functionName,{ok:false,message:'Gemini image analysis bridge নেই।'});return}
+      const id='live-camera-'+Date.now();
+      const result=await new Promise(resolve=>{
+        const timer=setTimeout(()=>{delete window.__liveCameraAnalysisWaiters[id];resolve({ok:false,message:'ছবি বিশ্লেষণে সময়সীমা শেষ হয়েছে।'})},45000);
+        window.__liveCameraAnalysisWaiters=window.__liveCameraAnalysisWaiters||{};
+        window.__liveCameraAnalysisWaiters[id]=value=>{clearTimeout(timer);resolve(value)};
+        const accepted=N.analyzeImageDataUrl(still.src,'এই ক্যামেরার ছবিটি বাংলায় বিশ্লেষণ করো। কী কী দৃশ্যমান আছে, লেখা থাকলে পড়ো; অনিশ্চিত বিষয়কে অনুমান হিসেবে চিহ্নিত করো।',id);
+        if(!accepted){clearTimeout(timer);delete window.__liveCameraAnalysisWaiters[id];resolve({ok:false,message:'Gemini image analysis request গ্রহণ করেনি।'})}
+      });
+      await sendLiveToolResult(callId,functionName,result);return;
+    }
+    if(functionName==='stop_live_camera'){
+      stopRuminCamera();const state=getRuminVisualCapabilities();
+      await sendLiveToolResult(callId,functionName,{ok:!state.camera_active,...state,message:state.camera_active?'ক্যামেরা এখনো চালু আছে।':'ক্যামেরা বন্ধ হয়েছে।'});return;
+    }
+    if(functionName==='start_screen_share'){
+      if(!N||typeof N.startScreenShare!=='function'){await sendLiveToolResult(callId,functionName,{ok:false,message:'Screen Share native bridge নেই।'});return}
+      const accepted=!!N.startScreenShare();
+      const state=getRuminVisualCapabilities();
+      await sendLiveToolResult(callId,functionName,{ok:accepted,permission_prompt_requested:accepted,screen_share_active:state.screen_share_active,message:accepted?(state.screen_share_active?'Screen Share চালু আছে।':'Android-এর Screen Share permission prompt চাওয়া হয়েছে; অনুমতি দিলে চালু হবে।'):'Screen Share permission prompt খোলা যায়নি।'});return;
+    }
+    if(functionName==='stop_screen_share'){
+      if(!N||typeof N.stopScreenShare!=='function'){await sendLiveToolResult(callId,functionName,{ok:false,message:'Screen Share native bridge নেই।'});return}
+      const stopped=!!N.stopScreenShare();
+      await sendLiveToolResult(callId,functionName,{ok:stopped,screen_share_active:getRuminVisualCapabilities().screen_share_active,message:stopped?'Screen Share বন্ধের নির্দেশ পাঠানো হয়েছে।':'Screen Share বন্ধ করা যায়নি।'});return;
+    }
+    await sendLiveToolResult(callId,functionName,{ok:false,message:'এই Live tool সমর্থিত নয়।'});
+  }catch(e){await sendLiveToolResult(callId,functionName,{ok:false,message:e&&e.message?e.message:'Live tool চালাতে সমস্যা হয়েছে।'})}
 };
+window.__liveCameraAnalysisWaiters=window.__liveCameraAnalysisWaiters||{};
 window.onNativeCommandResult=(ok,msg,id)=>{
   if(id&&waiters[id]){waiters[id]({ok,message:msg});return}
   if(msg)add(msg,ok?'s':'b');if(!ok&&msg)speak(msg)
@@ -1369,7 +1427,7 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   mood('calm',false);
   return true;
 }
-window.onGeminiImageAnalysis=(id,ok,result)=>{const msg=String(result||'').trim();if(ok){add('Gemini ছবির বিশ্লেষণ:\\n'+msg,'b');status('Gemini ছবির বিশ্লেষণ সম্পন্ন');}else{reply('Gemini ছবির বিশ্লেষণ করা যায়নি: '+msg,'sad');}const b=$('analyzeRuminCamera');if(b)b.disabled=false;const st=$('cameraState');if(st&&String(id).startsWith('camera-'))st.textContent=ok?'বিশ্লেষণ সম্পন্ন':'বিশ্লেষণ ব্যর্থ';};
+window.onGeminiImageAnalysis=(id,ok,result)=>{const msg=String(result||'').trim();if(window.__liveCameraAnalysisWaiters&&window.__liveCameraAnalysisWaiters[id]){window.__liveCameraAnalysisWaiters[id]({ok:!!ok,message:msg,result:msg});delete window.__liveCameraAnalysisWaiters[id];}if(ok){add('Gemini ছবির বিশ্লেষণ:\\n'+msg,'b');status('Gemini ছবির বিশ্লেষণ সম্পন্ন');}else{reply('Gemini ছবির বিশ্লেষণ করা যায়নি: '+msg,'sad');}const b=$('analyzeRuminCamera');if(b)b.disabled=false;const st=$('cameraState');if(st&&String(id).startsWith('camera-'))st.textContent=ok?'বিশ্লেষণ সম্পন্ন':'বিশ্লেষণ ব্যর্থ';};
 window.onNativeActionReportSaved=raw=>{try{const report=JSON.parse(String(raw||'{}'));if(report.screenshotCaptured&&report.screenshot?.contentUri){window.__lastRuminScreenshotUri=String(report.screenshot.contentUri);if(report.type==='user_screenshot'&&confirm('স্ক্রিনশটটি Gemini-তে পাঠিয়ে বিশ্লেষণ করবেন?')){const id='screenshot-'+Date.now();const accepted=N&&N.analyzeScreenshot&&N.analyzeScreenshot(window.__lastRuminScreenshotUri,'এই স্ক্রিনশটের দৃশ্যমান বিষয়বস্তু বাংলায় বিশ্লেষণ করো। স্ক্রিনে থাকা লেখা ও UI উপাদানগুলো পড়ো; পাসওয়ার্ড, OTP বা গোপন তথ্য পুনরাবৃত্তি কোরো না।',id);if(!accepted)reply('স্ক্রিনশট Gemini-তে পাঠানো যায়নি।','sad');}}if(report.taskId){const evidence=report.screenshotCaptured?'PNG='+String(report.screenshot?.fileName||'')+'; SHA-256='+String(report.screenshot?.sha256||'')+'; URI='+String(report.screenshot?.contentUri||''):'স্ক্রিনশট ব্যর্থ: '+String(report.screenshotError||'অজানা সমস্যা');updatePersistentTaskMemory(report.taskId,report.screenshotCaptured?'completed':'blocked',report.screenshotCaptured?'স্ক্রিনশট PNG ফোনে সংরক্ষিত হয়েছে।':'স্ক্রিনশট নেওয়া যায়নি।',evidence)}if(report.screenshotCaptured){const name=String(report.screenshot?.fileName||'screenshot.png');status('স্ক্রিনশট সংরক্ষিত: '+name);if(report.type==='user_screenshot')reply('বস, স্ক্রিনশট নেওয়া হয়েছে এবং Rumin-এর app-private storage-এ সংরক্ষিত হয়েছে: '+name+'. এটি এখনো Gallery-তে export করা হয়নি।','happy')}else{status('স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'));if(report.type==='user_screenshot')reply('বস, স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'),'sad')}}catch(e){}};
 function screenEvidence(result){
   if(!result||!result.ok)return '(স্ক্রিন পড়া যায়নি: '+(result&&result.message||'অজানা সমস্যা')+')';
