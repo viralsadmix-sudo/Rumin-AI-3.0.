@@ -906,6 +906,17 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        @JavascriptInterface fun getLiveVoiceName(): String =
+            getSharedPreferences("rumin_voice_preferences", MODE_PRIVATE)
+                .getString("live_voice_name", "Sulafat") ?: "Sulafat"
+
+        @JavascriptInterface fun setLiveVoiceName(name: String): Boolean {
+            val allowed = setOf("Sulafat", "Zephyr", "Achernar", "Vindemiatrix", "Pulcherrima", "Puck", "Charon", "Kore", "Aoede")
+            if (name !in allowed) return false
+            return getSharedPreferences("rumin_voice_preferences", MODE_PRIVATE)
+                .edit().putString("live_voice_name", name).commit()
+        }
+
         @JavascriptInterface fun stopLiveVoice() {
             runOnUiThread {
                 val intent = Intent(this@MainActivity, RuminLiveVoiceService::class.java).apply { action = RuminLiveVoiceService.ACTION_STOP }
