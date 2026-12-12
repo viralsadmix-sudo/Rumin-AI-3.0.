@@ -210,8 +210,6 @@ class GeminiLiveVoice(
                                     // Route every other declared Live tool to the shared WebView action layer.
                                     onToolCall(callId, functionName, args)
                                 }
-                                    sendToolResponse(callId, functionName, JSONObject().put("ok", false).put("message", "এই tool সমর্থিত নয়।"))
-                                }
                             }
                             return
                         }
