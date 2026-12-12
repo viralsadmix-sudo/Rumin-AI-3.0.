@@ -341,3 +341,6 @@ assert.match(html, /camera_facing_mode:/, 'camera state must expose the actual s
 assert.match(live, /facing_mode/, 'Live Voice camera tool must accept front/rear camera selection');
 
 assert.match(html, /updatePersistentTaskMemory\(activePersistentTaskId,'cancelled'/, 'explicitly cancelled active tasks must be stored as cancelled, not blocked');
+
+assert.match(html, /if\(existingTrack&&existingTrack\.readyState==='live'&&existingFacing===requestedFacing\)return true/, 'starting an already active camera must reuse the stream instead of leaking another one');
+assert.match(html, /if\(ruminCameraStream\)stopRuminCamera\(\)/, 'switching camera lenses must stop the previous stream first');
