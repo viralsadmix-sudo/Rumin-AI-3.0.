@@ -1363,6 +1363,50 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        /** Fetches headline metadata from Google News' public Bengali/Bangladesh RSS feed. */
+        @JavascriptInterface fun fetchTodayHeadlines(): String {
+            var connection: HttpURLConnection? = null
+            return try {
+                connection = (URL("https://news.google.com/rss?hl=bn&gl=BD&ceid=BD:bn").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 7000
+                    readTimeout = 9000
+                    setRequestProperty("User-Agent", "RuminAI/3.0 (Android)")
+                    setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml")
+                }
+                if (connection.responseCode !in 200..299) {
+                    JSONObject().put("ok", false).put("message", "সংবাদ ফিড পাওয়া যায়নি (HTTP ${connection.responseCode})").toString()
+                } else {
+                    val xml = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(600000) }
+                    val items = JSONArray()
+                    val itemRegex = Regex("(?is)<item\\b[^>]*>(.*?)</item>")
+                    val field = { block: String, tag: String ->
+                        Regex("(?is)<${tag}\\b[^>]*>(.*?)</${tag}>").find(block)?.groupValues?.get(1)
+                            ?.replace(Regex("<!\\[CDATA\\[(.*?)]]>", RegexOption.DOT_MATCHES_ALL), "$1")
+                            ?.replace(Regex("<[^>]+>"), "")
+                            ?.replace("&amp;", "&")?.replace("&quot;", "\"")?.replace("&#39;", "'")
+                            ?.replace("&lt;", "<")?.replace("&gt;", ">")?.trim().orEmpty()
+                    }
+                    itemRegex.findAll(xml).take(12).forEach { match ->
+                        val block = match.groupValues[1]
+                        val title = field(block, "title")
+                        val link = field(block, "link")
+                        if (title.isNotBlank() && link.startsWith("https://")) {
+                            items.put(JSONObject()
+                                .put("title", title.take(240))
+                                .put("link", link.take(1200))
+                                .put("source", field(block, "source").take(100))
+                                .put("published", field(block, "pubDate").take(100)))
+                        }
+                    }
+                    JSONObject().put("ok", true).put("provider", "Google News RSS · বাংলা/বাংলাদেশ")
+                        .put("items", items).toString()
+                }
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("message", "সংবাদ লোড করা যায়নি: ${e.message ?: e.javaClass.simpleName}").toString()
+            } finally { connection?.disconnect() }
+        }
+
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {
             // Request IDs are unique. Do not clear a cancellation token here:
             // cancelAiRequest may run after enqueue but before this executor starts.
