@@ -49,4 +49,18 @@ assert(html.includes('confirm(\'স্ক্রিনশটটি Gemini-তে 
 assert(html.includes('N.analyzeScreenshot(window.__lastRuminScreenshotUri'), 'Confirmed screenshot must be sent to Gemini');
 assert(html.includes('window.onGeminiImageAnalysis='), 'Gemini image analysis result callback must be handled');
 
+
+const screenShareService = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminScreenShareService.kt', 'utf8');
+const liveVoice = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
+const manifest = fs.readFileSync('app/src/main/AndroidManifest.xml', 'utf8');
+assert(activity.includes('createScreenCaptureIntent()'), 'Screen Share must request Android MediaProjection consent');
+assert(activity.includes('fun startScreenShare(): Boolean') && activity.includes('fun stopScreenShare(): Boolean'), 'Native bridge must expose explicit screen share start/stop');
+assert(manifest.includes('FOREGROUND_SERVICE_MEDIA_PROJECTION'), 'MediaProjection foreground-service permission must be declared');
+assert(manifest.includes('.RuminScreenShareService') && manifest.includes('foregroundServiceType="mediaProjection"'), 'Screen capture must run in a declared mediaProjection foreground service');
+assert(screenShareService.includes('createVirtualDisplay(') && screenShareService.includes('ImageReader.newInstance'), 'Screen Share service must capture actual display frames');
+assert(screenShareService.includes('RuminLiveVoiceService.current?.sendScreenFrame(jpeg)'), 'Captured screen frames must be forwarded to Gemini Live');
+assert(screenShareService.includes('projection?.stop()') && screenShareService.includes('virtualDisplay?.release()'), 'Screen Share must release projection and virtual display on stop');
+assert(liveVoice.includes('put("realtimeInput", JSONObject().put("video", video))'), 'Gemini Live must receive screen frames as realtime video input');
+assert(html.includes('function startRuminScreenShare()') && html.includes('function stopRuminScreenShare()'), 'UI must expose explicit Screen Share start and stop controls');
+
 console.log('Today Tasks contract: PASS');
