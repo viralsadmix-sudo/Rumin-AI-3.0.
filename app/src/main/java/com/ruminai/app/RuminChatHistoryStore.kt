@@ -78,6 +78,10 @@ internal object RuminChatHistoryStore {
         } catch (_: Exception) { false }
     }
 
+    @Synchronized fun clear(context: Context): Boolean = try {
+        database(context).delete(TABLE, null, null) >= 0
+    } catch (_: Exception) { false }
+
     /** Returns newest entries in chronological order for current AI context. */
     @Synchronized fun loadRecent(context: Context, requestedLimit: Int): String {
         val limit = requestedLimit.coerceIn(1, 200)
