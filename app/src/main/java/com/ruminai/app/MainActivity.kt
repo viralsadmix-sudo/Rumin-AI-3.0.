@@ -136,6 +136,38 @@ class MainActivity : ComponentActivity() {
         deliverSpeechRecognition(text)
     }
 
+    private val screenShareConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data
+        if (result.resultCode == RESULT_OK && data != null) {
+            try {
+                val intent = Intent(this, RuminScreenShareService::class.java).apply {
+                    action = RuminScreenShareService.ACTION_START
+                    putExtra(RuminScreenShareService.EXTRA_RESULT_CODE, result.resultCode)
+                    putExtra(RuminScreenShareService.EXTRA_RESULT_DATA, data)
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+                reportLiveVoice("স্ক্রিন শেয়ারের অনুমতি পাওয়া গেছে; লাইভ ক্যাপচার শুরু হচ্ছে…", "connecting")
+            } catch (e: Exception) {
+                reportLiveVoice("স্ক্রিন শেয়ার সার্ভিস চালু হয়নি: ${e.message ?: "অজানা সমস্যা"}", "stopped")
+            }
+        } else {
+            reportLiveVoice("স্ক্রিন শেয়ারের অনুমতি বাতিল হয়েছে; কোনো স্ক্রিন ফ্রেম পাঠানো হয়নি।", "listening")
+        }
+    }
+
+    private fun requestScreenShareConsent() {
+        if (RuminLiveVoiceService.current == null) {
+            reportLiveVoice("আগে Gemini Live Voice চালু করুন, তারপর স্ক্রিন শেয়ার শুরু করুন।", "stopped")
+            return
+        }
+        try {
+            val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+            screenShareConsent.launch(manager.createScreenCaptureIntent())
+        } catch (e: Exception) {
+            reportLiveVoice("Android স্ক্রিন শেয়ারের অনুমতি চাওয়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", "stopped")
+        }
+    }
+
     private var pendingSocialMediaPlatform: String = ""
     private var pendingSocialMediaType: String = ""
     private var selectedSocialMediaPlatform: String = ""
@@ -643,6 +675,23 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+
+        @JavascriptInterface fun startScreenShare(): Boolean {
+            runOnUiThread { requestScreenShareConsent() }
+            return true
+        }
+
+        @JavascriptInterface fun stopScreenShare(): Boolean {
+            return try {
+                val stop = Intent(this@MainActivity, RuminScreenShareService::class.java).apply {
+                    action = RuminScreenShareService.ACTION_STOP
+                }
+                startService(stop)
+                true
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface fun isScreenShareActive(): Boolean = RuminScreenShareService.active
 
         @JavascriptInterface fun shareActionReportScreenshot(contentUri: String): Boolean {
             if (contentUri.isBlank()) return false
