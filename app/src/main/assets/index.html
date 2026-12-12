@@ -1799,7 +1799,7 @@ async function startRuminCamera(facingMode='environment'){
     state.textContent='অনুমতি অপেক্ষা…';
     ruminCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:requestedFacing==='user'?{exact:'user'}:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
     const actualFacing=ruminCameraStream.getVideoTracks()[0]?.getSettings?.().facingMode||'';
-    if(requestedFacing==='user'&&actualFacing&&actualFacing!=='user')throw new Error('সামনের ক্যামেরা নির্বাচন নিশ্চিত করা যায়নি');
+    if(requestedFacing==='user'&&actualFacing!=='user')throw new Error('সামনের ক্যামেরা নির্বাচন নিশ্চিত করা যায়নি');
     video.srcObject=ruminCameraStream;video.style.display='block';$('ruminCameraStill').style.display='none';
     await video.play();
     $('captureRuminCamera').disabled=false;$('stopRuminCamera').disabled=false;
