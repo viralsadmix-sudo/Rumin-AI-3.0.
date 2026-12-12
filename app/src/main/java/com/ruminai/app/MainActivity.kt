@@ -34,6 +34,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
     private val aiExecutor = Executors.newSingleThreadExecutor()
+    private val imageAnalysisExecutor = Executors.newSingleThreadExecutor()
     private val updateExecutor = Executors.newSingleThreadExecutor()
     private val agentCore = AgentCore()
     private lateinit var webView: WebView
@@ -593,6 +594,54 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript("window.onNativeActionReportSaved && window.onNativeActionReportSaved(" + JSONObject.quote(captured.toString()) + ")", null) }
             }
             return true
+        }
+
+        @JavascriptInterface fun analyzeImageDataUrl(dataUrl: String, prompt: String, requestId: String): Boolean {
+            val comma = dataUrl.indexOf(',')
+            if (comma < 0 || dataUrl.length > 8_500_000) return false
+            val header = dataUrl.substring(0, comma)
+            val mime = Regex("data:(image/(?:jpeg|png|webp));base64", RegexOption.IGNORE_CASE)
+                .find(header)?.groupValues?.get(1)?.lowercase() ?: return false
+            val bytes = try { android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT) }
+                catch (_: Exception) { return false }
+            return enqueueGeminiImageAnalysis(bytes, mime, prompt, requestId)
+        }
+
+        @JavascriptInterface fun analyzeScreenshot(contentUri: String, prompt: String, requestId: String): Boolean {
+            if (contentUri.isBlank()) return false
+            return try {
+                val uri = Uri.parse(contentUri)
+                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return false
+                if (bytes.size > 6_000_000) return false
+                enqueueGeminiImageAnalysis(bytes, "image/png", prompt, requestId)
+            } catch (_: Exception) { false }
+        }
+
+        private fun enqueueGeminiImageAnalysis(bytes: ByteArray, mime: String, prompt: String, requestId: String): Boolean {
+            val key = SecureApiKeyStore.get(this@MainActivity, "rumin_gemini_key")
+            if (key.isBlank()) {
+                deliverGeminiImageAnalysis(requestId, false, "Gemini API Key সেট করা নেই। Settings-এ Gemini key যোগ করুন।")
+                return false
+            }
+            imageAnalysisExecutor.execute {
+                try {
+                    val result = GeminiImageAnalyzer.analyze(key, bytes, mime, prompt)
+                    deliverGeminiImageAnalysis(requestId, true, result)
+                } catch (e: Exception) {
+                    deliverGeminiImageAnalysis(requestId, false, e.message ?: "Gemini image analysis ব্যর্থ হয়েছে।")
+                }
+            }
+            return true
+        }
+
+        private fun deliverGeminiImageAnalysis(requestId: String, success: Boolean, result: String) {
+            val id = JSONObject.quote(requestId)
+            val message = JSONObject.quote(result)
+            runOnUiThread {
+                if (::webView.isInitialized) webView.evaluateJavascript(
+                    "window.onGeminiImageAnalysis && window.onGeminiImageAnalysis($id, $success, $message)", null
+                )
+            }
         }
 
         @JavascriptInterface fun shareActionReportScreenshot(contentUri: String): Boolean {
