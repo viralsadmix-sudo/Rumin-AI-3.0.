@@ -333,3 +333,8 @@ assert.match(guard, /por si por si/, 'native speech guard must reject the observ
 assert.match(live, /কঠোর ভাষা-লক/, 'Gemini Live must keep Bengali as the default response language');
 assert.match(live, /ক্যামেরা-সত্যতা/, 'Live Voice must not claim camera success without real tool evidence');
 assert.match(live, /স্থায়ীভাবে সংরক্ষিত কাজের তালিকা/, 'Live Voice must distinguish conversation context from durable memory');
+
+assert.match(html, /async function startRuminCamera\(facingMode='environment'\)/, 'camera start must accept an explicit front/rear facing choice');
+assert.match(html, /requestedFacing==='user'\?\{exact:'user'\}/, 'front camera selection must request the user-facing camera explicitly');
+assert.match(html, /camera_facing_mode:/, 'camera state must expose the actual selected lens');
+assert.match(live, /facing_mode/, 'Live Voice camera tool must accept front/rear camera selection');
