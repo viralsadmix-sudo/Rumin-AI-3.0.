@@ -105,7 +105,10 @@ assert.match(native, /if \(AgentTaskCancellation\.isCancelled\(taskId\)\) \{/);
 // Simple app launches bypass the AI planner and use the native launcher.
 assert.ok(html.includes("const directApp=appLaunchTarget(text,hist.slice(0,-1))"));
 assert.ok(html.includes("await runVerifiedFastAppByName(directApp)"));
-assert.ok(html.includes("if(agentRun||busy||window.__ruminPendingCheckpoint)cancelAgentTask("), 'a new user instruction must cancel in-flight work and stale checkpoints before starting');
+assert.ok(html.includes("pendingUserCommands.push(text)"), 'new user instructions must be queued while an Agent task is running');
+assert.ok(html.includes("if(agentRun||busy){"), 'busy Agent state must route new commands into the queue');
+assert.ok(html.includes("drainQueuedUserCommands"), 'queued commands must drain after the active task becomes idle');
+assert.ok(!html.includes("if(agentRun||busy||window.__ruminPendingCheckpoint)cancelAgentTask("), 'a new user instruction must not silently cancel the active task');
 assert.ok(html.includes("if(resumeBanner)resumeBanner.remove()"), "cancelling stale work must remove its resume banner");
 assert.ok(native.includes("startActivity(launch)"));
 
