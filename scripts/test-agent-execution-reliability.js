@@ -348,3 +348,6 @@ assert.match(html, /if\(ruminCameraStream\)stopRuminCamera\(\)/, 'switching came
 assert.match(html, /requestedFacing==='user'&&actualFacing!=='user'/, 'front camera success must require Android WebView to report the actual user-facing lens');
 
 assert.match(html, /timeoutError=.*সেকেন্ডে উত্তর দেয়নি/, 'provider timeouts must receive a short cooldown so repeated commands skip an unhealthy model');
+
+assert.match(html, /স্মৃতি ও ইতিহাসের সত্যতা/, 'planner must distinguish chat archive, saved facts, and task memory');
+assert.match(live, /Live Voice session-এ আলাদা saved-facts তালিকা/, 'Live Voice must not claim facts that were not passed into the session');
