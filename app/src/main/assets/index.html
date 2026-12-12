@@ -1639,8 +1639,9 @@ function refreshTodayTasks(){
   try{
     const all=JSON.parse(N.listPersistentTasks(false)||'[]');
     if(!Array.isArray(all)){host.textContent='কাজের তালিকা পড়া যায়নি।';return}
-    const todayKey=new Date().toLocaleDateString('en-CA');
-    const today=all.filter(t=>{const d=new Date(Number(t.createdAt||0));return !Number.isNaN(d.getTime())&&d.toLocaleDateString('en-CA')===todayKey});
+    const localDayKey=d=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`};
+    const todayKey=localDayKey(new Date());
+    const today=all.filter(t=>{const stamp=Number(t.createdAt||0);if(!Number.isFinite(stamp)||stamp<=0)return false;const d=new Date(stamp);return !Number.isNaN(d.getTime())&&localDayKey(d)===todayKey});
     const pending=all.filter(t=>String(t.status||'')!=='completed');
     $('homePendingCount').textContent=String(pending.length);
     $('homePendingText').textContent=pending.length?pending.slice(-2).map(t=>String(t.description||'').slice(0,65)).join(' · '):'কোনো অসমাপ্ত কাজ নেই।';
