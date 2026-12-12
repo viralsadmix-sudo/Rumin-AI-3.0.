@@ -305,3 +305,8 @@ assert.ok(html.includes("screenEvidence:(screen||'').slice(0,4000)"), 'action re
 const reliabilityStore = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentReliability.kt', 'utf8');
 assert.ok(reliabilityStore.includes('fun appendAudit(context: Context, raw: String)'), 'native audit history must persist report events');
 assert.ok(reliabilityStore.includes('old.length() - 99'), 'native audit history must remain bounded to 100 entries');
+
+assert.match(html, /function cancelAllUnfinishedTasks\(\)/, 'explicit cancel-all request must clear queued and persistent unfinished tasks');
+assert.match(html, /pendingUserCommands\.length=0/, 'cancel-all must clear queued user commands');
+assert.match(html, /অসমাপ্ত\|বাকি\|সব\|সমস্ত/, 'natural Bengali cancel-all wording must be recognized');
+assert.match(html, /N\.updatePersistentTask\(String\(task\.id\),'blocked'/, 'persistent unfinished tasks must receive a terminal blocked/cancelled audit state');
