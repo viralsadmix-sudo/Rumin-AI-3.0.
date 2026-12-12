@@ -376,6 +376,8 @@ const DEV='আমার নির্মাতা ও ডেভেলপার �
 const TOOLS=['open_app','list_apps','screenshot','whatsapp_text','whatsapp_business_text','whatsapp_voice','whatsapp_business_voice','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up','schedule_reminder','cancel_reminder','list_reminders'];
 const ACC=['inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
+const pendingUserCommands=[];let queuedCommandDrainScheduled=false;
+function drainQueuedUserCommands(){if(queuedCommandDrainScheduled||agentRun||busy||!pendingUserCommands.length)return;queuedCommandDrainScheduled=true;setTimeout(()=>{queuedCommandDrainScheduled=false;if(agentRun||busy||!pendingUserCommands.length)return;const next=pendingUserCommands.shift();if(next)handle(next)},250)}
 
 /* ---------- UI helpers ---------- */
 function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;if(cls==='u'||cls==='b'){try{if(N&&typeof N.appendChatHistory==='function')N.appendChatHistory(cls==='u'?'user':'assistant',text)}catch(e){}}$('log').appendChild(d);$('log').scrollTop=1e9;if(cls==='b'){const bb=$('bubble');if(bb)bb.textContent=text.length>90?text.slice(0,88)+'…':text}const ht=$('homeTranscriptText');if(ht)ht.textContent=(cls==='u'?'আপনি: ':'রুমিন: ')+text;const hr=$('homeRecentText');if(hr)hr.textContent=text.slice(0,140);return d}
@@ -410,7 +412,7 @@ function startListening(){
   status('এই ফোনে ভয়েস ইনপুট পাওয়া যায়নি। লিখে বলুন।');idle();live=false
 }
 function stopListening(){clearTimeout(listenTimer);try{if(webRec)webRec.abort();if(N&&typeof N.stopSpeechRecognition==='function')N.stopSpeechRecognition()}catch(e){}idle()}
-function idle(){$('mic').classList.remove('on');if(!busy)mood('calm',false)}
+function idle(){$('mic').classList.remove('on');if(!busy)mood('calm',false);drainQueuedUserCommands()}
 function likelyWrongSpeechLanguage(t){
  const value=String(t||'').trim();
  if(!value)return false;
@@ -1374,7 +1376,7 @@ function screenEvidence(result){
   return 'PACKAGE='+(result.packageName||'')+'\\nUI উপাদান: '+JSON.stringify({windowClass:result.windowClass||'',items:Array.from(result.items||[]).slice(0,90),elements:Array.from(result.elements||[]).slice(0,100),ocrText:result.ocrText||''});
 }
 async function agent(goal,firstAction=null,resume=null){
-  if(agentRun)cancelAgentTask('নতুন Agent নির্দেশ এসেছে; আগের কাজ থামানো হয়েছে।');
+  if(agentRun){pendingUserCommands.push(String(goal||''));return {ok:true,queued:true,message:'আগের কাজ বাতিল না করে নতুন নির্দেশ অপেক্ষমাণ তালিকায় রাখা হয়েছে।'};}
   const runId=++agentGeneration;
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
@@ -1490,6 +1492,7 @@ async function agent(goal,firstAction=null,resume=null){
         if(!ok&&verified===false)message='বস, কাজটি সম্পন্ন হয়েছে বলে নিশ্চিত হতে পারছি না। '+message;
         reply(message,o.emotion||'happy');
       }
+      idle();
       return {ok,message,verified,goal,steps:log.length,action_log:log.slice(-12),screen_evidence:(screen||'').slice(0,2500),failure:failedSteps.slice(-4)};
     }
     const x=o.action;
@@ -1610,6 +1613,7 @@ async function agent(goal,firstAction=null,resume=null){
       ? (lastError?'বস, কাজটি শেষ করতে পারিনি। শেষ সমস্যাটি হলো: '+lastError:'বস, '+maxSteps+'টি ধাপের মধ্যেও কাজটি যাচাই করে শেষ করা যায়নি।')
       : 'ঠিক আছে বস, কাজ থামালাম।';
     reply(message,was?'sad':'calm');
+    idle();
     return {ok:false,message,steps:log.length,details:log.slice(-5)};
   }
   return {ok:false,message:'Agent Planner কাজটি সম্পন্ন করতে পারেনি।'};
@@ -1643,7 +1647,11 @@ function handle(text){
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
     if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, বাতিল করলাম।','calm');return}
   }
-  if(agentRun||busy||window.__ruminPendingCheckpoint)cancelAgentTask('নতুন নির্দেশ এসেছে; আগের চলমান/অসমাপ্ত কাজ বাতিল করা হয়েছে।');
+  if(agentRun||busy){
+    pendingUserCommands.push(text);
+    reply('বস, আগের কাজটি বাতিল করছি না। আপনার নতুন নির্দেশটি অপেক্ষমাণ তালিকায় রেখেছি; আগের কাজ শেষ হলে শুরু করব।','calm');
+    return;
+  }
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
   think(text);
 }
