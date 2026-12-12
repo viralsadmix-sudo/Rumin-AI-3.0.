@@ -1897,6 +1897,29 @@ function startVoice(){
     live=false;voiceMode=true;status('ভয়েস ইনপুট চালু হচ্ছে…');startListening();
   }
 }
+function startRuminScreenShare(){
+  if(!live){add('স্ক্রিন শেয়ারের আগে Gemini Live Voice চালু করুন।','s');return}
+  if(!N||typeof N.startScreenShare!=='function'){add('এই সংস্করণে Screen Share bridge নেই।','s');return}
+  try{N.startScreenShare();status('Android-এর স্ক্রিন শেয়ার অনুমতির অপেক্ষায়…')}catch(e){add('স্ক্রিন শেয়ার শুরু করা যায়নি: '+(e.message||''),'s')}
+}
+function stopRuminScreenShare(){
+  try{if(N&&typeof N.stopScreenShare==='function'){N.stopScreenShare();status('স্ক্রিন শেয়ার বন্ধের অনুরোধ পাঠানো হয়েছে।')}}catch(e){add('স্ক্রিন শেয়ার বন্ধ করা যায়নি: '+(e.message||''),'s')}
+}
+(()=>{
+  const mount=()=>{
+    if(document.getElementById('rumin-screen-share-controls'))return;
+    const wrap=document.createElement('div');wrap.id='rumin-screen-share-controls';
+    wrap.style.cssText='position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 88px);z-index:9998;display:flex;gap:7px;align-items:center;';
+    const start=document.createElement('button');start.type='button';start.textContent='স্ক্রিন শেয়ার';
+    start.style.cssText='border:1px solid #ff2bd6;background:#17142c;color:#fff;border-radius:18px;padding:9px 12px;font-size:12px;font-weight:700;box-shadow:0 3px 14px #0008;';
+    start.addEventListener('click',startRuminScreenShare);
+    const stop=document.createElement('button');stop.type='button';stop.textContent='শেয়ার বন্ধ';
+    stop.style.cssText='border:1px solid #64748b;background:#202638;color:#fff;border-radius:18px;padding:9px 12px;font-size:12px;font-weight:700;box-shadow:0 3px 14px #0008;';
+    stop.addEventListener('click',stopRuminScreenShare);
+    wrap.append(start,stop);document.body.appendChild(wrap);
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+})();
 function openUrl(u){u=/^https?:\/\//i.test(u)?u:'https://'+u;try{if(N&&typeof N.openUrl==='function'){N.openUrl(u);return}}catch(e){}add('লিংক খুলতে অ্যাপের Kotlin অংশে openUrl যোগ করতে হবে। লিংক: '+u,'s');go('chat')}
 
 
