@@ -255,6 +255,19 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <p id="ruminUpdateNotes" style="font-size:11px;opacity:.75;white-space:pre-wrap"></p>
   </section>
   <label>Gemini API Key (Live Voice + দ্রুত উত্তর)</label><input id="kg" type="password" autocomplete="off" placeholder="Gemini API Key">
+  <label for="liveVoiceName">Live Voice — কণ্ঠ নির্বাচন</label>
+  <select id="liveVoiceName" style="width:100%;padding:11px;border-radius:10px;background:#111a35;color:#fff;border:1px solid #53618a">
+    <option value="Sulafat">নারী — Sulafat (Warm)</option>
+    <option value="Zephyr">নারী — Zephyr (Bright)</option>
+    <option value="Achernar">নারী — Achernar (Soft)</option>
+    <option value="Vindemiatrix">নারী — Vindemiatrix (Gentle)</option>
+    <option value="Pulcherrima">নারী — Pulcherrima (Forward)</option>
+    <option value="Puck">পুরুষ — Puck (Upbeat)</option>
+    <option value="Charon">পুরুষ — Charon (Informative)</option>
+    <option value="Kore">Kore (Firm)</option>
+    <option value="Aoede">Aoede (Breezy)</option>
+  </select>
+  <p>কণ্ঠ পরিবর্তন Live Voice-এর পরবর্তী সংযোগ থেকে কার্যকর হবে।</p>
   <label>Grok API Key (Task Agent)</label><input id="kx" type="password" autocomplete="off" placeholder="xAI Grok API Key">
   <label>ChatGPT API Key (Task Agent)</label><input id="ko" type="password" autocomplete="off" placeholder="OpenAI API Key">
   <label>Groq API Key (Free Task Agent)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
@@ -1927,6 +1940,8 @@ on('mic',()=>{
   startVoice()
 });
 on('close',()=>$('set').classList.remove('open'));
+try{$('liveVoiceName').value=(N&&typeof N.getLiveVoiceName==='function'?N.getLiveVoiceName():'Sulafat')||'Sulafat'}catch(e){}
+$('liveVoiceName').addEventListener('change',()=>{try{const ok=N&&typeof N.setLiveVoiceName==='function'&&N.setLiveVoiceName($('liveVoiceName').value);status(ok?'Live Voice কণ্ঠ সেভ হয়েছে। পরের সংযোগে কার্যকর হবে।':'কণ্ঠ সেভ করা যায়নি।')}catch(e){status('কণ্ঠ সেটিংস সেভ করা যায়নি।')}});
 on('save',()=>{
   const saved=[
     LS.set('rumin_gemini_key',$('kg').value.trim()),
