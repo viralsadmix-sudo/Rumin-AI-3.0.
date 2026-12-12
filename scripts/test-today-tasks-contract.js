@@ -21,5 +21,19 @@ assert(html.includes("N.fetchTodayHeadlines()"), 'Today Headlines must use nativ
 assert(html.includes("on('refreshTodayHeadlines',refreshTodayHeadlines)"), 'Today Headlines refresh control must be wired');
 assert(activity.includes('fun fetchTodayHeadlines(): String'), 'Native bridge must expose Today Headlines RSS');
 assert(activity.includes('news.google.com/rss?hl=bn&gl=BD&ceid=BD:bn'), 'Headlines must use Bengali Bangladesh RSS feed');
+assert(html.includes('id="cameraPanel"'), 'In-app Live Camera panel must exist');
+assert(html.includes('navigator.mediaDevices.getUserMedia'), 'Live Camera must use in-app camera stream, not external camera intent');
+assert(html.includes("on('startRuminCamera',startRuminCamera)"), 'Live Camera start control must be wired');
+assert(html.includes("on('captureRuminCamera',captureRuminCamera)"), 'Live Camera capture control must be wired');
+assert(activity.includes('PermissionRequest.RESOURCE_VIDEO_CAPTURE'), 'WebView must handle camera permission requests');
+assert(activity.includes('cameraPermission.launch(Manifest.permission.CAMERA)'), 'Camera permission must be requested at runtime');
+assert(fs.readFileSync('app/src/main/AndroidManifest.xml','utf8').includes('android.permission.CAMERA'), 'Camera permission must be declared');
+
+assert(html.includes('function renderStoredChatHistory()'), 'Chat view must render persisted conversation history');
+assert(html.includes("N.loadChatHistory(100)"), 'Chat view must reload history from native SQLite store');
+assert(html.includes("opt(b,'কথোপকথনের ইতিহাস দেখুন'"), 'History must be accessible from the app menu');
+assert(activity.includes('fun clearChatHistory(): Boolean'), 'Native bridge must expose chat history clearing');
+assert(fs.readFileSync('app/src/main/java/com/ruminai/app/RuminChatHistoryStore.kt','utf8').includes('fun clear(context: Context)'), 'Chat history store must clear persisted SQLite rows');
+
 
 console.log('Today Tasks contract: PASS');
