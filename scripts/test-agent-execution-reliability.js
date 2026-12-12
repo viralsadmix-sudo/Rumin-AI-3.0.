@@ -312,3 +312,7 @@ assert.match(html, /অসমাপ্ত\|বাকি\|সব\|সমস্ত
 assert.match(html, /N\.updatePersistentTask\(String\(task\.id\),'blocked'/, 'persistent unfinished tasks must receive a terminal blocked/cancelled audit state');
 
 assert.match(html, /হ্যালো রুমিন\|হাই\|নমস্কার\|hello\|hi\|hey/, 'standalone greetings must be answered immediately even while another task is busy');
+
+assert.match(store, /STATUS_CANCELLED = "cancelled"/, 'persistent task store must distinguish cancelled tasks from blocked tasks');
+assert.match(store, /STATUS_CANCELLED\)\)/, 'cancelled tasks must not remain in unfinished task listings');
+assert.match(html, /cancelled:'বাতিল'/, 'Today Tasks UI must display cancelled status distinctly');
