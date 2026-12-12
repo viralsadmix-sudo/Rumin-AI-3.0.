@@ -344,3 +344,5 @@ assert.match(html, /updatePersistentTaskMemory\(activePersistentTaskId,'cancelle
 
 assert.match(html, /if\(existingTrack&&existingTrack\.readyState==='live'&&existingFacing===requestedFacing\)return true/, 'starting an already active camera must reuse the stream instead of leaking another one');
 assert.match(html, /if\(ruminCameraStream\)stopRuminCamera\(\)/, 'switching camera lenses must stop the previous stream first');
+
+assert.match(html, /requestedFacing==='user'&&actualFacing!=='user'/, 'front camera success must require Android WebView to report the actual user-facing lens');
