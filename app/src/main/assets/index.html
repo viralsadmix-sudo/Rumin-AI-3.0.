@@ -1121,7 +1121,7 @@ function appLaunchTarget(raw,history){
 function isScreenCaptureRequest(raw){
  const text=String(raw||'').trim();
  const asksCapture=/(নাও|নিয়ে|নিয়ে|তুলে|সেভ|save|take|capture|নিন|তুলুন)/i.test(text);
- const namesScreen=/(স্ক্রিনশট|স্ক্রিন\\s*শট|screenshot|screen\\s*capture|স্ক্রিনের\\s*ছবি)/i.test(text);
+ const namesScreen=/(স্ক্রিনশট|স্ক্রিন\s*শট|screenshot|screen\s*capture|স্ক্রিনের\s*ছবি)/i.test(text);
  return asksCapture && namesScreen;
 }
 function isCrossAppTextEntryRequest(raw){
