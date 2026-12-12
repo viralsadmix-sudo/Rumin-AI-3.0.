@@ -225,6 +225,13 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <div class="home-info-card recent"><b>সাম্প্রতিক কথা</b><span id="homeRecentText">এখনো নতুন কোনো নির্দেশ দেওয়া হয়নি।</span></div>
     <div class="home-info-card pending"><b>অসমাপ্ত কাজ · <span id="homePendingCount">0</span> টি</b><span id="homePendingText">কোনো কাজ বাকি নেই — বস, নতুন নির্দেশ দিন।</span></div>
   </div>
+  <section id="todayTasksPanel" class="home-info-card" style="margin:12px 0;padding:14px;border:1px solid #51466c;border-radius:14px;background:rgba(28,20,52,.72)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <b>আজকের কাজ · Today Tasks</b>
+      <button id="refreshTodayTasks" type="button" style="padding:7px 10px;border-radius:9px">রিফ্রেশ</button>
+    </div>
+    <div id="todayTasksList" aria-live="polite" style="font-size:12px;line-height:1.6;margin-top:8px">কাজের তালিকা লোড হচ্ছে…</div>
+  </section>
  </section>
  <section class="view" id="v-chat"><div id="log"></div></section>
  <section class="view" id="v-act"><div id="grid"></div></section>
@@ -1618,6 +1625,30 @@ function handle(text){
 
 /* ---------- Views, sheets, buttons ---------- */
 const on=(id,fn)=>{const e=$(id);if(e)e.addEventListener('click',fn)};
+function refreshTodayTasks(){
+  const host=$('todayTasksList');if(!host)return;
+  if(!N||typeof N.listPersistentTasks!=='function'){host.textContent='এই অ্যাপ সংস্করণে Persistent Task bridge পাওয়া যায়নি।';return}
+  try{
+    const all=JSON.parse(N.listPersistentTasks(false)||'[]');
+    if(!Array.isArray(all)){host.textContent='কাজের তালিকা পড়া যায়নি।';return}
+    const todayKey=new Date().toLocaleDateString('en-CA');
+    const today=all.filter(t=>{const d=new Date(Number(t.createdAt||0));return !Number.isNaN(d.getTime())&&d.toLocaleDateString('en-CA')===todayKey});
+    const pending=all.filter(t=>String(t.status||'')!=='completed');
+    $('homePendingCount').textContent=String(pending.length);
+    $('homePendingText').textContent=pending.length?pending.slice(-2).map(t=>String(t.description||'').slice(0,65)).join(' · '):'কোনো অসমাপ্ত কাজ নেই।';
+    const labels={not_started:'শুরু হয়নি',in_progress:'চলছে',blocked:'আটকে আছে',completed:'সম্পন্ন'};
+    const visible=today.slice().reverse().slice(0,5);
+    host.textContent='';
+    if(!visible.length){host.textContent='আজ এখনো কোনো কাজ সংরক্ষিত নেই।';return}
+    visible.forEach(t=>{
+      const item=document.createElement('div');item.style.cssText='padding:8px 0;border-top:1px solid rgba(150,150,200,.18)';
+      const title=document.createElement('div');title.textContent=String(t.description||'নামহীন কাজ');
+      const meta=document.createElement('small');meta.style.opacity='.72';meta.textContent=(labels[t.status]||'অজানা অবস্থা')+(t.progress?' · '+String(t.progress):'');
+      item.appendChild(title);item.appendChild(meta);host.appendChild(item);
+    });
+  }catch(e){host.textContent='কাজের তালিকা লোডে সমস্যা: '+(e.message||'অজানা ত্রুটি')}
+}
+
 function go(v){document.body.dataset.v=v;['home','chat','act'].forEach(k=>$('v-'+k).classList.toggle('on',k===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='chat')$('log').scrollTop=1e9}
 function sheet(title,build){const b=$('sheetBox');b.innerHTML='';const h=document.createElement('h3');h.textContent=title;b.appendChild(h);build(b);$('sheet').classList.add('open')}
 function closeSheet(){$('sheet').classList.remove('open')}
@@ -1925,7 +1956,8 @@ TILES.forEach(([ic,nm,t])=>{const b=document.createElement('button');b.className
 on('phoneAccess',()=>{if(N&&typeof N.openPhoneNotificationAccessSettings==='function')N.openPhoneNotificationAccessSettings()});
 on('phoneAutoRead',()=>{if(N&&typeof N.setPhoneAwarenessAutoRead==='function'){N.setPhoneAwarenessAutoRead(!N.isPhoneAwarenessAutoRead());updatePhoneAwarenessSettings()}});
 on('bVoice',startVoice);
-on('bText',()=>{smartMode=false;promptMode=false;live=false;voiceMode=false;hist=JSON.parse(LS.get('rumin_text_history','[]'));go('chat')});
+on('bText',()=>{smartMode=false;promptMode=false;live=false;voiceMode=false;hist=JSON.parse(LS.get('rumin_text_history','[]'));
+refreshTodayTasks();go('chat')});
 on('bSmart',()=>{smartMode=true;promptMode=false;go('chat');add('স্মার্ট মোড চালু। যেকোনো কাজ বলুন, ধাপে ধাপে করব। বন্ধ করতে “টেক্সট চ্যাট” চাপুন।','s')});
 on('bQuick',()=>sheet('দ্রুত কাজ',b=>QUICK.forEach(q=>opt(b,q,()=>{go('chat');handle(q)}))));
 on('bAct',()=>go('act'));on('bSet',openSettings);on('gear',openSettings);
@@ -1940,6 +1972,8 @@ on('mic',()=>{
   startVoice()
 });
 on('close',()=>$('set').classList.remove('open'));
+on('refreshTodayTasks',refreshTodayTasks);
+
 try{$('liveVoiceName').value=(N&&typeof N.getLiveVoiceName==='function'?N.getLiveVoiceName():'Sulafat')||'Sulafat'}catch(e){}
 $('liveVoiceName').addEventListener('change',()=>{try{const ok=N&&typeof N.setLiveVoiceName==='function'&&N.setLiveVoiceName($('liveVoiceName').value);status(ok?'Live Voice কণ্ঠ সেভ হয়েছে। পরের সংযোগে কার্যকর হবে।':'কণ্ঠ সেভ করা যায়নি।')}catch(e){status('কণ্ঠ সেটিংস সেভ করা যায়নি।')}});
 on('save',()=>{
