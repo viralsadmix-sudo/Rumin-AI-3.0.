@@ -75,6 +75,18 @@ class MainActivity : ComponentActivity() {
         if (::webView.isInitialized) webView.evaluateJavascript("window.onNativeCommandResult && window.onNativeCommandResult(${denied.isEmpty()}, ${JSONObject.quote(message)})", null)
     }
 
+    private var pendingCameraPermissionRequest: PermissionRequest? = null
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val request = pendingCameraPermissionRequest
+        pendingCameraPermissionRequest = null
+        if (request != null) {
+            if (granted) request.grant(request.resources) else request.deny()
+        }
+        if (::webView.isInitialized) webView.evaluateJavascript(
+            "window.onRuminCameraPermission && window.onRuminCameraPermission($granted)", null
+        )
+    }
+
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val request = pendingPermissionRequest
         pendingPermissionRequest = null
@@ -248,11 +260,21 @@ class MainActivity : ComponentActivity() {
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
-                    if (request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) &&
-                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                        pendingPermissionRequest = request
-                        micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                    } else request.grant(request.resources)
+                    val needsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) &&
+                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+                    val needsCamera = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) &&
+                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+                    when {
+                        needsCamera -> {
+                            pendingCameraPermissionRequest = request
+                            cameraPermission.launch(Manifest.permission.CAMERA)
+                        }
+                        needsAudio -> {
+                            pendingPermissionRequest = request
+                            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                        else -> request.grant(request.resources)
+                    }
                 }
             }
         }
