@@ -529,7 +529,7 @@ function getRuminVisualCapabilities(){
   let photoReady=!!($('ruminCameraStill')&&$('ruminCameraStill').src&&$('ruminCameraStill').style.display!=='none');
   let screenShareActive=false;
   try{screenShareActive=!!(N&&typeof N.isScreenShareActive==='function'&&N.isScreenShareActive())}catch(e){}
-  return {ok:true,camera_api_available:cameraApi,camera_active:cameraActive,camera_preview_ready:previewReady,photo_captured:photoReady,photo_analysis_available:!!(N&&typeof N.analyzeImageDataUrl==='function'),screen_share_active:screenShareActive,live_voice_connected:!!live,continuous_camera_video_to_gemini:!!(cameraActive&&live&&ruminCameraFrameTimer),notes:'ক্যামেরা চালু ও Live Voice সংযুক্ত থাকলে opt-in live frames প্রতি 1.8 সেকেন্ডে পাঠানো হয়; app background হলে frame পাঠানো থামে। Still photo আলাদাও বিশ্লেষণ করা যায়। Screen share active কেবল Android permission অনুমোদনের পর true হবে।'};
+  return {ok:true,camera_api_available:cameraApi,camera_active:cameraActive,camera_preview_ready:previewReady,photo_captured:photoReady,camera_facing_mode:(ruminCameraStream&&ruminCameraStream.getVideoTracks()[0]?.getSettings?.().facingMode)||'unknown',photo_analysis_available:!!(N&&typeof N.analyzeImageDataUrl==='function'),screen_share_active:screenShareActive,live_voice_connected:!!live,continuous_camera_video_to_gemini:!!(cameraActive&&live&&ruminCameraFrameTimer),notes:'ক্যামেরা চালু ও Live Voice সংযুক্ত থাকলে opt-in live frames প্রতি 1.8 সেকেন্ডে পাঠানো হয়; app background হলে frame পাঠানো থামে। Still photo আলাদাও বিশ্লেষণ করা যায়। Screen share active কেবল Android permission অনুমোদনের পর true হবে।'};
 }
 window.onLiveToolCall=async(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
@@ -551,7 +551,7 @@ window.onLiveToolCall=async(callId,functionName,argsJson)=>{
       await sendLiveToolResult(callId,functionName,getRuminVisualCapabilities());return;
     }
     if(functionName==='start_live_camera'){
-      await startRuminCamera();
+      await startRuminCamera(args.facing_mode||args.facing||'environment');
       const state=getRuminVisualCapabilities();
       await sendLiveToolResult(callId,functionName,{ok:state.camera_active&&state.camera_preview_ready,...state,message:state.camera_active?'ক্যামেরা চালু এবং preview প্রস্তুত।':String($('cameraState')?.textContent||'ক্যামেরা চালু করা যায়নি।')});return;
     }
@@ -1785,18 +1785,21 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden)stopRuminCameraFrameStream();
   else if(live&&ruminCameraStream)startRuminCameraFrameStream();
 });
-async function startRuminCamera(){
+async function startRuminCamera(facingMode='environment'){
+  const requestedFacing=typeof facingMode==='string'&&['user','environment'].includes(facingMode)?facingMode:'environment';
   const video=$('ruminCameraPreview'),state=$('cameraState');
   if(!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'){
     state.textContent='এই WebView-তে Camera API নেই';status('লাইভ ক্যামেরা চালু করা যায়নি: WebView Camera API অনুপলব্ধ।');return;
   }
   try{
     state.textContent='অনুমতি অপেক্ষা…';
-    ruminCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+    ruminCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:requestedFacing==='user'?{exact:'user'}:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+    const actualFacing=ruminCameraStream.getVideoTracks()[0]?.getSettings?.().facingMode||'';
+    if(requestedFacing==='user'&&actualFacing&&actualFacing!=='user')throw new Error('সামনের ক্যামেরা নির্বাচন নিশ্চিত করা যায়নি');
     video.srcObject=ruminCameraStream;video.style.display='block';$('ruminCameraStill').style.display='none';
     await video.play();
     $('captureRuminCamera').disabled=false;$('stopRuminCamera').disabled=false;
-    $('startRuminCamera').disabled=true;state.textContent='চালু · Live';
+    $('startRuminCamera').disabled=true;state.textContent=requestedFacing==='user'?'সামনের ক্যামেরা চালু · Live':'পেছনের ক্যামেরা চালু · Live';
     if(live)startRuminCameraFrameStream();
   }catch(e){
     state.textContent='চালু হয়নি';
