@@ -23,7 +23,7 @@ jobs:
       RUMIN_KEYSTORE_PASSWORD: ${{ secrets.RUMIN_KEYSTORE_PASSWORD || secrets.RUMIN_STORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
       RUMIN_KEY_ALIAS: ${{ secrets.RUMIN_KEY_ALIAS || secrets.RUMIN_KEYSTORE_ALIAS || secrets.KEY_ALIAS }}
       RUMIN_KEY_PASSWORD: ${{ secrets.RUMIN_KEY_PASSWORD || secrets.RUMIN_KEYSTORE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
-      RUMIN_EXPECTED_SIGNING_CERT_SHA256: dc29ee2a4d6e0bbcc89bf8b0a06d05b6dfdca260e91725bd493b426703fae988
+      RUMIN_EXPECTED_SIGNING_CERT_SHA256: ${{ secrets.RUMIN_EXPECTED_SIGNING_CERT_SHA256 }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -62,6 +62,7 @@ jobs:
           [[ -n "$RUMIN_KEYSTORE_PASSWORD" ]] || missing+=("RUMIN_KEYSTORE_PASSWORD (or RUMIN_STORE_PASSWORD / KEYSTORE_PASSWORD)")
           [[ -n "$RUMIN_KEY_ALIAS" ]] || missing+=("RUMIN_KEY_ALIAS (or RUMIN_KEYSTORE_ALIAS / KEY_ALIAS)")
           [[ -n "$RUMIN_KEY_PASSWORD" ]] || missing+=("RUMIN_KEY_PASSWORD (or RUMIN_KEYSTORE_KEY_PASSWORD / KEY_PASSWORD)")
+          [[ -n "$RUMIN_EXPECTED_SIGNING_CERT_SHA256" ]] || missing+=("RUMIN_EXPECTED_SIGNING_CERT_SHA256 (SHA-256 fingerprint of the installed app signer)")
           if (( ${#missing[@]} )); then
             printf 'Missing required GitHub Actions secrets: %s\n' "${missing[*]}" >&2
             exit 1
@@ -99,9 +100,10 @@ jobs:
           fi
           
           echo "Store password and alias checks passed."
-          EXPECTED_CERT="$RUMIN_EXPECTED_SIGNING_CERT_SHA256"
+          EXPECTED_CERT="$(printf '%s' "$RUMIN_EXPECTED_SIGNING_CERT_SHA256" | tr -d '[:space:]:' | tr 'A-F' 'a-f')"
+          [[ "$EXPECTED_CERT" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Expected signing certificate must be a SHA-256 fingerprint."; exit 1; }
           ACTUAL_KEY_CERT="$(keytool -exportcert -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" | sha256sum | awk '{print $1}')"
-          [[ "$ACTUAL_KEY_CERT" == "$EXPECTED_CERT" ]] || { echo "::error::Configured release key does not match the verified production signer; refusing release."; exit 1; }
+          [[ "$ACTUAL_KEY_CERT" == "$EXPECTED_CERT" ]] || { echo "::error::Configured release key does not match the installed app signer; refusing release."; exit 1; }
           echo "PASS: configured release key matches production certificate."
 
       - name: Check optional Rumin home character video

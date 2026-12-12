@@ -329,7 +329,7 @@ const SkillVault={
 window.__ruminSelectedSkillName=window.__ruminSelectedSkillName||'';
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল—Sabbir Rubel Tech-এর প্রতিষ্ঠাতা। আমি রুমিন AI।';
-const TOOLS=['open_app','list_apps','whatsapp_text','whatsapp_business_text','whatsapp_voice','whatsapp_business_voice','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up','schedule_reminder','cancel_reminder','list_reminders'];
+const TOOLS=['open_app','list_apps','screenshot','whatsapp_text','whatsapp_business_text','whatsapp_voice','whatsapp_business_voice','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up','schedule_reminder','cancel_reminder','list_reminders'];
 const ACC=['inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 
@@ -1118,6 +1118,12 @@ function appLaunchTarget(raw,history){
 }
 // Writing into the currently open or named third-party app is a phone task,
 // not a conversational request. Route it directly to the screen-aware Agent.
+function isScreenCaptureRequest(raw){
+ const text=String(raw||'').trim();
+ const asksCapture=/(নাও|নিয়ে|নিয়ে|তুলে|সেভ|save|take|capture|নিন|তুলুন)/i.test(text);
+ const namesScreen=/(স্ক্রিনশট|স্ক্রিন\s*শট|screenshot|screen\s*capture|স্ক্রিনের\s*ছবি)/i.test(text);
+ return asksCapture && namesScreen;
+}
 function isCrossAppTextEntryRequest(raw){
  const text=String(raw||'').trim();
  const asksToEnterText=/(লিখে\s*(দাও|দে|পাঠাও|পাঠিয়ে\s*দাও|পাঠিয়ে\s*দাও)|লিখো|লেখো|টাইপ\s*(করো|করে\s*দাও)|কম্পোজ\s*করো|পেস্ট\s*করো|write|type|compose|paste)/i.test(text);
@@ -1155,6 +1161,7 @@ function buildInAppSearchGoal(raw){
  async function think(text,hidden){
   if(busy)return;
   if(isInAppSearchRequest(text))return agent(buildInAppSearchGoal(text),{tool:'inspect_screen'});
+  if(isScreenCaptureRequest(text))return agent(text,{tool:'inspect_screen'});
   if(isScreenReadRequest(text)&&!/(হোম.?স্ক্রিন|হোমে|home.?screen)/i.test(text))return readCurrentScreen(text,false,true);
   busy=true;status('ভাবছি…');mood('thinking',true);
   hist.push({r:'u',t:text});hist=hist.slice(-14);
