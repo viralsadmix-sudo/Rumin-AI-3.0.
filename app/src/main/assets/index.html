@@ -1802,8 +1802,10 @@ async function startRuminCamera(facingMode='environment'){
     $('startRuminCamera').disabled=true;state.textContent=requestedFacing==='user'?'সামনের ক্যামেরা চালু · Live':'পেছনের ক্যামেরা চালু · Live';
     if(live)startRuminCameraFrameStream();
   }catch(e){
+    if(ruminCameraStream){ruminCameraStream.getTracks().forEach(t=>t.stop());ruminCameraStream=null;}
+    video.srcObject=null;video.style.display='none';
     state.textContent='চালু হয়নি';
-    const msg=e&&e.name==='NotAllowedError'?'ক্যামেরার অনুমতি দেওয়া হয়নি।':(e&&e.name==='NotFoundError'?'ক্যামেরা পাওয়া যায়নি।':'ক্যামেরা চালু করা যায়নি: '+String(e&&e.message||'অজানা সমস্যা'));
+    const msg=e&&e.name==='NotAllowedError'?'ক্যামেরার অনুমতি দেওয়া হয়নি।':(e&&e.name==='NotFoundError'?'ক্যামেরা পাওয়া যায়নি।':(e&&e.name==='OverconstrainedError'&&requestedFacing==='user'?'এই ফোনে সামনের ক্যামেরা নির্বাচন করা যায়নি।':'ক্যামেরা চালু করা যায়নি: '+String(e&&e.message||'অজানা সমস্যা')));
     status(msg);
   }
 }
