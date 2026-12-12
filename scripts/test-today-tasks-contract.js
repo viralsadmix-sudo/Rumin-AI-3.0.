@@ -14,4 +14,11 @@ assert(html.includes('refreshTodayTasks();'), 'Today Tasks must load on app star
 assert(activity.includes('fun listPersistentTasks(unfinishedOnly: Boolean)'), 'Native bridge must expose persistent tasks');
 assert(store.includes('"createdAt"') && store.includes('"status"') && store.includes('"description"'), 'Task store must persist date, status and description fields');
 
+assert(html.includes('id="todayHeadlinesPanel"'), 'Today Headlines panel must exist');
+assert(html.includes("function refreshTodayHeadlines()"), 'Today Headlines refresh function must exist');
+assert(html.includes("N.fetchTodayHeadlines()"), 'Today Headlines must use native RSS bridge');
+assert(html.includes("on('refreshTodayHeadlines',refreshTodayHeadlines)"), 'Today Headlines refresh control must be wired');
+assert(activity.includes('fun fetchTodayHeadlines(): String'), 'Native bridge must expose Today Headlines RSS');
+assert(activity.includes('news.google.com/rss?hl=bn&gl=BD&ceid=BD:bn'), 'Headlines must use Bengali Bangladesh RSS feed');
+
 console.log('Today Tasks contract: PASS');
