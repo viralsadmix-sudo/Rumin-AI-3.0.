@@ -1694,7 +1694,7 @@ function cancelAllUnfinishedTasks(){
       if(Array.isArray(tasks)){
         for(const task of tasks){
           if(!task||!task.id||String(task.status||'')==='completed')continue;
-          const ok=N.updatePersistentTask(String(task.id),'blocked','ব্যবহারকারীর নির্দেশে বাতিল','ব্যবহারকারী সব অসমাপ্ত কাজ বাতিল করতে স্পষ্টভাবে বলেছেন।');
+          const ok=N.updatePersistentTask(String(task.id),'cancelled','ব্যবহারকারীর নির্দেশে বাতিল','ব্যবহারকারী সব অসমাপ্ত কাজ বাতিল করতে স্পষ্টভাবে বলেছেন।');
           if(ok)persistentCount++;
         }
       }
@@ -1834,10 +1834,10 @@ function refreshTodayTasks(){
     const localDayKey=d=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`};
     const todayKey=localDayKey(new Date());
     const today=all.filter(t=>{const stamp=Number(t.createdAt||0);if(!Number.isFinite(stamp)||stamp<=0)return false;const d=new Date(stamp);return !Number.isNaN(d.getTime())&&localDayKey(d)===todayKey});
-    const pending=all.filter(t=>String(t.status||'')!=='completed');
+    const pending=all.filter(t=>String(t.status||'')!=='completed'&&String(t.status||'')!=='cancelled');
     $('homePendingCount').textContent=String(pending.length);
     $('homePendingText').textContent=pending.length?pending.slice(-2).map(t=>String(t.description||'').slice(0,65)).join(' · '):'কোনো অসমাপ্ত কাজ নেই।';
-    const labels={not_started:'শুরু হয়নি',in_progress:'চলছে',blocked:'আটকে আছে',completed:'সম্পন্ন'};
+    const labels={not_started:'শুরু হয়নি',in_progress:'চলছে',blocked:'আটকে আছে',completed:'সম্পন্ন',cancelled:'বাতিল'};
     const visible=today.slice().reverse().slice(0,5);
     host.textContent='';
     if(!visible.length){host.textContent='আজ এখনো কোনো কাজ সংরক্ষিত নেই।';return}
