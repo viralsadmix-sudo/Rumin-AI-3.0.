@@ -36,4 +36,17 @@ assert(activity.includes('fun clearChatHistory(): Boolean'), 'Native bridge must
 assert(fs.readFileSync('app/src/main/java/com/ruminai/app/RuminChatHistoryStore.kt','utf8').includes('fun clear(context: Context)'), 'Chat history store must clear persisted SQLite rows');
 
 
+const imageAnalyzer = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiImageAnalyzer.kt', 'utf8');
+assert(activity.includes('fun analyzeImageDataUrl(dataUrl: String'), 'Native bridge must accept an explicitly selected camera still for Gemini analysis');
+assert(activity.includes('fun analyzeScreenshot(contentUri: String'), 'Native bridge must accept a saved screenshot for Gemini analysis');
+assert(activity.includes('SecureApiKeyStore.get(this@MainActivity, "rumin_gemini_key")'), 'Image analysis must use the encrypted Gemini API key');
+assert(activity.includes('GeminiImageAnalyzer.analyze(key, bytes, mime, prompt)'), 'Native bridge must call the Gemini image analyzer');
+assert(imageAnalyzer.includes('gemini-2.5-flash:generateContent'), 'Image analyzer must call Gemini multimodal generateContent');
+assert(imageAnalyzer.includes('"inline_data"') && imageAnalyzer.includes('"mime_type"'), 'Image analyzer must send image bytes as Gemini inline data');
+assert(html.includes("on('analyzeRuminCamera',analyzeRuminCamera)"), 'Camera Gemini analysis button must be wired');
+assert(html.includes('N.analyzeImageDataUrl(still.src'), 'Camera still must be sent to Gemini only after explicit button tap');
+assert(html.includes('confirm(\'স্ক্রিনশটটি Gemini-তে পাঠিয়ে বিশ্লেষণ করবেন?\')'), 'Screenshot upload to Gemini must require explicit confirmation');
+assert(html.includes('N.analyzeScreenshot(window.__lastRuminScreenshotUri'), 'Confirmed screenshot must be sent to Gemini');
+assert(html.includes('window.onGeminiImageAnalysis='), 'Gemini image analysis result callback must be handled');
+
 console.log('Today Tasks contract: PASS');
