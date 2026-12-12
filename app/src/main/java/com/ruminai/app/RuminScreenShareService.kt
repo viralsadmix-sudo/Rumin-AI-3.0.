@@ -130,6 +130,12 @@ class RuminScreenShareService : Service() {
 
     private fun processFrame(reader: ImageReader) {
         if (stopping.get()) return
+        if (RuminLiveVoiceService.current == null) {
+            RuminLiveVoiceService.listener?.onStatus("Gemini Live সংযোগ বন্ধ হয়েছে; নিরাপত্তার জন্য স্ক্রিন শেয়ারও বন্ধ করা হচ্ছে।", "stopped")
+            stopCapture()
+            stopSelf()
+            return
+        }
         val now = System.currentTimeMillis()
         if (now - lastFrameAt < 1000) {
             try { reader.acquireLatestImage()?.close() } catch (_: Exception) {}
