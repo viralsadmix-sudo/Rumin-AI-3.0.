@@ -1044,7 +1044,11 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 val intent = Intent(this@MainActivity, RuminLiveVoiceService::class.java).apply { action = RuminLiveVoiceService.ACTION_STOP }
                 startService(intent)
-                reportLiveVoice("লাইভ ভয়েস বন্ধ করা হয়েছে", "stopped")
+                val screenStop = Intent(this@MainActivity, RuminScreenShareService::class.java).apply {
+                    action = RuminScreenShareService.ACTION_STOP
+                }
+                try { startService(screenStop) } catch (_: Exception) {}
+                reportLiveVoice("লাইভ ভয়েস ও স্ক্রিন শেয়ার বন্ধ করা হয়েছে", "stopped")
             }
         }
 
