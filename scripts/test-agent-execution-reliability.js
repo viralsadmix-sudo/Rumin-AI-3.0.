@@ -90,7 +90,18 @@ assert.equal(screenContext.detect('WhatsApp kholo'), false);
 // Provider failover must reject malformed action plans before accepting them.
 assert.ok(html.includes("const normalizedPlan=normalizeAgentPlan(parse(raw));") && html.includes("if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);"), "only a normalized schema-valid plan may be accepted");
 assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat a full provider request for malformed schema');
-assert.match(html, /const plannerTimeout=provider==='gemini'\?12000:\(provider==='gemini-lite'\?9000:16000\)/, 'planner requests must fail over within bounded time');
+assert.match(html, /const plannerTimeout=provider==='gemini'\\?18000:\\(provider==='gemini-lite'\\?15000:20000\\)/, 'planner requests must have a bounded but usable response window');
+assert.match(html, /const raw=await nativeAiRequest\\(provider,key,msgs,extra,plannerTimeout\\)/, 'planner must fail over instead of retrying the same slow provider');
+assert.match(html, /const maxCooldown=dailyQuota\\?24\\*60\\*60\\*1000:60\\*60\\*1000/, 'daily quota cooldown must honor retry windows longer than six hours');
+const speechGuardStart=html.indexOf('function likelyWrongSpeechLanguage(t)');
+const speechGuardEnd=html.indexOf('\\nfunction ',speechGuardStart+20);
+assert.ok(speechGuardStart>=0&&speechGuardEnd>speechGuardStart,'JS Bengali speech guard must exist');
+const speechContext={};
+vm.runInNewContext(html.slice(speechGuardStart,speechGuardEnd)+'\\nthis.detect=likelyWrongSpeechLanguage;',speechContext);
+assert.equal(speechContext.detect('¿Sí?'),true,'short Spanish ASR output must not trigger a Spanish reply');
+assert.equal(speechContext.detect('por si por si'),true,'repeated Spanish ASR noise must be rejected');
+assert.equal(speechContext.detect('Hello'),false,'ordinary English greeting must remain allowed');
+assert.equal(speechContext.detect('ইউটিউব খোলো'),false,'Bengali speech must pass the language guard');
 
 // A restored checkpoint is silent; only an explicit continue/resume request may use it.
 assert.match(html, /window\.onNativeAgentCheckpoint=raw=>/);
@@ -317,3 +328,8 @@ assert.match(html, /হ্যালো রুমিন\|হাই\|নমস্�
 assert.match(store, /STATUS_CANCELLED = "cancelled"/, 'persistent task store must distinguish cancelled tasks from blocked tasks');
 assert.match(store, /STATUS_CANCELLED\)\)/, 'cancelled tasks must not remain in unfinished task listings');
 assert.match(html, /cancelled:'বাতিল'/, 'Today Tasks UI must display cancelled status distinctly');
+
+assert.match(guard, /por si por si/, 'native speech guard must reject the observed Spanish ASR hallucination');
+assert.match(live, /কঠোর ভাষা-লক/, 'Gemini Live must keep Bengali as the default response language');
+assert.match(live, /ক্যামেরা-সত্যতা/, 'Live Voice must not claim camera success without real tool evidence');
+assert.match(live, /স্থায়ীভাবে সংরক্ষিত কাজের তালিকা/, 'Live Voice must distinguish conversation context from durable memory');
