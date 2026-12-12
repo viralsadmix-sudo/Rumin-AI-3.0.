@@ -1404,7 +1404,7 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   agentRun=false;
   busy=false;
   // Persist a terminal audit event before clearing the recovery checkpoint.
-  try{if(activePersistentTaskId&&N&&typeof N.updatePersistentTask==='function')updatePersistentTaskMemory(activePersistentTaskId,'blocked','ব্যবহারকারীর নির্দেশে কাজ বাতিল হয়েছে।',String(reason||'cancelled').slice(0,1000))}catch(e){}
+  try{if(activePersistentTaskId&&N&&typeof N.updatePersistentTask==='function')updatePersistentTaskMemory(activePersistentTaskId,'cancelled','ব্যবহারকারীর নির্দেশে কাজ বাতিল হয়েছে।',String(reason||'cancelled').slice(0,1000))}catch(e){}
   activePersistentTaskId='';
   try{if(N&&typeof N.appendAgentAuditEvent==='function')N.appendAgentAuditEvent(JSON.stringify({goal:window.__ruminPendingCheckpoint?.goal||'',status:'cancelled',reason,step:window.__ruminPendingCheckpoint?.step||0}))}catch(e){}
   // Mark native task IDs cancelled immediately; queued UI-thread work checks this
