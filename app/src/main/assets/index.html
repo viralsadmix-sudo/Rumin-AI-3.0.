@@ -1683,10 +1683,37 @@ async function execConfirmed(p){
     else reply('বস, এসএমএস শুরু করা যায়নি: '+(r.message||'অজানা সমস্যা'),'sad');
   }else{runTool('call',p.a||'');reply('কল করছি বস।','happy')}
 }
+function cancelAllUnfinishedTasks(){
+  const queuedCount=pendingUserCommands.length;
+  pendingUserCommands.length=0;
+  cancelAgentTask('ব্যবহারকারীর স্পষ্ট নির্দেশে সব অসমাপ্ত কাজ বাতিল');
+  let persistentCount=0;
+  try{
+    if(N&&typeof N.listPersistentTasks==='function'&&typeof N.updatePersistentTask==='function'){
+      const tasks=JSON.parse(N.listPersistentTasks(true)||'[]');
+      if(Array.isArray(tasks)){
+        for(const task of tasks){
+          if(!task||!task.id||String(task.status||'')==='completed')continue;
+          const ok=N.updatePersistentTask(String(task.id),'blocked','ব্যবহারকারীর নির্দেশে বাতিল','ব্যবহারকারী সব অসমাপ্ত কাজ বাতিল করতে স্পষ্টভাবে বলেছেন।');
+          if(ok)persistentCount++;
+        }
+      }
+    }
+  }catch(e){}
+  return {queuedCount,persistentCount};
+}
 function handle(text){
   text=text.trim();if(!text)return;
   add(text,'u');$('txt').value='';stopSpeaking();
-  const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim());
+  const normalizedCancel=bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
+  const cancelAllText=/(অসমাপ্ত|বাকি|সব|সমস্ত)[\s\S]*(কাজ|task)[\s\S]*(বাতিল|ক্যানসেল|cancel|বন্ধ)|(?:cancel|stop)[\s\S]*(all|unfinished|pending)[\s\S]*(task|work)/i.test(normalizedCancel);
+  const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(normalizedCancel);
+  if(cancelAllText){
+    pendingConfirm=null;
+    const result=cancelAllUnfinishedTasks();
+    reply('ঠিক আছে বস, সব অসমাপ্ত কাজ বাতিলের নির্দেশ কার্যকর করেছি। অপেক্ষমাণ নতুন নির্দেশ: '+result.queuedCount+'টি; স্থায়ী অসমাপ্ত কাজের রেকর্ড বাতিল/আটকে রাখা হয়েছে: '+result.persistentCount+'টি।','calm');
+    return;
+  }
   if(cancelText){pendingConfirm=null;cancelAgentTask();reply('ঠিক আছে বস, আগের কাজটি বাতিল করেছি। এখন নতুন নির্দেশ দিতে পারেন।','calm');return}
   const smsMatch=text.match(/^(.+?)কে\\s+(?:একটা\\s+)?(?:এসএমএস|sms|মেসেজ)\\s+(?:পাঠাও|দাও|করো)\\s*(?:যে\\s*)?(.+)$/i);
   if(smsMatch){
