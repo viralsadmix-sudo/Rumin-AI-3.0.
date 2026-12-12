@@ -40,7 +40,7 @@ const startType = native.indexOf('"type_text" -> {');
 const endType = native.indexOf('\n                }', startType);
 assert.ok(startType >= 0, 'native generic type_text action must exist');
 const typeBlock = native.slice(startType, startType + 9000);
-assert.match(typeBlock, /isVisibleToUser && it\.isEnabled && it\.isEditable/, 'must target a visible enabled editable field');
+assert.match(typeBlock, /node\.isVisibleToUser && node\.isEnabled && node\.isEditable/, 'must target a visible enabled editable field');
 assert.match(typeBlock, /selectEditableIndex/, 'must refuse to guess between multiple editable fields');
 assert.match(typeBlock, /SENSITIVE_FIELD_BLOCKED/, 'must block password/PIN/OTP fields');
 assert.match(typeBlock, /ACTION_SET_TEXT/, 'must use Android accessibility text insertion');
