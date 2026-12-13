@@ -6,6 +6,7 @@ const core = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentCore.kt', '
 const safety = fs.readFileSync('app/src/main/java/com/ruminai/app/NativeSafetyPolicy.kt', 'utf8');
 const activity = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
 const accessibility = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt', 'utf8');
+const liveVoice = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
 
 function quotedSet(source, declaration) {
   const start = source.indexOf(declaration);
@@ -39,6 +40,10 @@ const visualTools = [
 ];
 assert.deepEqual(jsTools.filter(tool => visualTools.includes(tool)).sort(), [...visualTools].sort(),
   'All visual lifecycle tools must be exposed in the WebView planner');
+assert.match(html, /if\(agentRun\)\{pendingUserCommands\.push\(String\(goal\|\|''\)\);return \{ok:false,queued:true,verified:false/,
+  'A queued task must never be reported as successful before it starts');
+assert.ok(liveVoice.includes('কথার ভঙ্গি হবে নরম, যত্নশীল, স্বাভাবিক ও সংক্ষিপ্ত'),
+  'Gemini Live must use a warm and gentle Bengali response style');
 assert.ok(html.includes('function callRuminVisualTool('),
   'Visual lifecycle tools must have a dedicated local dispatcher');
 assert.match(html, /if\(\['get_rumin_visual_capabilities'[\s\S]*?'stop_screen_share'\]\.includes\(tool\)\)return callRuminVisualTool\(tool,a,b\)/,
