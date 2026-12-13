@@ -39,7 +39,7 @@ const policy = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTextInput
 const startType = native.indexOf('"type_text" -> {');
 const endType = native.indexOf('\n                }', startType);
 assert.ok(startType >= 0, 'native generic type_text action must exist');
-const typeBlock = native.slice(startType, startType + 9000);
+const typeBlock = native.slice(startType, startType + 14000);
 assert.match(typeBlock, /node\.isVisibleToUser && node\.isEnabled && node\.isEditable/, 'must target a visible enabled editable field');
 assert.match(typeBlock, /selectEditableIndex/, 'must refuse to guess between multiple editable fields');
 assert.match(typeBlock, /SENSITIVE_FIELD_BLOCKED/, 'must block password/PIN/OTP fields');
