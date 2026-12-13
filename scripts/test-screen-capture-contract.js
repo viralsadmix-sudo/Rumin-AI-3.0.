@@ -41,4 +41,43 @@ assert.match(capture, /hasSensitiveEditableField\(\)/);
 assert.match(capture, /FileOutputStream\(file\)/);
 assert.match(capture, /FileProvider\.getUriForFile/);
 assert.match(capture, /SHA-256/);
+// Camera and screen-share lifecycle must be controlled through Rumin Agent and
+// verified against Android's actual permission/session/frame state.
+const cameraStart = html.indexOf('async function startRuminCamera(');
+const cameraEnd = html.indexOf('function captureRuminCamera(', cameraStart);
+assert.ok(cameraStart >= 0 && cameraEnd > cameraStart, 'Rumin camera lifecycle must be implemented');
+const camera = html.slice(cameraStart, cameraEnd);
+assert.match(camera, /navigator\.mediaDevices\.getUserMedia/);
+assert.match(camera, /facingMode:requestedFacing==='user'\?\{exact:'user'\}/);
+assert.match(html, /if\(document\.hidden\)stopRuminCameraFrameStream\(\)/, 'camera frames must stop when the app is backgrounded');
+assert.match(html, /setInterval\(sendFrame,1800\)/, 'opt-in live camera frames must be rate-limited');
+assert.match(html, /if\(!live\|\|!ruminCameraStream\|\|document\.hidden\|\|ruminCameraFrameInFlight/);
+
+const main = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
+assert.match(main, /if \(RuminLiveVoiceService\.current == null\) return false/, 'screen share must not start without an active Gemini Live receiver');
+assert.match(main, /MediaProjectionManager/);
+assert.match(main, /createScreenCaptureIntent\(\)/);
+assert.match(main, /RuminScreenShareService\.ACTION_START/);
+assert.match(main, /RuminScreenShareService\.ACTION_STOP/);
+assert.match(main, /isScreenShareActive\(\): Boolean = RuminScreenShareService\.active/);
+assert.match(main, /hasScreenShareFrameBeenSent\(\): Boolean = RuminScreenShareService\.firstFrameSubmitted/);
+
+const shareService = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminScreenShareService.kt', 'utf8');
+assert.match(shareService, /getMediaProjection\(resultCode, data\)/);
+assert.match(shareService, /RuminLiveVoiceService\.current\?\.sendScreenFrame\(jpeg\) == true/);
+assert.match(shareService, /if \(sent\) \{[\s\S]*?firstFrameSubmitted = true/);
+assert.match(shareService, /if \(RuminLiveVoiceService\.current == null\)/, 'screen capture must stop when its Gemini Live receiver disconnects');
+
+const live = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
+assert.match(live, /fun sendScreenFrame\(jpeg: ByteArray\): Boolean/);
+assert.match(live, /authoritativeTaskTools = setOf\([\s\S]*?"start_screen_share",[\s\S]*?"stop_screen_share"/);
+assert.match(live, /if \(functionName in authoritativeTaskTools\)/, 'Gemini Live must use the Rumin Agent result as canonical status');
+
+assert.match(html, /window\.onLiveToolCall=async\(callId,functionName,argsJson\)=>/);
+assert.match(html, /if\(Object\.prototype\.hasOwnProperty\.call\(visualIntents,functionName\)\)[\s\S]*?const result=await agent\(goal\)/, 'Gemini Live visual intents must route through the Rumin Agent planner');
+assert.match(html, /screen_share_first_frame_submitted:screenShareFrameSubmitted/);
+assert.match(html, /if\(x\.tool==='start_screen_share'&&r\.permission_prompt_requested&&!r\.screen_share_active\)/);
+assert.match(html, /awaitingPermission:'screen_share'/);
+assert.match(html, /if\(!visualState\.screen_share_active\|\|!visualState\.screen_share_first_frame_submitted\)/);
+
 console.log('Screen capture contract passed.');
