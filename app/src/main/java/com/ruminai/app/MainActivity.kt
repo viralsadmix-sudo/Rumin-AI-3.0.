@@ -45,7 +45,6 @@ class MainActivity : ComponentActivity() {
     private var continuousRecognizer: SpeechRecognizer? = null
     private var continuousListening = false
     private var pendingLiveKey: String? = null
-    @Volatile private var screenShareConsentRequestedForLiveSession = false
     @Volatile private var pendingUpdateInstallFile: File? = null
     @Volatile private var waitingForInstallPermission = false
     private var pendingFingerprintAction: String? = null
@@ -2427,7 +2426,6 @@ class MainActivity : ComponentActivity() {
                 action = RuminLiveVoiceService.ACTION_START
                 putExtra(RuminLiveVoiceService.EXTRA_API_KEY, key)
             }
-            screenShareConsentRequestedForLiveSession = false
             androidx.core.content.ContextCompat.startForegroundService(this, intent)
             reportLiveVoice("ব্যাকগ্রাউন্ড Live Voice Service চালু হচ্ছে…", "connecting")
         } catch (e: Exception) {
@@ -2437,17 +2435,9 @@ class MainActivity : ComponentActivity() {
 
     private val liveUiListener = object : RuminLiveVoiceService.Listener {
         override fun onStatus(message: String, state: String) {
+            // Live Voice status is informational only. Screen capture starts only after the
+            // user's explicit spoken/tapped start_screen_share command reaches the JS bridge.
             reportLiveVoice(message, state)
-            // Ask for screen capture only after Gemini Live has completed setup and is listening.
-            // Android's system consent remains mandatory for every new projection session.
-            if (state == "listening" && !screenShareConsentRequestedForLiveSession &&
-                !RuminScreenShareService.active
-            ) {
-                screenShareConsentRequestedForLiveSession = true
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed) requestScreenShareConsent()
-                }
-            }
         }
         override fun onTurn(userText: String, assistantText: String, audioReceived: Boolean) {
             runOnUiThread {
