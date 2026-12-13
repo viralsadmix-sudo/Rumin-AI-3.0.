@@ -736,12 +736,8 @@ class RuminAccessibilityService : AccessibilityService() {
                                 val selectionAccepted = if (inputConnection != null && sameEditor && existingText != null) {
                                     try {
                                         inputConnection.setSelection(0, existingText.length)
-                                        val extracted = inputConnection.getExtractedText(
-                                            android.view.inputmethod.ExtractedTextRequest(), 0
-                                        )
-                                        extracted != null &&
-                                            extracted.selectionStart == 0 &&
-                                            extracted.selectionEnd == existingText.length
+                                        existingText.isEmpty() ||
+                                            inputConnection.getSelectedText(0)?.toString() == existingText
                                     } catch (_: Exception) { false }
                                 } else false
                                 if (inputConnection != null &&
