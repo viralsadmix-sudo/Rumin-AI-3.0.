@@ -334,9 +334,9 @@ assert.ok(native.includes('AgentTaskStore.appendAudit(this@MainActivity, capture
 assert.ok(fs.readFileSync('app/src/main/res/xml/rumin_share_paths.xml', 'utf8').includes('action_reports/'), 'FileProvider must expose the private report image directory');
 assert.ok(html.includes("N.appendAgentAuditEvent"), 'structured action reports must be persisted in the native audit history');
 assert.ok(html.includes("screenEvidence:(screen||'').slice(0,4000)"), 'action reports must retain bounded screen evidence');
-const reliabilityStore = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentReliability.kt', 'utf8');
-assert.ok(reliabilityStore.includes('fun appendAudit(context: Context, raw: String)'), 'native audit history must persist report events');
-assert.ok(reliabilityStore.includes('old.length() - 99'), 'native audit history must remain bounded to 100 entries');
+const auditStore = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentReliability.kt', 'utf8');
+assert.ok(auditStore.includes('fun appendAudit(context: Context, raw: String)'), 'native audit history must persist report events');
+assert.ok(auditStore.includes('old.length() - 99'), 'native audit history must remain bounded to 100 entries');
 
 assert.match(html, /function cancelAllUnfinishedTasks\(\)/, 'explicit cancel-all request must clear queued and persistent unfinished tasks');
 assert.match(html, /pendingUserCommands\.length=0/, 'cancel-all must clear queued user commands');
