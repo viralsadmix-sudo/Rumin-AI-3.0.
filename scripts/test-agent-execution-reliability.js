@@ -411,6 +411,8 @@ assert.match(live, /Live Voice session-এ আলাদা saved-facts তাল
   const fallbackReplies = [
     JSON.stringify({ done: false, action: { tool: 'unknown_tool' } }),
     JSON.stringify({ done: false, action: { tool: 'still_unknown' } }),
+    JSON.stringify({ done: false, action: { tool: 'unknown_tool' } }),
+    JSON.stringify({ done: false, action: { tool: 'still_unknown' } }),
     JSON.stringify({ done: true, reply: 'Fallback provider returned a valid response.' })
   ];
   const fallbackContext = {
@@ -430,7 +432,7 @@ assert.match(live, /Live Voice session-এ আলাদা saved-facts তাল
   const fallback = JSON.parse(await fallbackContext.ask([{ r: 'u', t: 'Open app' }], 'rules', 'planner'));
   assert.equal(fallback.done, true);
   assert.equal(fallback.reply, 'Fallback provider returned a valid response.');
-  assert.deepEqual(fallbackCalls.map(call => call.provider), ['gemini', 'gemini', 'groq'],
+  assert.deepEqual(fallbackCalls.map(call => call.provider), ['gemini', 'gemini', 'gemini-lite', 'gemini-lite', 'groq'],
     'invalid schema must receive one same-provider repair before moving to the next provider');
   console.log('Planner runtime regression passed: same-provider schema repair, bounded timeout, strict validation and provider failover.');
 })().catch(error => {
