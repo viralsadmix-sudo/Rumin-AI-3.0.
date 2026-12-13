@@ -130,14 +130,31 @@ class RuminAccessibilityService : AccessibilityService() {
                             BengaliScreenOcr.recognizeAsync(this@RuminAccessibilityService, softwareBitmap) { bengali ->
                                 try {
                                     val merged = ScreenOcrText.merge(latinText, bengali.text)
+                                    val latinAvailable = latinText.isNotBlank()
+                                    val bengaliTextDetected = bengali.text.isNotBlank()
+                                    val detectedLanguages = buildList {
+                                        if (latinAvailable) add("Latin")
+                                        if (bengaliTextDetected) add("Bengali")
+                                    }.joinToString(" + ")
                                     base.put("ocrAvailable", merged.isNotBlank())
+                                        .put("ocrLatinEngineAvailable", true)
+                                        .put("ocrLatinTextDetected", latinAvailable)
+                                        .put("ocrLatinAvailable", latinAvailable)
+                                        .put("ocrBengaliEngineAvailable", bengali.available)
+                                        .put("ocrBengaliTextDetected", bengaliTextDetected)
                                         .put("ocrText", merged)
-                                        .put("ocrLanguages", "Latin + Bengali")
+                                        .put("ocrLanguages", detectedLanguages)
                                     if (merged.isNotBlank()) {
                                         base.put("ok", true)
+                                        val languageSummary = when {
+                                            latinAvailable && bengaliTextDetected -> "Latin ও বাংলা লেখা"
+                                            bengaliTextDetected -> "বাংলা লেখা"
+                                            latinAvailable -> "Latin লেখা"
+                                            else -> "স্ক্রিনের লেখা"
+                                        }
                                         base.put(
                                             "message",
-                                            base.optString("message") + " স্ক্রিনশটের Latin ও বাংলা লেখা অন-ডিভাইসে পড়া হয়েছে।"
+                                            base.optString("message") + " স্ক্রিনশটের $languageSummary অন-ডিভাইসে পড়া হয়েছে।"
                                         )
                                     } else {
                                         val errors = listOf(latinError, bengali.error)

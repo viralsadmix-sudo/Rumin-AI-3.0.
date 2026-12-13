@@ -88,9 +88,13 @@ assert.equal(screenContext.detect('current screen batao'), true);
 assert.equal(screenContext.detect('WhatsApp kholo'), false);
 
 
-// Provider failover must reject malformed action plans before accepting them.
-assert.ok(html.includes("const normalizedPlan=normalizeAgentPlan(parse(raw));") && html.includes("if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);"), "only a normalized schema-valid plan may be accepted");
-assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat a full provider request for malformed schema');
+// Planner responses must be normalized and validated; malformed schemas get one bounded
+// same-provider repair attempt, then fail over rather than being accepted as completion.
+assert.ok(html.includes("let normalizedPlan=normalizeAgentPlan(parse(raw));") && html.includes("if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);"), "only a normalized schema-valid plan may be accepted");
+assert.ok(html.includes("const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(plannerTimeout,7000));"), "invalid planner output must receive one bounded same-provider repair attempt");
+assert.ok(html.includes("আগের উত্তর: '+String(raw||'').slice(0,3500)"), "repair must include the malformed response as context");
+assert.ok(html.includes("throw new Error('Planner-এর JSON-এ বৈধ done/action structure নেই')"), "unrepairable schema must fail over, never imply task completion");
+assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat an unbounded full provider request');
 assert.ok(html.includes("const plannerTimeout=provider==='gemini'?9000:(provider==='gemini-lite'?7000:10000);"), 'planner requests must fail over within a tighter bounded time');
 assert.ok(html.includes("for(let attempt=0;attempt<4;attempt++)"), 'fast app launch verification must use a bounded short polling loop');
 assert.ok(html.includes("callTool('inspect_screen','','',1500)"), 'fast app launch verification must not wait 2.5 seconds per poll');
@@ -206,6 +210,14 @@ assert.ok(bengaliOcr.includes("fun prepareAsync(context: Context)"));
 assert.ok(bengaliOcr.includes("private var cachedApi: TessBaseAPI?"));
 assert.ok(bengaliOcr.includes("private fun getOrCreateApi"));
 assert.ok(native.includes("BengaliScreenOcr.prepareAsync(applicationContext)"));
+const ocrService = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt', 'utf8');
+assert.ok(ocrService.includes('.put("ocrLatinEngineAvailable", true)'), "OCR must report Latin engine availability separately");
+assert.ok(ocrService.includes('.put("ocrLatinTextDetected", latinAvailable)'), "OCR must report Latin text detection separately");
+assert.ok(ocrService.includes('.put("ocrLatinAvailable", latinAvailable)'), "legacy OCR text-detected field must remain compatible");
+assert.ok(ocrService.includes('.put("ocrBengaliEngineAvailable", bengali.available)'), "OCR must report Bengali engine availability separately");
+assert.ok(ocrService.includes('.put("ocrBengaliTextDetected", bengaliTextDetected)'), "OCR must report Bengali text detection separately");
+assert.ok(ocrService.includes('if (latinAvailable) add("Latin")') && ocrService.includes('if (bengaliTextDetected) add("Bengali")'), "OCR language labels must reflect detected text, not just installed engines");
+assert.ok(ocrService.includes('base.put("ocrAvailable", merged.isNotBlank())'), "OCR availability must require actual recognized text");
 
 // Screen reading is package-agnostic and has explicit routes for the three
 // requested third-party apps, while preserving both accessibility and OCR text.
@@ -353,3 +365,80 @@ assert.match(html, /timeoutError=.*সেকেন্ডে উত্তর দ�
 
 assert.match(html, /স্মৃতি ও ইতিহাসের সত্যতা/, 'planner must distinguish chat archive, saved facts, and task memory');
 assert.match(live, /Live Voice session-এ আলাদা saved-facts তালিকা/, 'Live Voice must not claim facts that were not passed into the session');
+
+
+// Execute the real askAgentAI function with mocked provider responses. This proves
+// malformed JSON is repaired once on the same provider, validated, and never accepted
+// as done unless the returned plan satisfies the production schema.
+(async () => {
+  const plannerStart = html.indexOf('async function askAgentAI(');
+  const plannerEnd = html.indexOf('\nfunction parse(s)', plannerStart);
+  const normalizerStart = html.indexOf('function normalizeAgentPlan(');
+  const validatorEnd = html.indexOf('/* ---------- Main flow ---------- */', normalizerStart);
+  assert.ok(plannerStart >= 0 && plannerEnd > plannerStart && normalizerStart > plannerEnd && validatorEnd > normalizerStart,
+    'planner, parser, normalizer and validator source ranges must exist');
+  const plannerSource = html.slice(plannerStart, plannerEnd) + '\n' +
+    html.slice(html.indexOf('function parse(s)', plannerEnd), validatorEnd) +
+    '\nthis.ask = askAgentAI;';
+  const calls = [];
+  const replies = [
+    'not-json-from-provider',
+    JSON.stringify({ done: false, action: { tool: 'open_app', a: 'YouTube' } })
+  ];
+  const plannerContext = {
+    LS: { get: key => key === 'rumin_gemini_key' ? 'test-gemini-key' : '' },
+    providerCoolingDown: () => false,
+    status: () => {},
+    nativeAiRequest: async (provider, key, messages, extra, timeout) => {
+      calls.push({ provider, key, messages, timeout });
+      return replies.shift();
+    },
+    markProviderCooldown: () => {},
+    isProviderCredentialError: () => false,
+    add: () => {},
+    TOOLS: ['open_app']
+  };
+  vm.runInNewContext(plannerSource, plannerContext);
+  const repaired = await plannerContext.ask([{ r: 'u', t: 'YouTube খোলো' }], 'rules', 'planner');
+  const accepted = JSON.parse(repaired);
+  assert.equal(accepted.done, false);
+  assert.equal(accepted.action.tool, 'open_app');
+  assert.equal(accepted.action.a, 'YouTube');
+  assert.equal(calls.length, 2, 'exactly one repair request must follow malformed JSON');
+  assert.equal(calls[0].provider, 'gemini');
+  assert.equal(calls[1].provider, 'gemini', 'repair must stay on the original provider');
+  assert.ok(calls[1].timeout <= 7000, 'repair request must have a hard 7-second timeout');
+  assert.ok(calls[1].messages.at(-1).t.includes('not-json-from-provider'), 'repair prompt must retain the malformed output');
+
+  const fallbackCalls = [];
+  const fallbackReplies = [
+    JSON.stringify({ done: false, action: { tool: 'unknown_tool' } }),
+    JSON.stringify({ done: false, action: { tool: 'still_unknown' } }),
+    JSON.stringify({ done: false, action: { tool: 'unknown_tool' } }),
+    JSON.stringify({ done: false, action: { tool: 'still_unknown' } }),
+    JSON.stringify({ done: true, reply: 'Fallback provider returned a valid response.' })
+  ];
+  const fallbackContext = {
+    LS: { get: key => key === 'rumin_gemini_key' ? 'gemini-key' : key === 'rumin_groqcloud_key' ? 'groq-key' : '' },
+    providerCoolingDown: () => false,
+    status: () => {},
+    nativeAiRequest: async (provider, key, messages, extra, timeout) => {
+      fallbackCalls.push({ provider, timeout });
+      return fallbackReplies.shift();
+    },
+    markProviderCooldown: () => {},
+    isProviderCredentialError: () => false,
+    add: () => {},
+    TOOLS: ['open_app']
+  };
+  vm.runInNewContext(plannerSource, fallbackContext);
+  const fallback = JSON.parse(await fallbackContext.ask([{ r: 'u', t: 'Open app' }], 'rules', 'planner'));
+  assert.equal(fallback.done, true);
+  assert.equal(fallback.reply, 'Fallback provider returned a valid response.');
+  assert.deepEqual(fallbackCalls.map(call => call.provider), ['gemini', 'gemini', 'gemini-lite', 'gemini-lite', 'groq'],
+    'invalid schema must receive one same-provider repair before moving to the next provider');
+  console.log('Planner runtime regression passed: same-provider schema repair, bounded timeout, strict validation and provider failover.');
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
