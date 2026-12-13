@@ -277,7 +277,7 @@ class GeminiLiveVoice(
                         // Gemini 4 Live is the faster current model, but API preview access is
                         // still rolling out. Retry once on the established 3.8 model only when
                         // the server rejects the model itself; do not mask quota/network errors.
-                        if (modelName == "models/gemini-4-live" && code in setOf(400, 403, 404)) {
+                        if (modelName == "models/gemini-4-live" && code != null && code in setOf(400, 403, 404)) {
                             modelName = "models/gemini-3.8-live"
                             setupDone = false
                             onStatus("Gemini 4 Live এই API Key-তে এখনো চালু নয়; Gemini 3.8 Live দিয়ে সংযোগ করছি…", "connecting")
