@@ -91,7 +91,9 @@ assert.equal(screenContext.detect('WhatsApp kholo'), false);
 // Provider failover must reject malformed action plans before accepting them.
 assert.ok(html.includes("const normalizedPlan=normalizeAgentPlan(parse(raw));") && html.includes("if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);"), "only a normalized schema-valid plan may be accepted");
 assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat a full provider request for malformed schema');
-assert.ok(html.includes("const plannerTimeout=provider==='gemini'?18000:(provider==='gemini-lite'?15000:20000)"), 'planner requests must have a bounded but usable response window');
+assert.ok(html.includes("const plannerTimeout=provider==='gemini'?9000:(provider==='gemini-lite'?7000:10000);"), 'planner requests must fail over within a tighter bounded time');
+assert.ok(html.includes("for(let attempt=0;attempt<4;attempt++)"), 'fast app launch verification must use a bounded short polling loop');
+assert.ok(html.includes("callTool('inspect_screen','','',1500)"), 'fast app launch verification must not wait 2.5 seconds per poll');
 assert.ok(html.includes("const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout)"), 'planner must fail over instead of retrying the same slow provider');
 assert.ok(html.includes("const maxCooldown=dailyQuota?24*60*60*1000:60*60*1000"), 'daily quota cooldown must honor retry windows longer than six hours');
 const speechGuardStart=html.indexOf('function likelyWrongSpeechLanguage(t)');
