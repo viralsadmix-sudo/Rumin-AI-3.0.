@@ -1865,6 +1865,24 @@ async function startRuminCamera(facingMode='environment'){
     if(requestedFacing==='user'&&actualFacing!=='user')throw new Error('সামনের ক্যামেরা নির্বাচন নিশ্চিত করা যায়নি');
     video.srcObject=ruminCameraStream;video.style.display='block';$('ruminCameraStill').style.display='none';
     await video.play();
+    // play() can resolve before the WebView has decoded its first frame.
+    // Wait for real video dimensions so tool verification does not report a false failure.
+    if(!video.videoWidth||!video.videoHeight){
+      await new Promise((resolve,reject)=>{
+        let settled=false;
+        const finish=(error)=>{
+          if(settled)return;settled=true;clearTimeout(timer);
+          video.removeEventListener('loadedmetadata',checkReady);
+          video.removeEventListener('playing',checkReady);
+          if(error)reject(error);else resolve();
+        };
+        const checkReady=()=>{if(video.videoWidth>0&&video.videoHeight>0)finish()};
+        const timer=setTimeout(()=>finish(new Error('ক্যামেরার প্রথম frame ৬ সেকেন্ডের মধ্যে প্রস্তুত হয়নি')),6000);
+        video.addEventListener('loadedmetadata',checkReady);
+        video.addEventListener('playing',checkReady);
+        checkReady();
+      });
+    }
     $('captureRuminCamera').disabled=false;$('stopRuminCamera').disabled=false;
     $('startRuminCamera').disabled=true;state.textContent=requestedFacing==='user'?'সামনের ক্যামেরা চালু · Live':'পেছনের ক্যামেরা চালু · Live';
     if(live)startRuminCameraFrameStream();
