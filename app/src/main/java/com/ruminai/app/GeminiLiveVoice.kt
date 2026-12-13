@@ -41,6 +41,8 @@ class GeminiLiveVoice(
     private val inputTranscript = StringBuilder()
     private val outputTranscript = StringBuilder()
     @Volatile private var setupDone = false
+    @Volatile private var canonicalAgentReply: String? = null
+    @Volatile private var canonicalAgentReplyPending = false
     @Volatile private var modelName = "models/gemini-4-live"
     @Volatile private var lastServerEvent = "সার্ভার থেকে কোনো বার্তা আসেনি"
     @Volatile private var turnHadAudio = false
@@ -224,13 +226,15 @@ class GeminiLiveVoice(
                             onStatus("বস, বলুন—আমি শুনছি", "listening")
                         }
                         content.optJSONObject("inputTranscription")?.optString("text")?.takeIf { it.isNotBlank() }?.let { inputTranscript.append(it) }
-                        content.optJSONObject("outputTranscription")?.optString("text")?.takeIf { it.isNotBlank() }?.let { outputTranscript.append(it) }
+                        if (!canonicalAgentReplyPending) {
+                            content.optJSONObject("outputTranscription")?.optString("text")?.takeIf { it.isNotBlank() }?.let { outputTranscript.append(it) }
+                        }
                         val parts = content.optJSONObject("modelTurn")?.optJSONArray("parts")
                         if (parts != null) for (i in 0 until parts.length()) {
                             val part = parts.optJSONObject(i) ?: continue
                             val inline = part.optJSONObject("inlineData") ?: part.optJSONObject("inline_data") ?: continue
                             val encoded = inline.optString("data")
-                            if (encoded.isNotBlank()) {
+                            if (encoded.isNotBlank() && !canonicalAgentReplyPending) {
                                 try {
                                     assistantSpeaking = true
                                     playbackQueue.put(Base64.decode(encoded, Base64.DEFAULT))
@@ -242,11 +246,16 @@ class GeminiLiveVoice(
                         if (content.optBoolean("turnComplete", false)) {
                             playbackQueue.offer(stopMarker)
                             val userText = inputTranscript.toString().trim()
-                            val assistantText = outputTranscript.toString().trim()
+                            val authoritativeReply = canonicalAgentReply
+                            val assistantText = authoritativeReply ?: outputTranscript.toString().trim()
                             inputTranscript.setLength(0)
                             outputTranscript.setLength(0)
-                            val audioReceived = turnHadAudio
+                            val audioReceived = turnHadAudio && authoritativeReply == null
                             turnHadAudio = false
+                            if (authoritativeReply != null) {
+                                canonicalAgentReply = null
+                                canonicalAgentReplyPending = false
+                            }
                             if (RuminSpeechGuard.isLikelyWrongLanguageTranscript(userText)) {
                                 playbackQueue.clear()
                                 playbackQueue.offer(stopMarker)
@@ -309,6 +318,17 @@ class GeminiLiveVoice(
 
     fun sendToolResponse(callId: String, functionName: String, response: JSONObject): Boolean {
         if (!active.get() || !setupDone || callId.isBlank()) return false
+        if (functionName == "start_agent_task") {
+            val message = response.optString("message").trim()
+            val ok = response.optBoolean("ok", false)
+            val verified = response.optBoolean("verified", false)
+            canonicalAgentReply = message.ifBlank {
+                if (ok && verified) "কাজ সম্পন্ন হয়েছে এবং যাচাই করা হয়েছে।"
+                else "কাজটি সম্পন্ন হয়েছে বলে এখনো যাচাই করা যায়নি।"
+            }
+            canonicalAgentReplyPending = true
+            outputTranscript.setLength(0)
+        }
         val functionResponse = JSONObject()
             .put("id", callId)
             .put("name", functionName)
