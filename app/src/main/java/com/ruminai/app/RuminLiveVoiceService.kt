@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONObject
 
 class RuminLiveVoiceService : Service() {
@@ -31,6 +33,7 @@ class RuminLiveVoiceService : Service() {
     }
 
     @Volatile private var liveSession: GeminiLiveVoice? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate() {
         super.onCreate()
@@ -69,7 +72,21 @@ class RuminLiveVoiceService : Service() {
         stopLiveSession()
         val session = GeminiLiveVoice(
             applicationContext,
-            { message, state -> listener?.onStatus(message, state) },
+            { message, state ->
+                listener?.onStatus(message, state)
+                if (state == "stopped") {
+                    // Service lifecycle operations are dispatched on Android's main thread.
+                    mainHandler.post {
+                        if (current === this@RuminLiveVoiceService) {
+                            // A fatal setup/API failure must not leave a dead foreground
+                            // microphone notification or stale Live service behind.
+                            stopLiveSession()
+                            stopForeground(true)
+                            stopSelf()
+                        }
+                    }
+                }
+            },
             { userText, assistantText, audioReceived -> listener?.onTurn(userText, assistantText, audioReceived) },
             { callId, functionName, args -> listener?.onToolCall(callId, functionName, args) }
         )
