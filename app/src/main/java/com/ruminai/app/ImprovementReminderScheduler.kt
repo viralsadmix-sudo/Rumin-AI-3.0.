@@ -160,8 +160,8 @@ class ImprovementReminderReceiver : BroadcastReceiver() {
 class ImprovementReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            // restore() also retries due reminders after rebuilding future alarms.
             ImprovementReminderScheduler.restore(context)
-            ImprovementReminderScheduler.deliverPending(context)
         }
     }
 }
