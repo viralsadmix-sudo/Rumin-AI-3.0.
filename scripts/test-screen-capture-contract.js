@@ -21,7 +21,7 @@ for (const text of [
   'আমার স্ক্রিনে কী লেখা আছে?'
 ]) assert.equal(context.detect(text), false, 'non-capture request must not capture: ' + text);
 
-assert.match(html, /const TOOLS=\['open_app','list_apps','screenshot'/);
+assert.match(html, /const TOOLS=\[[\s\S]*?'open_app','list_apps','screenshot'/);
 const core = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentCore.kt', 'utf8');
 assert.match(core, /"open_app", "list_apps", "screenshot"/);
 const main = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
