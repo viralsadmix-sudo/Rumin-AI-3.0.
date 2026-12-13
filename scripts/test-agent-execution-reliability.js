@@ -238,6 +238,11 @@ assert.ok(taskMemory.includes('getSharedPreferences(PREFS'), "Persistent task me
 assert.ok(taskMemory.includes('.commit()'), "Task memory writes must be committed before reporting persistence success");
 assert.ok(taskMemory.includes('STATUS_BLOCKED') && taskMemory.includes('STATUS_COMPLETED'), "Task memory must distinguish blocked from completed work");
 assert.ok(taskMemory.includes('evidence.isNotBlank()'), "Task completion must require verification evidence");
+const reliabilityStore = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentReliability.kt', 'utf8');
+assert.ok(reliabilityStore.includes('internal object AgentUserTaskPolicy'), 'persistent user task completion must have a shared evidence policy');
+assert.ok(reliabilityStore.includes('status != "completed" || evidence.isNotBlank()'), 'persistent tasks must not become completed without verification evidence');
+assert.ok(reliabilityStore.includes('status !in allowed || !AgentUserTaskPolicy.canApplyStatus(status, evidence)'), 'persistent task upsert must enforce evidence policy');
+assert.ok(reliabilityStore.includes('!AgentUserTaskPolicy.canApplyStatus(status, evidence)) return false'), 'persistent task status updates must enforce evidence policy');
 assert.ok(html.includes('window.onRuminTaskMemoryLoaded'), "WebView must receive unfinished tasks on startup");
 assert.ok(html.includes('N.listPersistentTasks(true)'), "Bengali task recall must read the persistent native store");
 assert.ok(html.includes('N.createPersistentTask'), "Users must be able to save a task explicitly");
