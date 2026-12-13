@@ -1552,7 +1552,7 @@ function screenEvidence(result){
   return 'PACKAGE='+(result.packageName||'')+'\\nUI উপাদান: '+JSON.stringify({windowClass:result.windowClass||'',items:Array.from(result.items||[]).slice(0,90),elements:Array.from(result.elements||[]).slice(0,100),ocrText:result.ocrText||''});
 }
 async function agent(goal,firstAction=null,resume=null){
-  if(agentRun){pendingUserCommands.push(String(goal||''));return {ok:true,queued:true,message:'আগের কাজ বাতিল না করে নতুন নির্দেশ অপেক্ষমাণ তালিকায় রাখা হয়েছে।'};}
+  if(agentRun){pendingUserCommands.push(String(goal||''));return {ok:false,queued:true,verified:false,message:'আগের কাজ শেষ হলে নতুন নির্দেশটি চালানো হবে; এখনো শুরু হয়নি।'};}
   const runId=++agentGeneration;
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
