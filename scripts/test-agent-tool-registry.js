@@ -51,6 +51,8 @@ assert.ok(screenShare.includes('sendScreenFrame(jpeg)') && screenShare.includes(
   'Android MediaProjection frames must be captured and forwarded into Gemini Live');
 assert.ok(screenShare.includes('firstFrameSubmitted = true') && activity.includes('hasScreenShareFrameBeenSent'),
   'Screen Share must verify that at least one frame was submitted to the Gemini Live WebSocket');
+assert.ok(html.includes("if(resume?.awaitingPermission==='screen_share')") && html.includes('first JPEG frame has been submitted'),
+  'Screen-share resume must wait for Android consent and the first Gemini frame submission');
 assert.ok(html.includes('screen_share_first_frame_submitted') && html.includes('screen_share_ready:screenShareActive&&screenShareFrameSubmitted'),
   'The planner must distinguish active capture from a Gemini-ready screen stream');
 assert.ok(liveVoice.includes('কথার ভঙ্গি হবে নরম, যত্নশীল, স্বাভাবিক ও সংক্ষিপ্ত'),
