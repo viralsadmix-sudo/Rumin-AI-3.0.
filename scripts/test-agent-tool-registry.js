@@ -49,6 +49,10 @@ assert.ok(liveVoice.includes('realtimeInput').valueOf() && liveVoice.includes('p
   'Gemini Live must receive actual JPEG video frames, not only OCR summaries');
 assert.ok(screenShare.includes('sendScreenFrame(jpeg)') && screenShare.includes('ImageReader'),
   'Android MediaProjection frames must be captured and forwarded into Gemini Live');
+assert.ok(screenShare.includes('firstFrameSubmitted = true') && activity.includes('hasScreenShareFrameBeenSent'),
+  'Screen Share must verify that at least one frame was submitted to the Gemini Live WebSocket');
+assert.ok(html.includes('screen_share_first_frame_submitted') && html.includes('screen_share_ready:screenShareActive&&screenShareFrameSubmitted'),
+  'The planner must distinguish active capture from a Gemini-ready screen stream');
 assert.ok(liveVoice.includes('কথার ভঙ্গি হবে নরম, যত্নশীল, স্বাভাবিক ও সংক্ষিপ্ত'),
   'Gemini Live must use a warm and gentle Bengali response style');
 assert.ok(html.includes('function callRuminVisualTool('),
