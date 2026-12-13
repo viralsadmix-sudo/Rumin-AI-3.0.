@@ -713,7 +713,7 @@ async function runVerifiedFastAppByName(appName){
   const finishFastTask=(statusValue,progress,evidence='')=>{if(fastTaskId)updatePersistentTaskMemory(fastTaskId,statusValue,progress,evidence)};
   busy=true;status(appName+' খুলছি…');mood('thinking',true);
   try{
-    const launched=await callTool('open_app',appName,'',8000);
+    const launched=await callTool('open_app',appName,'',6500);
     if(runId!==agentGeneration){finishFastTask('blocked','নতুন নির্দেশের কারণে অ্যাপ খোলার কাজ থেমেছে।');return;}
     if(!launched||!launched.ok){
       finishFastTask('blocked','Android থেকে অ্যাপ launch ব্যর্থ হয়েছে।',String(launched&&launched.message||'').slice(0,1000));
@@ -732,10 +732,10 @@ async function runVerifiedFastAppByName(appName){
     let snapshot=null;
     // App launches can take longer than one frame on low-memory devices.
     // Poll the foreground package with a bounded deadline instead of a single 550ms guess.
-    for(let attempt=0;attempt<6;attempt++){
-      await sleep(attempt===0?350:400);
+    for(let attempt=0;attempt<4;attempt++){
+      await sleep(attempt===0?250:350);
       if(runId!==agentGeneration){finishFastTask('blocked','নতুন নির্দেশের কারণে যাচাই থেমেছে।');return;}
-      snapshot=await callTool('inspect_screen','','',2500);
+      snapshot=await callTool('inspect_screen','','',1500);
       if(runId!==agentGeneration){finishFastTask('blocked','নতুন নির্দেশের কারণে যাচাই থেমেছে।');return;}
       if(snapshot&&snapshot.ok&&String(snapshot.packageName||'')===expectedPackage)break;
     }
@@ -820,7 +820,7 @@ function system(extra=''){
   return `তুমি Rumin AI — বসের ব্যক্তিগত বাংলা AI Agent। তোমার নির্মাতা সাব্বির আহমেদ রুবেল।
 মূল আচরণ:
 - বস স্বাভাবিক ভাষায়, অসম্পূর্ণ বাক্যে, কথ্য বাংলা, আঞ্চলিক উচ্চারণ, ভুল উচ্চারণ, বিরতি বা অতিরিক্ত শব্দসহ যা বলবেন তার উদ্দেশ্য বুঝবে। কোনো নির্দিষ্ট command phrase, মুখস্থ syntax, exact keyword বা নির্দিষ্ট শব্দক্রম দাবি করবে না। আগের কথার প্রসঙ্গ ধরে সর্বনাম/ইঙ্গিতের অর্থ বুঝবে; অস্পষ্ট হলে একটিমাত্র পরিষ্কার প্রশ্ন করবে।
-- ব্যবহারকারী ফোনে কোনো কাজ করতে বললে agent:true দেবে এবং goal-এ ব্যবহারকারীর আসল উদ্দেশ্য রাখবে। কাজ এক ধাপের হলেও agent:true ব্যবহার করবে, যাতে Agent নিজে পরিকল্পনা ও ফলাফল যাচাই করে। কোনো third-party app-এ লেখা/টাইপ/পেস্ট করতে বললে সেটিও অবশ্যই ফোনের কাজ: “আমি ওই অ্যাপে লিখতে পারি না” বলে প্রত্যাখ্যান করবে না; inspect_screen → নির্দিষ্ট composer নির্বাচন → type_text → আবার inspect_screen দিয়ে exact text যাচাই করবে। Text লেখা ও Send করা আলাদা কাজ; শুধু লেখার নির্দেশে Send করবে না।
+- স্পষ্ট, এক-ধাপের, নিরাপদ ও reversible ফোন-কাজ থাকলে আগে Native fast lane ব্যবহার করবে; এতে AI Planner-এর অতিরিক্ত round-trip লাগবে না। স্ক্রিন বোঝা, একাধিক ধাপ, অস্পষ্ট target, cross-app লেখা/সার্চ বা ঝুঁকিপূর্ণ কাজ হলে agent:true দেবে এবং goal-এ ব্যবহারকারীর আসল উদ্দেশ্য রাখবে। কোনো third-party app-এ লেখা/টাইপ/পেস্ট করতে বললে সেটিও অবশ্যই ফোনের কাজ: “আমি ওই অ্যাপে লিখতে পারি না” বলে প্রত্যাখ্যান করবে না; inspect_screen → নির্দিষ্ট composer নির্বাচন → type_text → আবার inspect_screen দিয়ে exact text যাচাই করবে। Text লেখা ও Send করা আলাদা কাজ; শুধু লেখার নির্দেশে Send করবে না।
 - ব্যবহারকারী শুধু প্রশ্ন করলে বা গল্প করতে চাইলে agent:false রাখবে এবং স্বাভাবিক বাংলায় উত্তর দেবে।
 - স্মৃতি ও ইতিহাসের সত্যতা: কথোপকথনের আর্কাইভ, ব্যবহারকারীর স্পষ্টভাবে “মনে রেখো” বলে সংরক্ষিত facts এবং স্থায়ী Task Memory—তিনটি আলাদা। “ব্যবহারকারীর সংরক্ষিত তথ্য” অংশে যে facts দেওয়া আছে শুধু সেগুলোকেই সংরক্ষিত ব্যক্তিগত তথ্য বলবে। “Rumin-এর স্থায়ী অসমাপ্ত কাজের তালিকা” শুধু কাজের তালিকা, ব্যক্তিগত স্মৃতি নয়। পুরো কথোপকথন বা সব পুরোনো চ্যাট অর্থসহ মনে আছে দাবি করবে না; কোনো তথ্য context/store-এ না থাকলে “আমি জানি না/এখন এই তথ্যটি সংরক্ষিত নেই” বলবে। এই সংস্করণে Chat History ফোনে স্থানীয়ভাবে সংরক্ষিত; Google Drive/Cloud semantic memory যুক্ত আছে দাবি করবে না।
 - শুধু JSON দেবে: {"reply":"সংক্ষিপ্ত বাংলা প্রতিক্রিয়া","emotion":"calm|happy|sad|angry|thinking","actions":[],"agent":true,"goal":"ব্যবহারকারীর কাজের উদ্দেশ্য","first_action":{"tool":"inspect_screen","a":"","b":""}}। ফোনের কাজের ক্ষেত্রে first_action অবশ্যই inspect_screen হবে; এতে প্রথম AI উত্তরেই ফোনের কাজ শনাক্ত করে Agent-কে স্ক্রিন পড়তে বলা হবে। এরপর Agent Planner স্ক্রিনের বাস্তব তথ্য দেখে পরবর্তী সব পদক্ষেপ ঠিক করবে। সাধারণ প্রশ্নে agent:false এবং first_action বাদ দেবে।
@@ -994,7 +994,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     status('Task Agent: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
     // Each provider gets one bounded planner attempt. 503/timeout/schema failures
     // move directly to the next configured provider instead of repeating a slow pass.
-    const plannerTimeout=provider==='gemini'?18000:(provider==='gemini-lite'?15000:20000);
+    const plannerTimeout=provider==='gemini'?9000:(provider==='gemini-lite'?7000:10000);
     try{
       // One bounded attempt per provider; move to the next healthy provider instead of retrying the same slow model.
       const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout);
@@ -1467,7 +1467,7 @@ async function agent(goal,firstAction=null,resume=null){
   // The first screen read also recovers an action whose completion was interrupted.
   if(firstAction&&firstAction.tool==='inspect_screen'){
     status('ফোনের স্ক্রিন দেখছি…');
-    const initial=await callTool('inspect_screen','smart','',12000);
+    const initial=await callTool('inspect_screen','smart','',7000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=screenEvidence(initial);
     log.push('inspect_screen → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));

@@ -91,7 +91,9 @@ assert.equal(screenContext.detect('WhatsApp kholo'), false);
 // Provider failover must reject malformed action plans before accepting them.
 assert.ok(html.includes("const normalizedPlan=normalizeAgentPlan(parse(raw));") && html.includes("if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);"), "only a normalized schema-valid plan may be accepted");
 assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat a full provider request for malformed schema');
-assert.ok(html.includes("const plannerTimeout=provider==='gemini'?18000:(provider==='gemini-lite'?15000:20000)"), 'planner requests must have a bounded but usable response window');
+assert.ok(html.includes("const plannerTimeout=provider==='gemini'?9000:(provider==='gemini-lite'?7000:10000);"), 'planner requests must fail over within a tighter bounded time');
+assert.ok(html.includes("for(let attempt=0;attempt<4;attempt++)"), 'fast app launch verification must use a bounded short polling loop');
+assert.ok(html.includes("callTool('inspect_screen','','',1500)"), 'fast app launch verification must not wait 2.5 seconds per poll');
 assert.ok(html.includes("const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout)"), 'planner must fail over instead of retrying the same slow provider');
 assert.ok(html.includes("const maxCooldown=dailyQuota?24*60*60*1000:60*60*1000"), 'daily quota cooldown must honor retry windows longer than six hours');
 const speechGuardStart=html.indexOf('function likelyWrongSpeechLanguage(t)');
@@ -249,7 +251,7 @@ assert.ok(a11yConfig.includes("flagInputMethodEditor"), "Android 13+ InputConnec
 assert.ok(accessibility.includes("inspectScreenSmart"), "agent startup must use adaptive semantic-first inspection");
 assert.ok(accessibility.includes("readableCount >= 6 && readableChars >= 70"), "full OCR should be skipped only when the accessibility tree already has enough text");
 assert.ok(native.includes('if (first == "smart")'), "native bridge must expose adaptive screen inspection");
-assert.ok(html.includes("callTool('inspect_screen','smart','',12000)"), "agent startup must use adaptive screen inspection");
+assert.ok(html.includes("callTool('inspect_screen','smart','',7000)"), "agent startup must use adaptive screen inspection within the tightened deadline");
 
 console.log('Agent reliability regression passed: planner schema, provider recovery, cancellation, evidence-gated app launch, WhatsApp text verification, and warmed Bengali OCR.');
 
@@ -290,7 +292,7 @@ assert.match(html, /'daraz','amazon'/, 'Daraz and Amazon must be registered as p
 // Core reliability regressions: WhatsApp Business must not be shadowed by Personal WhatsApp;
 // slow app launches must be polled; Bengali recognition alternatives are preferred.
 assert.match(html, /whatsapp\\s\*business[\s\S]*?com\.whatsapp\.w4b/);
-assert.ok(html.includes("for(let attempt=0;attempt<6;attempt++)"), "app launch verification must poll a bounded interval");
+assert.ok(html.includes("for(let attempt=0;attempt<4;attempt++)"), "app launch verification must use a bounded short polling interval");
 assert.ok(!native.includes("EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE"), "language-details-only extra must not be sent with speech recognition intents");
 assert.ok(native.includes("candidates.firstOrNull { candidate -> candidate.any"), "Bengali-script recognition alternative must be preferred when supplied");
 assert.ok(guard.includes("পরিষ্কারভাবে শনাক্ত করতে পারিনি"), "speech mismatch response must not blame the user or tell them to speak Bengali again");
