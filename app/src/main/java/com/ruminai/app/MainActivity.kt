@@ -689,6 +689,9 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun startScreenShare(): Boolean {
+            // A screen-share request is only accepted when the Live session that receives
+            // the frames is actually running. Do not return a false-positive permission request.
+            if (RuminLiveVoiceService.current == null) return false
             runOnUiThread { requestScreenShareConsent() }
             return true
         }
@@ -704,6 +707,8 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun isScreenShareActive(): Boolean = RuminScreenShareService.active
+
+        @JavascriptInterface fun hasScreenShareFrameBeenSent(): Boolean = RuminScreenShareService.firstFrameSubmitted
 
         @JavascriptInterface fun shareActionReportScreenshot(contentUri: String): Boolean {
             if (contentUri.isBlank()) return false
@@ -1089,13 +1094,15 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        @JavascriptInterface fun sendLiveToolResponse(callId: String, functionName: String, responseJson: String) {
-            try {
+        @JavascriptInterface fun sendLiveToolResponse(callId: String, functionName: String, responseJson: String): Boolean {
+            return try {
                 val response = JSONObject(responseJson)
                 val sent = RuminLiveVoiceService.current?.sendToolResponse(callId, functionName, response) == true
                 if (!sent) reportLiveVoice("ফোনের কাজের ফল Gemini Live-এ ফেরত পাঠানো যায়নি।", "listening")
+                sent
             } catch (e: Exception) {
                 reportLiveVoice("ফোনের কাজের ফল পাঠাতে সমস্যা হয়েছে: ${e.message ?: "অজানা ত্রুটি"}", "listening")
+                false
             }
         }
 
@@ -2434,7 +2441,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private val liveUiListener = object : RuminLiveVoiceService.Listener {
-        override fun onStatus(message: String, state: String) { reportLiveVoice(message, state) }
+        override fun onStatus(message: String, state: String) {
+            // Live Voice status is informational only. Screen capture starts only after the
+            // user's explicit spoken/tapped start_screen_share command reaches the JS bridge.
+            reportLiveVoice(message, state)
+        }
         override fun onTurn(userText: String, assistantText: String, audioReceived: Boolean) {
             runOnUiThread {
                 if (RuminSpeechGuard.isLikelyWrongLanguageTranscript(userText)) {

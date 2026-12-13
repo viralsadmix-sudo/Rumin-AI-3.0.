@@ -29,6 +29,13 @@ class RuminTextInputPolicyTest {
         assertFalse(RuminTextInputPolicy.isSensitiveField(false, "Message composer"))
     }
 
+    @Test fun inputConnectionReplacementRequiresReadableTextAndSuccessfulSelection() {
+        assertTrue(RuminTextInputPolicy.canReplaceViaInputConnection("", true))
+        assertTrue(RuminTextInputPolicy.canReplaceViaInputConnection("existing draft", true))
+        assertFalse(RuminTextInputPolicy.canReplaceViaInputConnection(null, true))
+        assertFalse(RuminTextInputPolicy.canReplaceViaInputConnection("existing draft", false))
+    }
+
     @Test fun clipboardRestoreDoesNotOverwriteNewerUserCopy() {
         assertTrue(RuminTextInputPolicy.shouldRestoreClipboard("Rumin inserted text", "Rumin inserted text"))
         assertFalse(RuminTextInputPolicy.shouldRestoreClipboard("User copied a link", "Rumin inserted text"))

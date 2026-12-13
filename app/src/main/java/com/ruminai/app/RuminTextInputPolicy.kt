@@ -21,6 +21,10 @@ internal object RuminTextInputPolicy {
     fun isSensitiveField(isPassword: Boolean, metadata: String): Boolean =
         isPassword || sensitivePattern.containsMatchIn(metadata)
 
+    /** InputConnection may replace text only after the existing editor value is readable and selected. */
+    fun canReplaceViaInputConnection(existingText: String?, selectionAccepted: Boolean): Boolean =
+        existingText != null && selectionAccepted
+
     /** Restore the old clipboard only while the temporary Rumin text is still present. */
     fun shouldRestoreClipboard(currentClipboardText: String?, insertedText: String): Boolean =
         currentClipboardText != null && currentClipboardText == insertedText

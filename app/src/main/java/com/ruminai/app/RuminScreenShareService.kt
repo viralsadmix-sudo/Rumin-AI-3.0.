@@ -37,6 +37,8 @@ class RuminScreenShareService : Service() {
         private const val NOTIFICATION_ID = 7303
         @Volatile var active = false
             private set
+        @Volatile var firstFrameSubmitted = false
+            private set
     }
 
     private var projection: MediaProjection? = null
@@ -65,6 +67,7 @@ class RuminScreenShareService : Service() {
             return START_NOT_STICKY
         }
 
+        firstFrameSubmitted = false
         startAsForeground()
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
         val data = if (Build.VERSION.SDK_INT >= 33) {
@@ -149,6 +152,7 @@ class RuminScreenShareService : Service() {
             }
             val sent = RuminLiveVoiceService.current?.sendScreenFrame(jpeg) == true
             if (sent) {
+                firstFrameSubmitted = true
                 framesSent++
                 lastFrameAt = now
                 if (framesSent == 1L || framesSent % 30L == 0L) {
@@ -219,6 +223,7 @@ class RuminScreenShareService : Service() {
     private fun stopCapture() {
         if (!stopping.compareAndSet(false, true)) return
         active = false
+        firstFrameSubmitted = false
         try { imageReader?.setOnImageAvailableListener(null, null) } catch (_: Exception) {}
         try { virtualDisplay?.release() } catch (_: Exception) {}
         virtualDisplay = null
