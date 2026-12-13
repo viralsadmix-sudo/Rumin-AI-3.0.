@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
     private var continuousRecognizer: SpeechRecognizer? = null
     private var continuousListening = false
     private var pendingLiveKey: String? = null
-    private var screenShareConsentRequestedForLiveSession = false
+    @Volatile private var screenShareConsentRequestedForLiveSession = false
     @Volatile private var pendingUpdateInstallFile: File? = null
     @Volatile private var waitingForInstallPermission = false
     private var pendingFingerprintAction: String? = null
