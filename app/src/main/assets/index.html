@@ -1725,6 +1725,21 @@ async function agent(goal,firstAction=null,resume=null){
     const nativeTimeout=['whatsapp_voice','whatsapp_business_voice'].includes(x.tool)?40000:20000;
     const r=await callTool(x.tool,x.a||'',x.b||'',nativeTimeout);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
+    // Android MediaProjection consent is asynchronous. A prompt request is not an active share.
+    // Pause here so the planner cannot mistake the prompt for a completed screen-share task
+    // or repeatedly open permission dialogs. Resume after the user grants consent.
+    if(x.tool==='start_screen_share'&&r.permission_prompt_requested&&!r.screen_share_active){
+      lastError='Android-এর Screen Share অনুমতি prompt দেখানো হয়েছে। বসকে system prompt-এ অনুমতি দিতে হবে; অনুমতি না পাওয়া পর্যন্ত Screen Share সক্রিয় বা কাজ সম্পন্ন বলা যাবে না।';
+      log.push('start_screen_share → permission prompt requested; waiting for Android consent');
+      checkpointStep=n;
+      persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'paused',awaitingPermission:'screen_share'});
+      busy=false;agentRun=false;
+      try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
+      activePersistentTaskId='';
+      const message='বস, Android-এর Screen Share অনুমতির prompt দেখানো হয়েছে। সেখানে অনুমতি দিন। অনুমতি দেওয়ার পর “চালিয়ে যাও” বললে Rumin সক্রিয় হয়েছে কি না যাচাই করবে।';
+      reply(message,'calm');idle();
+      return {ok:false,pending_user_consent:true,verified:false,message,steps:log.length,details:log.slice(-5)};
+    }
     const actionResultDetail=(x.tool==='open_app'&&r.ok)?' '+String(r.message||''):'';
     log.push(x.tool+'('+(x.a||'')+(x.b?', '+x.b:'')+') → '+(r.ok?'সফল'+actionResultDetail:'ব্যর্থ: '+(r.message||'')));
     if(r.ok&&!['call','sms','power'].includes(x.tool))recipe.push({tool:x.tool,a:x.a||'',b:x.b||''});
