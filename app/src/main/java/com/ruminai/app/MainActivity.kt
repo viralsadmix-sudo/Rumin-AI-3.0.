@@ -944,9 +944,12 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun stopAgentExecution(clearCheckpoint: Boolean) {
+            // A user cancellation must remove the durable resume checkpoint before
+            // the asynchronous UI-thread service shutdown. This prevents a fast
+            // Activity/WebView recreation from offering the cancelled task again.
+            if (clearCheckpoint) AgentTaskStore.clear(this@MainActivity)
             runOnUiThread {
                 try { AgentExecutionService.stop(this@MainActivity) } catch (_: Exception) {}
-                if (clearCheckpoint) AgentTaskStore.clear(this@MainActivity)
             }
         }
         @JavascriptInterface fun checkForAppUpdate() {

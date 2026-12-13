@@ -63,6 +63,22 @@ class ProactiveImprovementEngineTest {
         assertNull(ImprovementStatus.from("done-ish"))
     }
 
+    @Test fun clearingAgentCheckpointRemovesDurableResumeState() {
+        val checkpoint = org.json.JSONObject()
+            .put("goal", "Open YouTube")
+            .put("step", 2)
+            .put("status", "paused")
+            .toString()
+        assertTrue(AgentTaskStore.save(context, checkpoint))
+        assertTrue(AgentTaskStore.hasPending(context))
+        assertTrue(AgentTaskStore.load(context).contains("Open YouTube"))
+
+        AgentTaskStore.clear(context)
+
+        assertEquals("", AgentTaskStore.load(context))
+        assertFalse(AgentTaskStore.hasPending(context))
+    }
+
     @Test fun reminderCandidatesRespectStatusAndThrottle() {
         val task = ProactiveImprovementEngine.create(context, "Send report", "unknown",
             "pending", "review", "normal")!!

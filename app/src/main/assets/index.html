@@ -1541,6 +1541,8 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
     if(done){const cancelledError=new Error(reason);cancelledError.cancelled=true;done.reject(cancelledError);}
     delete aiWaiters[id];
   }
+  // Native stopAgentExecution(true) clears the durable checkpoint synchronously
+  // before handing foreground-service shutdown to the UI thread.
   try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(true)}catch(e){}
   window.__ruminPendingCheckpoint=null;
   const resumeBanner=document.getElementById('agentResumeBanner');

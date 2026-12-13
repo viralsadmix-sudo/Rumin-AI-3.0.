@@ -117,6 +117,10 @@ assert.match(html, /ব্যবহারকারী স্পষ্টভা�
 
 // Cancellation must invalidate the current generation and native queued work.
 assert.match(html, /function cancelAgentTask\([\s\S]*?agentGeneration\+\+/);
+const cancelImplementation = html.slice(html.indexOf('function cancelAgentTask('), html.indexOf('window.onGeminiImageAnalysis='));
+assert.ok(cancelImplementation.includes("N.stopAgentExecution(true)"), 'explicit cancellation must request native checkpoint removal');
+const stopExecution = native.slice(native.indexOf('@JavascriptInterface fun stopAgentExecution'), native.indexOf('@JavascriptInterface fun checkForAppUpdate'));
+assert.ok(stopExecution.indexOf('AgentTaskStore.clear(this@MainActivity)') < stopExecution.indexOf('runOnUiThread'), 'durable checkpoint must be cleared synchronously before asynchronous service shutdown');
 assert.match(html, /if\(!isCurrent\(\)\)return \{ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'\}/);
 assert.match(native, /if \(AgentTaskCancellation\.isCancelled\(taskId\)\)/);
 assert.match(native, /if \(AgentTaskCancellation\.isCancelled\(taskId\)\) \{/);
