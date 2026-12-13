@@ -59,6 +59,12 @@ assert.ok(liveVoice.includes('কথার ভঙ্গি হবে নরম, 
   'Gemini Live must use a warm and gentle Bengali response style');
 assert.ok(html.includes('function callRuminVisualTool('),
   'Visual lifecycle tools must have a dedicated local dispatcher');
+assert.ok(html.includes('id="visualRuntimeDom" style="display:none!important"') &&
+  !html.includes('id="cameraPanel"') &&
+  !html.includes('id="startRuminCamera" type="button" style='),
+  'Camera controls must not be exposed as Home-screen buttons; runtime nodes stay hidden');
+assert.match(html, /if\(Object\.prototype\.hasOwnProperty\.call\(visualIntents,functionName\)\)[\s\S]*?const result=await agent\(goal\)[\s\S]*?sendLiveToolResult\(callId,functionName,result/,
+  'Gemini Live visual intents must be executed by Rumin Agent before Live speaks the result');
 assert.match(html, /if\(\['get_rumin_visual_capabilities'[\s\S]*?'stop_screen_share'\]\.includes\(tool\)\)return callRuminVisualTool\(tool,a,b\)/,
   'Visual lifecycle tools must route through the dedicated dispatcher');
 const nativeTools = new Set([...commandTools, ...accessibilityTools]);
