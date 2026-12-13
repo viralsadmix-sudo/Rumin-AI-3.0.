@@ -242,6 +242,11 @@ assert.ok(taskMemory.includes('getSharedPreferences(PREFS'), "Persistent task me
 assert.ok(taskMemory.includes('.commit()'), "Task memory writes must be committed before reporting persistence success");
 assert.ok(taskMemory.includes('STATUS_BLOCKED') && taskMemory.includes('STATUS_COMPLETED'), "Task memory must distinguish blocked from completed work");
 assert.ok(taskMemory.includes('evidence.isNotBlank()'), "Task completion must require verification evidence");
+const reliabilityStore = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentReliability.kt', 'utf8');
+assert.ok(reliabilityStore.includes('internal object AgentUserTaskPolicy'), 'persistent user task completion must have a shared evidence policy');
+assert.ok(reliabilityStore.includes('status != "completed" || evidence.isNotBlank()'), 'persistent tasks must not become completed without verification evidence');
+assert.ok(reliabilityStore.includes('status !in allowed || !AgentUserTaskPolicy.canApplyStatus(status, evidence)'), 'persistent task upsert must enforce evidence policy');
+assert.ok(reliabilityStore.includes('!AgentUserTaskPolicy.canApplyStatus(status, evidence)) return false'), 'persistent task status updates must enforce evidence policy');
 assert.ok(html.includes('window.onRuminTaskMemoryLoaded'), "WebView must receive unfinished tasks on startup");
 assert.ok(html.includes('N.listPersistentTasks(true)'), "Bengali task recall must read the persistent native store");
 assert.ok(html.includes('N.createPersistentTask'), "Users must be able to save a task explicitly");
@@ -333,9 +338,9 @@ assert.ok(native.includes('AgentTaskStore.appendAudit(this@MainActivity, capture
 assert.ok(fs.readFileSync('app/src/main/res/xml/rumin_share_paths.xml', 'utf8').includes('action_reports/'), 'FileProvider must expose the private report image directory');
 assert.ok(html.includes("N.appendAgentAuditEvent"), 'structured action reports must be persisted in the native audit history');
 assert.ok(html.includes("screenEvidence:(screen||'').slice(0,4000)"), 'action reports must retain bounded screen evidence');
-const reliabilityStore = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentReliability.kt', 'utf8');
-assert.ok(reliabilityStore.includes('fun appendAudit(context: Context, raw: String)'), 'native audit history must persist report events');
-assert.ok(reliabilityStore.includes('old.length() - 99'), 'native audit history must remain bounded to 100 entries');
+const auditStore = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentReliability.kt', 'utf8');
+assert.ok(auditStore.includes('fun appendAudit(context: Context, raw: String)'), 'native audit history must persist report events');
+assert.ok(auditStore.includes('old.length() - 99'), 'native audit history must remain bounded to 100 entries');
 
 assert.match(html, /function cancelAllUnfinishedTasks\(\)/, 'explicit cancel-all request must clear queued and persistent unfinished tasks');
 assert.match(html, /pendingUserCommands\.length=0/, 'cancel-all must clear queued user commands');
