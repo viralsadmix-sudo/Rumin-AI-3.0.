@@ -41,7 +41,7 @@ assert.deepEqual(jsTools.filter(tool => visualTools.includes(tool)).sort(), [...
   'All visual lifecycle tools must be exposed in the WebView planner');
 assert.ok(html.includes('function callRuminVisualTool('),
   'Visual lifecycle tools must have a dedicated local dispatcher');
-assert.ok(html.includes('if (visualTools.has(name)) return callRuminVisualTool(name,args)'),
+assert.match(html, /if\(\['get_rumin_visual_capabilities'[\s\S]*?'stop_screen_share'\]\.includes\(tool\)\)return callRuminVisualTool\(tool,a,b\)/,
   'Visual lifecycle tools must route through the dedicated dispatcher');
 const nativeTools = new Set([...commandTools, ...accessibilityTools]);
 const nativePlannerTools = jsTools.filter(tool => !visualTools.includes(tool));
