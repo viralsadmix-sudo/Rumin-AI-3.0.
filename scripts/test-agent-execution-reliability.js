@@ -252,6 +252,7 @@ assert.ok(reliabilityStore.includes('status != "completed" || evidence.isNotBlan
 assert.ok(reliabilityStore.includes('status !in allowed || !AgentUserTaskPolicy.canApplyStatus(status, evidence)'), 'persistent task upsert must enforce evidence policy');
 assert.ok(reliabilityStore.includes('!AgentUserTaskPolicy.canApplyStatus(status, evidence)) return false'), 'persistent task status updates must enforce evidence policy');
 assert.ok(html.includes('window.onRuminTaskMemoryLoaded'), "WebView must receive unfinished tasks on startup");
+assert.ok(html.includes("t.status!=='completed'&&t.status!=='cancelled'"), "Cancelled persistent tasks must not be presented to the planner as unfinished work");
 assert.ok(html.includes('N.listPersistentTasks(true)'), "Bengali task recall must read the persistent native store");
 assert.ok(html.includes('N.createPersistentTask'), "Users must be able to save a task explicitly");
 assert.ok(html.includes('messageSendAttempted'), "Generic text sending must block a second Send attempt");
