@@ -716,8 +716,28 @@ class RuminAccessibilityService : AccessibilityService() {
                         if (!verified && Build.VERSION.SDK_INT >= 33) {
                             try {
                                 val inputConnection = getInputMethod()?.currentInputConnection
-                                if (inputConnection != null) {
-                                    inputConnection.deleteSurroundingText(100000, 100000)
+                                // Re-read the focused editor immediately before replacing text.
+                                // Never issue a broad deleteSurroundingText() against an unknown
+                                // cursor/selection: that can erase unrelated draft content.
+                                val liveTarget = exactField()
+                                val liveMetadata = listOf(
+                                    liveTarget?.hintText?.toString(),
+                                    liveTarget?.contentDescription?.toString(),
+                                    liveTarget?.viewIdResourceName,
+                                    liveTarget?.className?.toString(),
+                                    liveTarget?.text?.toString()
+                                ).filterNotNull().joinToString(" ")
+                                val sameEditor = liveTarget != null &&
+                                    liveTarget.packageName == target.packageName &&
+                                    liveTarget.isEditable && liveTarget.isVisibleToUser &&
+                                    liveTarget.isFocused &&
+                                    !RuminTextInputPolicy.isSensitiveField(liveTarget.isPassword, liveMetadata)
+                                val existingText = liveTarget?.text?.toString()
+                                if (inputConnection != null && sameEditor &&
+                                    RuminTextInputPolicy.canReplaceViaInputConnection(
+                                        existingText, inputConnection.setSelection(0, existingText?.length ?: 0)
+                                    )
+                                ) {
                                     inputConnection.commitText(value, 1, null)
                                     verifyField = exactField()
                                     // The InputConnection call itself is only a dispatch attempt;
