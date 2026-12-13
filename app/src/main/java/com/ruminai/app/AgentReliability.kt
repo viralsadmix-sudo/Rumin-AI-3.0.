@@ -68,6 +68,12 @@ internal object AgentSideEffectLedger {
     }
 }
 
+internal object AgentUserTaskPolicy {
+    /** A task may be marked completed only when concrete verification evidence exists. */
+    fun canApplyStatus(status: String, evidence: String): Boolean =
+        status != "completed" || evidence.isNotBlank()
+}
+
 internal object AgentTaskStore {
     private const val PREFS = "rumin_agent_reliability"
     private const val CHECKPOINT = "checkpoint"
@@ -113,7 +119,7 @@ internal object AgentTaskStore {
     ): Boolean {
         if (taskId.isBlank() || goal.isBlank()) return false
         val allowed = setOf("not_started", "in_progress", "completed", "blocked")
-        if (status !in allowed) return false
+        if (status !in allowed || !AgentUserTaskPolicy.canApplyStatus(status, evidence)) return false
         return try {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val old = try { JSONArray(prefs.getString(TASKS, "[]").orEmpty()) } catch (_: Exception) { JSONArray() }
@@ -167,7 +173,8 @@ internal object AgentTaskStore {
         detail: String = "",
         evidence: String = ""
     ): Boolean {
-        if (taskId.isBlank() || status !in setOf("not_started", "in_progress", "completed", "blocked")) return false
+        if (taskId.isBlank() || status !in setOf("not_started", "in_progress", "completed", "blocked") ||
+            !AgentUserTaskPolicy.canApplyStatus(status, evidence)) return false
         return try {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val old = JSONArray(prefs.getString(TASKS, "[]").orEmpty())
