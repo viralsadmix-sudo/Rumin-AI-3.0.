@@ -246,6 +246,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Restore scheduled reminders after process recreation and retry overdue
+        // deliveries that were held because notification permission was unavailable.
+        ImprovementReminderScheduler.restore(this)
         // Download/verify the Bengali OCR model and initialize Tesseract off the UI
         // thread; the first user-requested screen read can then start much faster.
         BengaliScreenOcr.prepareAsync(applicationContext)
@@ -2499,6 +2502,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // A user may grant POST_NOTIFICATIONS in Settings while Rumin is paused.
+        ImprovementReminderScheduler.deliverPending(this)
         if (waitingForInstallPermission && (android.os.Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) installDownloadedUpdate()
         RuminLiveVoiceService.listener = liveUiListener
         RuminLiveVoiceService.current?.let { reportLiveVoice("Live Voice ব্যাকগ্রাউন্ডে চালু আছে।", "listening") }
