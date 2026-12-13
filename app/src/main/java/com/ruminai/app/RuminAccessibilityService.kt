@@ -713,15 +713,32 @@ class RuminAccessibilityService : AccessibilityService() {
                         // ACTION_SET_TEXT is not supported consistently by third-party editors.
                         // Verify it first; if it did not put the exact text, try a clipboard
                         // paste into the same explicitly focused, non-sensitive field.
+                        val expectedPackage = target.packageName?.toString().orEmpty()
+                        val expectedBounds = Rect().also { target.getBoundsInScreen(it) }
+                        fun matchesOriginalEditor(candidate: AccessibilityNodeInfo?): Boolean {
+                            if (candidate == null || !candidate.isEditable || !candidate.isVisibleToUser ||
+                                candidate.packageName?.toString() != expectedPackage) return false
+                            val candidateBounds = Rect().also { candidate.getBoundsInScreen(it) }
+                            if (candidateBounds != expectedBounds) return false
+                            val metadata = listOf(
+                                candidate.hintText?.toString(),
+                                candidate.contentDescription?.toString(),
+                                candidate.viewIdResourceName,
+                                candidate.className?.toString(),
+                                candidate.text?.toString()
+                            ).filterNotNull().joinToString(" ")
+                            return !RuminTextInputPolicy.isSensitiveField(candidate.isPassword, metadata)
+                        }
                         fun exactField(): AccessibilityNodeInfo? {
                             val verifyRoot = rootInActiveWindow
-                            return walk(verifyRoot) { it.isEditable && it.isVisibleToUser && it.isFocused }
-                                ?: walk(verifyRoot) { it.isEditable && it.isVisibleToUser && it.text?.toString() == value }
+                            return walk(verifyRoot) { matchesOriginalEditor(it) && it.isFocused }
+                                ?: walk(verifyRoot) { matchesOriginalEditor(it) && it.text?.toString() == value }
                         }
                         fun fieldHasExactText(candidate: AccessibilityNodeInfo?): Boolean {
-                            val refreshed = try { candidate?.refresh() == true } catch (_: Exception) { false }
-                            return refreshed && candidate?.isPassword == false &&
-                                candidate?.text?.toString() == value
+                            // exactField() reacquires a fresh node from the active window.
+                            // Do not require AccessibilityNodeInfo.refresh(): some custom/OEM
+                            // editors return false for refresh even while exposing valid text.
+                            return matchesOriginalEditor(candidate) && candidate?.text?.toString() == value
                         }
                         var verifyField = exactField()
                         var verified = setTextAccepted && fieldHasExactText(verifyField)
