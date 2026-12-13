@@ -708,6 +708,8 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun isScreenShareActive(): Boolean = RuminScreenShareService.active
 
+        @JavascriptInterface fun hasScreenShareFrameBeenSent(): Boolean = RuminScreenShareService.firstFrameSubmitted
+
         @JavascriptInterface fun shareActionReportScreenshot(contentUri: String): Boolean {
             if (contentUri.isBlank()) return false
             return try {
