@@ -34,6 +34,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
     private val aiExecutor = Executors.newSingleThreadExecutor()
+    private val imageAnalysisExecutor = Executors.newSingleThreadExecutor()
     private val updateExecutor = Executors.newSingleThreadExecutor()
     private val agentCore = AgentCore()
     private lateinit var webView: WebView
@@ -73,6 +74,18 @@ class MainActivity : ComponentActivity() {
             append(". Accessibility ও Notification Access আলাদা Settings থেকে চালু করতে হবে।")
         }
         if (::webView.isInitialized) webView.evaluateJavascript("window.onNativeCommandResult && window.onNativeCommandResult(${denied.isEmpty()}, ${JSONObject.quote(message)})", null)
+    }
+
+    private var pendingCameraPermissionRequest: PermissionRequest? = null
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val request = pendingCameraPermissionRequest
+        pendingCameraPermissionRequest = null
+        if (request != null) {
+            if (granted) request.grant(request.resources) else request.deny()
+        }
+        if (::webView.isInitialized) webView.evaluateJavascript(
+            "window.onRuminCameraPermission && window.onRuminCameraPermission($granted)", null
+        )
     }
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -121,6 +134,38 @@ class MainActivity : ComponentActivity() {
         val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
         val text = matches?.firstOrNull().orEmpty()
         deliverSpeechRecognition(text)
+    }
+
+    private val screenShareConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data
+        if (result.resultCode == RESULT_OK && data != null) {
+            try {
+                val intent = Intent(this, RuminScreenShareService::class.java).apply {
+                    action = RuminScreenShareService.ACTION_START
+                    putExtra(RuminScreenShareService.EXTRA_RESULT_CODE, result.resultCode)
+                    putExtra(RuminScreenShareService.EXTRA_RESULT_DATA, data)
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+                reportLiveVoice("স্ক্রিন শেয়ারের অনুমতি পাওয়া গেছে; লাইভ ক্যাপচার শুরু হচ্ছে…", "connecting")
+            } catch (e: Exception) {
+                reportLiveVoice("স্ক্রিন শেয়ার সার্ভিস চালু হয়নি: ${e.message ?: "অজানা সমস্যা"}", "stopped")
+            }
+        } else {
+            reportLiveVoice("স্ক্রিন শেয়ারের অনুমতি বাতিল হয়েছে; কোনো স্ক্রিন ফ্রেম পাঠানো হয়নি।", "listening")
+        }
+    }
+
+    private fun requestScreenShareConsent() {
+        if (RuminLiveVoiceService.current == null) {
+            reportLiveVoice("আগে Gemini Live Voice চালু করুন, তারপর স্ক্রিন শেয়ার শুরু করুন।", "stopped")
+            return
+        }
+        try {
+            val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+            screenShareConsent.launch(manager.createScreenCaptureIntent())
+        } catch (e: Exception) {
+            reportLiveVoice("Android স্ক্রিন শেয়ারের অনুমতি চাওয়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", "stopped")
+        }
     }
 
     private var pendingSocialMediaPlatform: String = ""
@@ -248,11 +293,21 @@ class MainActivity : ComponentActivity() {
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
-                    if (request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) &&
-                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                        pendingPermissionRequest = request
-                        micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                    } else request.grant(request.resources)
+                    val needsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) &&
+                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+                    val needsCamera = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) &&
+                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+                    when {
+                        needsCamera -> {
+                            pendingCameraPermissionRequest = request
+                            cameraPermission.launch(Manifest.permission.CAMERA)
+                        }
+                        needsAudio -> {
+                            pendingPermissionRequest = request
+                            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                        else -> request.grant(request.resources)
+                    }
                 }
             }
         }
@@ -573,6 +628,71 @@ class MainActivity : ComponentActivity() {
             return true
         }
 
+        @JavascriptInterface fun analyzeImageDataUrl(dataUrl: String, prompt: String, requestId: String): Boolean {
+            val comma = dataUrl.indexOf(',')
+            if (comma < 0 || dataUrl.length > 8_500_000) return false
+            val header = dataUrl.substring(0, comma)
+            val mime = Regex("data:(image/(?:jpeg|png|webp));base64", RegexOption.IGNORE_CASE)
+                .find(header)?.groupValues?.get(1)?.lowercase() ?: return false
+            val bytes = try { android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT) }
+                catch (_: Exception) { return false }
+            return enqueueGeminiImageAnalysis(bytes, mime, prompt, requestId)
+        }
+
+        @JavascriptInterface fun analyzeScreenshot(contentUri: String, prompt: String, requestId: String): Boolean {
+            if (contentUri.isBlank()) return false
+            return try {
+                val uri = Uri.parse(contentUri)
+                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return false
+                if (bytes.size > 6_000_000) return false
+                enqueueGeminiImageAnalysis(bytes, "image/png", prompt, requestId)
+            } catch (_: Exception) { false }
+        }
+
+        private fun enqueueGeminiImageAnalysis(bytes: ByteArray, mime: String, prompt: String, requestId: String): Boolean {
+            val key = SecureApiKeyStore.get(this@MainActivity, "rumin_gemini_key")
+            if (key.isBlank()) {
+                deliverGeminiImageAnalysis(requestId, false, "Gemini API Key সেট করা নেই। Settings-এ Gemini key যোগ করুন।")
+                return false
+            }
+            imageAnalysisExecutor.execute {
+                try {
+                    val result = GeminiImageAnalyzer.analyze(key, bytes, mime, prompt)
+                    deliverGeminiImageAnalysis(requestId, true, result)
+                } catch (e: Exception) {
+                    deliverGeminiImageAnalysis(requestId, false, e.message ?: "Gemini image analysis ব্যর্থ হয়েছে।")
+                }
+            }
+            return true
+        }
+
+        private fun deliverGeminiImageAnalysis(requestId: String, success: Boolean, result: String) {
+            val id = JSONObject.quote(requestId)
+            val message = JSONObject.quote(result)
+            runOnUiThread {
+                if (::webView.isInitialized) webView.evaluateJavascript(
+                    "window.onGeminiImageAnalysis && window.onGeminiImageAnalysis($id, $success, $message)", null
+                )
+            }
+        }
+
+        @JavascriptInterface fun startScreenShare(): Boolean {
+            runOnUiThread { requestScreenShareConsent() }
+            return true
+        }
+
+        @JavascriptInterface fun stopScreenShare(): Boolean {
+            return try {
+                val stop = Intent(this@MainActivity, RuminScreenShareService::class.java).apply {
+                    action = RuminScreenShareService.ACTION_STOP
+                }
+                startService(stop)
+                true
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface fun isScreenShareActive(): Boolean = RuminScreenShareService.active
+
         @JavascriptInterface fun shareActionReportScreenshot(contentUri: String): Boolean {
             if (contentUri.isBlank()) return false
             return try {
@@ -601,6 +721,9 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun loadChatHistory(limit: Int = 30): String =
             RuminChatHistoryStore.loadRecent(this@MainActivity, limit)
+
+        @JavascriptInterface fun clearChatHistory(): Boolean =
+            RuminChatHistoryStore.clear(this@MainActivity)
 
         @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
 
@@ -906,11 +1029,26 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        @JavascriptInterface fun getLiveVoiceName(): String =
+            getSharedPreferences("rumin_voice_preferences", MODE_PRIVATE)
+                .getString("live_voice_name", "Sulafat") ?: "Sulafat"
+
+        @JavascriptInterface fun setLiveVoiceName(name: String): Boolean {
+            val allowed = setOf("Sulafat", "Zephyr", "Achernar", "Vindemiatrix", "Pulcherrima", "Puck", "Charon", "Kore", "Aoede")
+            if (name !in allowed) return false
+            return getSharedPreferences("rumin_voice_preferences", MODE_PRIVATE)
+                .edit().putString("live_voice_name", name).commit()
+        }
+
         @JavascriptInterface fun stopLiveVoice() {
             runOnUiThread {
                 val intent = Intent(this@MainActivity, RuminLiveVoiceService::class.java).apply { action = RuminLiveVoiceService.ACTION_STOP }
                 startService(intent)
-                reportLiveVoice("লাইভ ভয়েস বন্ধ করা হয়েছে", "stopped")
+                val screenStop = Intent(this@MainActivity, RuminScreenShareService::class.java).apply {
+                    action = RuminScreenShareService.ACTION_STOP
+                }
+                try { startService(screenStop) } catch (_: Exception) {}
+                reportLiveVoice("লাইভ ভয়েস ও স্ক্রিন শেয়ার বন্ধ করা হয়েছে", "stopped")
             }
         }
 
@@ -1350,6 +1488,50 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
             }
+        }
+
+        /** Fetches headline metadata from Google News' public Bengali/Bangladesh RSS feed. */
+        @JavascriptInterface fun fetchTodayHeadlines(): String {
+            var connection: HttpURLConnection? = null
+            return try {
+                connection = (URL("https://news.google.com/rss?hl=bn&gl=BD&ceid=BD:bn").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 7000
+                    readTimeout = 9000
+                    setRequestProperty("User-Agent", "RuminAI/3.0 (Android)")
+                    setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml")
+                }
+                if (connection.responseCode !in 200..299) {
+                    JSONObject().put("ok", false).put("message", "সংবাদ ফিড পাওয়া যায়নি (HTTP ${connection.responseCode})").toString()
+                } else {
+                    val xml = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(600000) }
+                    val items = JSONArray()
+                    val itemRegex = Regex("(?is)<item\\b[^>]*>(.*?)</item>")
+                    val field = { block: String, tag: String ->
+                        Regex("(?is)<${tag}\\b[^>]*>(.*?)</${tag}>").find(block)?.groupValues?.get(1)
+                            ?.replace(Regex("<!\\[CDATA\\[(.*?)]]>", RegexOption.DOT_MATCHES_ALL), "$1")
+                            ?.replace(Regex("<[^>]+>"), "")
+                            ?.replace("&amp;", "&")?.replace("&quot;", "\"")?.replace("&#39;", "'")
+                            ?.replace("&lt;", "<")?.replace("&gt;", ">")?.trim().orEmpty()
+                    }
+                    itemRegex.findAll(xml).take(12).forEach { match ->
+                        val block = match.groupValues[1]
+                        val title = field(block, "title")
+                        val link = field(block, "link")
+                        if (title.isNotBlank() && link.startsWith("https://")) {
+                            items.put(JSONObject()
+                                .put("title", title.take(240))
+                                .put("link", link.take(1200))
+                                .put("source", field(block, "source").take(100))
+                                .put("published", field(block, "pubDate").take(100)))
+                        }
+                    }
+                    JSONObject().put("ok", true).put("provider", "Google News RSS · বাংলা/বাংলাদেশ")
+                        .put("items", items).toString()
+                }
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("message", "সংবাদ লোড করা যায়নি: ${e.message ?: e.javaClass.simpleName}").toString()
+            } finally { connection?.disconnect() }
         }
 
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {

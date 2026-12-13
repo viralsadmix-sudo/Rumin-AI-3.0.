@@ -15,5 +15,8 @@ class RuminLiveVoiceProfileTest {
         assertTrue(guidance.contains("যান্ত্রিক রোবটের মতো"))
         assertTrue(guidance.contains("স্বাভাবিক বিরতি"))
         assertTrue(guidance.contains("যাচাইকৃত ফল"))
+        assertTrue(guidance.contains("অপ্রয়োজনীয় ভূমিকা, পুনরাবৃত্তি"))
+        assertTrue(guidance.contains("আবেগকে নিশ্চিত সত্য"))
+        assertTrue(guidance.contains("বানানো শতাংশ বা সময়সীমা"))
     }
 }

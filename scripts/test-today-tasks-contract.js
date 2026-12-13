@@ -1,0 +1,66 @@
+const fs = require('fs');
+const assert = require('assert');
+
+const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
+const activity = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
+const store = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.kt', 'utf8');
+
+assert(html.includes('id="todayTasksPanel"'), 'Today Tasks panel must exist');
+assert(html.includes('id="todayTasksList"'), 'Today Tasks list container must exist');
+assert(html.includes("function refreshTodayTasks()"), 'Today Tasks refresh function must exist');
+assert(html.includes('localDayKey=new Date()') || html.includes('localDayKey=d=>'), 'Today Tasks must use device-local date parts rather than locale-dependent date formatting');
+assert(html.includes("N.listPersistentTasks(false)"), 'Today Tasks must read persistent native task records');
+assert(html.includes("on('refreshTodayTasks',refreshTodayTasks)"), 'Today Tasks refresh control must be wired');
+assert(html.includes('refreshTodayTasks();'), 'Today Tasks must load on app startup');
+assert(activity.includes('fun listPersistentTasks(unfinishedOnly: Boolean)'), 'Native bridge must expose persistent tasks');
+assert(store.includes('"createdAt"') && store.includes('"status"') && store.includes('"description"'), 'Task store must persist date, status and description fields');
+
+assert(html.includes('id="todayHeadlinesPanel"'), 'Today Headlines panel must exist');
+assert(html.includes("function refreshTodayHeadlines()"), 'Today Headlines refresh function must exist');
+assert(html.includes("N.fetchTodayHeadlines()"), 'Today Headlines must use native RSS bridge');
+assert(html.includes("on('refreshTodayHeadlines',refreshTodayHeadlines)"), 'Today Headlines refresh control must be wired');
+assert(activity.includes('fun fetchTodayHeadlines(): String'), 'Native bridge must expose Today Headlines RSS');
+assert(activity.includes('news.google.com/rss?hl=bn&gl=BD&ceid=BD:bn'), 'Headlines must use Bengali Bangladesh RSS feed');
+assert(html.includes('id="cameraPanel"'), 'In-app Live Camera panel must exist');
+assert(html.includes('navigator.mediaDevices.getUserMedia'), 'Live Camera must use in-app camera stream, not external camera intent');
+assert(html.includes("on('startRuminCamera',startRuminCamera)"), 'Live Camera start control must be wired');
+assert(html.includes("on('captureRuminCamera',captureRuminCamera)"), 'Live Camera capture control must be wired');
+assert(activity.includes('PermissionRequest.RESOURCE_VIDEO_CAPTURE'), 'WebView must handle camera permission requests');
+assert(activity.includes('cameraPermission.launch(Manifest.permission.CAMERA)'), 'Camera permission must be requested at runtime');
+assert(fs.readFileSync('app/src/main/AndroidManifest.xml','utf8').includes('android.permission.CAMERA'), 'Camera permission must be declared');
+
+assert(html.includes('function renderStoredChatHistory()'), 'Chat view must render persisted conversation history');
+assert(html.includes("N.loadChatHistory(100)"), 'Chat view must reload history from native SQLite store');
+assert(html.includes("opt(b,'কথোপকথনের ইতিহাস দেখুন'"), 'History must be accessible from the app menu');
+assert(activity.includes('fun clearChatHistory(): Boolean'), 'Native bridge must expose chat history clearing');
+assert(fs.readFileSync('app/src/main/java/com/ruminai/app/RuminChatHistoryStore.kt','utf8').includes('fun clear(context: Context)'), 'Chat history store must clear persisted SQLite rows');
+
+
+const imageAnalyzer = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiImageAnalyzer.kt', 'utf8');
+assert(activity.includes('fun analyzeImageDataUrl(dataUrl: String'), 'Native bridge must accept an explicitly selected camera still for Gemini analysis');
+assert(activity.includes('fun analyzeScreenshot(contentUri: String'), 'Native bridge must accept a saved screenshot for Gemini analysis');
+assert(activity.includes('SecureApiKeyStore.get(this@MainActivity, "rumin_gemini_key")'), 'Image analysis must use the encrypted Gemini API key');
+assert(activity.includes('GeminiImageAnalyzer.analyze(key, bytes, mime, prompt)'), 'Native bridge must call the Gemini image analyzer');
+assert(imageAnalyzer.includes('gemini-2.5-flash:generateContent'), 'Image analyzer must call Gemini multimodal generateContent');
+assert(imageAnalyzer.includes('"inline_data"') && imageAnalyzer.includes('"mime_type"'), 'Image analyzer must send image bytes as Gemini inline data');
+assert(html.includes("on('analyzeRuminCamera',analyzeRuminCamera)"), 'Camera Gemini analysis button must be wired');
+assert(html.includes('N.analyzeImageDataUrl(still.src'), 'Camera still must be sent to Gemini only after explicit button tap');
+assert(html.includes('confirm(\'স্ক্রিনশটটি Gemini-তে পাঠিয়ে বিশ্লেষণ করবেন?\')'), 'Screenshot upload to Gemini must require explicit confirmation');
+assert(html.includes('N.analyzeScreenshot(window.__lastRuminScreenshotUri'), 'Confirmed screenshot must be sent to Gemini');
+assert(html.includes('window.onGeminiImageAnalysis='), 'Gemini image analysis result callback must be handled');
+
+
+const screenShareService = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminScreenShareService.kt', 'utf8');
+const liveVoice = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
+const manifest = fs.readFileSync('app/src/main/AndroidManifest.xml', 'utf8');
+assert(activity.includes('createScreenCaptureIntent()'), 'Screen Share must request Android MediaProjection consent');
+assert(activity.includes('fun startScreenShare(): Boolean') && activity.includes('fun stopScreenShare(): Boolean'), 'Native bridge must expose explicit screen share start/stop');
+assert(manifest.includes('FOREGROUND_SERVICE_MEDIA_PROJECTION'), 'MediaProjection foreground-service permission must be declared');
+assert(manifest.includes('.RuminScreenShareService') && manifest.includes('foregroundServiceType="mediaProjection"'), 'Screen capture must run in a declared mediaProjection foreground service');
+assert(screenShareService.includes('createVirtualDisplay(') && screenShareService.includes('ImageReader.newInstance'), 'Screen Share service must capture actual display frames');
+assert(screenShareService.includes('RuminLiveVoiceService.current?.sendScreenFrame(jpeg)'), 'Captured screen frames must be forwarded to Gemini Live');
+assert(screenShareService.includes('projection?.stop()') && screenShareService.includes('virtualDisplay?.release()'), 'Screen Share must release projection and virtual display on stop');
+assert(liveVoice.includes('put("realtimeInput", JSONObject().put("video", video))'), 'Gemini Live must receive screen frames as realtime video input');
+assert(html.includes('function startRuminScreenShare()') && html.includes('function stopRuminScreenShare()'), 'UI must expose explicit Screen Share start and stop controls');
+
+console.log('Today Tasks contract: PASS');

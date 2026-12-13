@@ -202,6 +202,22 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <div class="home-panel-head"><span>TRANSCRIPT</span><i></i></div>
     <div id="homeTranscriptText">রুমিন: আসসালামু আলাইকুম বস! আমি প্রস্তুত। আপনার নির্দেশের অপেক্ষায় আছি।</div>
   </div>
+  <section id="cameraPanel" class="home-info-card" style="margin:10px 2px;padding:12px;border:1px solid #27dfff;border-radius:16px;background:rgba(5,20,55,.9)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <b>লাইভ ক্যামেরা · Live Camera</b>
+      <span id="cameraState" style="font-size:11px;opacity:.75">বন্ধ</span>
+    </div>
+    <video id="ruminCameraPreview" autoplay playsinline muted style="display:none;width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin-top:9px;background:#000"></video>
+    <canvas id="ruminCameraCanvas" style="display:none"></canvas>
+    <img id="ruminCameraStill" alt="ক্যামেরা থেকে তোলা ছবি" style="display:none;width:100%;max-height:220px;object-fit:contain;border-radius:10px;margin-top:8px;background:#000">
+    <div style="display:flex;gap:8px;margin-top:9px">
+      <button id="startRuminCamera" type="button" style="flex:1;padding:9px;border-radius:10px;background:#164e8a">ক্যামেরা চালু</button>
+      <button id="captureRuminCamera" type="button" disabled style="flex:1;padding:9px;border-radius:10px;background:#245c75">ছবি তুলুন</button>
+      <button id="analyzeRuminCamera" type="button" disabled style="flex:1;padding:9px;border-radius:10px;background:#5b3c91">Gemini বিশ্লেষণ</button>
+      <button id="stopRuminCamera" type="button" disabled style="padding:9px;border-radius:10px;background:#71334a">বন্ধ</button>
+    </div>
+    <small style="display:block;opacity:.7;margin-top:7px">ক্যামেরা কেবল আপনার বোতাম চাপার পর চালু হবে। ছবি তোলার পর চাইলে আলাদা বোতামে চাপ দিয়ে Gemini-তে বিশ্লেষণ পাঠাতে পারবেন।</small>
+  </section>
   <div class="home-modes"><span class="mode-chip active" aria-label="বর্তমান ভিজ্যুয়াল মোড">Orb</span><button id="bSet" class="mode-gear" aria-label="সেটিংস">⚙</button></div>
   <div id="hero" class="video-home">
     <div class="home-connectors" aria-hidden="true"><svg viewBox="0 0 360 260" preserveAspectRatio="none"><path d="M90 25 C150 25 150 90 220 120"/><path d="M90 76 C150 76 160 112 220 126"/><path d="M90 128 C150 128 165 130 220 132"/><path d="M90 180 C150 180 160 150 220 138"/><path d="M90 232 C150 232 155 170 220 144"/></svg></div>
@@ -225,6 +241,21 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <div class="home-info-card recent"><b>সাম্প্রতিক কথা</b><span id="homeRecentText">এখনো নতুন কোনো নির্দেশ দেওয়া হয়নি।</span></div>
     <div class="home-info-card pending"><b>অসমাপ্ত কাজ · <span id="homePendingCount">0</span> টি</b><span id="homePendingText">কোনো কাজ বাকি নেই — বস, নতুন নির্দেশ দিন।</span></div>
   </div>
+  <section id="todayTasksPanel" class="home-info-card" style="margin:12px 0;padding:14px;border:1px solid #51466c;border-radius:14px;background:rgba(28,20,52,.72)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <b>আজকের কাজ · Today Tasks</b>
+      <button id="refreshTodayTasks" type="button" style="padding:7px 10px;border-radius:9px">রিফ্রেশ</button>
+    </div>
+    <div id="todayTasksList" aria-live="polite" style="font-size:12px;line-height:1.6;margin-top:8px">কাজের তালিকা লোড হচ্ছে…</div>
+  </section>
+  <section id="todayHeadlinesPanel" class="home-info-card" style="margin:12px 0;padding:14px;border:1px solid #51466c;border-radius:14px;background:rgba(28,20,52,.72)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <b>আজকের খবর · Today Headlines</b>
+      <button id="refreshTodayHeadlines" type="button" style="padding:7px 10px;border-radius:9px">খবর আনুন</button>
+    </div>
+    <div id="todayHeadlinesList" aria-live="polite" style="font-size:12px;line-height:1.6;margin-top:8px">খবর আনতে “খবর আনুন” চাপুন।</div>
+    <small style="display:block;opacity:.65;margin-top:8px">উৎস: Google News RSS · বাংলা/বাংলাদেশ</small>
+  </section>
  </section>
  <section class="view" id="v-chat"><div id="log"></div></section>
  <section class="view" id="v-act"><div id="grid"></div></section>
@@ -255,6 +286,19 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <p id="ruminUpdateNotes" style="font-size:11px;opacity:.75;white-space:pre-wrap"></p>
   </section>
   <label>Gemini API Key (Live Voice + দ্রুত উত্তর)</label><input id="kg" type="password" autocomplete="off" placeholder="Gemini API Key">
+  <label for="liveVoiceName">Live Voice — কণ্ঠ নির্বাচন</label>
+  <select id="liveVoiceName" style="width:100%;padding:11px;border-radius:10px;background:#111a35;color:#fff;border:1px solid #53618a">
+    <option value="Sulafat">নারী — Sulafat (Warm)</option>
+    <option value="Zephyr">নারী — Zephyr (Bright)</option>
+    <option value="Achernar">নারী — Achernar (Soft)</option>
+    <option value="Vindemiatrix">নারী — Vindemiatrix (Gentle)</option>
+    <option value="Pulcherrima">নারী — Pulcherrima (Forward)</option>
+    <option value="Puck">পুরুষ — Puck (Upbeat)</option>
+    <option value="Charon">পুরুষ — Charon (Informative)</option>
+    <option value="Kore">Kore (Firm)</option>
+    <option value="Aoede">Aoede (Breezy)</option>
+  </select>
+  <p>কণ্ঠ পরিবর্তন Live Voice-এর পরবর্তী সংযোগ থেকে কার্যকর হবে।</p>
   <label>Grok API Key (Task Agent)</label><input id="kx" type="password" autocomplete="off" placeholder="xAI Grok API Key">
   <label>ChatGPT API Key (Task Agent)</label><input id="ko" type="password" autocomplete="off" placeholder="OpenAI API Key">
   <label>Groq API Key (Free Task Agent)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
@@ -332,6 +376,8 @@ const DEV='আমার নির্মাতা ও ডেভেলপার �
 const TOOLS=['open_app','list_apps','screenshot','whatsapp_text','whatsapp_business_text','whatsapp_voice','whatsapp_business_voice','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up','schedule_reminder','cancel_reminder','list_reminders'];
 const ACC=['inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
+const pendingUserCommands=[];let queuedCommandDrainScheduled=false;
+function drainQueuedUserCommands(){if(queuedCommandDrainScheduled||agentRun||busy||!pendingUserCommands.length)return;queuedCommandDrainScheduled=true;setTimeout(()=>{queuedCommandDrainScheduled=false;if(agentRun||busy||!pendingUserCommands.length)return;const next=pendingUserCommands.shift();if(next)handle(next)},250)}
 
 /* ---------- UI helpers ---------- */
 function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;if(cls==='u'||cls==='b'){try{if(N&&typeof N.appendChatHistory==='function')N.appendChatHistory(cls==='u'?'user':'assistant',text)}catch(e){}}$('log').appendChild(d);$('log').scrollTop=1e9;if(cls==='b'){const bb=$('bubble');if(bb)bb.textContent=text.length>90?text.slice(0,88)+'…':text}const ht=$('homeTranscriptText');if(ht)ht.textContent=(cls==='u'?'আপনি: ':'রুমিন: ')+text;const hr=$('homeRecentText');if(hr)hr.textContent=text.slice(0,140);return d}
@@ -366,7 +412,7 @@ function startListening(){
   status('এই ফোনে ভয়েস ইনপুট পাওয়া যায়নি। লিখে বলুন।');idle();live=false
 }
 function stopListening(){clearTimeout(listenTimer);try{if(webRec)webRec.abort();if(N&&typeof N.stopSpeechRecognition==='function')N.stopSpeechRecognition()}catch(e){}idle()}
-function idle(){$('mic').classList.remove('on');if(!busy)mood('calm',false)}
+function idle(){$('mic').classList.remove('on');if(!busy)mood('calm',false);drainQueuedUserCommands()}
 function likelyWrongSpeechLanguage(t){
  const value=String(t||'').trim();
  if(!value)return false;
@@ -1323,13 +1369,14 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   mood('calm',false);
   return true;
 }
-window.onNativeActionReportSaved=raw=>{try{const report=JSON.parse(String(raw||'{}'));if(report.screenshotCaptured&&report.screenshot?.contentUri)window.__lastRuminScreenshotUri=String(report.screenshot.contentUri);if(report.taskId){const evidence=report.screenshotCaptured?'PNG='+String(report.screenshot?.fileName||'')+'; SHA-256='+String(report.screenshot?.sha256||'')+'; URI='+String(report.screenshot?.contentUri||''):'স্ক্রিনশট ব্যর্থ: '+String(report.screenshotError||'অজানা সমস্যা');updatePersistentTaskMemory(report.taskId,report.screenshotCaptured?'completed':'blocked',report.screenshotCaptured?'স্ক্রিনশট PNG ফোনে সংরক্ষিত হয়েছে।':'স্ক্রিনশট নেওয়া যায়নি।',evidence)}if(report.screenshotCaptured){const name=String(report.screenshot?.fileName||'screenshot.png');status('স্ক্রিনশট সংরক্ষিত: '+name);if(report.type==='user_screenshot')reply('বস, স্ক্রিনশট নেওয়া হয়েছে এবং Rumin-এর app-private storage-এ সংরক্ষিত হয়েছে: '+name+'. এটি এখনো Gallery-তে export করা হয়নি।','happy')}else{status('স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'));if(report.type==='user_screenshot')reply('বস, স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'),'sad')}}catch(e){}};
+window.onGeminiImageAnalysis=(id,ok,result)=>{const msg=String(result||'').trim();if(ok){add('Gemini ছবির বিশ্লেষণ:\\n'+msg,'b');status('Gemini ছবির বিশ্লেষণ সম্পন্ন');}else{reply('Gemini ছবির বিশ্লেষণ করা যায়নি: '+msg,'sad');}const b=$('analyzeRuminCamera');if(b)b.disabled=false;const st=$('cameraState');if(st&&String(id).startsWith('camera-'))st.textContent=ok?'বিশ্লেষণ সম্পন্ন':'বিশ্লেষণ ব্যর্থ';};
+window.onNativeActionReportSaved=raw=>{try{const report=JSON.parse(String(raw||'{}'));if(report.screenshotCaptured&&report.screenshot?.contentUri){window.__lastRuminScreenshotUri=String(report.screenshot.contentUri);if(report.type==='user_screenshot'&&confirm('স্ক্রিনশটটি Gemini-তে পাঠিয়ে বিশ্লেষণ করবেন?')){const id='screenshot-'+Date.now();const accepted=N&&N.analyzeScreenshot&&N.analyzeScreenshot(window.__lastRuminScreenshotUri,'এই স্ক্রিনশটের দৃশ্যমান বিষয়বস্তু বাংলায় বিশ্লেষণ করো। স্ক্রিনে থাকা লেখা ও UI উপাদানগুলো পড়ো; পাসওয়ার্ড, OTP বা গোপন তথ্য পুনরাবৃত্তি কোরো না।',id);if(!accepted)reply('স্ক্রিনশট Gemini-তে পাঠানো যায়নি।','sad');}}if(report.taskId){const evidence=report.screenshotCaptured?'PNG='+String(report.screenshot?.fileName||'')+'; SHA-256='+String(report.screenshot?.sha256||'')+'; URI='+String(report.screenshot?.contentUri||''):'স্ক্রিনশট ব্যর্থ: '+String(report.screenshotError||'অজানা সমস্যা');updatePersistentTaskMemory(report.taskId,report.screenshotCaptured?'completed':'blocked',report.screenshotCaptured?'স্ক্রিনশট PNG ফোনে সংরক্ষিত হয়েছে।':'স্ক্রিনশট নেওয়া যায়নি।',evidence)}if(report.screenshotCaptured){const name=String(report.screenshot?.fileName||'screenshot.png');status('স্ক্রিনশট সংরক্ষিত: '+name);if(report.type==='user_screenshot')reply('বস, স্ক্রিনশট নেওয়া হয়েছে এবং Rumin-এর app-private storage-এ সংরক্ষিত হয়েছে: '+name+'. এটি এখনো Gallery-তে export করা হয়নি।','happy')}else{status('স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'));if(report.type==='user_screenshot')reply('বস, স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'),'sad')}}catch(e){}};
 function screenEvidence(result){
   if(!result||!result.ok)return '(স্ক্রিন পড়া যায়নি: '+(result&&result.message||'অজানা সমস্যা')+')';
   return 'PACKAGE='+(result.packageName||'')+'\\nUI উপাদান: '+JSON.stringify({windowClass:result.windowClass||'',items:Array.from(result.items||[]).slice(0,90),elements:Array.from(result.elements||[]).slice(0,100),ocrText:result.ocrText||''});
 }
 async function agent(goal,firstAction=null,resume=null){
-  if(agentRun)cancelAgentTask('নতুন Agent নির্দেশ এসেছে; আগের কাজ থামানো হয়েছে।');
+  if(agentRun){pendingUserCommands.push(String(goal||''));return {ok:true,queued:true,message:'আগের কাজ বাতিল না করে নতুন নির্দেশ অপেক্ষমাণ তালিকায় রাখা হয়েছে।'};}
   const runId=++agentGeneration;
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
@@ -1445,6 +1492,7 @@ async function agent(goal,firstAction=null,resume=null){
         if(!ok&&verified===false)message='বস, কাজটি সম্পন্ন হয়েছে বলে নিশ্চিত হতে পারছি না। '+message;
         reply(message,o.emotion||'happy');
       }
+      idle();
       return {ok,message,verified,goal,steps:log.length,action_log:log.slice(-12),screen_evidence:(screen||'').slice(0,2500),failure:failedSteps.slice(-4)};
     }
     const x=o.action;
@@ -1565,6 +1613,7 @@ async function agent(goal,firstAction=null,resume=null){
       ? (lastError?'বস, কাজটি শেষ করতে পারিনি। শেষ সমস্যাটি হলো: '+lastError:'বস, '+maxSteps+'টি ধাপের মধ্যেও কাজটি যাচাই করে শেষ করা যায়নি।')
       : 'ঠিক আছে বস, কাজ থামালাম।';
     reply(message,was?'sad':'calm');
+    idle();
     return {ok:false,message,steps:log.length,details:log.slice(-5)};
   }
   return {ok:false,message:'Agent Planner কাজটি সম্পন্ন করতে পারেনি।'};
@@ -1598,14 +1647,120 @@ function handle(text){
     if(/^(হ্যাঁ|হ্যা|হাঁ|জি|ঠিক আছে|করো|করে দাও|পাঠাও|yes|ok|okay|sure)/.test(n)){execConfirmed(p);return}
     if(/(^না|বাতিল|no|cancel|থাক)/.test(n)){reply('ঠিক আছে বস, বাতিল করলাম।','calm');return}
   }
-  if(agentRun||busy||window.__ruminPendingCheckpoint)cancelAgentTask('নতুন নির্দেশ এসেছে; আগের চলমান/অসমাপ্ত কাজ বাতিল করা হয়েছে।');
+  if(agentRun||busy){
+    pendingUserCommands.push(text);
+    reply('বস, আগের কাজটি বাতিল করছি না। আপনার নতুন নির্দেশটি অপেক্ষমাণ তালিকায় রেখেছি; আগের কাজ শেষ হলে শুরু করব।','calm');
+    return;
+  }
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
   think(text);
 }
 
 /* ---------- Views, sheets, buttons ---------- */
 const on=(id,fn)=>{const e=$(id);if(e)e.addEventListener('click',fn)};
-function go(v){document.body.dataset.v=v;['home','chat','act'].forEach(k=>$('v-'+k).classList.toggle('on',k===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='chat')$('log').scrollTop=1e9}
+let ruminCameraStream=null;
+async function startRuminCamera(){
+  const video=$('ruminCameraPreview'),state=$('cameraState');
+  if(!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'){
+    state.textContent='এই WebView-তে Camera API নেই';status('লাইভ ক্যামেরা চালু করা যায়নি: WebView Camera API অনুপলব্ধ।');return;
+  }
+  try{
+    state.textContent='অনুমতি অপেক্ষা…';
+    ruminCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+    video.srcObject=ruminCameraStream;video.style.display='block';$('ruminCameraStill').style.display='none';
+    await video.play();
+    $('captureRuminCamera').disabled=false;$('stopRuminCamera').disabled=false;
+    $('startRuminCamera').disabled=true;state.textContent='চালু · Live';
+  }catch(e){
+    state.textContent='চালু হয়নি';
+    const msg=e&&e.name==='NotAllowedError'?'ক্যামেরার অনুমতি দেওয়া হয়নি।':(e&&e.name==='NotFoundError'?'ক্যামেরা পাওয়া যায়নি।':'ক্যামেরা চালু করা যায়নি: '+String(e&&e.message||'অজানা সমস্যা'));
+    status(msg);
+  }
+}
+function captureRuminCamera(){
+  const video=$('ruminCameraPreview'),canvas=$('ruminCameraCanvas'),still=$('ruminCameraStill');
+  if(!ruminCameraStream||!video.videoWidth){status('আগে লাইভ ক্যামেরা চালু করুন।');return}
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+  still.src=canvas.toDataURL('image/jpeg',.88);still.style.display='block';
+  $('analyzeRuminCamera').disabled=false;
+  status('ছবি তোলা হয়েছে। Gemini বিশ্লেষণ করতে আলাদা বোতাম চাপুন।');
+}
+function analyzeRuminCamera(){
+  const still=$('ruminCameraStill');
+  if(!still.src||still.style.display==='none'){status('আগে ক্যামেরায় ছবি তুলুন।');return}
+  if(!N||typeof N.analyzeImageDataUrl!=='function'){status('Gemini image analysis bridge পাওয়া যায়নি।');return}
+  const id='camera-'+Date.now();
+  $('analyzeRuminCamera').disabled=true;$('cameraState').textContent='Gemini বিশ্লেষণ করছে…';
+  const accepted=N.analyzeImageDataUrl(still.src,'এই ক্যামেরার ছবিটি বাংলায় বিশ্লেষণ করো। কী কী দৃশ্যমান আছে, লেখা থাকলে পড়ো, অনিশ্চিত বিষয়কে অনুমান হিসেবে চিহ্নিত করো।',id);
+  if(!accepted){$('analyzeRuminCamera').disabled=false;$('cameraState').textContent='বিশ্লেষণ শুরু হয়নি';}
+}
+function stopRuminCamera(){
+  if(ruminCameraStream){ruminCameraStream.getTracks().forEach(t=>t.stop());ruminCameraStream=null}
+  const video=$('ruminCameraPreview');if(video){video.pause();video.srcObject=null;video.style.display='none'}
+  $('captureRuminCamera').disabled=true;$('analyzeRuminCamera').disabled=true;$('stopRuminCamera').disabled=true;$('startRuminCamera').disabled=false;
+  $('cameraState').textContent='বন্ধ';
+}
+window.onRuminCameraPermission=granted=>{if(!granted){$('cameraState').textContent='অনুমতি মেলেনি';status('ক্যামেরার অনুমতি দেওয়া হয়নি।')}};
+function refreshTodayTasks(){
+  const host=$('todayTasksList');if(!host)return;
+  if(!N||typeof N.listPersistentTasks!=='function'){host.textContent='এই অ্যাপ সংস্করণে Persistent Task bridge পাওয়া যায়নি।';return}
+  try{
+    const all=JSON.parse(N.listPersistentTasks(false)||'[]');
+    if(!Array.isArray(all)){host.textContent='কাজের তালিকা পড়া যায়নি।';return}
+    const localDayKey=d=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`};
+    const todayKey=localDayKey(new Date());
+    const today=all.filter(t=>{const stamp=Number(t.createdAt||0);if(!Number.isFinite(stamp)||stamp<=0)return false;const d=new Date(stamp);return !Number.isNaN(d.getTime())&&localDayKey(d)===todayKey});
+    const pending=all.filter(t=>String(t.status||'')!=='completed');
+    $('homePendingCount').textContent=String(pending.length);
+    $('homePendingText').textContent=pending.length?pending.slice(-2).map(t=>String(t.description||'').slice(0,65)).join(' · '):'কোনো অসমাপ্ত কাজ নেই।';
+    const labels={not_started:'শুরু হয়নি',in_progress:'চলছে',blocked:'আটকে আছে',completed:'সম্পন্ন'};
+    const visible=today.slice().reverse().slice(0,5);
+    host.textContent='';
+    if(!visible.length){host.textContent='আজ এখনো কোনো কাজ সংরক্ষিত নেই।';return}
+    visible.forEach(t=>{
+      const item=document.createElement('div');item.style.cssText='padding:8px 0;border-top:1px solid rgba(150,150,200,.18)';
+      const title=document.createElement('div');title.textContent=String(t.description||'নামহীন কাজ');
+      const meta=document.createElement('small');meta.style.opacity='.72';meta.textContent=(labels[t.status]||'অজানা অবস্থা')+(t.progress?' · '+String(t.progress):'');
+      item.appendChild(title);item.appendChild(meta);host.appendChild(item);
+    });
+  }catch(e){host.textContent='কাজের তালিকা লোডে সমস্যা: '+(e.message||'অজানা ত্রুটি')}
+}
+
+function refreshTodayHeadlines(){
+  const host=$('todayHeadlinesList');if(!host)return;
+  if(!N||typeof N.fetchTodayHeadlines!=='function'){host.textContent='এই অ্যাপ সংস্করণে Headlines bridge নেই।';return}
+  host.textContent='বাংলাদেশের খবর লোড হচ্ছে…';
+  try{
+    const result=JSON.parse(N.fetchTodayHeadlines()||'{}');
+    if(!result.ok){host.textContent=result.message||'খবর পাওয়া যায়নি।';return}
+    host.textContent='';
+    (result.items||[]).slice(0,8).forEach(item=>{
+      const row=document.createElement('div');row.style.cssText='padding:9px 0;border-top:1px solid rgba(150,150,200,.18)';
+      const link=document.createElement('a');link.href='#';link.textContent=String(item.title||'শিরোনাম');link.style.cssText='display:block;color:inherit;text-decoration:none;font-weight:600';
+      link.addEventListener('click',ev=>{ev.preventDefault();if(N&&typeof N.openUrl==='function')N.openUrl(String(item.link||''))});
+      const meta=document.createElement('small');meta.style.opacity='.68';meta.textContent=[item.source,item.published].filter(Boolean).join(' · ');
+      row.appendChild(link);row.appendChild(meta);host.appendChild(row);
+    });
+    if(!host.children.length)host.textContent='এই মুহূর্তে কোনো শিরোনাম পাওয়া যায়নি।';
+  }catch(e){host.textContent='খবর লোডে সমস্যা: '+(e.message||'অজানা ত্রুটি')}
+}
+function renderStoredChatHistory(){
+  const log=$('log');if(!log)return;
+  try{
+    if(N&&typeof N.loadChatHistory==='function'){
+      const rows=JSON.parse(N.loadChatHistory(100)||'[]');
+      if(Array.isArray(rows))hist=rows.map(x=>({r:x.r,t:x.t}));
+    }
+    log.textContent='';
+    hist.forEach(x=>{
+      if(!x||!x.t)return;
+      const d=document.createElement('div');d.className='m '+(x.r==='u'?'u':'b');d.textContent=String(x.t);log.appendChild(d);
+    });
+    log.scrollTop=log.scrollHeight;
+  }catch(e){status('কথোপকথনের ইতিহাস লোড হয়নি: '+String(e&&e.message||'অজানা সমস্যা'))}
+}
+function go(v){document.body.dataset.v=v;['home','chat','act'].forEach(k=>$('v-'+k).classList.toggle('on',k===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='chat')renderStoredChatHistory()}
 function sheet(title,build){const b=$('sheetBox');b.innerHTML='';const h=document.createElement('h3');h.textContent=title;b.appendChild(h);build(b);$('sheet').classList.add('open')}
 function closeSheet(){$('sheet').classList.remove('open')}
 
@@ -1750,6 +1905,29 @@ function startVoice(){
     live=false;voiceMode=true;status('ভয়েস ইনপুট চালু হচ্ছে…');startListening();
   }
 }
+function startRuminScreenShare(){
+  if(!live){add('স্ক্রিন শেয়ারের আগে Gemini Live Voice চালু করুন।','s');return}
+  if(!N||typeof N.startScreenShare!=='function'){add('এই সংস্করণে Screen Share bridge নেই।','s');return}
+  try{N.startScreenShare();status('Android-এর স্ক্রিন শেয়ার অনুমতির অপেক্ষায়…')}catch(e){add('স্ক্রিন শেয়ার শুরু করা যায়নি: '+(e.message||''),'s')}
+}
+function stopRuminScreenShare(){
+  try{if(N&&typeof N.stopScreenShare==='function'){N.stopScreenShare();status('স্ক্রিন শেয়ার বন্ধের অনুরোধ পাঠানো হয়েছে।')}}catch(e){add('স্ক্রিন শেয়ার বন্ধ করা যায়নি: '+(e.message||''),'s')}
+}
+(()=>{
+  const mount=()=>{
+    if(document.getElementById('rumin-screen-share-controls'))return;
+    const wrap=document.createElement('div');wrap.id='rumin-screen-share-controls';
+    wrap.style.cssText='position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 88px);z-index:9998;display:flex;gap:7px;align-items:center;';
+    const start=document.createElement('button');start.type='button';start.textContent='স্ক্রিন শেয়ার';
+    start.style.cssText='border:1px solid #ff2bd6;background:#17142c;color:#fff;border-radius:18px;padding:9px 12px;font-size:12px;font-weight:700;box-shadow:0 3px 14px #0008;';
+    start.addEventListener('click',startRuminScreenShare);
+    const stop=document.createElement('button');stop.type='button';stop.textContent='শেয়ার বন্ধ';
+    stop.style.cssText='border:1px solid #64748b;background:#202638;color:#fff;border-radius:18px;padding:9px 12px;font-size:12px;font-weight:700;box-shadow:0 3px 14px #0008;';
+    stop.addEventListener('click',stopRuminScreenShare);
+    wrap.append(start,stop);document.body.appendChild(wrap);
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+})();
 function openUrl(u){u=/^https?:\/\//i.test(u)?u:'https://'+u;try{if(N&&typeof N.openUrl==='function'){N.openUrl(u);return}}catch(e){}add('লিংক খুলতে অ্যাপের Kotlin অংশে openUrl যোগ করতে হবে। লিংক: '+u,'s');go('chat')}
 
 
@@ -1912,11 +2090,11 @@ TILES.forEach(([ic,nm,t])=>{const b=document.createElement('button');b.className
 on('phoneAccess',()=>{if(N&&typeof N.openPhoneNotificationAccessSettings==='function')N.openPhoneNotificationAccessSettings()});
 on('phoneAutoRead',()=>{if(N&&typeof N.setPhoneAwarenessAutoRead==='function'){N.setPhoneAwarenessAutoRead(!N.isPhoneAwarenessAutoRead());updatePhoneAwarenessSettings()}});
 on('bVoice',startVoice);
-on('bText',()=>{smartMode=false;promptMode=false;live=false;voiceMode=false;hist=JSON.parse(LS.get('rumin_text_history','[]'));go('chat')});
+on('bText',()=>{smartMode=false;promptMode=false;live=false;voiceMode=false;refreshTodayTasks();go('chat')});
 on('bSmart',()=>{smartMode=true;promptMode=false;go('chat');add('স্মার্ট মোড চালু। যেকোনো কাজ বলুন, ধাপে ধাপে করব। বন্ধ করতে “টেক্সট চ্যাট” চাপুন।','s')});
 on('bQuick',()=>sheet('দ্রুত কাজ',b=>QUICK.forEach(q=>opt(b,q,()=>{go('chat');handle(q)}))));
 on('bAct',()=>go('act'));on('bSet',openSettings);on('gear',openSettings);
-on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল | Sabbir Rubel Tech | কম্পিউটার ও রুবেল টেলিকম';b.appendChild(p);opt(b,'কথোপকথন মুছুন',()=>{hist=[];$('log').innerHTML=''});opt(b,'অনুমতি চালু করুন',()=>$('perm').click())}));
+on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল | Sabbir Rubel Tech | কম্পিউটার ও রুবেল টেলিকম';b.appendChild(p);opt(b,'কথোপকথনের ইতিহাস দেখুন',()=>go('chat'));opt(b,'কথোপকথন মুছুন',()=>{const ok=N&&typeof N.clearChatHistory==='function'&&N.clearChatHistory();if(!ok){status('সংরক্ষিত ইতিহাস মুছতে সমস্যা হয়েছে');return}hist=[];$('log').innerHTML='';LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');status('সংরক্ষিত কথোপকথন মুছে ফেলা হয়েছে')});opt(b,'অনুমতি চালু করুন',()=>$('perm').click())}));
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='set')openSettings();else go(b.dataset.v)}));
 
 on('send',()=>handle($('txt').value));
@@ -1927,6 +2105,15 @@ on('mic',()=>{
   startVoice()
 });
 on('close',()=>$('set').classList.remove('open'));
+on('startRuminCamera',startRuminCamera);
+on('captureRuminCamera',captureRuminCamera);
+on('analyzeRuminCamera',analyzeRuminCamera);
+on('stopRuminCamera',stopRuminCamera);
+on('refreshTodayTasks',refreshTodayTasks);
+on('refreshTodayHeadlines',refreshTodayHeadlines);
+
+try{$('liveVoiceName').value=(N&&typeof N.getLiveVoiceName==='function'?N.getLiveVoiceName():'Sulafat')||'Sulafat'}catch(e){}
+$('liveVoiceName').addEventListener('change',()=>{try{const ok=N&&typeof N.setLiveVoiceName==='function'&&N.setLiveVoiceName($('liveVoiceName').value);status(ok?'Live Voice কণ্ঠ সেভ হয়েছে। পরের সংযোগে কার্যকর হবে।':'কণ্ঠ সেভ করা যায়নি।')}catch(e){status('কণ্ঠ সেটিংস সেভ করা যায়নি।')}});
 on('save',()=>{
   const saved=[
     LS.set('rumin_gemini_key',$('kg').value.trim()),
@@ -1955,7 +2142,7 @@ on('voiceFingerprintEnroll',()=>requestVoiceFingerprintPin('enroll'));
 on('voiceFingerprintTest',()=>requestVoiceFingerprintPin('verify'));
 on('verifyGemini',verifyGeminiKey);
 on('clearKeys',()=>{const ok=['rumin_gemini_key','rumin_grok_key','rumin_openai_key','rumin_muse_key','rumin_groqcloud_key'].map(k=>LS.set(k,'')).every(Boolean);['kg','kx','ko','km','kq'].forEach(k=>$(k).value='');status(ok?'সব সংরক্ষিত AI API Key নিরাপদে মুছে ফেলা হয়েছে':'কিছু API Key Android Keystore থেকে মুছতে সমস্যা হয়েছে')});
-on('clr',()=>{hist=[];LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');$('log').innerHTML='';$('set').classList.remove('open')});
+on('clr',()=>{const ok=N&&typeof N.clearChatHistory==='function'&&N.clearChatHistory();if(!ok){status('সংরক্ষিত ইতিহাস মুছতে সমস্যা হয়েছে');return}hist=[];LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');$('log').innerHTML='';$('set').classList.remove('open');status('সংরক্ষিত কথোপকথন মুছে ফেলা হয়েছে')});
 on('perm',()=>{$('set').classList.remove('open');if(!N||typeof N.performCommand!=='function'){status('Native permission bridge পাওয়া যায়নি।');return}try{N.performCommand('requestpermissions','','','');setTimeout(()=>{try{if(N&&typeof N.performCommand==='function')N.performCommand('accessibility','','','')}catch(e){status('Accessibility Settings খোলা যায়নি। ফোনের Settings থেকে RUMIN AI চালু করুন।')}},7000)}catch(e){status('অনুমতির অনুরোধ পাঠানো যায়নি: '+(e.message||'অজানা সমস্যা'))}});
 function net(){const o=navigator.onLine;$('netT').textContent=o?'Online':'Offline';$('dot').style.background=o?'#12b886':'#868e96'}
 addEventListener('online',net);addEventListener('offline',net);net();
