@@ -733,9 +733,12 @@ class RuminAccessibilityService : AccessibilityService() {
                                     liveTarget.isFocused &&
                                     !RuminTextInputPolicy.isSensitiveField(liveTarget.isPassword, liveMetadata)
                                 val existingText = liveTarget?.text?.toString()
-                                val selectionAccepted = if (inputConnection != null && sameEditor && existingText != null) {
+                                val selectionAccepted: Boolean = if (inputConnection != null && sameEditor && existingText != null) {
                                     try {
+                                        // setSelection return types vary across platform stubs; the
+                                        // subsequent exact-text readback is the actual verification.
                                         inputConnection.setSelection(0, existingText.length)
+                                        true
                                     } catch (_: Exception) { false }
                                 } else false
                                 if (inputConnection != null &&
