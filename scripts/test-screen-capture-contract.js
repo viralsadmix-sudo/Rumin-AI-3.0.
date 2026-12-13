@@ -53,7 +53,7 @@ assert.match(html, /if\(document\.hidden\)stopRuminCameraFrameStream\(\)/, 'came
 assert.match(html, /setInterval\(sendFrame,1800\)/, 'opt-in live camera frames must be rate-limited');
 assert.match(html, /if\(!live\|\|!ruminCameraStream\|\|document\.hidden\|\|ruminCameraFrameInFlight/);
 
-const mainActivitySource = fs.readFileSync('app/src/mainActivitySource/java/com/ruminai/app/MainActivity.kt', 'utf8');
+const mainActivitySource = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
 assert.match(mainActivitySource, /if \(RuminLiveVoiceService\.current == null\) return false/, 'screen share must not start without an active Gemini Live receiver');
 assert.match(mainActivitySource, /MediaProjectionManager/);
 assert.match(mainActivitySource, /createScreenCaptureIntent\(\)/);
