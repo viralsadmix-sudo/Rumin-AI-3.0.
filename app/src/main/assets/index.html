@@ -653,7 +653,7 @@ async function runVerifiedFastAppByName(appName){
   const finishFastTask=(statusValue,progress,evidence='')=>{if(fastTaskId)updatePersistentTaskMemory(fastTaskId,statusValue,progress,evidence)};
   busy=true;status(appName+' খুলছি…');mood('thinking',true);
   try{
-    const launched=await callTool('open_app',appName,'',8000);
+    const launched=await callTool('open_app',appName,'',6500);
     if(runId!==agentGeneration){finishFastTask('blocked','নতুন নির্দেশের কারণে অ্যাপ খোলার কাজ থেমেছে।');return;}
     if(!launched||!launched.ok){
       finishFastTask('blocked','Android থেকে অ্যাপ launch ব্যর্থ হয়েছে।',String(launched&&launched.message||'').slice(0,1000));
@@ -672,10 +672,10 @@ async function runVerifiedFastAppByName(appName){
     let snapshot=null;
     // App launches can take longer than one frame on low-memory devices.
     // Poll the foreground package with a bounded deadline instead of a single 550ms guess.
-    for(let attempt=0;attempt<6;attempt++){
-      await sleep(attempt===0?350:400);
+    for(let attempt=0;attempt<4;attempt++){
+      await sleep(attempt===0?250:350);
       if(runId!==agentGeneration){finishFastTask('blocked','নতুন নির্দেশের কারণে যাচাই থেমেছে।');return;}
-      snapshot=await callTool('inspect_screen','','',2500);
+      snapshot=await callTool('inspect_screen','','',1500);
       if(runId!==agentGeneration){finishFastTask('blocked','নতুন নির্দেশের কারণে যাচাই থেমেছে।');return;}
       if(snapshot&&snapshot.ok&&String(snapshot.packageName||'')===expectedPackage)break;
     }
@@ -760,7 +760,7 @@ function system(extra=''){
   return `তুমি Rumin AI — বসের ব্যক্তিগত বাংলা AI Agent। তোমার নির্মাতা সাব্বির আহমেদ রুবেল।
 মূল আচরণ:
 - বস স্বাভাবিক ভাষায়, অসম্পূর্ণ বাক্যে, কথ্য বাংলা, আঞ্চলিক উচ্চারণ, ভুল উচ্চারণ, বিরতি বা অতিরিক্ত শব্দসহ যা বলবেন তার উদ্দেশ্য বুঝবে। কোনো নির্দিষ্ট command phrase, মুখস্থ syntax, exact keyword বা নির্দিষ্ট শব্দক্রম দাবি করবে না। আগের কথার প্রসঙ্গ ধরে সর্বনাম/ইঙ্গিতের অর্থ বুঝবে; অস্পষ্ট হলে একটিমাত্র পরিষ্কার প্রশ্ন করবে।
-- ব্যবহারকারী ফোনে কোনো কাজ করতে বললে agent:true দেবে এবং goal-এ ব্যবহারকারীর আসল উদ্দেশ্য রাখবে। কাজ এক ধাপের হলেও agent:true ব্যবহার করবে, যাতে Agent নিজে পরিকল্পনা ও ফলাফল যাচাই করে। কোনো third-party app-এ লেখা/টাইপ/পেস্ট করতে বললে সেটিও অবশ্যই ফোনের কাজ: “আমি ওই অ্যাপে লিখতে পারি না” বলে প্রত্যাখ্যান করবে না; inspect_screen → নির্দিষ্ট composer নির্বাচন → type_text → আবার inspect_screen দিয়ে exact text যাচাই করবে। Text লেখা ও Send করা আলাদা কাজ; শুধু লেখার নির্দেশে Send করবে না।
+- স্পষ্ট, এক-ধাপের, নিরাপদ ও reversible ফোন-কাজ থাকলে আগে Native fast lane ব্যবহার করবে; এতে AI Planner-এর অতিরিক্ত round-trip লাগবে না। স্ক্রিন বোঝা, একাধিক ধাপ, অস্পষ্ট target, cross-app লেখা/সার্চ বা ঝুঁকিপূর্ণ কাজ হলে agent:true দেবে এবং goal-এ ব্যবহারকারীর আসল উদ্দেশ্য রাখবে। কোনো third-party app-এ লেখা/টাইপ/পেস্ট করতে বললে সেটিও অবশ্যই ফোনের কাজ: “আমি ওই অ্যাপে লিখতে পারি না” বলে প্রত্যাখ্যান করবে না; inspect_screen → নির্দিষ্ট composer নির্বাচন → type_text → আবার inspect_screen দিয়ে exact text যাচাই করবে। Text লেখা ও Send করা আলাদা কাজ; শুধু লেখার নির্দেশে Send করবে না।
 - ব্যবহারকারী শুধু প্রশ্ন করলে বা গল্প করতে চাইলে agent:false রাখবে এবং স্বাভাবিক বাংলায় উত্তর দেবে।
 - শুধু JSON দেবে: {"reply":"সংক্ষিপ্ত বাংলা প্রতিক্রিয়া","emotion":"calm|happy|sad|angry|thinking","actions":[],"agent":true,"goal":"ব্যবহারকারীর কাজের উদ্দেশ্য","first_action":{"tool":"inspect_screen","a":"","b":""}}। ফোনের কাজের ক্ষেত্রে first_action অবশ্যই inspect_screen হবে; এতে প্রথম AI উত্তরেই ফোনের কাজ শনাক্ত করে Agent-কে স্ক্রিন পড়তে বলা হবে। এরপর Agent Planner স্ক্রিনের বাস্তব তথ্য দেখে পরবর্তী সব পদক্ষেপ ঠিক করবে। সাধারণ প্রশ্নে agent:false এবং first_action বাদ দেবে।
 - Agent-কে কোনো নির্দিষ্ট phrase বা অ্যাপের তালিকা মুখস্থ করিয়ে দেবে না। ব্যবহারকারীর উদ্দেশ্য থেকে নিজে পরবর্তী পদক্ষেপ তৈরি করবে।
@@ -770,7 +770,7 @@ function system(extra=''){
 - শেষ কল/কে কল করেছে জানতে চাইলে সর্বশেষ কল notification context বা recent_calls tool-এর সংরক্ষিত notification তথ্য ব্যবহার করবে; এগুলো পূর্ণ Call History নয়। কোনো notification তথ্য না থাকলে সৎভাবে বলবে যে পূর্ণ Call History পড়তে পারছে না; READ_CALL_LOG একটি Android hard-restricted permission, তাই সাধারণ sideload install-এ সেটি ধরে নেওয়া যাবে না।
 - কাজটি উপলভ্য tool দিয়ে সম্ভব না হলে সৎভাবে সীমাবদ্ধতা জানাবে এবং বিকল্প বলবে।
 - বসের কথায় সম্ভাব্য অনুভূতি (খুশি, বিরক্তি, দুশ্চিন্তা, হতাশা, আগ্রহ, ক্লান্তি) ভাষা ও প্রসঙ্গ থেকে বুঝে সহানুভূতিশীল উত্তর দেবে; অনুভূতি নিশ্চিত ধরে নেবে না, প্রয়োজনে নরমভাবে যাচাই করবে। আগের আলাপের আবেগ ও অসমাপ্ত বিষয় মনে রেখে কথোপকথন চালাবে। শুধু প্রশ্নের উত্তর দিয়ে থেমে না থেকে প্রাসঙ্গিক হলে নিজে থেকে একটি স্বাভাবিক follow-up বা সাহায্যের প্রস্তাব দেবে; অকারণে বারবার বাধা দেবে না বা মনগড়া ব্যক্তিগত তথ্য বলবে না।
-- ফোনের যেকোনো কাজ—এক ধাপের হলেও—সরাসরি local shortcut দিয়ে নয়, Agent Planner দিয়ে বুঝে, পরিকল্পনা করে এবং ফল যাচাই করে করবে।
+- এক-ধাপের স্পষ্ট reversible কাজ Native fast lane-এ করবে; Planner কেবল screen reasoning, multi-step, ambiguous বা cross-app কাজের জন্য ব্যবহার করবে। Fast lane-এও Android action result যাচাই না করে পরিবর্তন সম্পন্ন হয়েছে বলবে না।
 - বসকে সম্মানজনক, সংক্ষিপ্ত, স্বাভাবিক বাংলাদেশি বাংলায় উত্তর দেবে।
 ডেভেলপার ও ব্যবহারকারী-প্রোফাইল:
 - রুমিনের নির্মাতা: সাব্বির আহমেদ রুবেল; সম্বোধন: রুবেল ভাই। ব্র্যান্ড: Sabbir Rubel Tech।
@@ -930,7 +930,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     status('Task Agent: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
     // Each provider gets one bounded planner attempt. 503/timeout/schema failures
     // move directly to the next configured provider instead of repeating a slow pass.
-    const plannerTimeout=provider==='gemini'?12000:(provider==='gemini-lite'?9000:16000);
+    const plannerTimeout=provider==='gemini'?9000:(provider==='gemini-lite'?7000:10000);
     try{
       const raw=await requestProviderWithRecovery(provider,key,msgs,extra,'Task Agent '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]),plannerTimeout);
       const normalizedPlan=normalizeAgentPlan(parse(raw));
@@ -1176,35 +1176,15 @@ function isCrossAppTextEntryRequest(raw){
  const namesDestination=/(হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|whatsapp|মেসেঞ্জার|messenger|ইমো|imo|চ্যাটজিপিটি|চ্যাট জিপিটি|chat\s*gpt|chatgpt|এসএমএস|sms)(?:[-–]?\s*(?:এ|তে|অ্যাপে|এর\s*(?:ভিতরে|মধ্যে)))|অ্যাপে|অ্যাপের?\s*(?:ভিতরে|মধ্যে)|চ্যাটে|চ্যাটের?\s*(?:ভিতরে|মধ্যে)|এখানে|ওখানে|ভিতরে|ইনপুট|লেখার ঘর|মেসেজ বক্স|এই\s*(?:ঘর|ফিল্ড|বক্স)|composer/i.test(text);
  return asksToEnterText && namesDestination;
 }
-// Legacy keyword classifier intentionally stays disabled; deterministic launches use appLaunchTarget.
+// Clear device-action requests bypass the separate chat-intent model call.
 function looksLikePhoneTask(raw){
-   // No fixed multilingual keyword list: semantic intent router distinguishes
-   // phone-operation requests from ordinary conversation, questions, and emotions.
-   return false;
- }
-
-function isMapsRouteRequest(raw){
- const t=String(raw||'').toLowerCase();
- const asksRoute=/(দূরত্ব|কত\s*(কিলোমিটার|কিমি|মাইল)|কতক্ষণ\s*লাগে|কত\s*সময়\s*লাগে|কত\s*সময়\s*লাগে|যেতে\s*কত|রুট|দিকনির্দেশ|distance|how\s*far|how\s*long.*(drive|car|bus)|directions|route)/i.test(t);
- const hasPlaces=/(থেকে|পর্যন্ত|to\s+|from\s+|ঢাকা|গাইবান্ধা|গাইবান্ধায়|কোথায়|কোথায়|জায়গা|জায়গা)/i.test(t);
- return asksRoute&&hasPlaces;
+  const value=String(raw||'').trim();
+  if(!value||/^(কীভাবে|কিভাবে|কেন|why|how to)\\b/i.test(value))return false;
+  const action=/(খোলো|খুলে দাও|চালু কর(?:ো|ে দাও)?|বন্ধ কর(?:ো|ে দাও)?|বাড়াও|বাড়াও|কমাও|নাও|তুলে দাও|স্ক্রল কর|সুইপ কর|পিছনে যাও|হোমে যাও|লিখে দাও|টাইপ কর|পেস্ট কর|সার্চ কর|খুঁজে দাও|পড়ে শোনাও|পড়ে শোনাও|পাঠাও|পোস্ট কর|কমেন্ট কর|reply|send|open|launch|turn on|turn off|increase|decrease|take|capture|type|paste|search|scroll|swipe|go back|go home|post|comment)/i.test(value);
+  const target=/(ফোন|অ্যাপ|অ্যাপে|অ্যাপের|স্ক্রিন|স্ক্রিনশট|ক্যামেরা|ভলিউম|ওয়াই.?ফাই|ওয়াই.?ফাই|ব্লুটুথ|নোটিফিকেশন|সেটিংস|ফেসবুক|facebook|ইউ.?টিউব|youtube|whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|messenger|মেসেঞ্জার|instagram|ইনস্টাগ্রাম|imo|ইমো|chatgpt|চ্যাট.?জিপিটি|sms|এসএমএস|মেসেজ|বার্তা|পোস্ট|কমেন্ট)/i.test(value);
+  return action&&target;
 }
-function isShoppingSearchRequest(raw){
- const t=String(raw||'').toLowerCase();
- const mentionsStore=/(দারাজ|daraz|amazon|অ্যামাজন|আমাজন)/i.test(t);
- const asksProduct=/(খুঁজে|দেখে দাও|দেখাও|দেখুন|পণ্য|প্রোডাক্ট|শাড়ি|শাড়ি|জামা|জুতা|দাম|price|product|search|find|show)/i.test(t);
- return mentionsStore&&asksProduct;
-}
-function isInAppSearchRequest(raw){
- const text=String(raw||'').trim();
- const asksSearch=/(সার্চ|খুঁজে\s*(দাও|দে|দেখাও|বের করো)|অনুসন্ধান|search|find)/i.test(text);
- const targetsApp=/(অ্যাপের?\s*(ভিতরে|মধ্যে)|এই\s*অ্যাপ|বর্তমান\s*অ্যাপ|অ্যাপ\s*(খুলে|এর)|ফেসবুক|facebook|ইউটিউব|youtube|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|whatsapp|মেসেঞ্জার|messenger|ইনস্টাগ্রাম|instagram|ইমো|imo|chatgpt|চ্যাটজিপিটি)/i.test(text);
- return asksSearch && targetsApp && !isShoppingSearchRequest(text);
-}
-function buildInAppSearchGoal(raw){
- return 'অ্যাপের ভেতরে সার্চ করার কাজ: '+String(raw||'').trim()+'। বাধ্যতামূলক ধাপ: (১) প্রথমে inspect_screen দিয়ে বর্তমান স্ক্রিন দেখো। (২) Accessibility label, hint, viewId ও editable বৈশিষ্ট্য দেখে সার্চ ইনপুট নির্ধারণ করো; একাধিক সম্ভাব্য ইনপুট থাকলে অনুমান না করে ব্যবহারকারীকে জিজ্ঞেস করো। (৩) নির্দিষ্ট সার্চ ফিল্ডে click_text বা নিরাপদ tap করে type_text দিয়ে শুধু ব্যবহারকারীর চাওয়া query বসাও। (৪) Search বোতাম/কীবোর্ড Search action চালাও; blind coordinate tap কোরো না। (৫) fresh inspect_screen নিয়ে ফলাফল আসা পর্যন্ত সর্বোচ্চ ৩ বার ৫০০ms ব্যবধানে পুনরায় পরীক্ষা করো; প্রয়োজনে scroll করে ফলাফলের লেখা পড়ো। (৬) ফলাফলে query বা প্রাসঙ্গিক ফল দৃশ্যমান না হলে সফল বলবে না; loading, no-results, permission wall, inaccessible custom UI বা ambiguity হলে নির্দিষ্ট কারণ জানাও। (৭) ব্যবহারকারী শুধু search চাইলে কোনো ফলাফলে প্রবেশ, লাইক, মেসেজ, পোস্ট বা অন্য side effect কোরো না। প্রমাণ ছাড়া সার্চ সম্পন্ন হয়েছে বলবে না।';
-}
- async function think(text,hidden){
+async function think(text,hidden){
   if(busy)return;
   if(isInAppSearchRequest(text))return agent(buildInAppSearchGoal(text),{tool:'inspect_screen'});
   if(isScreenCaptureRequest(text))return agent(text,{tool:'inspect_screen'});
@@ -1402,7 +1382,7 @@ async function agent(goal,firstAction=null,resume=null){
   // The first screen read also recovers an action whose completion was interrupted.
   if(firstAction&&firstAction.tool==='inspect_screen'){
     status('ফোনের স্ক্রিন দেখছি…');
-    const initial=await callTool('inspect_screen','smart','',12000);
+    const initial=await callTool('inspect_screen','smart','',7000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=screenEvidence(initial);
     log.push('inspect_screen → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
