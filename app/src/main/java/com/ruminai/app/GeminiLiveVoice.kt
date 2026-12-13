@@ -290,10 +290,15 @@ class GeminiLiveVoice(
                     }
                 }
                 override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                    if (active.get()) onStatus("Gemini Live সংযোগ বন্ধ করার সংকেত দিয়েছে (code $code): " + reason.ifBlank { "কারণ দেওয়া হয়নি" }, "stopped")
+                    if (active.get()) onStatus("Gemini Live সংযোগ বন্ধ হচ্ছে (code $code): " + reason.ifBlank { "সার্ভার সেশন শেষ করছে" }, "connecting")
                 }
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    if (active.get()) onStatus("লাইভ সংযোগ বন্ধ হয়েছে (code $code): " + reason.ifBlank { "সার্ভার কারণ দেয়নি" }, "stopped")
+                    if (active.get()) {
+                        onStatus("লাইভ সংযোগ বন্ধ হয়েছে (code $code): " + reason.ifBlank { "সার্ভার কারণ দেয়নি" }, "stopped")
+                        // Release microphone/audio resources immediately; a closed socket must
+                        // never leave Rumin appearing to listen or keep a dead recorder alive.
+                        stop()
+                    }
                 }
             })
         } catch (e: Exception) {
