@@ -628,6 +628,18 @@ class MainActivity : ComponentActivity() {
             return true
         }
 
+        /** Accepts small JPEG frames only while the foreground Gemini Live session is active. */
+        @JavascriptInterface fun sendLiveCameraFrame(base64Jpeg: String): Boolean {
+            if (base64Jpeg.isBlank() || base64Jpeg.length > 1_500_000) return false
+            val bytes = try { android.util.Base64.decode(base64Jpeg, android.util.Base64.DEFAULT) }
+                catch (_: Exception) { return false }
+            if (bytes.isEmpty() || bytes.size > 1_000_000) return false
+            return RuminLiveVoiceService.current?.sendCameraFrame(bytes) == true
+        }
+
+        @JavascriptInterface fun isLiveVoiceConnected(): Boolean =
+            RuminLiveVoiceService.current != null
+
         @JavascriptInterface fun analyzeImageDataUrl(dataUrl: String, prompt: String, requestId: String): Boolean {
             val comma = dataUrl.indexOf(',')
             if (comma < 0 || dataUrl.length > 8_500_000) return false

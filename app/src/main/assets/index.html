@@ -421,7 +421,9 @@ function likelyWrongSpeechLanguage(t){
  if(hasBengali)return false;
  const hasDevanagari=chars.some(ch=>{const n=ch.codePointAt(0);return n>=0x0900&&n<=0x097F});
  if(hasDevanagari)return true;
- const words=value.toLowerCase().normalize('NFKC').split(/[^a-záéíóúñãõç]+/).filter(Boolean);
+ const normalized=value.toLowerCase().normalize('NFKC').replace(/[¿?¡!.,;:]/g,' ').replace(/\s+/g,' ').trim();
+ if(['si','sí','por si','por si por si','en que puedo ayudarte','en que puedo ayudarte hoy'].includes(normalized))return true;
+ const words=normalized.split(/[^a-záéíóúñãõç]+/).filter(Boolean);
  const hints=new Set(words.filter(w=>['ha','pasado','año','ano','desde','última','ultima','último','ultimo','muito','minha','voz','não','nao','você','voce','estou','obrigado','una','un','el','la','los','las','por','para','tá','ta','ho','passato','il','sono','stato','stata','della','dello','perché','perche','grazie','buongiorno','ciao','gioco','giocato','questa','questo','oggi','non','che'].includes(w)));
  return hints.size>=3;
 }
@@ -514,26 +516,84 @@ function callTool(tool,a='',b='',ms=9000){
     if(!sendNative(tool,a,b,id)){clearTimeout(t);delete waiters[id];res({ok:false,message:'কমান্ড পাঠানো যায়নি'})}
   });
 }
-window.onLiveToolCall=(callId,functionName,argsJson)=>{
+async function sendLiveToolResult(callId,functionName,payload){
+  if(N&&typeof N.sendLiveToolResponse==='function'){
+    const sent=N.sendLiveToolResponse(callId,functionName,JSON.stringify(payload));
+    if(!sent)status('Live Voice tool-এর ফল Gemini-তে ফেরত পাঠানো যায়নি।');
+  }
+}
+function getRuminVisualCapabilities(){
+  let cameraApi=!!(navigator.mediaDevices&&typeof navigator.mediaDevices.getUserMedia==='function');
+  let cameraActive=!!(ruminCameraStream&&ruminCameraStream.getTracks().some(t=>t.readyState==='live'));
+  let previewReady=!!($('ruminCameraPreview')&&$('ruminCameraPreview').videoWidth>0);
+  let photoReady=!!($('ruminCameraStill')&&$('ruminCameraStill').src&&$('ruminCameraStill').style.display!=='none');
+  let screenShareActive=false;
+  try{screenShareActive=!!(N&&typeof N.isScreenShareActive==='function'&&N.isScreenShareActive())}catch(e){}
+  return {ok:true,camera_api_available:cameraApi,camera_active:cameraActive,camera_preview_ready:previewReady,photo_captured:photoReady,camera_facing_mode:(ruminCameraStream&&ruminCameraStream.getVideoTracks()[0]?.getSettings?.().facingMode)||'unknown',photo_analysis_available:!!(N&&typeof N.analyzeImageDataUrl==='function'),screen_share_active:screenShareActive,live_voice_connected:!!live,continuous_camera_video_to_gemini:!!(cameraActive&&live&&ruminCameraFrameTimer),notes:'ক্যামেরা চালু ও Live Voice সংযুক্ত থাকলে opt-in live frames প্রতি 1.8 সেকেন্ডে পাঠানো হয়; app background হলে frame পাঠানো থামে। Still photo আলাদাও বিশ্লেষণ করা যায়। Screen share active কেবল Android permission অনুমোদনের পর true হবে।'};
+}
+window.onLiveToolCall=async(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
-  if(functionName!=='start_agent_task'){
-    N&&N.sendLiveToolResponse&&N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:'এই Live tool সমর্থিত নয়।'}));return;
+  if(functionName==='start_agent_task'){
+    liveToolCallHandled=true;
+    const goal=String(args.goal||'').trim();
+    const cp=window.__ruminPendingCheckpoint;
+    const resume=!!(cp&&args.resume_pending===true);
+    if(!goal&&!resume){await sendLiveToolResult(callId,functionName,{ok:false,message:'কাজের নির্দেশ পাওয়া যায়নি।'});return}
+    if(resume)window.__ruminPendingCheckpoint=null;
+    try{
+      const result=await agent(resume?cp.goal:goal,null,resume?cp:null);
+      await sendLiveToolResult(callId,functionName,result&&typeof result==='object'?result:{ok:false,message:'Agent Planner কোনো ফল ফেরত দেয়নি।'});
+    }catch(e){await sendLiveToolResult(callId,functionName,{ok:false,message:e.message||'Agent Planner ব্যর্থ হয়েছে।'})}
+    return;
   }
-  liveToolCallHandled=true;
-  const goal=String(args.goal||'').trim();
-  const cp=window.__ruminPendingCheckpoint;
-  const resume=!!(cp&&args.resume_pending===true);
-  if(!goal&&!resume){
-    N&&N.sendLiveToolResponse&&N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:'কাজের নির্দেশ পাওয়া যায়নি।'}));return;
-  }
-  if(resume)window.__ruminPendingCheckpoint=null;
-  agent(resume?cp.goal:goal,null,resume?cp:null).then(result=>{
-    const payload=result&&typeof result==='object'?result:{ok:false,message:'Agent Planner কোনো ফল ফেরত দেয়নি।'};
-    if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify(payload));
-  }).catch(e=>{
-    if(N&&typeof N.sendLiveToolResponse==='function')N.sendLiveToolResponse(callId,functionName,JSON.stringify({ok:false,message:e.message||'Agent Planner ব্যর্থ হয়েছে।'}));
-  });
+  try{
+    if(functionName==='get_rumin_visual_capabilities'){
+      await sendLiveToolResult(callId,functionName,getRuminVisualCapabilities());return;
+    }
+    if(functionName==='start_live_camera'){
+      await startRuminCamera(args.facing_mode||args.facing||'environment');
+      const state=getRuminVisualCapabilities();
+      await sendLiveToolResult(callId,functionName,{ok:state.camera_active&&state.camera_preview_ready,...state,message:state.camera_active?'ক্যামেরা চালু এবং preview প্রস্তুত।':String($('cameraState')?.textContent||'ক্যামেরা চালু করা যায়নি।')});return;
+    }
+    if(functionName==='capture_camera_photo'){
+      if(!getRuminVisualCapabilities().camera_active){await sendLiveToolResult(callId,functionName,{ok:false,message:'ক্যামেরা চালু নেই। আগে ক্যামেরা চালু করতে হবে।'});return}
+      captureRuminCamera();
+      const state=getRuminVisualCapabilities();
+      await sendLiveToolResult(callId,functionName,{ok:state.photo_captured,...state,message:state.photo_captured?'ছবি তোলা হয়েছে; Gemini বিশ্লেষণের জন্য প্রস্তুত।':'ছবি তোলা যায়নি।'});return;
+    }
+    if(functionName==='analyze_camera_photo'){
+      const still=$('ruminCameraStill');
+      if(!still||!still.src||still.style.display==='none'){await sendLiveToolResult(callId,functionName,{ok:false,message:'বিশ্লেষণের জন্য কোনো ক্যাপচার করা ছবি নেই।'});return}
+      if(!N||typeof N.analyzeImageDataUrl!=='function'){await sendLiveToolResult(callId,functionName,{ok:false,message:'Gemini image analysis bridge নেই।'});return}
+      const id='live-camera-'+Date.now();
+      const result=await new Promise(resolve=>{
+        const timer=setTimeout(()=>{delete window.__liveCameraAnalysisWaiters[id];resolve({ok:false,message:'ছবি বিশ্লেষণে সময়সীমা শেষ হয়েছে।'})},45000);
+        window.__liveCameraAnalysisWaiters=window.__liveCameraAnalysisWaiters||{};
+        window.__liveCameraAnalysisWaiters[id]=value=>{clearTimeout(timer);resolve(value)};
+        const accepted=N.analyzeImageDataUrl(still.src,'এই ক্যামেরার ছবিটি বাংলায় বিশ্লেষণ করো। কী কী দৃশ্যমান আছে, লেখা থাকলে পড়ো; অনিশ্চিত বিষয়কে অনুমান হিসেবে চিহ্নিত করো।',id);
+        if(!accepted){clearTimeout(timer);delete window.__liveCameraAnalysisWaiters[id];resolve({ok:false,message:'Gemini image analysis request গ্রহণ করেনি।'})}
+      });
+      await sendLiveToolResult(callId,functionName,result);return;
+    }
+    if(functionName==='stop_live_camera'){
+      stopRuminCamera();const state=getRuminVisualCapabilities();
+      await sendLiveToolResult(callId,functionName,{ok:!state.camera_active,...state,message:state.camera_active?'ক্যামেরা এখনো চালু আছে।':'ক্যামেরা বন্ধ হয়েছে।'});return;
+    }
+    if(functionName==='start_screen_share'){
+      if(!N||typeof N.startScreenShare!=='function'){await sendLiveToolResult(callId,functionName,{ok:false,message:'Screen Share native bridge নেই।'});return}
+      const accepted=!!N.startScreenShare();
+      const state=getRuminVisualCapabilities();
+      await sendLiveToolResult(callId,functionName,{ok:accepted,permission_prompt_requested:accepted,screen_share_active:state.screen_share_active,message:accepted?(state.screen_share_active?'Screen Share চালু আছে।':'Android-এর Screen Share permission prompt চাওয়া হয়েছে; অনুমতি দিলে চালু হবে।'):'Screen Share permission prompt খোলা যায়নি।'});return;
+    }
+    if(functionName==='stop_screen_share'){
+      if(!N||typeof N.stopScreenShare!=='function'){await sendLiveToolResult(callId,functionName,{ok:false,message:'Screen Share native bridge নেই।'});return}
+      const stopped=!!N.stopScreenShare();
+      await sendLiveToolResult(callId,functionName,{ok:stopped,screen_share_active:getRuminVisualCapabilities().screen_share_active,message:stopped?'Screen Share বন্ধের নির্দেশ পাঠানো হয়েছে।':'Screen Share বন্ধ করা যায়নি।'});return;
+    }
+    await sendLiveToolResult(callId,functionName,{ok:false,message:'এই Live tool সমর্থিত নয়।'});
+  }catch(e){await sendLiveToolResult(callId,functionName,{ok:false,message:e&&e.message?e.message:'Live tool চালাতে সমস্যা হয়েছে।'})}
 };
+window.__liveCameraAnalysisWaiters=window.__liveCameraAnalysisWaiters||{};
 window.onNativeCommandResult=(ok,msg,id)=>{
   if(id&&waiters[id]){waiters[id]({ok,message:msg});return}
   if(msg)add(msg,ok?'s':'b');if(!ok&&msg)speak(msg)
@@ -762,6 +822,7 @@ function system(extra=''){
 - বস স্বাভাবিক ভাষায়, অসম্পূর্ণ বাক্যে, কথ্য বাংলা, আঞ্চলিক উচ্চারণ, ভুল উচ্চারণ, বিরতি বা অতিরিক্ত শব্দসহ যা বলবেন তার উদ্দেশ্য বুঝবে। কোনো নির্দিষ্ট command phrase, মুখস্থ syntax, exact keyword বা নির্দিষ্ট শব্দক্রম দাবি করবে না। আগের কথার প্রসঙ্গ ধরে সর্বনাম/ইঙ্গিতের অর্থ বুঝবে; অস্পষ্ট হলে একটিমাত্র পরিষ্কার প্রশ্ন করবে।
 - ব্যবহারকারী ফোনে কোনো কাজ করতে বললে agent:true দেবে এবং goal-এ ব্যবহারকারীর আসল উদ্দেশ্য রাখবে। কাজ এক ধাপের হলেও agent:true ব্যবহার করবে, যাতে Agent নিজে পরিকল্পনা ও ফলাফল যাচাই করে। কোনো third-party app-এ লেখা/টাইপ/পেস্ট করতে বললে সেটিও অবশ্যই ফোনের কাজ: “আমি ওই অ্যাপে লিখতে পারি না” বলে প্রত্যাখ্যান করবে না; inspect_screen → নির্দিষ্ট composer নির্বাচন → type_text → আবার inspect_screen দিয়ে exact text যাচাই করবে। Text লেখা ও Send করা আলাদা কাজ; শুধু লেখার নির্দেশে Send করবে না।
 - ব্যবহারকারী শুধু প্রশ্ন করলে বা গল্প করতে চাইলে agent:false রাখবে এবং স্বাভাবিক বাংলায় উত্তর দেবে।
+- স্মৃতি ও ইতিহাসের সত্যতা: কথোপকথনের আর্কাইভ, ব্যবহারকারীর স্পষ্টভাবে “মনে রেখো” বলে সংরক্ষিত facts এবং স্থায়ী Task Memory—তিনটি আলাদা। “ব্যবহারকারীর সংরক্ষিত তথ্য” অংশে যে facts দেওয়া আছে শুধু সেগুলোকেই সংরক্ষিত ব্যক্তিগত তথ্য বলবে। “Rumin-এর স্থায়ী অসমাপ্ত কাজের তালিকা” শুধু কাজের তালিকা, ব্যক্তিগত স্মৃতি নয়। পুরো কথোপকথন বা সব পুরোনো চ্যাট অর্থসহ মনে আছে দাবি করবে না; কোনো তথ্য context/store-এ না থাকলে “আমি জানি না/এখন এই তথ্যটি সংরক্ষিত নেই” বলবে। এই সংস্করণে Chat History ফোনে স্থানীয়ভাবে সংরক্ষিত; Google Drive/Cloud semantic memory যুক্ত আছে দাবি করবে না।
 - শুধু JSON দেবে: {"reply":"সংক্ষিপ্ত বাংলা প্রতিক্রিয়া","emotion":"calm|happy|sad|angry|thinking","actions":[],"agent":true,"goal":"ব্যবহারকারীর কাজের উদ্দেশ্য","first_action":{"tool":"inspect_screen","a":"","b":""}}। ফোনের কাজের ক্ষেত্রে first_action অবশ্যই inspect_screen হবে; এতে প্রথম AI উত্তরেই ফোনের কাজ শনাক্ত করে Agent-কে স্ক্রিন পড়তে বলা হবে। এরপর Agent Planner স্ক্রিনের বাস্তব তথ্য দেখে পরবর্তী সব পদক্ষেপ ঠিক করবে। সাধারণ প্রশ্নে agent:false এবং first_action বাদ দেবে।
 - Agent-কে কোনো নির্দিষ্ট phrase বা অ্যাপের তালিকা মুখস্থ করিয়ে দেবে না। ব্যবহারকারীর উদ্দেশ্য থেকে নিজে পরবর্তী পদক্ষেপ তৈরি করবে।
 - অনুমোদিত Native tool ছাড়া কোনো কাজ হয়েছে বলে দাবি করবে না। স্ক্রিনের তথ্য না দেখে UI-তে থাকা বোতাম/লেখা কল্পনা করবে না।
@@ -835,7 +896,8 @@ function markProviderCooldown(provider,error){
   const detail=String(error&&error.message||error||'');
   const quotaError=/HTTP 429|RESOURCE_EXHAUSTED|rate.?limit|quota exceeded/i.test(detail);
   const overloadError=/HTTP 503|high demand|overloaded|unavailable/i.test(detail);
-  if(!quotaError&&!overloadError)return;
+  const timeoutError=/সেকেন্ডে উত্তর দেয়নি|timed?\s*out|timeout|ECONNRESET|connection reset/i.test(detail);
+  if(!quotaError&&!overloadError&&!timeoutError)return;
   // Model routes can have separate quota pools even when they share an API key.
   // Cool only the model/provider that failed; never disable Gemini Flash-Lite just
   // because Gemini 3.8 was rate-limited.
@@ -846,9 +908,11 @@ function markProviderCooldown(provider,error){
   const seconds=Number((retryText.match(/(\d+(?:\.\d+)?)\s*s/i)||[])[1]||0);
   const requested=Math.ceil((hours*3600+minutes*60+seconds)*1000);
   const dailyQuota=/per[_ -]?day|daily quota|requests per day|quota.*day/i.test(detail);
-  const duration=quotaError?(requested||(dailyQuota?6*60*60*1000:60*1000)):(requested||45*1000);
+  const duration=quotaError?(requested||(dailyQuota?6*60*60*1000:60*1000)):(requested||(timeoutError?60*1000:45*1000));
   const state=providerCooldowns();
-  state[provider]=Date.now()+Math.max(1000,Math.min(duration,6*60*60*1000));
+  // Respect daily quota retry windows longer than six hours.
+  const maxCooldown=dailyQuota?24*60*60*1000:60*60*1000;
+  state[provider]=Date.now()+Math.max(1000,Math.min(duration,maxCooldown));
   LS.set(PROVIDER_COOLDOWN_KEY,JSON.stringify(state));
 }
 function isTransientProviderError(error){
@@ -930,9 +994,10 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     status('Task Agent: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
     // Each provider gets one bounded planner attempt. 503/timeout/schema failures
     // move directly to the next configured provider instead of repeating a slow pass.
-    const plannerTimeout=provider==='gemini'?12000:(provider==='gemini-lite'?9000:16000);
+    const plannerTimeout=provider==='gemini'?18000:(provider==='gemini-lite'?15000:20000);
     try{
-      const raw=await requestProviderWithRecovery(provider,key,msgs,extra,'Task Agent '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]),plannerTimeout);
+      // One bounded attempt per provider; move to the next healthy provider instead of retrying the same slow model.
+      const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout);
       const normalizedPlan=normalizeAgentPlan(parse(raw));
       if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);
       throw new Error('Planner-এর JSON-এ বৈধ done/action structure নেই');
@@ -1341,7 +1406,7 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   agentRun=false;
   busy=false;
   // Persist a terminal audit event before clearing the recovery checkpoint.
-  try{if(activePersistentTaskId&&N&&typeof N.updatePersistentTask==='function')updatePersistentTaskMemory(activePersistentTaskId,'blocked','ব্যবহারকারীর নির্দেশে কাজ বাতিল হয়েছে।',String(reason||'cancelled').slice(0,1000))}catch(e){}
+  try{if(activePersistentTaskId&&N&&typeof N.updatePersistentTask==='function')updatePersistentTaskMemory(activePersistentTaskId,'cancelled','ব্যবহারকারীর নির্দেশে কাজ বাতিল হয়েছে।',String(reason||'cancelled').slice(0,1000))}catch(e){}
   activePersistentTaskId='';
   try{if(N&&typeof N.appendAgentAuditEvent==='function')N.appendAgentAuditEvent(JSON.stringify({goal:window.__ruminPendingCheckpoint?.goal||'',status:'cancelled',reason,step:window.__ruminPendingCheckpoint?.step||0}))}catch(e){}
   // Mark native task IDs cancelled immediately; queued UI-thread work checks this
@@ -1369,7 +1434,7 @@ function cancelAgentTask(reason='ব্যবহারকারীর নির�
   mood('calm',false);
   return true;
 }
-window.onGeminiImageAnalysis=(id,ok,result)=>{const msg=String(result||'').trim();if(ok){add('Gemini ছবির বিশ্লেষণ:\\n'+msg,'b');status('Gemini ছবির বিশ্লেষণ সম্পন্ন');}else{reply('Gemini ছবির বিশ্লেষণ করা যায়নি: '+msg,'sad');}const b=$('analyzeRuminCamera');if(b)b.disabled=false;const st=$('cameraState');if(st&&String(id).startsWith('camera-'))st.textContent=ok?'বিশ্লেষণ সম্পন্ন':'বিশ্লেষণ ব্যর্থ';};
+window.onGeminiImageAnalysis=(id,ok,result)=>{const msg=String(result||'').trim();if(window.__liveCameraAnalysisWaiters&&window.__liveCameraAnalysisWaiters[id]){window.__liveCameraAnalysisWaiters[id]({ok:!!ok,message:msg,result:msg});delete window.__liveCameraAnalysisWaiters[id];}if(ok){add('Gemini ছবির বিশ্লেষণ:\\n'+msg,'b');status('Gemini ছবির বিশ্লেষণ সম্পন্ন');}else{reply('Gemini ছবির বিশ্লেষণ করা যায়নি: '+msg,'sad');}const b=$('analyzeRuminCamera');if(b)b.disabled=false;const st=$('cameraState');if(st&&String(id).startsWith('camera-'))st.textContent=ok?'বিশ্লেষণ সম্পন্ন':'বিশ্লেষণ ব্যর্থ';};
 window.onNativeActionReportSaved=raw=>{try{const report=JSON.parse(String(raw||'{}'));if(report.screenshotCaptured&&report.screenshot?.contentUri){window.__lastRuminScreenshotUri=String(report.screenshot.contentUri);if(report.type==='user_screenshot'&&confirm('স্ক্রিনশটটি Gemini-তে পাঠিয়ে বিশ্লেষণ করবেন?')){const id='screenshot-'+Date.now();const accepted=N&&N.analyzeScreenshot&&N.analyzeScreenshot(window.__lastRuminScreenshotUri,'এই স্ক্রিনশটের দৃশ্যমান বিষয়বস্তু বাংলায় বিশ্লেষণ করো। স্ক্রিনে থাকা লেখা ও UI উপাদানগুলো পড়ো; পাসওয়ার্ড, OTP বা গোপন তথ্য পুনরাবৃত্তি কোরো না।',id);if(!accepted)reply('স্ক্রিনশট Gemini-তে পাঠানো যায়নি।','sad');}}if(report.taskId){const evidence=report.screenshotCaptured?'PNG='+String(report.screenshot?.fileName||'')+'; SHA-256='+String(report.screenshot?.sha256||'')+'; URI='+String(report.screenshot?.contentUri||''):'স্ক্রিনশট ব্যর্থ: '+String(report.screenshotError||'অজানা সমস্যা');updatePersistentTaskMemory(report.taskId,report.screenshotCaptured?'completed':'blocked',report.screenshotCaptured?'স্ক্রিনশট PNG ফোনে সংরক্ষিত হয়েছে।':'স্ক্রিনশট নেওয়া যায়নি।',evidence)}if(report.screenshotCaptured){const name=String(report.screenshot?.fileName||'screenshot.png');status('স্ক্রিনশট সংরক্ষিত: '+name);if(report.type==='user_screenshot')reply('বস, স্ক্রিনশট নেওয়া হয়েছে এবং Rumin-এর app-private storage-এ সংরক্ষিত হয়েছে: '+name+'. এটি এখনো Gallery-তে export করা হয়নি।','happy')}else{status('স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'));if(report.type==='user_screenshot')reply('বস, স্ক্রিনশট নেওয়া যায়নি: '+(report.screenshotError||'অজানা সমস্যা'),'sad')}}catch(e){}};
 function screenEvidence(result){
   if(!result||!result.ok)return '(স্ক্রিন পড়া যায়নি: '+(result&&result.message||'অজানা সমস্যা')+')';
@@ -1625,11 +1690,39 @@ async function execConfirmed(p){
     else reply('বস, এসএমএস শুরু করা যায়নি: '+(r.message||'অজানা সমস্যা'),'sad');
   }else{runTool('call',p.a||'');reply('কল করছি বস।','happy')}
 }
+function cancelAllUnfinishedTasks(){
+  const queuedCount=pendingUserCommands.length;
+  pendingUserCommands.length=0;
+  cancelAgentTask('ব্যবহারকারীর স্পষ্ট নির্দেশে সব অসমাপ্ত কাজ বাতিল');
+  let persistentCount=0;
+  try{
+    if(N&&typeof N.listPersistentTasks==='function'&&typeof N.updatePersistentTask==='function'){
+      const tasks=JSON.parse(N.listPersistentTasks(true)||'[]');
+      if(Array.isArray(tasks)){
+        for(const task of tasks){
+          if(!task||!task.id||String(task.status||'')==='completed')continue;
+          const ok=N.updatePersistentTask(String(task.id),'cancelled','ব্যবহারকারীর নির্দেশে বাতিল','ব্যবহারকারী সব অসমাপ্ত কাজ বাতিল করতে স্পষ্টভাবে বলেছেন।');
+          if(ok)persistentCount++;
+        }
+      }
+    }
+  }catch(e){}
+  return {queuedCount,persistentCount};
+}
 function handle(text){
   text=text.trim();if(!text)return;
   add(text,'u');$('txt').value='';stopSpeaking();
-  const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim());
+  const normalizedCancel=bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
+  const cancelAllText=/(অসমাপ্ত|বাকি|সব|সমস্ত)[\s\S]*(কাজ|task)[\s\S]*(বাতিল|ক্যানসেল|cancel|বন্ধ)|(?:cancel|stop)[\s\S]*(all|unfinished|pending)[\s\S]*(task|work)/i.test(normalizedCancel);
+  const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(normalizedCancel);
+  if(cancelAllText){
+    pendingConfirm=null;
+    const result=cancelAllUnfinishedTasks();
+    reply('ঠিক আছে বস, সব অসমাপ্ত কাজ বাতিলের নির্দেশ কার্যকর করেছি। অপেক্ষমাণ নতুন নির্দেশ: '+result.queuedCount+'টি; স্থায়ী অসমাপ্ত কাজের রেকর্ড বাতিল/আটকে রাখা হয়েছে: '+result.persistentCount+'টি।','calm');
+    return;
+  }
   if(cancelText){pendingConfirm=null;cancelAgentTask();reply('ঠিক আছে বস, আগের কাজটি বাতিল করেছি। এখন নতুন নির্দেশ দিতে পারেন।','calm');return}
+  if(/^(হ্যালো|হ্যালো রুমিন|হাই|নমস্কার|hello|hi|hey)( রুমিন)?[।,.!? ]*$/i.test(text.trim())){reply('হ্যালো বস! আমি শুনছি। বলুন, কীভাবে সাহায্য করব?','calm');if(live)setTimeout(()=>{if(!busy)startListening()},500);return}
   const smsMatch=text.match(/^(.+?)কে\\s+(?:একটা\\s+)?(?:এসএমএস|sms|মেসেজ)\\s+(?:পাঠাও|দাও|করো)\\s*(?:যে\\s*)?(.+)$/i);
   if(smsMatch){
     if(!N||typeof N.sendSmsToRecipient!=='function'){reply('এই সংস্করণে সরাসরি SMS পাঠানোর Native সেবা নেই।','sad');return}
@@ -1659,21 +1752,66 @@ function handle(text){
 /* ---------- Views, sheets, buttons ---------- */
 const on=(id,fn)=>{const e=$(id);if(e)e.addEventListener('click',fn)};
 let ruminCameraStream=null;
-async function startRuminCamera(){
+let ruminCameraFrameTimer=null;
+let ruminCameraFrameInFlight=false;
+function stopRuminCameraFrameStream(){
+  if(ruminCameraFrameTimer){clearInterval(ruminCameraFrameTimer);ruminCameraFrameTimer=null}
+  ruminCameraFrameInFlight=false;
+}
+function startRuminCameraFrameStream(){
+  stopRuminCameraFrameStream();
+  if(!live||!ruminCameraStream||!N||typeof N.sendLiveCameraFrame!=='function'){
+    $('cameraState').textContent='ক্যামেরা চালু; Live Voice frame সংযোগ প্রস্তুত নয়';
+    return false;
+  }
+  const video=$('ruminCameraPreview'),canvas=$('ruminCameraCanvas');
+  const sendFrame=()=>{
+    if(!live||!ruminCameraStream||document.hidden||ruminCameraFrameInFlight||!video||!video.videoWidth)return;
+    try{
+      canvas.width=640;canvas.height=Math.max(1,Math.round(640*video.videoHeight/video.videoWidth));
+      const ctx=canvas.getContext('2d',{alpha:false});ctx.drawImage(video,0,0,canvas.width,canvas.height);
+      const data=canvas.toDataURL('image/jpeg',.58).split(',')[1];
+      if(!data)return;
+      ruminCameraFrameInFlight=true;
+      const sent=N.sendLiveCameraFrame(data);
+      ruminCameraFrameInFlight=false;
+      if(!sent)$('cameraState').textContent='ক্যামেরা চলছে; Gemini Live-এ frame পাঠানো যাচ্ছে না';
+      else $('cameraState').textContent='Live Camera + Voice সংযুক্ত';
+    }catch(e){ruminCameraFrameInFlight=false;$('cameraState').textContent='ক্যামেরা frame পাঠাতে সমস্যা';}
+  };
+  sendFrame();
+  ruminCameraFrameTimer=setInterval(sendFrame,1800);
+  return true;
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)stopRuminCameraFrameStream();
+  else if(live&&ruminCameraStream)startRuminCameraFrameStream();
+});
+async function startRuminCamera(facingMode='environment'){
+  const requestedFacing=typeof facingMode==='string'&&['user','environment'].includes(facingMode)?facingMode:'environment';
   const video=$('ruminCameraPreview'),state=$('cameraState');
+  const existingTrack=ruminCameraStream&&ruminCameraStream.getVideoTracks()[0];
+  const existingFacing=existingTrack&&existingTrack.getSettings?existingTrack.getSettings().facingMode:'';
+  if(existingTrack&&existingTrack.readyState==='live'&&existingFacing===requestedFacing)return true;
+  if(ruminCameraStream)stopRuminCamera();
   if(!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'){
     state.textContent='এই WebView-তে Camera API নেই';status('লাইভ ক্যামেরা চালু করা যায়নি: WebView Camera API অনুপলব্ধ।');return;
   }
   try{
     state.textContent='অনুমতি অপেক্ষা…';
-    ruminCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+    ruminCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:requestedFacing==='user'?{exact:'user'}:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+    const actualFacing=ruminCameraStream.getVideoTracks()[0]?.getSettings?.().facingMode||'';
+    if(requestedFacing==='user'&&actualFacing!=='user')throw new Error('সামনের ক্যামেরা নির্বাচন নিশ্চিত করা যায়নি');
     video.srcObject=ruminCameraStream;video.style.display='block';$('ruminCameraStill').style.display='none';
     await video.play();
     $('captureRuminCamera').disabled=false;$('stopRuminCamera').disabled=false;
-    $('startRuminCamera').disabled=true;state.textContent='চালু · Live';
+    $('startRuminCamera').disabled=true;state.textContent=requestedFacing==='user'?'সামনের ক্যামেরা চালু · Live':'পেছনের ক্যামেরা চালু · Live';
+    if(live)startRuminCameraFrameStream();
   }catch(e){
+    if(ruminCameraStream){ruminCameraStream.getTracks().forEach(t=>t.stop());ruminCameraStream=null;}
+    video.srcObject=null;video.style.display='none';
     state.textContent='চালু হয়নি';
-    const msg=e&&e.name==='NotAllowedError'?'ক্যামেরার অনুমতি দেওয়া হয়নি।':(e&&e.name==='NotFoundError'?'ক্যামেরা পাওয়া যায়নি।':'ক্যামেরা চালু করা যায়নি: '+String(e&&e.message||'অজানা সমস্যা'));
+    const msg=e&&e.name==='NotAllowedError'?'ক্যামেরার অনুমতি দেওয়া হয়নি।':(e&&e.name==='NotFoundError'?'ক্যামেরা পাওয়া যায়নি।':(e&&e.name==='OverconstrainedError'&&requestedFacing==='user'?'এই ফোনে সামনের ক্যামেরা নির্বাচন করা যায়নি।':'ক্যামেরা চালু করা যায়নি: '+String(e&&e.message||'অজানা সমস্যা')));
     status(msg);
   }
 }
@@ -1696,6 +1834,7 @@ function analyzeRuminCamera(){
   if(!accepted){$('analyzeRuminCamera').disabled=false;$('cameraState').textContent='বিশ্লেষণ শুরু হয়নি';}
 }
 function stopRuminCamera(){
+  stopRuminCameraFrameStream();
   if(ruminCameraStream){ruminCameraStream.getTracks().forEach(t=>t.stop());ruminCameraStream=null}
   const video=$('ruminCameraPreview');if(video){video.pause();video.srcObject=null;video.style.display='none'}
   $('captureRuminCamera').disabled=true;$('analyzeRuminCamera').disabled=true;$('stopRuminCamera').disabled=true;$('startRuminCamera').disabled=false;
@@ -1711,10 +1850,10 @@ function refreshTodayTasks(){
     const localDayKey=d=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`};
     const todayKey=localDayKey(new Date());
     const today=all.filter(t=>{const stamp=Number(t.createdAt||0);if(!Number.isFinite(stamp)||stamp<=0)return false;const d=new Date(stamp);return !Number.isNaN(d.getTime())&&localDayKey(d)===todayKey});
-    const pending=all.filter(t=>String(t.status||'')!=='completed');
+    const pending=all.filter(t=>String(t.status||'')!=='completed'&&String(t.status||'')!=='cancelled');
     $('homePendingCount').textContent=String(pending.length);
     $('homePendingText').textContent=pending.length?pending.slice(-2).map(t=>String(t.description||'').slice(0,65)).join(' · '):'কোনো অসমাপ্ত কাজ নেই।';
-    const labels={not_started:'শুরু হয়নি',in_progress:'চলছে',blocked:'আটকে আছে',completed:'সম্পন্ন'};
+    const labels={not_started:'শুরু হয়নি',in_progress:'চলছে',blocked:'আটকে আছে',completed:'সম্পন্ন',cancelled:'বাতিল'};
     const visible=today.slice().reverse().slice(0,5);
     host.textContent='';
     if(!visible.length){host.textContent='আজ এখনো কোনো কাজ সংরক্ষিত নেই।';return}
@@ -1900,6 +2039,7 @@ function startVoice(){
   if(!key){status('প্রথমে Settings-এ Gemini API Key দিন');openSettings();return}
   if(N&&typeof N.startLiveVoice==='function'){
     live=true;status('Gemini Live-এ সংযোগ করছি…');mood('thinking',true);$('mic').classList.add('on');
+    if(ruminCameraStream)startRuminCameraFrameStream();
     try{N.startLiveVoice(key)}catch(e){live=false;status('লাইভ ভয়েস চালু করা যায়নি: '+(e.message||''));mood('sad',false)}
   }else{
     live=false;voiceMode=true;status('ভয়েস ইনপুট চালু হচ্ছে…');startListening();
@@ -2099,9 +2239,9 @@ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()
 
 on('send',()=>handle($('txt').value));
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')handle($('txt').value)});
-on('homeStop',()=>{live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('STOP AI — বন্ধ করা হয়েছে');mood('calm',false);$('mic').classList.remove('on')});
+on('homeStop',()=>{live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();stopRuminCameraFrameStream();stopRuminCamera();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('STOP AI — বন্ধ করা হয়েছে');mood('calm',false);$('mic').classList.remove('on')});
 on('mic',()=>{
-  if(agentRun||live||voiceMode||$('mic').classList.contains('on')){live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('বন্ধ করা হয়েছে');return}
+  if(agentRun||live||voiceMode||$('mic').classList.contains('on')){live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();stopRuminCameraFrameStream();stopRuminCamera();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('বন্ধ করা হয়েছে');return}
   startVoice()
 });
 on('close',()=>$('set').classList.remove('open'));

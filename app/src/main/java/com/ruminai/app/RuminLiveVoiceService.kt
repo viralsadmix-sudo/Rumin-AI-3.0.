@@ -80,6 +80,9 @@ class RuminLiveVoiceService : Service() {
     fun sendScreenFrame(jpeg: ByteArray): Boolean =
         liveSession?.sendScreenFrame(jpeg) == true
 
+    fun sendCameraFrame(jpeg: ByteArray): Boolean =
+        liveSession?.sendScreenFrame(jpeg) == true
+
     fun sendToolResponse(callId: String, functionName: String, response: JSONObject): Boolean =
         liveSession?.sendToolResponse(callId, functionName, response) == true
 
