@@ -137,6 +137,8 @@ class RuminAccessibilityService : AccessibilityService() {
                                         if (bengaliTextDetected) add("Bengali")
                                     }.joinToString(" + ")
                                     base.put("ocrAvailable", merged.isNotBlank())
+                                        .put("ocrLatinEngineAvailable", true)
+                                        .put("ocrLatinTextDetected", latinAvailable)
                                         .put("ocrLatinAvailable", latinAvailable)
                                         .put("ocrBengaliEngineAvailable", bengali.available)
                                         .put("ocrBengaliTextDetected", bengaliTextDetected)
