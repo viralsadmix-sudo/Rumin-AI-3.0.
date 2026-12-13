@@ -2428,6 +2428,13 @@ class MainActivity : ComponentActivity() {
             }
             androidx.core.content.ContextCompat.startForegroundService(this, intent)
             reportLiveVoice("ব্যাকগ্রাউন্ড Live Voice Service চালু হচ্ছে…", "connecting")
+            // Start the consent flow automatically with Live Voice. Android still requires
+            // the user to approve each MediaProjection session; Rumin never bypasses it.
+            android.os.Handler(mainLooper).postDelayed({
+                if (!isFinishing && !isDestroyed && RuminLiveVoiceService.current != null &&
+                    !RuminScreenShareService.active
+                ) requestScreenShareConsent()
+            }, 1200L)
         } catch (e: Exception) {
             reportLiveVoice("Background Voice Service চালু করা যায়নি: ${e.message ?: "Android অনুমতি/সার্ভিস পরীক্ষা করুন"}", "stopped")
         }
