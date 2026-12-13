@@ -210,6 +210,11 @@ assert.ok(bengaliOcr.includes("fun prepareAsync(context: Context)"));
 assert.ok(bengaliOcr.includes("private var cachedApi: TessBaseAPI?"));
 assert.ok(bengaliOcr.includes("private fun getOrCreateApi"));
 assert.ok(native.includes("BengaliScreenOcr.prepareAsync(applicationContext)"));
+assert.ok(native.includes('.put("ocrLatinAvailable", latinAvailable)'), "OCR must report Latin text detection separately");
+assert.ok(native.includes('.put("ocrBengaliEngineAvailable", bengali.available)'), "OCR must report Bengali engine availability separately");
+assert.ok(native.includes('.put("ocrBengaliTextDetected", bengaliTextDetected)'), "OCR must report Bengali text detection separately");
+assert.ok(native.includes('if (latinAvailable) add("Latin")') && native.includes('if (bengaliTextDetected) add("Bengali")'), "OCR language labels must reflect detected text, not just installed engines");
+assert.ok(native.includes('base.put("ocrAvailable", merged.isNotBlank())'), "OCR availability must require actual recognized text");
 
 // Screen reading is package-agnostic and has explicit routes for the three
 // requested third-party apps, while preserving both accessibility and OCR text.
