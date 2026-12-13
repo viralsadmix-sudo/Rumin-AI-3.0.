@@ -1575,6 +1575,27 @@ async function agent(goal,firstAction=null,resume=null){
     firstAction={tool:'inspect_screen'};
   }
   persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:!!resume?.inFlight,screen,log,recipe,memoryTaskId});
+  // A screen-share checkpoint resumes only after Android consent and a real first
+  // JPEG frame has been submitted to the active Gemini Live WebSocket.
+  if(resume?.awaitingPermission==='screen_share'){
+    let visualState=await callTool('get_rumin_visual_capabilities');
+    for(let wait=0;wait<6&&visualState.screen_share_active&&!visualState.screen_share_first_frame_submitted;wait++){
+      await sleep(350);
+      visualState=await callTool('get_rumin_visual_capabilities');
+    }
+    if(!visualState.screen_share_active||!visualState.screen_share_first_frame_submitted){
+      persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:false,screen,log,recipe,memoryTaskId,status:'paused',awaitingPermission:'screen_share'});
+      busy=false;agentRun=false;
+      try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
+      activePersistentTaskId='';
+      const message=!visualState.screen_share_active
+        ?'Android-এর Screen Share অনুমতি এখনো সক্রিয় হয়নি। অনুমতি দিন; তারপর “চালিয়ে যাও” বলুন।'
+        :'স্ক্রিন ক্যাপচার চালু, কিন্তু প্রথম ফ্রেম Gemini Live-এ জমা পড়ার প্রমাণ এখনো আসেনি। একটু পরে আবার “চালিয়ে যাও” বলুন।';
+      reply(message,'calm');idle();
+      return {ok:false,pending:true,pending_user_consent:!visualState.screen_share_active,verified:false,message,screen_share_active:!!visualState.screen_share_active,screen_share_first_frame_submitted:!!visualState.screen_share_first_frame_submitted};
+    }
+    log.push('Screen Share verified: Android capture active and first JPEG frame submitted to Gemini Live.');
+  }
   // The first screen read also recovers an action whose completion was interrupted.
   if(firstAction&&firstAction.tool==='inspect_screen'){
     status('ফোনের স্ক্রিন দেখছি…');
