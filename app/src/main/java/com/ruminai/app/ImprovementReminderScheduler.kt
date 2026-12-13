@@ -59,7 +59,7 @@ internal object ImprovementReminderScheduler {
         return write(context, all.filterNot { it.optString("id") == id })
     }
 
-    fun restore(context: Context) {
+    fun restore(context: Context, notificationPermissionOverride: Boolean? = null) {
         val now = System.currentTimeMillis()
         val items = read(context)
         // Keep overdue reminders in durable storage. If notification permission was
@@ -69,23 +69,25 @@ internal object ImprovementReminderScheduler {
             try { scheduleAlarm(context, it) } catch (_: Exception) { }
         }
         write(context, items)
-        deliverPending(context)
+        deliverPending(context, notificationPermissionOverride)
     }
 
     /** Retries due reminders when the app resumes or the device finishes booting. */
-    fun deliverPending(context: Context): Int {
+    fun deliverPending(context: Context, notificationPermissionOverride: Boolean? = null): Int {
         val now = System.currentTimeMillis()
         val dueIds = read(context).filter { it.optLong("at") <= now }.map { it.optString("id") }
-        return dueIds.count { id -> deliver(context, id) }
+        return dueIds.count { id -> deliver(context, id, notificationPermissionOverride) }
     }
 
     /** Returns true only after notification dispatch and durable removal both succeed. */
-    fun deliver(context: Context, id: String): Boolean {
+    fun deliver(context: Context, id: String, notificationPermissionOverride: Boolean? = null): Boolean {
         val all = read(context)
         val item = all.firstOrNull { it.optString("id") == id } ?: return false
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return false
+        val canPostNotifications = notificationPermissionOverride ?: (
+            Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
+        if (!canPostNotifications) return false
         return try {
             createChannel(context)
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
