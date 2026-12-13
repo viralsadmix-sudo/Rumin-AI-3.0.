@@ -1176,15 +1176,33 @@ function isCrossAppTextEntryRequest(raw){
  const namesDestination=/(হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|whatsapp|মেসেঞ্জার|messenger|ইমো|imo|চ্যাটজিপিটি|চ্যাট জিপিটি|chat\s*gpt|chatgpt|এসএমএস|sms)(?:[-–]?\s*(?:এ|তে|অ্যাপে|এর\s*(?:ভিতরে|মধ্যে)))|অ্যাপে|অ্যাপের?\s*(?:ভিতরে|মধ্যে)|চ্যাটে|চ্যাটের?\s*(?:ভিতরে|মধ্যে)|এখানে|ওখানে|ভিতরে|ইনপুট|লেখার ঘর|মেসেজ বক্স|এই\s*(?:ঘর|ফিল্ড|বক্স)|composer/i.test(text);
  return asksToEnterText && namesDestination;
 }
-// Clear device-action requests bypass the separate chat-intent model call.
+// Legacy keyword classifier intentionally stays disabled; deterministic launches use appLaunchTarget.
+// Keep semantic intent classification provider-driven; do not intercept speech with a fixed keyword gate.
 function looksLikePhoneTask(raw){
-  const value=String(raw||'').trim();
-  if(!value||/^(কীভাবে|কিভাবে|কেন|why|how to)\\b/i.test(value))return false;
-  const action=/(খোলো|খুলে দাও|চালু কর(?:ো|ে দাও)?|বন্ধ কর(?:ো|ে দাও)?|বাড়াও|বাড়াও|কমাও|নাও|তুলে দাও|স্ক্রল কর|সুইপ কর|পিছনে যাও|হোমে যাও|লিখে দাও|টাইপ কর|পেস্ট কর|সার্চ কর|খুঁজে দাও|পড়ে শোনাও|পড়ে শোনাও|পাঠাও|পোস্ট কর|কমেন্ট কর|reply|send|open|launch|turn on|turn off|increase|decrease|take|capture|type|paste|search|scroll|swipe|go back|go home|post|comment)/i.test(value);
-  const target=/(ফোন|অ্যাপ|অ্যাপে|অ্যাপের|স্ক্রিন|স্ক্রিনশট|ক্যামেরা|ভলিউম|ওয়াই.?ফাই|ওয়াই.?ফাই|ব্লুটুথ|নোটিফিকেশন|সেটিংস|ফেসবুক|facebook|ইউ.?টিউব|youtube|whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|messenger|মেসেঞ্জার|instagram|ইনস্টাগ্রাম|imo|ইমো|chatgpt|চ্যাট.?জিপিটি|sms|এসএমএস|মেসেজ|বার্তা|পোস্ট|কমেন্ট)/i.test(value);
-  return action&&target;
+  return false;
 }
-async function think(text,hidden){
+function isMapsRouteRequest(raw){
+ const t=String(raw||'').toLowerCase();
+ const asksRoute=/(দূরত্ব|কত\s*(কিলোমিটার|কিমি|মাইল)|কতক্ষণ\s*লাগে|কত\s*সময়\s*লাগে|কত\s*সময়\s*লাগে|যেতে\s*কত|রুট|দিকনির্দেশ|distance|how\s*far|how\s*long.*(drive|car|bus)|directions|route)/i.test(t);
+ const hasPlaces=/(থেকে|পর্যন্ত|to\s+|from\s+|ঢাকা|গাইবান্ধা|গাইবান্ধায়|কোথায়|কোথায়|জায়গা|জায়গা)/i.test(t);
+ return asksRoute&&hasPlaces;
+}
+function isShoppingSearchRequest(raw){
+ const t=String(raw||'').toLowerCase();
+ const mentionsStore=/(দারাজ|daraz|amazon|অ্যামাজন|আমাজন)/i.test(t);
+ const asksProduct=/(খুঁজে|দেখে দাও|দেখাও|দেখুন|পণ্য|প্রোডাক্ট|শাড়ি|শাড়ি|জামা|জুতা|দাম|price|product|search|find|show)/i.test(t);
+ return mentionsStore&&asksProduct;
+}
+function isInAppSearchRequest(raw){
+ const text=String(raw||'').trim();
+ const asksSearch=/(সার্চ|খুঁজে\s*(দাও|দে|দেখাও|বের করো)|অনুসন্ধান|search|find)/i.test(text);
+ const targetsApp=/(অ্যাপের?\s*(ভিতরে|মধ্যে)|এই\s*অ্যাপ|বর্তমান\s*অ্যাপ|অ্যাপ\s*(খুলে|এর)|ফেসবুক|facebook|ইউটিউব|youtube|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|whatsapp|মেসেঞ্জার|messenger|ইনস্টাগ্রাম|instagram|ইমো|imo|chatgpt|চ্যাটজিপিটি)/i.test(text);
+ return asksSearch && targetsApp && !isShoppingSearchRequest(text);
+}
+function buildInAppSearchGoal(raw){
+ return 'অ্যাপের ভেতরে সার্চ করার কাজ: '+String(raw||'').trim()+'। বাধ্যতামূলক ধাপ: (১) প্রথমে inspect_screen দিয়ে বর্তমান স্ক্রিন দেখো। (২) Accessibility label, hint, viewId ও editable বৈশিষ্ট্য দেখে সার্চ ইনপুট নির্ধারণ করো; একাধিক সম্ভাব্য ইনপুট থাকলে অনুমান না করে ব্যবহারকারীকে জিজ্ঞেস করো। (৩) নির্দিষ্ট সার্চ ফিল্ডে click_text বা নিরাপদ tap করে type_text দিয়ে শুধু ব্যবহারকারীর চাওয়া query বসাও। (৪) Search বোতাম/কীবোর্ড Search action চালাও; blind coordinate tap কোরো না। (৫) fresh inspect_screen নিয়ে ফলাফল আসা পর্যন্ত সর্বোচ্চ ৩ বার ৫০০ms ব্যবধানে পুনরায় পরীক্ষা করো; প্রয়োজনে scroll করে ফলাফলের লেখা পড়ো। (৬) ফলাফলে query বা প্রাসঙ্গিক ফল দৃশ্যমান না হলে সফল বলবে না; loading, no-results, permission wall, inaccessible custom UI বা ambiguity হলে নির্দিষ্ট কারণ জানাও। (৭) ব্যবহারকারী শুধু search চাইলে কোনো ফলাফলে প্রবেশ, লাইক, মেসেজ, পোস্ট বা অন্য side effect কোরো না। প্রমাণ ছাড়া সার্চ সম্পন্ন হয়েছে বলবে না।';
+}
+ async function think(text,hidden){
   if(busy)return;
   if(isInAppSearchRequest(text))return agent(buildInAppSearchGoal(text),{tool:'inspect_screen'});
   if(isScreenCaptureRequest(text))return agent(text,{tool:'inspect_screen'});
