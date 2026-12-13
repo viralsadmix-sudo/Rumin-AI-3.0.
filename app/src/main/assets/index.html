@@ -202,22 +202,16 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <div class="home-panel-head"><span>TRANSCRIPT</span><i></i></div>
     <div id="homeTranscriptText">রুমিন: আসসালামু আলাইকুম বস! আমি প্রস্তুত। আপনার নির্দেশের অপেক্ষায় আছি।</div>
   </div>
-  <section id="cameraPanel" class="home-info-card" style="margin:10px 2px;padding:12px;border:1px solid #27dfff;border-radius:16px;background:rgba(5,20,55,.9)">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-      <b>লাইভ ক্যামেরা · Live Camera</b>
-      <span id="cameraState" style="font-size:11px;opacity:.75">বন্ধ</span>
-    </div>
-    <video id="ruminCameraPreview" autoplay playsinline muted style="display:none;width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin-top:9px;background:#000"></video>
-    <canvas id="ruminCameraCanvas" style="display:none"></canvas>
-    <img id="ruminCameraStill" alt="ক্যামেরা থেকে তোলা ছবি" style="display:none;width:100%;max-height:220px;object-fit:contain;border-radius:10px;margin-top:8px;background:#000">
-    <div style="display:flex;gap:8px;margin-top:9px">
-      <button id="startRuminCamera" type="button" style="flex:1;padding:9px;border-radius:10px;background:#164e8a">ক্যামেরা চালু</button>
-      <button id="captureRuminCamera" type="button" disabled style="flex:1;padding:9px;border-radius:10px;background:#245c75">ছবি তুলুন</button>
-      <button id="analyzeRuminCamera" type="button" disabled style="flex:1;padding:9px;border-radius:10px;background:#5b3c91">Gemini বিশ্লেষণ</button>
-      <button id="stopRuminCamera" type="button" disabled style="padding:9px;border-radius:10px;background:#71334a">বন্ধ</button>
-    </div>
-    <small style="display:block;opacity:.7;margin-top:7px">Rumin-কে ভয়েসে ক্যামেরা/দৃশ্য দেখতে বললেও সে নিজে ক্যামেরা চালু করার চেষ্টা করবে; প্রথমবার Android permission লাগতে পারে। চাইলে নিচের বোতাম দিয়েও নিয়ন্ত্রণ করতে পারবেন।</small>
-  </section>
+  <div id="visualRuntimeDom" style="display:none!important" aria-hidden="true">
+    <span id="cameraState">বন্ধ</span>
+    <video id="ruminCameraPreview" autoplay playsinline muted></video>
+    <canvas id="ruminCameraCanvas"></canvas>
+    <img id="ruminCameraStill" alt="ক্যামেরা থেকে তোলা ছবি">
+    <button id="startRuminCamera" type="button">ক্যামেরা চালু</button>
+    <button id="captureRuminCamera" type="button" disabled>ছবি তুলুন</button>
+    <button id="analyzeRuminCamera" type="button" disabled>ছবি বিশ্লেষণ</button>
+    <button id="stopRuminCamera" type="button" disabled>বন্ধ</button>
+  </div>
   <div class="home-modes"><span class="mode-chip active" aria-label="বর্তমান ভিজ্যুয়াল মোড">Orb</span><button id="bSet" class="mode-gear" aria-label="সেটিংস">⚙</button></div>
   <div id="hero" class="video-home">
     <div class="home-connectors" aria-hidden="true"><svg viewBox="0 0 360 260" preserveAspectRatio="none"><path d="M90 25 C150 25 150 90 220 120"/><path d="M90 76 C150 76 160 112 220 126"/><path d="M90 128 C150 128 165 130 220 132"/><path d="M90 180 C150 180 160 150 220 138"/><path d="M90 232 C150 232 155 170 220 144"/></svg></div>
