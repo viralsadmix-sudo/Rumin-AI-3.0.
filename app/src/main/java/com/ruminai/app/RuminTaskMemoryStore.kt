@@ -73,7 +73,7 @@ internal object RuminTaskMemoryStore {
         val result = JSONArray()
         for (i in 0 until source.length()) {
             val item = source.optJSONObject(i) ?: continue
-            if (!unfinishedOnly || item.optString("status") != STATUS_COMPLETED) {
+            if (!unfinishedOnly || (item.optString("status") != STATUS_COMPLETED && item.optString("status") != STATUS_CANCELLED)) {
                 result.put(JSONObject(item.toString()))
             }
         }
@@ -110,7 +110,8 @@ internal object RuminTaskMemoryStore {
     const val STATUS_IN_PROGRESS = "in_progress"
     const val STATUS_COMPLETED = "completed"
     const val STATUS_BLOCKED = "blocked"
-    private val ALL_STATUSES = setOf(STATUS_NOT_STARTED, STATUS_IN_PROGRESS, STATUS_COMPLETED, STATUS_BLOCKED)
+    const val STATUS_CANCELLED = "cancelled"
+    private val ALL_STATUSES = setOf(STATUS_NOT_STARTED, STATUS_IN_PROGRESS, STATUS_COMPLETED, STATUS_BLOCKED, STATUS_CANCELLED)
 }
 
 internal object RuminTaskMemoryPolicy {
