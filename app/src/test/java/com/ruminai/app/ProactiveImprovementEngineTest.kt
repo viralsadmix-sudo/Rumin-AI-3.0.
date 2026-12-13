@@ -106,6 +106,31 @@ class ProactiveImprovementEngineTest {
         assertFalse(ImprovementReminderScheduler.cancel(context, id))
     }
 
+    @Test fun overdueReminderSurvivesRevokedPermissionAndRetriesAfterGrant() {
+        val shadow = org.robolectric.Shadows.shadowOf(context)
+        shadow.grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val id = "permission-revoked-after-schedule"
+        assertEquals("scheduled_inexact", ImprovementReminderScheduler.schedule(
+            context, id, "Reminder", "Body", System.currentTimeMillis() + 60_000
+        ))
+
+        val prefs = context.getSharedPreferences("rumin_improvement_reminders", Context.MODE_PRIVATE)
+        val stored = org.json.JSONArray(prefs.getString("items", "[]"))
+        stored.getJSONObject(0).put("at", System.currentTimeMillis() - 1_000)
+        assertTrue(prefs.edit().putString("items", stored.toString()).commit())
+
+        shadow.denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        ImprovementReminderScheduler.restore(context)
+        assertEquals(1, org.json.JSONArray(prefs.getString("items", "[]")).length())
+        assertEquals(0, ImprovementReminderScheduler.deliverPending(context))
+        assertEquals(1, org.json.JSONArray(prefs.getString("items", "[]")).length())
+
+        shadow.grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        assertEquals(1, ImprovementReminderScheduler.deliverPending(context))
+        assertEquals(0, org.json.JSONArray(prefs.getString("items", "[]")).length())
+        assertEquals(0, ImprovementReminderScheduler.deliverPending(context))
+    }
+
     @Test @Config(sdk = [32]) fun deliveryConsumesOneShotReminder() {
         val id = "deliver-once"
         assertEquals("scheduled_inexact", ImprovementReminderScheduler.schedule(
