@@ -7,6 +7,7 @@ const safety = fs.readFileSync('app/src/main/java/com/ruminai/app/NativeSafetyPo
 const activity = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
 const accessibility = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt', 'utf8');
 const liveVoice = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
+const screenShare = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminScreenShareService.kt', 'utf8');
 
 function quotedSet(source, declaration) {
   const start = source.indexOf(declaration);
@@ -42,6 +43,12 @@ assert.deepEqual(jsTools.filter(tool => visualTools.includes(tool)).sort(), [...
   'All visual lifecycle tools must be exposed in the WebView planner');
 assert.match(html, /if\(agentRun\)\{pendingUserCommands\.push\(String\(goal\|\|''\)\);return \{ok:false,queued:true,verified:false/,
   'A queued task must never be reported as successful before it starts');
+assert.ok(liveVoice.includes('start_screen_share') && liveVoice.includes('authoritativeTaskTools'),
+  'Gemini Live screen-share tool results must be handled as authoritative task results');
+assert.ok(liveVoice.includes('realtimeInput').valueOf() && liveVoice.includes('put("video", video)'),
+  'Gemini Live must receive actual JPEG video frames, not only OCR summaries');
+assert.ok(screenShare.includes('sendScreenFrame(jpeg)') && screenShare.includes('ImageReader'),
+  'Android MediaProjection frames must be captured and forwarded into Gemini Live');
 assert.ok(liveVoice.includes('কথার ভঙ্গি হবে নরম, যত্নশীল, স্বাভাবিক ও সংক্ষিপ্ত'),
   'Gemini Live must use a warm and gentle Bengali response style');
 assert.ok(html.includes('function callRuminVisualTool('),
