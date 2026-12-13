@@ -43,7 +43,7 @@ class GeminiLiveVoice(
     @Volatile private var setupDone = false
     @Volatile private var canonicalAgentReply: String? = null
     @Volatile private var canonicalAgentReplyPending = false
-    @Volatile private var modelName = "models/gemini-4-live"
+    @Volatile private var modelName = "models/gemini-3.8-live"
     @Volatile private var lastServerEvent = "সার্ভার থেকে কোনো বার্তা আসেনি"
     @Volatile private var turnHadAudio = false
     @Volatile private var assistantSpeaking = false
@@ -283,13 +283,13 @@ class GeminiLiveVoice(
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     if (active.get()) {
                         val code = response?.code
-                        // Gemini 4 Live is the faster current model, but API preview access is
-                        // still rolling out. Retry once on the established 3.8 model only when
-                        // the server rejects the model itself; do not mask quota/network errors.
-                        if (modelName == "models/gemini-4-live" && code != null && code in setOf(400, 403, 404)) {
-                            modelName = "models/gemini-3.8-live"
+                        // Gemini 3.8 Live is Google's current recommended GA Live model.
+                        // Fall back only when the server rejects this model, never for quota
+                        // or network failures; the older GA native-audio Live model is supported.
+                        if (modelName == "models/gemini-3.8-live" && code != null && code in setOf(400, 403, 404)) {
+                            modelName = "models/gemini-live-2.5-flash-native-audio"
                             setupDone = false
-                            onStatus("Gemini 4 Live এই API Key-তে এখনো চালু নয়; Gemini 3.8 Live দিয়ে সংযোগ করছি…", "connecting")
+                            onStatus("Gemini 3.8 Live এই API Key-তে চালু নয়; সমর্থিত Live audio fallback দিয়ে সংযোগ করছি…", "connecting")
                             start(apiKey)
                             return
                         }
