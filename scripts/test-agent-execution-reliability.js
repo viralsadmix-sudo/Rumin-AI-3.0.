@@ -154,6 +154,10 @@ assert.ok(accessibility.includes("pasteTextIntoField(target, value)"), "third-pa
 assert.ok(accessibility.includes("ACTION_ARGUMENT_SELECTION_START_INT"), "paste fallback must replace existing composer text rather than append blindly");
 assert.ok(accessibility.includes("clipboard.setPrimaryClip(previousClip)"), "paste fallback must restore the user's previous clipboard");
 assert.ok(accessibility.includes("candidate?.text?.toString() == value"), "text entry must compare the live field against the requested text");
+assert.ok(accessibility.includes("val expectedPackage = target.packageName?.toString().orEmpty()"), "text verification must retain the original editor package");
+assert.ok(accessibility.includes("candidateBounds != expectedBounds"), "text verification must reject a different editor in the same app");
+assert.ok(accessibility.includes("matchesOriginalEditor(it) && it.isFocused"), "read-back must reacquire the same focused editor");
+assert.ok(accessibility.includes("Do not require AccessibilityNodeInfo.refresh()"), "OEM editor refresh false must not reject exact read-back");
 assert.ok(accessibility.includes("SENSITIVE_FIELD_BLOCKED"), "PIN/password fields must be left to the user");
 assert.ok(accessibility.includes("dispatchGesture"));
 assert.ok(accessibility.includes("dispatchGesture returns whether Android accepted the gesture"));
