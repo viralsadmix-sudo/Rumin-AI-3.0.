@@ -1059,7 +1059,18 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     try{
       // One bounded attempt per provider; move to the next healthy provider instead of retrying the same slow model.
       const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout);
-      const normalizedPlan=normalizeAgentPlan(parse(raw));
+      let normalizedPlan=normalizeAgentPlan(parse(raw));
+      if(!isValidAgentPlan(normalizedPlan)){
+        // One bounded schema-repair pass on the same provider before failing over.
+        // The repair prompt may only reformat the original intent; it must not invent completion.
+        status('Planner JSON ঠিক করছি…');
+        const repairMessages=(Array.isArray(msgs)?msgs:[]).concat([{
+          r:'u',
+          t:'তোমার আগের উত্তরটি বৈধ Agent Plan JSON ছিল না। একই নির্দেশ ও একই তথ্য বজায় রেখে শুধু নিচের Schema অনুযায়ী একটিমাত্র JSON object ফেরত দাও। কাজ সত্যিই শেষ না হলে done:false এবং action:{tool,a,b} দেবে। কাজ সত্যিই শেষ হলে done:true এবং reply দেবে। কোনো Markdown fence, ব্যাখ্যা বা অতিরিক্ত লেখা দেবে না। আগের উত্তর: '+String(raw||'').slice(0,3500)
+        }]);
+        const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(plannerTimeout,7000));
+        normalizedPlan=normalizeAgentPlan(parse(repairedRaw));
+      }
       if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);
       throw new Error('Planner-এর JSON-এ বৈধ done/action structure নেই');
     }catch(e){
