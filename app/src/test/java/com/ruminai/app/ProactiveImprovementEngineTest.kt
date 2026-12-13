@@ -107,8 +107,8 @@ class ProactiveImprovementEngineTest {
     }
 
     @Test fun overdueReminderSurvivesRevokedPermissionAndRetriesAfterGrant() {
-        val shadow = org.robolectric.Shadows.shadowOf(context)
-        shadow.grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val packageManagerShadow = org.robolectric.Shadows.shadowOf(context.packageManager)
+        packageManagerShadow.grantPermissions(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
         val id = "permission-revoked-after-schedule"
         assertEquals("scheduled_inexact", ImprovementReminderScheduler.schedule(
             context, id, "Reminder", "Body", System.currentTimeMillis() + 60_000
@@ -119,13 +119,13 @@ class ProactiveImprovementEngineTest {
         stored.getJSONObject(0).put("at", System.currentTimeMillis() - 1_000)
         assertTrue(prefs.edit().putString("items", stored.toString()).commit())
 
-        shadow.denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        packageManagerShadow.denyPermissions(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
         ImprovementReminderScheduler.restore(context)
         assertEquals(1, org.json.JSONArray(prefs.getString("items", "[]")).length())
         assertEquals(0, ImprovementReminderScheduler.deliverPending(context))
         assertEquals(1, org.json.JSONArray(prefs.getString("items", "[]")).length())
 
-        shadow.grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        packageManagerShadow.grantPermissions(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
         assertEquals(1, ImprovementReminderScheduler.deliverPending(context))
         assertEquals(0, org.json.JSONArray(prefs.getString("items", "[]")).length())
         assertEquals(0, ImprovementReminderScheduler.deliverPending(context))
