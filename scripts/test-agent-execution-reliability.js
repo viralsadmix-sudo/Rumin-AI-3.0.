@@ -405,6 +405,7 @@ assert.match(live, /Live Voice session-এ আলাদা saved-facts তাল
   const fallbackCalls = [];
   const fallbackReplies = [
     JSON.stringify({ done: false, action: { tool: 'unknown_tool' } }),
+    JSON.stringify({ done: false, action: { tool: 'still_unknown' } }),
     JSON.stringify({ done: true, reply: 'Fallback provider returned a valid response.' })
   ];
   const fallbackContext = {
