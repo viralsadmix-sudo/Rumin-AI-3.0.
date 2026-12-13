@@ -53,14 +53,14 @@ assert.match(html, /if\(document\.hidden\)stopRuminCameraFrameStream\(\)/, 'came
 assert.match(html, /setInterval\(sendFrame,1800\)/, 'opt-in live camera frames must be rate-limited');
 assert.match(html, /if\(!live\|\|!ruminCameraStream\|\|document\.hidden\|\|ruminCameraFrameInFlight/);
 
-const main = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
-assert.match(main, /if \(RuminLiveVoiceService\.current == null\) return false/, 'screen share must not start without an active Gemini Live receiver');
-assert.match(main, /MediaProjectionManager/);
-assert.match(main, /createScreenCaptureIntent\(\)/);
-assert.match(main, /RuminScreenShareService\.ACTION_START/);
-assert.match(main, /RuminScreenShareService\.ACTION_STOP/);
-assert.match(main, /isScreenShareActive\(\): Boolean = RuminScreenShareService\.active/);
-assert.match(main, /hasScreenShareFrameBeenSent\(\): Boolean = RuminScreenShareService\.firstFrameSubmitted/);
+const mainActivitySource = fs.readFileSync('app/src/mainActivitySource/java/com/ruminai/app/MainActivity.kt', 'utf8');
+assert.match(mainActivitySource, /if \(RuminLiveVoiceService\.current == null\) return false/, 'screen share must not start without an active Gemini Live receiver');
+assert.match(mainActivitySource, /MediaProjectionManager/);
+assert.match(mainActivitySource, /createScreenCaptureIntent\(\)/);
+assert.match(mainActivitySource, /RuminScreenShareService\.ACTION_START/);
+assert.match(mainActivitySource, /RuminScreenShareService\.ACTION_STOP/);
+assert.match(mainActivitySource, /isScreenShareActive\(\): Boolean = RuminScreenShareService\.active/);
+assert.match(mainActivitySource, /hasScreenShareFrameBeenSent\(\): Boolean = RuminScreenShareService\.firstFrameSubmitted/);
 
 const shareService = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminScreenShareService.kt', 'utf8');
 assert.match(shareService, /getMediaProjection\(resultCode, data\)/);
