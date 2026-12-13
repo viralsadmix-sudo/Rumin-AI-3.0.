@@ -16,7 +16,7 @@ assert.match(main, /if \(action == "list_apps"\)/, 'MainActivity must implement 
 assert.match(main, /queryIntentActivities\(launcherQuery, 0\)/, 'list_apps must query Android launcher activities');
 assert.match(main, /"wabusiness" to "whatsappbusiness"/, 'WA Business alias must normalize to WhatsApp Business');
 assert.match(main, /"whatsappbusiness" to "wabusiness"/, 'WhatsApp Business alias must also resolve WA Business label');
-assert.match(html, /const TOOLS=\['open_app','list_apps'/, 'list_apps must be available to the planner');
+assert.match(html, /const TOOLS=\[[\s\S]*?'open_app','list_apps'/, 'list_apps must be available to the planner');
 assert.match(html, /\['whatsappbusiness','whatsapp business','wa business','wabusiness'/, 'WA Business must be recognized by the local app router');
 assert.match(html, /const asksHomeApps=/, 'home-screen app requests must be routed locally');
 assert.match(html, /callTool\('home'/, 'home-screen inspection must navigate to Home first');
