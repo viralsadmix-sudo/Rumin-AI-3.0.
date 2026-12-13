@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
 const native = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
 const guard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuard.kt', 'utf8');
+const store = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.kt', 'utf8');
+const live = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
 
 // Exercise the real validator used before a planner response is accepted.
 const start = html.indexOf('function isValidAgentPlan(');
@@ -89,7 +91,18 @@ assert.equal(screenContext.detect('WhatsApp kholo'), false);
 // Provider failover must reject malformed action plans before accepting them.
 assert.ok(html.includes("const normalizedPlan=normalizeAgentPlan(parse(raw));") && html.includes("if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);"), "only a normalized schema-valid plan may be accepted");
 assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat a full provider request for malformed schema');
-assert.match(html, /const plannerTimeout=provider==='gemini'\?12000:\(provider==='gemini-lite'\?9000:16000\)/, 'planner requests must fail over within bounded time');
+assert.ok(html.includes("const plannerTimeout=provider==='gemini'?18000:(provider==='gemini-lite'?15000:20000)"), 'planner requests must have a bounded but usable response window');
+assert.ok(html.includes("const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout)"), 'planner must fail over instead of retrying the same slow provider');
+assert.ok(html.includes("const maxCooldown=dailyQuota?24*60*60*1000:60*60*1000"), 'daily quota cooldown must honor retry windows longer than six hours');
+const speechGuardStart=html.indexOf('function likelyWrongSpeechLanguage(t)');
+const speechGuardEnd=html.indexOf('\nfunction ',speechGuardStart+20);
+assert.ok(speechGuardStart>=0&&speechGuardEnd>speechGuardStart,'JS Bengali speech guard must exist');
+const speechContext={};
+vm.runInNewContext(html.slice(speechGuardStart,speechGuardEnd)+'\nthis.detect=likelyWrongSpeechLanguage;',speechContext);
+assert.equal(speechContext.detect('¿Sí?'),true,'short Spanish ASR output must not trigger a Spanish reply');
+assert.equal(speechContext.detect('por si por si'),true,'repeated Spanish ASR noise must be rejected');
+assert.equal(speechContext.detect('Hello'),false,'ordinary English greeting must remain allowed');
+assert.equal(speechContext.detect('ইউটিউব খোলো'),false,'Bengali speech must pass the language guard');
 
 // A restored checkpoint is silent; only an explicit continue/resume request may use it.
 assert.match(html, /window\.onNativeAgentCheckpoint=raw=>/);
@@ -305,3 +318,36 @@ assert.ok(html.includes("screenEvidence:(screen||'').slice(0,4000)"), 'action re
 const reliabilityStore = fs.readFileSync('app/src/main/java/com/ruminai/app/AgentReliability.kt', 'utf8');
 assert.ok(reliabilityStore.includes('fun appendAudit(context: Context, raw: String)'), 'native audit history must persist report events');
 assert.ok(reliabilityStore.includes('old.length() - 99'), 'native audit history must remain bounded to 100 entries');
+
+assert.match(html, /function cancelAllUnfinishedTasks\(\)/, 'explicit cancel-all request must clear queued and persistent unfinished tasks');
+assert.match(html, /pendingUserCommands\.length=0/, 'cancel-all must clear queued user commands');
+assert.match(html, /অসমাপ্ত\|বাকি\|সব\|সমস্ত/, 'natural Bengali cancel-all wording must be recognized');
+assert.match(html, /N\.updatePersistentTask\(String\(task\.id\),'cancelled'/, 'persistent unfinished tasks must receive a terminal blocked/cancelled audit state');
+
+assert.match(html, /হ্যালো রুমিন\|হাই\|নমস্কার\|hello\|hi\|hey/, 'standalone greetings must be answered immediately even while another task is busy');
+
+assert.match(store, /STATUS_CANCELLED = "cancelled"/, 'persistent task store must distinguish cancelled tasks from blocked tasks');
+assert.match(store, /STATUS_CANCELLED\)\)/, 'cancelled tasks must not remain in unfinished task listings');
+assert.match(html, /cancelled:'বাতিল'/, 'Today Tasks UI must display cancelled status distinctly');
+
+assert.match(guard, /por si por si/, 'native speech guard must reject the observed Spanish ASR hallucination');
+assert.match(live, /কঠোর ভাষা-লক/, 'Gemini Live must keep Bengali as the default response language');
+assert.match(live, /ক্যামেরা-সত্যতা/, 'Live Voice must not claim camera success without real tool evidence');
+assert.match(live, /স্থায়ীভাবে সংরক্ষিত কাজের তালিকা/, 'Live Voice must distinguish conversation context from durable memory');
+
+assert.match(html, /async function startRuminCamera\(facingMode='environment'\)/, 'camera start must accept an explicit front/rear facing choice');
+assert.match(html, /requestedFacing==='user'\?\{exact:'user'\}/, 'front camera selection must request the user-facing camera explicitly');
+assert.match(html, /camera_facing_mode:/, 'camera state must expose the actual selected lens');
+assert.match(live, /facing_mode/, 'Live Voice camera tool must accept front/rear camera selection');
+
+assert.match(html, /updatePersistentTaskMemory\(activePersistentTaskId,'cancelled'/, 'explicitly cancelled active tasks must be stored as cancelled, not blocked');
+
+assert.match(html, /if\(existingTrack&&existingTrack\.readyState==='live'&&existingFacing===requestedFacing\)return true/, 'starting an already active camera must reuse the stream instead of leaking another one');
+assert.match(html, /if\(ruminCameraStream\)stopRuminCamera\(\)/, 'switching camera lenses must stop the previous stream first');
+
+assert.match(html, /requestedFacing==='user'&&actualFacing!=='user'/, 'front camera success must require Android WebView to report the actual user-facing lens');
+
+assert.match(html, /timeoutError=.*সেকেন্ডে উত্তর দেয়নি/, 'provider timeouts must receive a short cooldown so repeated commands skip an unhealthy model');
+
+assert.match(html, /স্মৃতি ও ইতিহাসের সত্যতা/, 'planner must distinguish chat archive, saved facts, and task memory');
+assert.match(live, /Live Voice session-এ আলাদা saved-facts তালিকা/, 'Live Voice must not claim facts that were not passed into the session');
