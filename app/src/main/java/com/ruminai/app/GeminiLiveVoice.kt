@@ -87,7 +87,8 @@ class GeminiLiveVoice(
                         .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", JSONArray().put(
                             JSONObject()
                                 .put("name", "start_agent_task")
-                                .put("description", "বসের ফোন-সংক্রান্ত লক্ষ্য বুঝে Rumin AI Agent Planner চালাও। Planner স্ক্রিন পড়ে, ধাপে ধাপে native action চালিয়ে ফল যাচাই করবে।")
+                                .put("behavior", "BLOCKING")
+                                .put("description", "বসের ফোন-সংক্রান্ত লক্ষ্য বুঝে Rumin AI Agent Planner চালাও। Planner স্ক্রিন পড়ে, ধাপে ধাপে native action চালিয়ে ফল যাচাই করবে। কাজের চূড়ান্ত ফল না আসা পর্যন্ত উত্তর সম্পন্ন বলবে না।")
                                 .put("parameters", JSONObject()
                                     .put("type", "OBJECT")
                                     .put("properties", JSONObject()
@@ -335,7 +336,12 @@ class GeminiLiveVoice(
             .put("response", response)
         val payload = JSONObject().put("toolResponse",
             JSONObject().put("functionResponses", JSONArray().put(functionResponse)))
-        return socket?.send(payload.toString()) == true
+        val sent = socket?.send(payload.toString()) == true
+        if (!sent && functionName == "start_agent_task") {
+            canonicalAgentReply = null
+            canonicalAgentReplyPending = false
+        }
+        return sent
     }
 
     private fun startAudio() {
