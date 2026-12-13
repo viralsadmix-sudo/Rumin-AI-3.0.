@@ -41,6 +41,7 @@ class GeminiLiveVoice(
     private val inputTranscript = StringBuilder()
     private val outputTranscript = StringBuilder()
     @Volatile private var setupDone = false
+    @Volatile private var modelName = "models/gemini-4-live"
     @Volatile private var lastServerEvent = "সার্ভার থেকে কোনো বার্তা আসেনি"
     @Volatile private var turnHadAudio = false
     @Volatile private var assistantSpeaking = false
@@ -80,7 +81,7 @@ class GeminiLiveVoice(
                         }
                     }.start()
                     val setup = JSONObject()
-                        .put("model", "models/gemini-3.8-live")
+                        .put("model", modelName)
                         .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", JSONArray().put(
                             JSONObject()
                                 .put("name", "start_agent_task")
@@ -272,7 +273,18 @@ class GeminiLiveVoice(
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     if (active.get()) {
-                        val http = response?.code?.let { " (HTTP $it)" }.orEmpty()
+                        val code = response?.code
+                        // Gemini 4 Live is the faster current model, but API preview access is
+                        // still rolling out. Retry once on the established 3.8 model only when
+                        // the server rejects the model itself; do not mask quota/network errors.
+                        if (modelName == "models/gemini-4-live" && code in setOf(400, 403, 404)) {
+                            modelName = "models/gemini-3.8-live"
+                            setupDone = false
+                            onStatus("Gemini 4 Live এই API Key-তে এখনো চালু নয়; Gemini 3.8 Live দিয়ে সংযোগ করছি…", "connecting")
+                            start(apiKey)
+                            return
+                        }
+                        val http = code?.let { " (HTTP $it)" }.orEmpty()
                         onStatus("লাইভ WebSocket সংযোগ ব্যর্থ$http: " + (t.message ?: "নেটওয়ার্ক/API সংযোগ ত্রুটি"), "stopped")
                         stop()
                     }
