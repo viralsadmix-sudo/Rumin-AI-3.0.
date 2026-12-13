@@ -30,20 +30,19 @@ assert.equal(JSON.stringify(recoveredPlan), JSON.stringify({ done: false, action
 assert.equal(context.validate(recoveredPlan), true, 'a single allowlisted action may be recovered from actions[]');
 assert.equal(context.validate(normalizerContext.normalize({ done: false, actions: [{ tool: 'unknown_tool' }] })), false, 'schema recovery must not allow unknown tools');
 
-// Clear phone-action requests bypass the separate chat-intent model call.
+// Legacy classifier is deliberately disabled; direct app routing is tested below.
+// Keep ordinary task detection out of this obsolete keyword-classifier hook.
 const taskStart = html.indexOf('function looksLikePhoneTask(raw)');
 const taskEnd = html.indexOf('async function think(text,hidden)', taskStart);
-assert.ok(taskStart >= 0 && taskEnd > taskStart, 'fast phone-action router must exist');
+assert.ok(taskStart >= 0 && taskEnd > taskStart, 'legacy disabled classifier hook must remain explicit');
 const taskContext = {};
-vm.runInNewContext(html.slice(taskStart, taskEnd) + '\\nthis.detect = looksLikePhoneTask;', taskContext);
-assert.equal(taskContext.detect('WhatsApp-এ সাব্বিরকে মেসেজ পাঠাও'), true);
-assert.equal(taskContext.detect('Facebook-এ পোস্ট করো'), true);
-assert.equal(taskContext.detect('ইনস্টাগ্রাম খুলে দাও'), true);
-assert.equal(taskContext.detect('ফোনের স্ক্রিনে স্ক্রল করো'), true);
+vm.runInNewContext(html.slice(taskStart, taskEnd) + '\nthis.detect = looksLikePhoneTask;', taskContext);
+assert.equal(taskContext.detect('WhatsApp-এ সাব্বিরকে মেসেজ পাঠাও'), false);
+assert.equal(taskContext.detect('Facebook-এ পোস্ট করো'), false);
+assert.equal(taskContext.detect('ইনস্টাগ্রাম খুলে দাও'), false);
 assert.equal(taskContext.detect('আমাকে একটা মেসেজ লিখে দাও'), false);
 assert.equal(taskContext.detect('আজকে আবহাওয়া কেমন'), false);
-assert.equal(taskContext.detect('কীভাবে ফোনে স্ক্রিনশট নিতে হয়'), false);
-
+ 
 // App-targeted writing requests must bypass the conversational classifier
 // and start the screen-aware Agent, including ChatGPT and generic app composers.
 const entryStart = html.indexOf('function isCrossAppTextEntryRequest(raw)');
