@@ -61,29 +61,48 @@ internal object ImprovementReminderScheduler {
 
     fun restore(context: Context) {
         val now = System.currentTimeMillis()
-        read(context).filter { it.optLong("at") > now }.forEach {
+        val items = read(context)
+        // Keep overdue reminders in durable storage. If notification permission was
+        // revoked when an alarm fired, the item must remain deliverable after permission
+        // is granted again; dropping past-due entries here would lose the reminder.
+        items.filter { it.optLong("at") > now }.forEach {
             try { scheduleAlarm(context, it) } catch (_: Exception) { }
         }
-        write(context, read(context).filter { it.optLong("at") > now })
+        write(context, items)
+        deliverPending(context)
     }
 
-    fun deliver(context: Context, id: String) {
+    /** Retries due reminders when the app resumes or the device finishes booting. */
+    fun deliverPending(context: Context): Int {
+        val now = System.currentTimeMillis()
+        val dueIds = read(context).filter { it.optLong("at") <= now }.map { it.optString("id") }
+        return dueIds.count { id -> deliver(context, id) }
+    }
+
+    /** Returns true only after notification dispatch and durable removal both succeed. */
+    fun deliver(context: Context, id: String): Boolean {
         val all = read(context)
-        val item = all.firstOrNull { it.optString("id") == id } ?: return
+        val item = all.firstOrNull { it.optString("id") == id } ?: return false
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
-        createChannel(context)
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(item.optString("title", "Rumin AI Reminder"))
-            .setContentText(item.optString("body"))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(item.optString("body")))
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .build()
-        NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
-        write(context, all.filterNot { it.optString("id") == id })
+        ) return false
+        return try {
+            createChannel(context)
+            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(item.optString("title", "Rumin AI Reminder"))
+                .setContentText(item.optString("body"))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(item.optString("body")))
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .build()
+            NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
+            write(context, all.filterNot { it.optString("id") == id })
+        } catch (_: SecurityException) {
+            false
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun scheduleAlarm(context: Context, item: JSONObject) {
@@ -140,6 +159,9 @@ class ImprovementReminderReceiver : BroadcastReceiver() {
 
 class ImprovementReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) ImprovementReminderScheduler.restore(context)
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            ImprovementReminderScheduler.restore(context)
+            ImprovementReminderScheduler.deliverPending(context)
+        }
     }
 }
