@@ -54,9 +54,12 @@ internal object ImprovementReminderScheduler {
     fun cancel(context: Context, id: String): Boolean {
         val all = read(context)
         val item = all.firstOrNull { it.optString("id") == id } ?: return false
+        // Commit removal first. If storage fails, keep the alarm active rather than
+        // leaving a persisted reminder with no alarm after a partial cancellation.
+        if (!write(context, all.filterNot { it.optString("id") == id })) return false
         val intent = reminderIntent(context, id)
         context.getSystemService(AlarmManager::class.java)?.cancel(intent)
-        return write(context, all.filterNot { it.optString("id") == id })
+        return true
     }
 
     fun restore(context: Context, notificationPermissionOverride: Boolean? = null) {
