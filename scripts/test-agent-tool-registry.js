@@ -30,10 +30,24 @@ const accessibilityTools = quotedSet(core, 'private val accessibilityTools = set
 assert.equal(new Set(commandTools).size, commandTools.length, 'Native command registry must not contain duplicates');
 assert.equal(new Set(accessibilityTools).size, accessibilityTools.length, 'Native accessibility registry must not contain duplicates');
 
+// Visual lifecycle tools are intentionally executed by the WebView visual dispatcher,
+// not the generic AgentCore native registry. Verify that routing explicitly and
+// compare only the remaining tools against the native registry.
+const visualTools = [
+  'get_rumin_visual_capabilities', 'start_live_camera', 'capture_camera_photo',
+  'analyze_camera_photo', 'stop_live_camera', 'start_screen_share', 'stop_screen_share'
+];
+assert.deepEqual(jsTools.filter(tool => visualTools.includes(tool)).sort(), [...visualTools].sort(),
+  'All visual lifecycle tools must be exposed in the WebView planner');
+assert.ok(html.includes('function callRuminVisualTool('),
+  'Visual lifecycle tools must have a dedicated local dispatcher');
+assert.ok(html.includes('if (visualTools.has(name)) return callRuminVisualTool(name,args)'),
+  'Visual lifecycle tools must route through the dedicated dispatcher');
 const nativeTools = new Set([...commandTools, ...accessibilityTools]);
-assert.deepEqual(jsTools.filter(tool => !nativeTools.has(tool)), [],
-  'Every WebView-plannable tool must be accepted by the native registry');
-assert.deepEqual([...nativeTools].filter(tool => !jsTools.includes(tool)), [],
+const nativePlannerTools = jsTools.filter(tool => !visualTools.includes(tool));
+assert.deepEqual(nativePlannerTools.filter(tool => !nativeTools.has(tool)), [],
+  'Every native WebView-plannable tool must be accepted by the native registry');
+assert.deepEqual([...nativeTools].filter(tool => !nativePlannerTools.includes(tool)), [],
   'Every native registered tool must be exposed in the WebView allowlist');
 
 const approvalActions = quotedSet(safety, 'private val approvalActions = setOf(');
