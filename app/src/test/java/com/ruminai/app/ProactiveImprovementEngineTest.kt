@@ -106,9 +106,7 @@ class ProactiveImprovementEngineTest {
         assertFalse(ImprovementReminderScheduler.cancel(context, id))
     }
 
-    @Test fun overdueReminderSurvivesRevokedPermissionAndRetriesAfterGrant() {
-        val packageManagerShadow = org.robolectric.Shadows.shadowOf(context.packageManager)
-        packageManagerShadow.grantPermissions(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+    @Test @Config(sdk = [32]) fun overdueReminderSurvivesRevokedPermissionAndRetriesAfterGrant() {
         val id = "permission-revoked-after-schedule"
         assertEquals("scheduled_inexact", ImprovementReminderScheduler.schedule(
             context, id, "Reminder", "Body", System.currentTimeMillis() + 60_000
@@ -119,16 +117,14 @@ class ProactiveImprovementEngineTest {
         stored.getJSONObject(0).put("at", System.currentTimeMillis() - 1_000)
         assertTrue(prefs.edit().putString("items", stored.toString()).commit())
 
-        packageManagerShadow.denyPermissions(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
-        ImprovementReminderScheduler.restore(context)
+        ImprovementReminderScheduler.restore(context, notificationPermissionOverride = false)
         assertEquals(1, org.json.JSONArray(prefs.getString("items", "[]")).length())
-        assertEquals(0, ImprovementReminderScheduler.deliverPending(context))
+        assertEquals(0, ImprovementReminderScheduler.deliverPending(context, notificationPermissionOverride = false))
         assertEquals(1, org.json.JSONArray(prefs.getString("items", "[]")).length())
 
-        packageManagerShadow.grantPermissions(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
-        assertEquals(1, ImprovementReminderScheduler.deliverPending(context))
+        assertEquals(1, ImprovementReminderScheduler.deliverPending(context, notificationPermissionOverride = true))
         assertEquals(0, org.json.JSONArray(prefs.getString("items", "[]")).length())
-        assertEquals(0, ImprovementReminderScheduler.deliverPending(context))
+        assertEquals(0, ImprovementReminderScheduler.deliverPending(context, notificationPermissionOverride = true))
     }
 
     @Test @Config(sdk = [32]) fun deliveryConsumesOneShotReminder() {
