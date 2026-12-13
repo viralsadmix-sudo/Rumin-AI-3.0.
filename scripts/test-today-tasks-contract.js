@@ -21,7 +21,7 @@ assert(html.includes("N.fetchTodayHeadlines()"), 'Today Headlines must use nativ
 assert(html.includes("on('refreshTodayHeadlines',refreshTodayHeadlines)"), 'Today Headlines refresh control must be wired');
 assert(activity.includes('fun fetchTodayHeadlines(): String'), 'Native bridge must expose Today Headlines RSS');
 assert(activity.includes('news.google.com/rss?hl=bn&gl=BD&ceid=BD:bn'), 'Headlines must use Bengali Bangladesh RSS feed');
-assert(html.includes('id="cameraPanel"'), 'In-app Live Camera panel must exist');
+assert(html.includes('id="visualRuntimeDom"') && html.includes('id="ruminCameraPreview"') && !html.includes('id="cameraPanel"'), 'Live Camera runtime must remain available to Rumin Agent without a Home-screen panel');
 assert(html.includes('navigator.mediaDevices.getUserMedia'), 'Live Camera must use in-app camera stream, not external camera intent');
 assert(html.includes("on('startRuminCamera',startRuminCamera)"), 'Live Camera start control must be wired');
 assert(html.includes("on('captureRuminCamera',captureRuminCamera)"), 'Live Camera capture control must be wired');
