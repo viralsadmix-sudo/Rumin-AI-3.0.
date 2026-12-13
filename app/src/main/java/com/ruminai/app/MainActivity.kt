@@ -1089,13 +1089,15 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        @JavascriptInterface fun sendLiveToolResponse(callId: String, functionName: String, responseJson: String) {
-            try {
+        @JavascriptInterface fun sendLiveToolResponse(callId: String, functionName: String, responseJson: String): Boolean {
+            return try {
                 val response = JSONObject(responseJson)
                 val sent = RuminLiveVoiceService.current?.sendToolResponse(callId, functionName, response) == true
                 if (!sent) reportLiveVoice("ফোনের কাজের ফল Gemini Live-এ ফেরত পাঠানো যায়নি।", "listening")
+                sent
             } catch (e: Exception) {
                 reportLiveVoice("ফোনের কাজের ফল পাঠাতে সমস্যা হয়েছে: ${e.message ?: "অজানা ত্রুটি"}", "listening")
+                false
             }
         }
 
