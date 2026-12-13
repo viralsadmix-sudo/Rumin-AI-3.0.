@@ -689,6 +689,9 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun startScreenShare(): Boolean {
+            // A screen-share request is only accepted when the Live session that receives
+            // the frames is actually running. Do not return a false-positive permission request.
+            if (RuminLiveVoiceService.current == null) return false
             runOnUiThread { requestScreenShareConsent() }
             return true
         }
