@@ -20,6 +20,7 @@ on:
       - 'scripts/test-agent-execution-reliability.js'
       - 'scripts/test-universal-text-input.js'
       - 'scripts/test-screen-capture-contract.js'
+      - 'scripts/test-agent-tool-registry.js'
       - '.github/workflows/agent-reliability-regression.yml'
       - '.github/workflows/agent-android-compile-check.yml'
 
@@ -100,3 +101,5 @@ jobs:
         run: node scripts/test-universal-text-input.js
       - name: Run Screen Agent screenshot capture regression
         run: node scripts/test-screen-capture-contract.js
+      - name: Run WebView and native tool registry consistency regression
+        run: node scripts/test-agent-tool-registry.js
