@@ -739,6 +739,31 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun loadAgentAuditLog(): String = AgentTaskStore.auditLog(this@MainActivity)
 
+        /** User-visible backlog for diagnosed capability gaps; no automatic permission or setting changes. */
+        @JavascriptInterface fun createImprovementTask(goal: String, blocker: String, reason: String, recommendation: String, priority: String, evidence: String): String =
+            ProactiveImprovementEngine.create(this@MainActivity, goal, blocker, reason, recommendation, priority, evidence)?.toJson()?.toString().orEmpty()
+        @JavascriptInterface fun getImprovementTaskCount(): Int = ProactiveImprovementEngine.pendingCount(this@MainActivity)
+        @JavascriptInterface fun listImprovementTasks(): String {
+            val array = JSONArray()
+            ProactiveImprovementEngine.list(this@MainActivity).forEach { array.put(it.toJson()) }
+            return array.toString()
+        }
+        @JavascriptInterface fun getImprovementReminders(): String {
+            val array = JSONArray()
+            ProactiveImprovementEngine.reminderCandidates(this@MainActivity).forEach { array.put(it.toJson()) }
+            return array.toString()
+        }
+        @JavascriptInterface fun updateImprovementTaskStatus(id: String, status: String, evidence: String): Boolean =
+            ProactiveImprovementEngine.updateStatus(this@MainActivity, id, status, evidence)
+        @JavascriptInterface fun markImprovementTaskReminded(id: String): Boolean =
+            ProactiveImprovementEngine.markReminded(this@MainActivity, id)
+        @JavascriptInterface fun scheduleImprovementReminder(id: String, title: String, body: String, atMillis: Long): String =
+            ImprovementReminderScheduler.schedule(this@MainActivity, id, title, body, atMillis)
+        @JavascriptInterface fun cancelImprovementReminder(id: String): Boolean =
+            ImprovementReminderScheduler.cancel(this@MainActivity, id)
+
+
+
         /** Persistent task memory survives Activity/process restarts; distinct from checkpoints. */
         @JavascriptInterface fun saveUserTask(taskId: String, goal: String, status: String, detail: String = ""): Boolean =
             AgentTaskStore.upsertUserTask(this@MainActivity, taskId, goal, status, detail)
@@ -1970,6 +1995,17 @@ class MainActivity : ComponentActivity() {
         }
 
         private fun deliverCommandResult(ok: Boolean, message: String, taskId: String) {
+            if (!ok && taskId.isNotBlank()) {
+                try {
+                    val checkpoint = AgentTaskStore.load(this@MainActivity)
+                    val state = if (checkpoint.isBlank()) JSONObject() else JSONObject(checkpoint)
+                    val isCurrentStep = state.optString("status") == "running" &&
+                        state.optBoolean("inFlight", false) && state.optString("goal").isNotBlank()
+                    if (isCurrentStep) ProactiveImprovementEngine.recordExecutionFailure(
+                        this@MainActivity, state.optString("goal"), state.optString("action"), message
+                    )
+                } catch (_: Exception) {}
+            }
             if (taskId.isNotBlank()) {
                 AgentTaskStore.updateUserTaskStatus(this@MainActivity, taskId, if (ok) "completed" else "blocked", message, if (ok) "Native command callback returned success: $message" else "")
                 agentCore.complete(taskId, ok, message)
