@@ -734,8 +734,15 @@ class RuminAccessibilityService : AccessibilityService() {
                                     !RuminTextInputPolicy.isSensitiveField(liveTarget.isPassword, liveMetadata)
                                 val existingText = liveTarget?.text?.toString()
                                 val selectionAccepted = if (inputConnection != null && sameEditor && existingText != null) {
-                                    inputConnection.setSelection(0, existingText.length)
-                                    true // setSelection returns Unit; reaching here means dispatch did not throw.
+                                    try {
+                                        inputConnection.setSelection(0, existingText.length)
+                                        val extracted = inputConnection.getExtractedText(
+                                            android.view.inputmethod.ExtractedTextRequest(), 0
+                                        )
+                                        extracted != null &&
+                                            extracted.selectionStart == 0 &&
+                                            extracted.selectionEnd == existingText.length
+                                    } catch (_: Exception) { false }
                                 } else false
                                 if (inputConnection != null &&
                                     RuminTextInputPolicy.canReplaceViaInputConnection(existingText, selectionAccepted)
