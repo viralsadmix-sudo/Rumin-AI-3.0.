@@ -692,10 +692,15 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun startScreenShare(): Boolean {
-            // A screen-share request is only accepted when the Live session that receives
-            // the frames is actually running. Do not return a false-positive permission request.
+            // Reuse the existing MediaProjection session. Android consent is required only
+            // when creating a new projection; never reopen the system prompt for each command.
             if (RuminLiveVoiceService.current == null) return false
-            runOnUiThread { requestScreenShareConsent() }
+            if (RuminScreenShareService.active) return true
+            runOnUiThread {
+                // Re-check on the UI thread to avoid two concurrent commands launching
+                // duplicate consent activities.
+                if (!RuminScreenShareService.active) requestScreenShareConsent()
+            }
             return true
         }
 
