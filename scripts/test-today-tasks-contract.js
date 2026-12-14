@@ -61,5 +61,11 @@ assert(liveVoice.includes('put("realtimeInput", JSONObject().put("video", video)
 assert(!html.includes('rumin-screen-share-controls'), 'Floating Screen Share controls must be removed from the UI');
 assert(!html.includes('function startRuminScreenShare()') && !html.includes('function stopRuminScreenShare()'), 'Direct Screen Share UI handlers must be removed; Agent owns the tools');
 assert(html.includes("'start_screen_share'") && html.includes("'stop_screen_share'"), 'Rumin Agent must retain Screen Share lifecycle tools');
+assert(html.includes('id="ruminPrimaryProvider"'), 'Settings must expose the primary AI Provider selector');
+assert(html.includes("LS.get('rumin_provider','gemini')"), 'Selected primary Provider must persist and drive task routing');
+assert(html.includes("const selectedProvider=$('ruminPrimaryProvider').value"), 'Saving Settings must persist the selected primary Provider');
+assert((html.match(/const providerEntries=\[/g)||[]).length===2, 'Both answer and task-planner lanes must use the same configured provider ordering');
+assert(html.includes("const rank=p=>p===selected?0"), 'Selected Provider must be attempted before configured backups');
+
 
 console.log('Today Tasks contract: PASS');
