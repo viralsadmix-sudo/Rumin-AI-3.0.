@@ -288,7 +288,7 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
   <p>কণ্ঠ পরিবর্তন Live Voice-এর পরবর্তী সংযোগ থেকে কার্যকর হবে।</p>
   <label>Groq API Key (শুধু Gemini Backup)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
   <div class="row"><button class="g" id="verifyGemini">Gemini Key যাচাই</button></div>
-  <p>Provider ক্রম: Gemini 3.8 Flash → Gemini Flash-Lite fallback → Groq Backup। Grok, ChatGPT/OpenAI ও Muse আর ব্যবহার করা হবে না।</p>
+  <p>Provider ক্রম: Gemini 3.8 Flash → Groq Backup।</p>
   <p>নোট: API Key Android Keystore দিয়ে এই ডিভাইসে এনক্রিপ্ট করে রাখা হয়; সার্ভারে পাঠিয়ে রাখা হয় না। API ব্যবহারে খরচ হতে পারে।</p>
   <div class="row"><button class="g" id="clr">কথোপকথন মুছুন</button><button id="save">সেভ করুন</button></div>
   <p>ফোন কন্ট্রোলের জন্য: Accessibility সেবা চালু রাখুন। Android 13+ এ সাইডলোড করা অ্যাপে App info → ⋮ → “Allow restricted settings” দিতে হতে পারে।</p>
@@ -981,7 +981,7 @@ function providerCooldownRemaining(provider){
   return Math.max(0,providerCooldownUntil(provider)-Date.now());
 }
 function providerCooldownSummary(providers){
-  const names={gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite',groq:'Groq',grok:'Grok',openai:'ChatGPT',muse:'Muse Spark'};
+  const names={gemini:'Gemini 3.8',groq:'Groq'};
   return providers.filter(([provider])=>providerCoolingDown(provider)).map(([provider])=>{
     const seconds=Math.ceil(providerCooldownRemaining(provider)/1000);
     return (names[provider]||provider)+' — '+(seconds>=3600?Math.ceil(seconds/3600)+' ঘণ্টা':seconds>=60?Math.ceil(seconds/60)+' মিনিট':seconds+' সেকেন্ড');
@@ -994,8 +994,7 @@ function markProviderCooldown(provider,error){
   const timeoutError=/সেকেন্ডে উত্তর দেয়নি|timed?\s*out|timeout|ECONNRESET|connection reset/i.test(detail);
   if(!quotaError&&!overloadError&&!timeoutError)return;
   // Model routes can have separate quota pools even when they share an API key.
-  // Cool only the model/provider that failed; never disable Gemini Flash-Lite just
-  // because Gemini 3.8 was rate-limited.
+  // Cool down the failed provider so the next request can move to Groq backup.
   const retryMatch=detail.match(/(?:retryDelay|retry[- ]after|retry in)\s*[:=]?\s*((?:\d+\s*h)?\s*(?:\d+\s*m)?\s*(?:\d+(?:\.\d+)?\s*s)?)/i);
   const retryText=retryMatch?retryMatch[1]:'';
   const hours=Number((retryText.match(/(\d+(?:\.\d+)?)\s*h/i)||[])[1]||0);
@@ -1037,7 +1036,7 @@ async function askAI(msgs=hist,extra='',role='answer'){
   // The user-selected Provider owns the primary answer lane; configured healthy providers are backups.
   const providerEntries=[
     ['gemini',LS.get('rumin_gemini_key')],
-    ['gemini-lite',LS.get('rumin_gemini_key')],
+
     ['groq',LS.get('rumin_groqcloud_key')]
   ];
   const configuredProviders=providerEntries.filter(x=>x[1]);
@@ -1047,11 +1046,11 @@ async function askAI(msgs=hist,extra='',role='answer'){
   const failures=[];
   const rejectedCredentialKeys=new Set();
   for(const [provider,key] of providers){
-    // Gemini Flash and Flash-Lite share the same API key; don't retry a rejected key.
+    // Do not retry a rejected Gemini credential through another Gemini model.
     if(rejectedCredentialKeys.has(key)||providerCoolingDown(provider))continue;
     try{
-      status('AI সংযোগ: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',groq:'Groq Backup'}[provider])+'…');
-      return await requestProviderWithRecovery(provider,key,msgs,extra,'AI Provider '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',groq:'Groq Backup'}[provider]));
+      status('AI সংযোগ: '+({gemini:'Gemini 3.8', groq:'Groq Backup'}[provider])+'…');
+      return await requestProviderWithRecovery(provider,key,msgs,extra,'AI Provider '+({gemini:'Gemini 3.8', groq:'Groq Backup'}[provider]));
     }catch(e){
       if(e&&e.cancelled)throw e;
       // Persist quota/server cooldown immediately so the next user command does not
@@ -1070,7 +1069,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   // Gemini Live remains the voice transport and receives the verified execution result.
   const providerEntries=[
     ['gemini',LS.get('rumin_gemini_key')],
-    ['gemini-lite',LS.get('rumin_gemini_key')],
+
     ['groq',LS.get('rumin_groqcloud_key')]
   ];
   const configuredProviders=providerEntries.filter(x=>x[1]);
@@ -1086,10 +1085,10 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     if(remainingBudget<1200){last='১৮ সেকেন্ডের দ্রুত Planner সময়সীমা শেষ হয়েছে';break;}
     // Do not retry Gemini Lite with a key already rejected as invalid by Gemini.
     if(rejectedCredentialKeys.has(key))continue;
-    status('Task Agent: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
+    status('Task Agent: '+({gemini:'Gemini 3.8', grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
     // Each provider gets one bounded planner attempt. 503/timeout/schema failures
     // move directly to the next configured provider instead of repeating a slow pass.
-    const plannerTimeout=Math.min(provider==='gemini'?6500:(provider==='gemini-lite'?4500:6500),Math.max(1200,remainingBudget));
+    const plannerTimeout=Math.min(6500,Math.max(1200,remainingBudget));
     try{
       // One bounded attempt per provider; move to the next healthy provider instead of retrying the same slow model.
       const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout);
@@ -1115,7 +1114,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
       if(isProviderCredentialError(e))rejectedCredentialKeys.add(key);
       last=(provider+': '+(e.message||'সংযোগ ব্যর্থ'));
       failures.push(last);
-      status(({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]||provider)+' সাড়া দেয়নি; দ্রুত পরের উপলভ্য Provider চেষ্টা করছি…');
+      status(({gemini:'Gemini 3.8', grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]||provider)+' সাড়া দেয়নি; দ্রুত পরের উপলভ্য Provider চেষ্টা করছি…');
     }
   }
   throw new Error('এই মুহূর্তে কোনো সক্রিয় AI Provider থেকে কাজের পরিকল্পনা পাওয়া যায়নি। '+(failures.join(' | ')||last||'সময়সীমা শেষ হয়েছে।'));
