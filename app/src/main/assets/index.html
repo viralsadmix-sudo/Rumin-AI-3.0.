@@ -1577,7 +1577,8 @@ async function agent(goal,firstAction=null,resume=null){
   // Every phone command issued in Gemini Live automatically requests Rumin-owned
   // visual screen access once per Live session. Android's consent dialog is mandatory;
   // after approval the share remains active across commands until stopped or Live ends.
-  if(live&&!resume?.awaitingPermission){
+  const explicitlyStoppingScreenShare=/(স্ক্রিন\s*শেয়ার.*(বন্ধ|থামাও)|(?:বন্ধ|থামাও).*স্ক্রিন\s*শেয়ার|stop\s+(?:the\s+)?screen\s*share)/i.test(goal);
+  if(live&&!resume?.awaitingPermission&&!explicitlyStoppingScreenShare){
     let visualState=await callTool('get_rumin_visual_capabilities');
     if(!visualState.screen_share_active){
       status('কমান্ডের আগে স্ক্রিন শেয়ার চালু করার অনুমতি চাইছি…');
