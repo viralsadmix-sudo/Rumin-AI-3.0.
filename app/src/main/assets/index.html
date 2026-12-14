@@ -242,14 +242,6 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     </div>
     <div id="todayTasksList" aria-live="polite" style="font-size:12px;line-height:1.6;margin-top:8px">কাজের তালিকা লোড হচ্ছে…</div>
   </section>
-  <section id="todayHeadlinesPanel" class="home-info-card" style="margin:12px 0;padding:14px;border:1px solid #51466c;border-radius:14px;background:rgba(28,20,52,.72)">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-      <b>আজকের খবর · Today Headlines</b>
-      <button id="refreshTodayHeadlines" type="button" style="padding:7px 10px;border-radius:9px">খবর আনুন</button>
-    </div>
-    <div id="todayHeadlinesList" aria-live="polite" style="font-size:12px;line-height:1.6;margin-top:8px">খবর আনতে “খবর আনুন” চাপুন।</div>
-    <small style="display:block;opacity:.65;margin-top:8px">উৎস: Google News RSS · বাংলা/বাংলাদেশ</small>
-  </section>
  </section>
  <section class="view" id="v-chat"><div id="log"></div></section>
  <section class="view" id="v-act"><div id="grid"></div></section>
@@ -2038,24 +2030,6 @@ function refreshTodayTasks(){
   }catch(e){host.textContent='কাজের তালিকা লোডে সমস্যা: '+(e.message||'অজানা ত্রুটি')}
 }
 
-function refreshTodayHeadlines(){
-  const host=$('todayHeadlinesList');if(!host)return;
-  if(!N||typeof N.fetchTodayHeadlines!=='function'){host.textContent='এই অ্যাপ সংস্করণে Headlines bridge নেই।';return}
-  host.textContent='বাংলাদেশের খবর লোড হচ্ছে…';
-  try{
-    const result=JSON.parse(N.fetchTodayHeadlines()||'{}');
-    if(!result.ok){host.textContent=result.message||'খবর পাওয়া যায়নি।';return}
-    host.textContent='';
-    (result.items||[]).slice(0,8).forEach(item=>{
-      const row=document.createElement('div');row.style.cssText='padding:9px 0;border-top:1px solid rgba(150,150,200,.18)';
-      const link=document.createElement('a');link.href='#';link.textContent=String(item.title||'শিরোনাম');link.style.cssText='display:block;color:inherit;text-decoration:none;font-weight:600';
-      link.addEventListener('click',ev=>{ev.preventDefault();if(N&&typeof N.openUrl==='function')N.openUrl(String(item.link||''))});
-      const meta=document.createElement('small');meta.style.opacity='.68';meta.textContent=[item.source,item.published].filter(Boolean).join(' · ');
-      row.appendChild(link);row.appendChild(meta);host.appendChild(row);
-    });
-    if(!host.children.length)host.textContent='এই মুহূর্তে কোনো শিরোনাম পাওয়া যায়নি।';
-  }catch(e){host.textContent='খবর লোডে সমস্যা: '+(e.message||'অজানা ত্রুটি')}
-}
 function renderStoredChatHistory(){
   const log=$('log');if(!log)return;
   try{
@@ -2225,21 +2199,7 @@ function startRuminScreenShare(){
 function stopRuminScreenShare(){
   try{if(N&&typeof N.stopScreenShare==='function'){N.stopScreenShare();status('স্ক্রিন শেয়ার বন্ধের অনুরোধ পাঠানো হয়েছে।')}}catch(e){add('স্ক্রিন শেয়ার বন্ধ করা যায়নি: '+(e.message||''),'s')}
 }
-(()=>{
-  const mount=()=>{
-    if(document.getElementById('rumin-screen-share-controls'))return;
-    const wrap=document.createElement('div');wrap.id='rumin-screen-share-controls';
-    wrap.style.cssText='position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 88px);z-index:9998;display:flex;gap:7px;align-items:center;';
-    const start=document.createElement('button');start.type='button';start.textContent='স্ক্রিন শেয়ার';
-    start.style.cssText='border:1px solid #ff2bd6;background:#17142c;color:#fff;border-radius:18px;padding:9px 12px;font-size:12px;font-weight:700;box-shadow:0 3px 14px #0008;';
-    start.addEventListener('click',startRuminScreenShare);
-    const stop=document.createElement('button');stop.type='button';stop.textContent='শেয়ার বন্ধ';
-    stop.style.cssText='border:1px solid #64748b;background:#202638;color:#fff;border-radius:18px;padding:9px 12px;font-size:12px;font-weight:700;box-shadow:0 3px 14px #0008;';
-    stop.addEventListener('click',stopRuminScreenShare);
-    wrap.append(start,stop);document.body.appendChild(wrap);
-  };
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
-})();
+;
 function openUrl(u){u=/^https?:\/\//i.test(u)?u:'https://'+u;try{if(N&&typeof N.openUrl==='function'){N.openUrl(u);return}}catch(e){}add('লিংক খুলতে অ্যাপের Kotlin অংশে openUrl যোগ করতে হবে। লিংক: '+u,'s');go('chat')}
 
 
@@ -2422,7 +2382,6 @@ on('captureRuminCamera',captureRuminCamera);
 on('analyzeRuminCamera',analyzeRuminCamera);
 on('stopRuminCamera',stopRuminCamera);
 on('refreshTodayTasks',refreshTodayTasks);
-on('refreshTodayHeadlines',refreshTodayHeadlines);
 
 try{$('liveVoiceName').value=(N&&typeof N.getLiveVoiceName==='function'?N.getLiveVoiceName():'Sulafat')||'Sulafat'}catch(e){}
 $('liveVoiceName').addEventListener('change',()=>{try{const ok=N&&typeof N.setLiveVoiceName==='function'&&N.setLiveVoiceName($('liveVoiceName').value);status(ok?'Live Voice কণ্ঠ সেভ হয়েছে। পরের সংযোগে কার্যকর হবে।':'কণ্ঠ সেভ করা যায়নি।')}catch(e){status('কণ্ঠ সেটিংস সেভ করা যায়নি।')}});
