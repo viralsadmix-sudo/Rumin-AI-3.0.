@@ -79,6 +79,17 @@ class ProactiveImprovementEngineTest {
         assertFalse(AgentTaskStore.hasPending(context))
     }
 
+    @Test fun cancelledAgentCheckpointIsNotOfferedForResume() {
+        val checkpoint = org.json.JSONObject()
+            .put("goal", "Send a message")
+            .put("step", 1)
+            .put("status", "cancelled")
+            .toString()
+        assertTrue(AgentTaskStore.save(context, checkpoint))
+        assertFalse(AgentTaskStore.hasPending(context))
+        assertTrue(AgentTaskStore.load(context).contains("cancelled"))
+    }
+
     @Test fun reminderCandidatesRespectStatusAndThrottle() {
         val task = ProactiveImprovementEngine.create(context, "Send report", "unknown",
             "pending", "review", "normal")!!
