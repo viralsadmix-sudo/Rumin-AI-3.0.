@@ -91,7 +91,7 @@ assert.equal(screenContext.detect('WhatsApp kholo'), false);
 // Planner responses must be normalized and validated; malformed schemas get one bounded
 // same-provider repair attempt, then fail over rather than being accepted as completion.
 assert.ok(html.includes("let normalizedPlan=normalizeAgentPlan(parse(raw));") && html.includes("if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);"), "only a normalized schema-valid plan may be accepted");
-assert.ok(html.includes("const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(plannerTimeout,7000));"), "invalid planner output must receive one bounded same-provider repair attempt");
+assert.ok(html.includes("const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(4000,repairBudget));"), "invalid planner output must receive one bounded same-provider repair attempt within the remaining planner deadline");
 assert.ok(html.includes("আগের উত্তর: '+String(raw||'').slice(0,3500)"), "repair must include the malformed response as context");
 assert.ok(html.includes("throw new Error('Planner-এর JSON-এ বৈধ done/action structure নেই')"), "unrepairable schema must fail over, never imply task completion");
 assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat an unbounded full provider request');
