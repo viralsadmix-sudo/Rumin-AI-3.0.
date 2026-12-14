@@ -272,9 +272,7 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <p id="ruminUpdateNotes" style="font-size:11px;opacity:.75;white-space:pre-wrap"></p>
   </section>
   <label>Gemini API Key (Live Voice + দ্রুত উত্তর)</label><input id="kg" type="password" autocomplete="off" placeholder="Gemini API Key">
-  <label for="ruminPrimaryProvider">প্রধান AI Provider — Rumin-এর সব Task/Execution</label>
-  <select id="ruminPrimaryProvider"><option value="gemini">Gemini 3.8 Flash</option><option value="groq">Groq</option><option value="grok">Grok</option><option value="openai">ChatGPT / OpenAI</option><option value="muse">Meta Muse Spark</option></select>
-  <p>নির্বাচিত Provider আগে Rumin-এর উত্তর ও Task পরিকল্পনা করবে। সেটি অনুপলভ্য হলে সংরক্ষিত অন্য Provider-গুলো Backup হিসেবে চেষ্টা হবে। Gemini Live Voice-এর সংযোগ আলাদা থাকবে, তবে ফোনের কাজের ফলাফল Rumin Agent থেকেই আসবে।
+  <p><strong>প্রধান AI Provider: Gemini 3.8 Flash</strong> — Rumin-এর উত্তর ও সব Task Execution প্রথমে Gemini করবে। Gemini সাময়িকভাবে অনুপলভ্য হলে শুধু Groq Backup হিসেবে চেষ্টা হবে। Gemini Live Voice একই Gemini সংযোগ ব্যবহার করবে।</p>
   <label for="liveVoiceName">Live Voice — কণ্ঠ নির্বাচন</label>
   <select id="liveVoiceName" style="width:100%;padding:11px;border-radius:10px;background:#111a35;color:#fff;border:1px solid #53618a">
     <option value="Sulafat">নারী — Sulafat (Warm)</option>
@@ -288,12 +286,9 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <option value="Aoede">Aoede (Breezy)</option>
   </select>
   <p>কণ্ঠ পরিবর্তন Live Voice-এর পরবর্তী সংযোগ থেকে কার্যকর হবে।</p>
-  <label>Grok API Key (Task Agent)</label><input id="kx" type="password" autocomplete="off" placeholder="xAI Grok API Key">
-  <label>ChatGPT API Key (Task Agent)</label><input id="ko" type="password" autocomplete="off" placeholder="OpenAI API Key">
-  <label>Groq API Key (Free Task Agent)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
-  <label>Meta Muse Spark API Key (Task Agent)</label><input id="km" type="password" autocomplete="off" placeholder="Meta Model API Key">
+  <label>Groq API Key (শুধু Gemini Backup)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
   <div class="row"><button class="g" id="verifyGemini">Gemini Key যাচাই</button></div>
-  <p>Backup ক্রম: নির্বাচিত প্রধান Provider-এর পরে বাকি সংরক্ষিত Provider-গুলো চেষ্টা হবে। Gemini Flash-Lite কেবল Gemini-এর fallback। Gemini Live Voice-এর API Key আলাদা।</p>
+  <p>Provider ক্রম: Gemini 3.8 Flash → Gemini Flash-Lite fallback → Groq Backup। Grok, ChatGPT/OpenAI ও Muse আর ব্যবহার করা হবে না।</p>
   <p>নোট: API Key Android Keystore দিয়ে এই ডিভাইসে এনক্রিপ্ট করে রাখা হয়; সার্ভারে পাঠিয়ে রাখা হয় না। API ব্যবহারে খরচ হতে পারে।</p>
   <div class="row"><button class="g" id="clr">কথোপকথন মুছুন</button><button id="save">সেভ করুন</button></div>
   <p>ফোন কন্ট্রোলের জন্য: Accessibility সেবা চালু রাখুন। Android 13+ এ সাইডলোড করা অ্যাপে App info → ⋮ → “Allow restricted settings” দিতে হতে পারে।</p>
@@ -1043,16 +1038,9 @@ async function askAI(msgs=hist,extra='',role='answer'){
   const providerEntries=[
     ['gemini',LS.get('rumin_gemini_key')],
     ['gemini-lite',LS.get('rumin_gemini_key')],
-    ['groq',LS.get('rumin_groqcloud_key')],
-    ['grok',LS.get('rumin_grok_key')],
-    ['openai',LS.get('rumin_openai_key')],
-    ['muse',LS.get('rumin_muse_key')]
+    ['groq',LS.get('rumin_groqcloud_key')]
   ];
-  const selected=LS.get('rumin_provider','gemini');
-  const configuredProviders=providerEntries.filter(x=>x[1]).sort((a,b)=>{
-    const rank=p=>p===selected?0:(selected==='gemini'&&p==='gemini-lite'?1:2);
-    return rank(a[0])-rank(b[0]);
-  });
+  const configuredProviders=providerEntries.filter(x=>x[1]);
   if(!configuredProviders.length)throw new Error('কোনো AI Provider Key সেভ করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');
   const providers=configuredProviders.filter(x=>!providerCoolingDown(x[0]));
   if(!providers.length)throw new Error('সব সংরক্ষিত AI Provider সাময়িকভাবে cooldown-এ আছে। '+providerCooldownSummary(configuredProviders)+'. সাধারণ Native ফোন-কাজ বন্ধ নয়; AI-নির্ভর পরিকল্পনার জন্য Key/Provider সুস্থ হওয়া দরকার।');
@@ -1062,7 +1050,7 @@ async function askAI(msgs=hist,extra='',role='answer'){
     // Gemini Flash and Flash-Lite share the same API key; don't retry a rejected key.
     if(rejectedCredentialKeys.has(key)||providerCoolingDown(provider))continue;
     try{
-      status('AI সংযোগ: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+'…');
+      status('AI সংযোগ: '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',groq:'Groq Backup'}[provider])+'…');
       return await requestProviderWithRecovery(provider,key,msgs,extra,'AI Provider '+({gemini:'Gemini 3.8', 'gemini-lite':'Gemini Flash-Lite fallback',grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider]));
     }catch(e){
       if(e&&e.cancelled)throw e;
@@ -2165,10 +2153,6 @@ function updatePhoneAwarenessSettings(){
 }
 function openSettings(){
   $('kg').value=LS.get('rumin_gemini_key');
-  $('ruminPrimaryProvider').value=LS.get('rumin_provider','gemini');
-  $('kx').value=LS.get('rumin_grok_key');
-  $('ko').value=LS.get('rumin_openai_key');
-  $('km').value=LS.get('rumin_muse_key');
   $('kq').value=LS.get('rumin_groqcloud_key');
   updatePhoneAwarenessSettings();
   updateVoiceFingerprintSettings();
@@ -2401,16 +2385,10 @@ $('liveVoiceName').addEventListener('change',()=>{try{const ok=N&&typeof N.setLi
 on('save',()=>{
   const saved=[
     LS.set('rumin_gemini_key',$('kg').value.trim()),
-    LS.set('rumin_grok_key',$('kx').value.trim()),
-    LS.set('rumin_openai_key',$('ko').value.trim()),
-    LS.set('rumin_muse_key',$('km').value.trim()),
     LS.set('rumin_groqcloud_key',$('kq').value.trim())
   ].every(Boolean);
   if(!saved){status('Android Keystore-এ API Key নিরাপদে সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।');return}
-  const selectedProvider=$('ruminPrimaryProvider').value;
-  const selectedKey={gemini:$('kg').value.trim(),groq:$('kq').value.trim(),grok:$('kx').value.trim(),openai:$('ko').value.trim(),muse:$('km').value.trim()}[selectedProvider];
-  if(!selectedKey){status('নির্বাচিত প্রধান Provider-এর API Key দিন, অথবা অন্য Provider নির্বাচন করুন।');return}
-  LS.set('rumin_provider',selectedProvider);LS.set('rumin_gemini_model','gemini-3.8-flash');
+  LS.set('rumin_provider','gemini');LS.set('rumin_gemini_model','gemini-3.8-flash');
   $('set').classList.remove('open');add('AI Provider Key এনক্রিপ্ট করে সেভ হয়েছে। যেগুলোর Key আছে সেগুলোই ব্যবহার হবে।','s');status('নিরাপদ Multi-AI Key সেটিংস সেভ হয়েছে')
 });
 async function verifyGeminiKey(){
@@ -2428,7 +2406,7 @@ on('voiceFingerprintPin',openVoiceFingerprintPinSetup);
 on('voiceFingerprintEnroll',()=>requestVoiceFingerprintPin('enroll'));
 on('voiceFingerprintTest',()=>requestVoiceFingerprintPin('verify'));
 on('verifyGemini',verifyGeminiKey);
-on('clearKeys',()=>{const ok=['rumin_gemini_key','rumin_grok_key','rumin_openai_key','rumin_muse_key','rumin_groqcloud_key'].map(k=>LS.set(k,'')).every(Boolean);['kg','kx','ko','km','kq'].forEach(k=>$(k).value='');status(ok?'সব সংরক্ষিত AI API Key নিরাপদে মুছে ফেলা হয়েছে':'কিছু API Key Android Keystore থেকে মুছতে সমস্যা হয়েছে')});
+on('clearKeys',()=>{const ok=['rumin_gemini_key','rumin_grok_key','rumin_openai_key','rumin_muse_key','rumin_groqcloud_key'].map(k=>LS.set(k,'')).every(Boolean);['kg','kq'].forEach(k=>$(k).value='');status(ok?'সব সংরক্ষিত AI API Key নিরাপদে মুছে ফেলা হয়েছে':'কিছু API Key Android Keystore থেকে মুছতে সমস্যা হয়েছে')});
 on('clr',()=>{const ok=N&&typeof N.clearChatHistory==='function'&&N.clearChatHistory();if(!ok){status('সংরক্ষিত ইতিহাস মুছতে সমস্যা হয়েছে');return}hist=[];LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');$('log').innerHTML='';$('set').classList.remove('open');status('সংরক্ষিত কথোপকথন মুছে ফেলা হয়েছে')});
 on('perm',()=>{$('set').classList.remove('open');if(!N||typeof N.performCommand!=='function'){status('Native permission bridge পাওয়া যায়নি।');return}try{N.performCommand('requestpermissions','','','');setTimeout(()=>{try{if(N&&typeof N.performCommand==='function')N.performCommand('accessibility','','','')}catch(e){status('Accessibility Settings খোলা যায়নি। ফোনের Settings থেকে RUMIN AI চালু করুন।')}},7000)}catch(e){status('অনুমতির অনুরোধ পাঠানো যায়নি: '+(e.message||'অজানা সমস্যা'))}});
 function net(){const o=navigator.onLine;$('netT').textContent=o?'Online':'Offline';$('dot').style.background=o?'#12b886':'#868e96'}
