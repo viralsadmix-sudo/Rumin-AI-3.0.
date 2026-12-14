@@ -919,7 +919,7 @@ function system(extra=''){
   const facts=JSON.parse(LS.get('rumin_saved_facts','[]')).slice(-20);
   const learnedSkills=SkillVault.context(window.__ruminSelectedSkillName);
   const pendingCheckpoint=window.__ruminPendingCheckpoint;
-  const memoryTasks=(window.__ruminPersistentTasks||[]).filter(t=>t&&t.status!=='completed').slice(-12);
+  const memoryTasks=(window.__ruminPersistentTasks||[]).filter(t=>t&&t.status!=='completed'&&t.status!=='cancelled').slice(-12);
   const taskMemoryContext=memoryTasks.length?'Rumin-এর স্থায়ী অসমাপ্ত কাজের তালিকা: '+JSON.stringify(memoryTasks.map(t=>({id:t.id,task:t.description,status:t.status,progress:t.progress})))+'। ব্যবহারকারী আগের কাজ/অসমাপ্ত কাজ/কাজের তালিকা জানতে চাইলে এই তালিকা ব্যবহার করবে; সম্পন্ন বলার আগে প্রমাণ আবশ্যক।':'স্থায়ী Task Memory-তে বর্তমানে কোনো অসমাপ্ত কাজ লোড হয়নি।';
   const recoveryContext=(pendingCheckpoint?('অসমাপ্ত কাজের checkpoint: '+JSON.stringify({goal:pendingCheckpoint.goal,step:pendingCheckpoint.step,status:pendingCheckpoint.status,action:pendingCheckpoint.action,first:pendingCheckpoint.first,second:pendingCheckpoint.second})+'। ব্যবহারকারী স্বাভাবিক ভাষায় এই কাজ চালিয়ে যেতে বললে resume_pending:true দেবে এবং একই checkpoint ব্যবহার করবে।'):'কোনো অসমাপ্ত checkpoint নেই।')+' '+taskMemoryContext;
   return `তুমি Rumin AI — বসের ব্যক্তিগত বাংলা AI Agent। তোমার নির্মাতা সাব্বির আহমেদ রুবেল।
