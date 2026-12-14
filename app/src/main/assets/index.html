@@ -1039,7 +1039,7 @@ async function requestProviderWithRecovery(provider,key,msgs,extra,label,timeout
   throw lastError||new Error('Provider request ব্যর্থ');
 }
 async function askAI(msgs=hist,extra='',role='answer'){
-  // Use every configured provider in order; Gemini is preferred, but must not be a single point of failure.
+  // The user-selected Provider owns the primary answer lane; configured healthy providers are backups.
   const providerEntries=[
     ['gemini',LS.get('rumin_gemini_key')],
     ['gemini-lite',LS.get('rumin_gemini_key')],
@@ -1078,8 +1078,8 @@ async function askAI(msgs=hist,extra='',role='answer'){
   throw new Error('কোনো AI Provider-এ সংযোগ করা যায়নি। '+failures.join(' | '));
 }
 async function askAgentAI(msgs=hist,extra='',role='planner'){
-  // Reuse the user's existing Gemini key first: no separate Grok/OpenAI/Muse key is required for the core task planner.
-  // This is the Gemini API planner lane; Gemini Live remains the voice/conversation lane.
+  // The selected Provider is the primary Rumin execution planner; other configured providers are bounded backups.
+  // Gemini Live remains the voice transport and receives the verified execution result.
   const configuredProviders=[
     ['gemini',LS.get('rumin_gemini_key')],
     ['gemini-lite',LS.get('rumin_gemini_key')],
