@@ -135,17 +135,6 @@ class GeminiLiveVoice(
                                 .put("name", "stop_live_camera")
                                 .put("description", "ক্যামেরার stream বন্ধ করো।")
                                 .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject()))
-                        ).put(
-                            JSONObject()
-                                .put("name", "start_screen_share")
-                                .put("description", "বস যখন বলেন স্ক্রিন/হোম স্ক্রিন দেখাও, অথবা চলমান কাজের জন্য তাঁর স্ক্রিন দেখা অপরিহার্য এবং তিনি সেই কাজের জন্য স্ক্রিন দেখাতে বলেছেন, তখন Rumin-এর পক্ষ থেকে Android MediaProjection consent prompt চালু করো; বসকে আলাদা করে অ্যাপের স্ক্রিন-শেয়ার বোতাম খুঁজতে বলবে না। system consent না পাওয়া পর্যন্ত active বলবে না; অনুমতি পেলে frame Gemini Live-এ পাঠাও।")
-                                .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject()))
-                        ).put(
-                            JSONObject()
-                                .put("name", "stop_screen_share")
-                                .put("description", "চলমান স্ক্রিন শেয়ার বন্ধ করো।")
-                                .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject()))
-                        )
                     )))
                         .put("generationConfig", JSONObject()
                             .put("responseModalities", JSONArray().put("AUDIO"))
