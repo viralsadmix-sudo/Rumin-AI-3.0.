@@ -91,11 +91,11 @@ assert.equal(screenContext.detect('WhatsApp kholo'), false);
 // Planner responses must be normalized and validated; malformed schemas get one bounded
 // same-provider repair attempt, then fail over rather than being accepted as completion.
 assert.ok(html.includes("let normalizedPlan=normalizeAgentPlan(parse(raw));") && html.includes("if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);"), "only a normalized schema-valid plan may be accepted");
-assert.ok(html.includes("const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(plannerTimeout,7000));"), "invalid planner output must receive one bounded same-provider repair attempt");
+assert.ok(html.includes("const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(4000,repairBudget));"), "invalid planner output must receive one bounded same-provider repair attempt within the remaining planner deadline");
 assert.ok(html.includes("আগের উত্তর: '+String(raw||'').slice(0,3500)"), "repair must include the malformed response as context");
 assert.ok(html.includes("throw new Error('Planner-এর JSON-এ বৈধ done/action structure নেই')"), "unrepairable schema must fail over, never imply task completion");
 assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat an unbounded full provider request');
-assert.ok(html.includes("const plannerTimeout=provider==='gemini'?9000:(provider==='gemini-lite'?7000:10000);"), 'planner requests must fail over within a tighter bounded time');
+assert.ok(html.includes("const plannerTimeout=Math.min(6500,Math.max(1200,remainingBudget));"), 'Gemini and Groq planner requests must share a bounded 6.5-second per-provider budget');
 assert.ok(html.includes("for(let attempt=0;attempt<4;attempt++)"), 'fast app launch verification must use a bounded short polling loop');
 assert.ok(html.includes("callTool('inspect_screen','','',1500)"), 'fast app launch verification must not wait 2.5 seconds per poll');
 assert.ok(html.includes("const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout)"), 'planner must fail over instead of retrying the same slow provider');
@@ -280,7 +280,7 @@ assert.ok(a11yConfig.includes("flagInputMethodEditor"), "Android 13+ InputConnec
 assert.ok(accessibility.includes("inspectScreenSmart"), "agent startup must use adaptive semantic-first inspection");
 assert.ok(accessibility.includes("readableCount >= 6 && readableChars >= 70"), "full OCR should be skipped only when the accessibility tree already has enough text");
 assert.ok(native.includes('if (first == "smart")'), "native bridge must expose adaptive screen inspection");
-assert.ok(html.includes("callTool('inspect_screen','smart','',7000)"), "agent startup must use adaptive screen inspection within the tightened deadline");
+assert.ok(html.includes("callTool('inspect_screen','smart','',7000)"), "every agent command must use a fresh adaptive screen inspection within seven seconds");
 
 console.log('Agent reliability regression passed: planner schema, provider recovery, cancellation, evidence-gated app launch, WhatsApp text verification, and warmed Bengali OCR.');
 
@@ -431,8 +431,6 @@ assert.match(live, /Live Voice session-এ আলাদা saved-facts তাল
   const fallbackReplies = [
     JSON.stringify({ done: false, action: { tool: 'unknown_tool' } }),
     JSON.stringify({ done: false, action: { tool: 'still_unknown' } }),
-    JSON.stringify({ done: false, action: { tool: 'unknown_tool' } }),
-    JSON.stringify({ done: false, action: { tool: 'still_unknown' } }),
     JSON.stringify({ done: true, reply: 'Fallback provider returned a valid response.' })
   ];
   const fallbackContext = {
@@ -452,8 +450,8 @@ assert.match(live, /Live Voice session-এ আলাদা saved-facts তাল
   const fallback = JSON.parse(await fallbackContext.ask([{ r: 'u', t: 'Open app' }], 'rules', 'planner'));
   assert.equal(fallback.done, true);
   assert.equal(fallback.reply, 'Fallback provider returned a valid response.');
-  assert.deepEqual(fallbackCalls.map(call => call.provider), ['gemini', 'gemini', 'gemini-lite', 'gemini-lite', 'groq'],
-    'invalid schema must receive one same-provider repair before moving to the next provider');
+  assert.deepEqual(fallbackCalls.map(call => call.provider), ['gemini', 'gemini', 'groq'],
+    'invalid schema must receive one same-provider repair before moving directly to the only configured backup, Groq');
   console.log('Planner runtime regression passed: same-provider schema repair, bounded timeout, strict validation and provider failover.');
 })().catch(error => {
   console.error(error);

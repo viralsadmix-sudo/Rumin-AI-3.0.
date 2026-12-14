@@ -15,12 +15,9 @@ assert(html.includes('refreshTodayTasks();'), 'Today Tasks must load on app star
 assert(activity.includes('fun listPersistentTasks(unfinishedOnly: Boolean)'), 'Native bridge must expose persistent tasks');
 assert(store.includes('"createdAt"') && store.includes('"status"') && store.includes('"description"'), 'Task store must persist date, status and description fields');
 
-assert(html.includes('id="todayHeadlinesPanel"'), 'Today Headlines panel must exist');
-assert(html.includes("function refreshTodayHeadlines()"), 'Today Headlines refresh function must exist');
-assert(html.includes("N.fetchTodayHeadlines()"), 'Today Headlines must use native RSS bridge');
-assert(html.includes("on('refreshTodayHeadlines',refreshTodayHeadlines)"), 'Today Headlines refresh control must be wired');
-assert(activity.includes('fun fetchTodayHeadlines(): String'), 'Native bridge must expose Today Headlines RSS');
-assert(activity.includes('news.google.com/rss?hl=bn&gl=BD&ceid=BD:bn'), 'Headlines must use Bengali Bangladesh RSS feed');
+assert(!html.includes('todayHeadlinesPanel'), 'Standalone Today Headlines panel must be removed');
+assert(!html.includes('todayHeadlinesList'), 'Standalone Today Headlines list must be removed');
+assert(!html.includes('refreshTodayHeadlines'), 'Standalone Today Headlines refresh handler must be removed');
 assert(html.includes('id="visualRuntimeDom"') && html.includes('id="ruminCameraPreview"') && !html.includes('id="cameraPanel"'), 'Live Camera runtime must remain available to Rumin Agent without a Home-screen panel');
 assert(html.includes('navigator.mediaDevices.getUserMedia'), 'Live Camera must use in-app camera stream, not external camera intent');
 assert(html.includes("on('startRuminCamera',startRuminCamera)"), 'Live Camera start control must be wired');
@@ -61,6 +58,29 @@ assert(screenShareService.includes('createVirtualDisplay(') && screenShareServic
 assert(screenShareService.includes('RuminLiveVoiceService.current?.sendScreenFrame(jpeg)'), 'Captured screen frames must be forwarded to Gemini Live');
 assert(screenShareService.includes('projection?.stop()') && screenShareService.includes('virtualDisplay?.release()'), 'Screen Share must release projection and virtual display on stop');
 assert(liveVoice.includes('put("realtimeInput", JSONObject().put("video", video))'), 'Gemini Live must receive screen frames as realtime video input');
-assert(html.includes('function startRuminScreenShare()') && html.includes('function stopRuminScreenShare()'), 'UI must expose explicit Screen Share start and stop controls');
+assert(!liveVoice.includes('.put("name", "start_screen_share")') && !liveVoice.includes('.put("name", "stop_screen_share")'), 'Gemini Live must not own Screen Share lifecycle function declarations; Rumin Agent owns them');
+
+assert(!html.includes('rumin-screen-share-controls'), 'Floating Screen Share controls must be removed from the UI');
+assert(!html.includes('function startRuminScreenShare()') && !html.includes('function stopRuminScreenShare()'), 'Direct Screen Share UI handlers must be removed; Agent owns the tools');
+assert(html.includes("'start_screen_share'") && html.includes("'stop_screen_share'"), 'Rumin Agent must retain Screen Share lifecycle tools');
+assert(html.includes('প্রধান AI Provider: Gemini 3.8 Flash'), 'Gemini must be the fixed primary Provider');
+assert(!html.includes('id="ruminPrimaryProvider"'), 'Manual Provider selector must be removed');
+assert(!html.includes("['grok',LS.get('rumin_grok_key')]") && !html.includes("['openai',LS.get('rumin_openai_key')]") && !html.includes("['muse',LS.get('rumin_muse_key')]"), 'Grok, ChatGPT/OpenAI and Muse must be removed from provider routing');
+assert((html.match(/const providerEntries=\[/g)||[]).length===2, 'Answer and task-planner lanes must both use the same Gemini-first provider list');
+assert((html.match(/\['gemini',LS.get\('rumin_gemini_key'\)\]/g)||[]).length===2, 'Gemini must lead both answer and task-planner lanes');
+assert(html.includes("['groq',LS.get('rumin_groqcloud_key')]"), 'Groq may remain only as the configured backup');
+assert(html.includes("কমান্ডের আগে বর্তমান স্ক্রিন ও লেখা পড়ছি…"), 'Rumin must inspect the current screen before planning every command');
+assert(html.includes("callTool('inspect_screen','smart','',7000)"), 'Every Rumin command must request a fresh native screen/OCR snapshot before the planner runs');
+assert(html.includes('pixel-level live video sharing still requires the Android consent prompt'), 'Screen reading must not bypass Android MediaProjection consent');
+assert(html.includes("if(live&&!resume?.awaitingPermission&&!explicitlyStoppingScreenShare)"), 'Every Live phone command must request screen access, while explicit stop-share commands remain able to stop it');
+assert(html.includes("const shareRequest=await callTool('start_screen_share')"), 'Rumin Agent must own automatic Live screen-share startup');
+assert(html.includes("awaitingPermission:'screen_share'"), 'Agent must pause safely until Android MediaProjection consent is granted');
+assert(html.includes("get_rumin_visual_capabilities"), 'Agent must verify that a real screen frame was submitted before resuming after consent');
+
+
+assert(!html.includes('gemini-lite') && !html.includes('Flash-Lite') && !html.includes('flash-lite'), 'Gemini Flash-Lite must be removed entirely');
+assert((html.match(/\['groq',LS.get\('rumin_groqcloud_key'\)\]/g)||[]).length===2, 'Groq must be the only backup in both answer and task-planner lanes');
+
+
 
 console.log('Today Tasks contract: PASS');
