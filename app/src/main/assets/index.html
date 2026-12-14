@@ -1625,7 +1625,7 @@ async function agent(goal,firstAction=null,resume=null){
   // pixel-level live video sharing still requires the Android consent prompt.
   {
     status('কমান্ডের আগে বর্তমান স্ক্রিন ও লেখা পড়ছি…');
-    const initial=await callTool('inspect_screen','smart','',12000);
+    const initial=await callTool('inspect_screen','smart','',7000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=screenEvidence(initial);
     log.push('প্রাথমিক স্ক্রিন যাচাই → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
