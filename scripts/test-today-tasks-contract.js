@@ -15,12 +15,9 @@ assert(html.includes('refreshTodayTasks();'), 'Today Tasks must load on app star
 assert(activity.includes('fun listPersistentTasks(unfinishedOnly: Boolean)'), 'Native bridge must expose persistent tasks');
 assert(store.includes('"createdAt"') && store.includes('"status"') && store.includes('"description"'), 'Task store must persist date, status and description fields');
 
-assert(html.includes('id="todayHeadlinesPanel"'), 'Today Headlines panel must exist');
-assert(html.includes("function refreshTodayHeadlines()"), 'Today Headlines refresh function must exist');
-assert(html.includes("N.fetchTodayHeadlines()"), 'Today Headlines must use native RSS bridge');
-assert(html.includes("on('refreshTodayHeadlines',refreshTodayHeadlines)"), 'Today Headlines refresh control must be wired');
-assert(activity.includes('fun fetchTodayHeadlines(): String'), 'Native bridge must expose Today Headlines RSS');
-assert(activity.includes('news.google.com/rss?hl=bn&gl=BD&ceid=BD:bn'), 'Headlines must use Bengali Bangladesh RSS feed');
+assert(!html.includes('todayHeadlinesPanel'), 'Standalone Today Headlines panel must be removed');
+assert(!html.includes('todayHeadlinesList'), 'Standalone Today Headlines list must be removed');
+assert(!html.includes('refreshTodayHeadlines'), 'Standalone Today Headlines refresh handler must be removed');
 assert(html.includes('id="visualRuntimeDom"') && html.includes('id="ruminCameraPreview"') && !html.includes('id="cameraPanel"'), 'Live Camera runtime must remain available to Rumin Agent without a Home-screen panel');
 assert(html.includes('navigator.mediaDevices.getUserMedia'), 'Live Camera must use in-app camera stream, not external camera intent');
 assert(html.includes("on('startRuminCamera',startRuminCamera)"), 'Live Camera start control must be wired');
@@ -61,6 +58,8 @@ assert(screenShareService.includes('createVirtualDisplay(') && screenShareServic
 assert(screenShareService.includes('RuminLiveVoiceService.current?.sendScreenFrame(jpeg)'), 'Captured screen frames must be forwarded to Gemini Live');
 assert(screenShareService.includes('projection?.stop()') && screenShareService.includes('virtualDisplay?.release()'), 'Screen Share must release projection and virtual display on stop');
 assert(liveVoice.includes('put("realtimeInput", JSONObject().put("video", video))'), 'Gemini Live must receive screen frames as realtime video input');
-assert(html.includes('function startRuminScreenShare()') && html.includes('function stopRuminScreenShare()'), 'UI must expose explicit Screen Share start and stop controls');
+assert(!html.includes('rumin-screen-share-controls'), 'Floating Screen Share controls must be removed from the UI');
+assert(!html.includes('function startRuminScreenShare()') && !html.includes('function stopRuminScreenShare()'), 'Direct Screen Share UI handlers must be removed; Agent owns the tools');
+assert(html.includes("'start_screen_share'") && html.includes("'stop_screen_share'"), 'Rumin Agent must retain Screen Share lifecycle tools');
 
 console.log('Today Tasks contract: PASS');
