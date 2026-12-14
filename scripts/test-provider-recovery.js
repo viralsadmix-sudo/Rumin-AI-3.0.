@@ -18,14 +18,13 @@ if (!context.credentialError(new Error('HTTP 403 permission denied'))) throw new
 if (context.credentialError(new Error('HTTP 503 high demand'))) throw new Error('provider overload must not be misclassified as a credential failure');
 context.mark('gemini', new Error('HTTP 429 RESOURCE_EXHAUSTED retryDelay: 12s'));
 if (!context.cooling('gemini')) throw new Error('Gemini 429 must cooldown Gemini model route');
-if (context.cooling('gemini-lite')) throw new Error('Gemini 3.8 cooldown must not disable the separate Flash-Lite model route');
 if (context.remaining('gemini') !== 12000) throw new Error('Retry-After must be parsed exactly');
 context.mark('groq', new Error('HTTP 429 rate limit'));
 if (!context.cooling('groq') || context.remaining('groq') !== 60000) throw new Error('Groq rate limit must have a bounded 60-second cooldown');
-context.mark('grok', new Error('HTTP 503 high demand'));
-if (!context.cooling('grok') || context.remaining('grok') !== 45000) throw new Error('Provider overload must have a short provider-specific cooldown');
-const summary = context.summary([['gemini','k'],['gemini-lite','k'],['groq','k'],['grok','k']]);
-if (!summary.includes('Gemini 3.8') || !summary.includes('Groq') || !summary.includes('Grok')) throw new Error('Cooldown summary must identify affected providers');
+context.mark('groq', new Error('HTTP 503 high demand'));
+if (!context.cooling('groq') || context.remaining('groq') !== 45000) throw new Error('Groq overload must have a short provider-specific cooldown');
+const summary = context.summary([['gemini','k'],['groq','k']]);
+if (!summary.includes('Gemini 3.8') || !summary.includes('Groq') || summary.includes('Grok') || summary.includes('Flash-Lite')) throw new Error('Cooldown summary must identify only the configured Gemini and Groq providers');
 now += 12001;
 if (context.cooling('gemini')) throw new Error('Expired provider cooldown must become available again');
 context.mark('gemini', new Error('HTTP 429 quota exceeded: limit 20 requests per day. Please retry in 2h26m29s'));
