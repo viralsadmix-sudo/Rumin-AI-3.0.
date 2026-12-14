@@ -1574,6 +1574,30 @@ async function agent(goal,firstAction=null,resume=null){
     firstAction={tool:'inspect_screen'};
   }
   persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:!!resume?.inFlight,screen,log,recipe,memoryTaskId});
+  // Every phone command issued in Gemini Live automatically requests Rumin-owned
+  // visual screen access once per Live session. Android's consent dialog is mandatory;
+  // after approval the share remains active across commands until stopped or Live ends.
+  if(live&&!resume?.awaitingPermission){
+    let visualState=await callTool('get_rumin_visual_capabilities');
+    if(!visualState.screen_share_active){
+      status('কমান্ডের আগে স্ক্রিন শেয়ার চালু করার অনুমতি চাইছি…');
+      const shareRequest=await callTool('start_screen_share');
+      if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
+      if(shareRequest&&shareRequest.permission_prompt_requested&&!shareRequest.screen_share_active){
+        log.push('স্বয়ংক্রিয় Screen Share → Android consent prompt requested; waiting for user approval');
+        persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:false,screen,log,recipe,memoryTaskId,status:'paused',awaitingPermission:'screen_share'});
+        busy=false;agentRun=false;
+        try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
+        activePersistentTaskId='';
+        const message='বস, আপনার কমান্ডটি করার আগে Rumin-কে স্ক্রিন দেখানোর জন্য Android-এর অনুমতি চেয়েছি। system prompt-এ “Start now/এখনই শুরু করুন” অনুমতি দিন। তারপর “চালিয়ে যাও” বললেই Rumin স্ক্রিন দেখে কাজ করবে।';
+        reply(message,'calm');idle();
+        return {ok:false,pending_user_consent:true,verified:false,message,screen_share_active:false,awaitingPermission:'screen_share'};
+      }
+      if(!shareRequest||!shareRequest.ok){
+        log.push('স্বয়ংক্রিয় Screen Share চালু করা যায়নি; OCR-only fallback: '+String(shareRequest?.message||'Live screen capture unavailable'));
+      }
+    }
+  }
   // A screen-share checkpoint resumes only after Android consent and a real first
   // JPEG frame has been submitted to the active Gemini Live WebSocket.
   if(resume?.awaitingPermission==='screen_share'){
