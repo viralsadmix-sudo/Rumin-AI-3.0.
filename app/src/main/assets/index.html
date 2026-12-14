@@ -1595,13 +1595,15 @@ async function agent(goal,firstAction=null,resume=null){
     }
     log.push('Screen Share verified: Android capture active and first JPEG frame submitted to Gemini Live.');
   }
-  // The first screen read also recovers an action whose completion was interrupted.
-  if(firstAction&&firstAction.tool==='inspect_screen'){
-    status('ফোনের স্ক্রিন দেখছি…');
-    const initial=await callTool('inspect_screen','smart','',7000);
+  // Rumin takes a fresh on-device screen/OCR snapshot before planning EVERY command.
+  // This is not silent MediaProjection: Accessibility/OCR reads visible UI, while
+  // pixel-level live video sharing still requires the Android consent prompt.
+  {
+    status('কমান্ডের আগে বর্তমান স্ক্রিন ও লেখা পড়ছি…');
+    const initial=await callTool('inspect_screen','smart','',12000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=screenEvidence(initial);
-    log.push('inspect_screen → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
+    log.push('প্রাথমিক স্ক্রিন যাচাই → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
     checkpointStep=Number(resume?.step||0);
     persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe});
   }
