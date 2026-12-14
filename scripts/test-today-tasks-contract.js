@@ -58,6 +58,8 @@ assert(screenShareService.includes('createVirtualDisplay(') && screenShareServic
 assert(screenShareService.includes('RuminLiveVoiceService.current?.sendScreenFrame(jpeg)'), 'Captured screen frames must be forwarded to Gemini Live');
 assert(screenShareService.includes('projection?.stop()') && screenShareService.includes('virtualDisplay?.release()'), 'Screen Share must release projection and virtual display on stop');
 assert(liveVoice.includes('put("realtimeInput", JSONObject().put("video", video))'), 'Gemini Live must receive screen frames as realtime video input');
+assert(!liveVoice.includes('.put("name", "start_screen_share")') && !liveVoice.includes('.put("name", "stop_screen_share")'), 'Gemini Live must not own Screen Share lifecycle function declarations; Rumin Agent owns them');
+
 assert(!html.includes('rumin-screen-share-controls'), 'Floating Screen Share controls must be removed from the UI');
 assert(!html.includes('function startRuminScreenShare()') && !html.includes('function stopRuminScreenShare()'), 'Direct Screen Share UI handlers must be removed; Agent owns the tools');
 assert(html.includes("'start_screen_share'") && html.includes("'stop_screen_share'"), 'Rumin Agent must retain Screen Share lifecycle tools');
