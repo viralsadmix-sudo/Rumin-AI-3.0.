@@ -44,8 +44,9 @@ class GeminiLiveVoice(
     @Volatile private var canonicalAgentReply: String? = null
     @Volatile private var canonicalAgentReplyPending = false
     private val authoritativeTaskTools = setOf(
-        "start_agent_task", "get_rumin_visual_capabilities", "start_live_camera",
-        "capture_camera_photo", "analyze_camera_photo", "stop_live_camera"
+        "start_agent_task", "get_rumin_visual_capabilities", "start_screen_share",
+        "stop_screen_share", "start_live_camera", "capture_camera_photo",
+        "analyze_camera_photo", "stop_live_camera"
     )
     @Volatile private var modelName = "models/gemini-3.8-live"
     @Volatile private var lastServerEvent = "সার্ভার থেকে কোনো বার্তা আসেনি"
