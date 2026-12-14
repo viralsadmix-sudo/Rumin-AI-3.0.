@@ -70,7 +70,7 @@ assert((html.match(/const providerEntries=\[/g)||[]).length===2, 'Answer and tas
 assert((html.match(/\['gemini',LS.get\('rumin_gemini_key'\)\]/g)||[]).length===2, 'Gemini must lead both answer and task-planner lanes');
 assert(html.includes("['groq',LS.get('rumin_groqcloud_key')]"), 'Groq may remain only as the configured backup');
 assert(html.includes("কমান্ডের আগে বর্তমান স্ক্রিন ও লেখা পড়ছি…"), 'Rumin must inspect the current screen before planning every command');
-assert(html.includes("callTool('inspect_screen','smart','',12000)"), 'Every Rumin command must request a fresh native screen/OCR snapshot before the planner runs');
+assert(html.includes("callTool('inspect_screen','smart','',7000)"), 'Every Rumin command must request a fresh native screen/OCR snapshot before the planner runs');
 assert(html.includes('pixel-level live video sharing still requires the Android consent prompt'), 'Screen reading must not bypass Android MediaProjection consent');
 assert(html.includes("if(live&&!resume?.awaitingPermission&&!explicitlyStoppingScreenShare)"), 'Every Live phone command must request screen access, while explicit stop-share commands remain able to stop it');
 assert(html.includes("const shareRequest=await callTool('start_screen_share')"), 'Rumin Agent must own automatic Live screen-share startup');
