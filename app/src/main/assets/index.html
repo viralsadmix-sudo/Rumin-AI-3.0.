@@ -2198,14 +2198,6 @@ function startVoice(){
     live=false;voiceMode=true;status('ভয়েস ইনপুট চালু হচ্ছে…');startListening();
   }
 }
-function startRuminScreenShare(){
-  if(!live){add('স্ক্রিন শেয়ারের আগে Gemini Live Voice চালু করুন।','s');return}
-  if(!N||typeof N.startScreenShare!=='function'){add('এই সংস্করণে Screen Share bridge নেই।','s');return}
-  try{N.startScreenShare();status('Android-এর স্ক্রিন শেয়ার অনুমতির অপেক্ষায়…')}catch(e){add('স্ক্রিন শেয়ার শুরু করা যায়নি: '+(e.message||''),'s')}
-}
-function stopRuminScreenShare(){
-  try{if(N&&typeof N.stopScreenShare==='function'){N.stopScreenShare();status('স্ক্রিন শেয়ার বন্ধের অনুরোধ পাঠানো হয়েছে।')}}catch(e){add('স্ক্রিন শেয়ার বন্ধ করা যায়নি: '+(e.message||''),'s')}
-}
 ;
 function openUrl(u){u=/^https?:\/\//i.test(u)?u:'https://'+u;try{if(N&&typeof N.openUrl==='function'){N.openUrl(u);return}}catch(e){}add('লিংক খুলতে অ্যাপের Kotlin অংশে openUrl যোগ করতে হবে। লিংক: '+u,'s');go('chat')}
 
