@@ -61,11 +61,12 @@ assert(liveVoice.includes('put("realtimeInput", JSONObject().put("video", video)
 assert(!html.includes('rumin-screen-share-controls'), 'Floating Screen Share controls must be removed from the UI');
 assert(!html.includes('function startRuminScreenShare()') && !html.includes('function stopRuminScreenShare()'), 'Direct Screen Share UI handlers must be removed; Agent owns the tools');
 assert(html.includes("'start_screen_share'") && html.includes("'stop_screen_share'"), 'Rumin Agent must retain Screen Share lifecycle tools');
-assert(html.includes('id="ruminPrimaryProvider"'), 'Settings must expose the primary AI Provider selector');
-assert(html.includes("LS.get('rumin_provider','gemini')"), 'Selected primary Provider must persist and drive task routing');
-assert(html.includes("const selectedProvider=$('ruminPrimaryProvider').value"), 'Saving Settings must persist the selected primary Provider');
-assert((html.match(/const providerEntries=\[/g)||[]).length===2, 'Both answer and task-planner lanes must use the same configured provider ordering');
-assert(html.includes("const rank=p=>p===selected?0"), 'Selected Provider must be attempted before configured backups');
+assert(html.includes('প্রধান AI Provider: Gemini 3.8 Flash'), 'Gemini must be the fixed primary Provider');
+assert(!html.includes('id="ruminPrimaryProvider"'), 'Manual Provider selector must be removed');
+assert(!html.includes("['grok',LS.get('rumin_grok_key')]") && !html.includes("['openai',LS.get('rumin_openai_key')]") && !html.includes("['muse',LS.get('rumin_muse_key')]"), 'Grok, ChatGPT/OpenAI and Muse must be removed from provider routing');
+assert((html.match(/const providerEntries=\[/g)||[]).length===2, 'Answer and task-planner lanes must both use the same Gemini-first provider list');
+assert((html.match(/\['gemini',LS.get\('rumin_gemini_key'\)\]/g)||[]).length===2, 'Gemini must lead both answer and task-planner lanes');
+assert(html.includes("['groq',LS.get('rumin_groqcloud_key')]"), 'Groq may remain only as the configured backup');
 
 
 console.log('Today Tasks contract: PASS');
