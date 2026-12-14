@@ -161,6 +161,9 @@ assert.ok(accessibility.includes("candidate?.text?.toString() == value"), "text 
 assert.ok(accessibility.includes("val expectedPackage = target.packageName?.toString().orEmpty()"), "text verification must retain the original editor package");
 assert.ok(accessibility.includes("candidateBounds != expectedBounds"), "text verification must reject a different editor in the same app");
 assert.ok(accessibility.includes("matchesOriginalEditor(it) && it.isFocused"), "read-back must reacquire the same focused editor");
+assert.ok(accessibility.includes('candidateBounds == bounds'), "text insertion must reacquire the original editor bounds before writing");
+assert.ok(accessibility.includes('status", "EDITOR_FOCUS_CHANGED"'), "text insertion must fail closed if focus moved to another editor");
+assert.ok(accessibility.includes('val targetMetadata = listOf('), "the reacquired editor must be checked again for sensitive-field metadata before writing");
 assert.ok(accessibility.includes("Do not require AccessibilityNodeInfo.refresh()"), "OEM editor refresh false must not reject exact read-back");
 assert.ok(accessibility.includes("SENSITIVE_FIELD_BLOCKED"), "PIN/password fields must be left to the user");
 assert.ok(accessibility.includes("dispatchGesture"));
