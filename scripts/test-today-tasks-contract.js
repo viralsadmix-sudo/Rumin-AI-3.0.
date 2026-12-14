@@ -67,6 +67,9 @@ assert(!html.includes("['grok',LS.get('rumin_grok_key')]") && !html.includes("['
 assert((html.match(/const providerEntries=\[/g)||[]).length===2, 'Answer and task-planner lanes must both use the same Gemini-first provider list');
 assert((html.match(/\['gemini',LS.get\('rumin_gemini_key'\)\]/g)||[]).length===2, 'Gemini must lead both answer and task-planner lanes');
 assert(html.includes("['groq',LS.get('rumin_groqcloud_key')]"), 'Groq may remain only as the configured backup');
+assert(!html.includes('gemini-lite') && !html.includes('Flash-Lite') && !html.includes('flash-lite'), 'Gemini Flash-Lite must be removed entirely');
+assert((html.match(/\['groq',LS.get\('rumin_groqcloud_key'\)\]/g)||[]).length===2, 'Groq must be the only backup in both answer and task-planner lanes');
+
 
 
 console.log('Today Tasks contract: PASS');
