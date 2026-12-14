@@ -193,6 +193,15 @@ class GeminiLiveVoice(
                                         sendToolResponse(callId, functionName, JSONObject().put("ok", false).put("message", rejection))
                                         onStatus(rejection, "listening")
                                     } else {
+                                        // Rumin Agent owns the final spoken result for phone tasks.
+                                        // Stop any speculative Gemini audio immediately so it cannot
+                                        // overlap the authoritative Android TTS fallback after the tool returns.
+                                        canonicalAgentReplyPending = true
+                                        outputTranscript.setLength(0)
+                                        turnHadAudio = false
+                                        assistantSpeaking = false
+                                        playbackQueue.clear()
+                                        player?.let { try { it.pause(); it.flush(); it.play() } catch (_: Exception) {} }
                                         onStatus("রুমিন ফোনের কাজ পরিকল্পনা করছে…", "thinking")
                                         onToolCall(callId, functionName, args)
                                     }
