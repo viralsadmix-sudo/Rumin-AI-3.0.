@@ -705,7 +705,31 @@ class RuminAccessibilityService : AccessibilityService() {
                             }
                         }
                         val freshRoot = rootInActiveWindow
-                        val target = walk(freshRoot) { it.isEditable && it.isVisibleToUser && it.isFocused } ?: field
+                        // Focus can move between the initial field scan and the write.
+                        // Reacquire only the same package + screen bounds; never fall back
+                        // to a stale node or silently type into a different focused editor.
+                        val target = walk(freshRoot) { candidate ->
+                            if (!candidate.isEditable || !candidate.isVisibleToUser ||
+                                !candidate.isEnabled || !candidate.isFocused ||
+                                candidate.packageName != field.packageName) {
+                                false
+                            } else {
+                                val candidateBounds = Rect().also { candidate.getBoundsInScreen(it) }
+                                candidateBounds == bounds
+                            }
+                        } ?: return JSONObject().put("ok", false).put("verified", false)
+                            .put("status", "EDITOR_FOCUS_CHANGED")
+                            .put("message", "লেখা দেওয়ার আগে নির্বাচিত ইনপুট ঘরের focus বদলে গেছে। নিরাপত্তার জন্য লেখা বসানো হয়নি; সঠিক ঘর আবার নির্বাচন করুন।")
+                        val targetMetadata = listOf(
+                            target.hintText?.toString(), target.contentDescription?.toString(),
+                            target.viewIdResourceName, target.className?.toString(),
+                            target.text?.toString()
+                        ).filterNotNull().joinToString(" ")
+                        if (RuminTextInputPolicy.isSensitiveField(target.isPassword, targetMetadata)) {
+                            return JSONObject().put("ok", false).put("verified", false)
+                                .put("status", "SENSITIVE_FIELD_BLOCKED")
+                                .put("message", "নির্বাচিত ইনপুট ঘরটি সংবেদনশীল হিসেবে শনাক্ত হয়েছে। নিরাপত্তার জন্য লেখা বসানো হয়নি।")
+                        }
                         val args = Bundle().apply {
                             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
                         }
