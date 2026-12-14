@@ -211,7 +211,11 @@ internal object AgentTaskStore {
 
     fun hasPending(context: Context): Boolean = try {
         val raw = load(context)
-        raw.isNotBlank() && JSONObject(raw).optString("status") != "completed"
+        if (raw.isBlank()) false
+        else {
+            val status = JSONObject(raw).optString("status")
+            status != "completed" && status != "cancelled"
+        }
     } catch (_: Exception) { false }
 
     fun appendAudit(context: Context, raw: String): Boolean = try {
