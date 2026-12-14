@@ -136,7 +136,10 @@ class MainActivity : ComponentActivity() {
         deliverSpeechRecognition(text)
     }
 
+    @Volatile private var screenShareConsentPending = false
+
     private val screenShareConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        screenShareConsentPending = false
         val data = result.data
         if (result.resultCode == RESULT_OK && data != null) {
             try {
@@ -160,10 +163,13 @@ class MainActivity : ComponentActivity() {
             reportLiveVoice("আগে Gemini Live Voice চালু করুন, তারপর স্ক্রিন শেয়ার শুরু করুন।", "stopped")
             return
         }
+        if (RuminScreenShareService.active || screenShareConsentPending) return
+        screenShareConsentPending = true
         try {
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
             screenShareConsent.launch(manager.createScreenCaptureIntent())
         } catch (e: Exception) {
+            screenShareConsentPending = false
             reportLiveVoice("Android স্ক্রিন শেয়ারের অনুমতি চাওয়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", "stopped")
         }
     }
@@ -715,6 +721,8 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun isScreenShareActive(): Boolean = RuminScreenShareService.active
+
+        @JavascriptInterface fun isScreenShareConsentPending(): Boolean = screenShareConsentPending
 
         @JavascriptInterface fun hasScreenShareFrameBeenSent(): Boolean = RuminScreenShareService.firstFrameSubmitted
 
