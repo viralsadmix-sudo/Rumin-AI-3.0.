@@ -1083,9 +1083,9 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   for(const [provider,key] of providers){
     const remainingBudget=plannerDeadline-Date.now();
     if(remainingBudget<1200){last='১৮ সেকেন্ডের দ্রুত Planner সময়সীমা শেষ হয়েছে';break;}
-    // Do not retry Gemini Lite with a key already rejected as invalid by Gemini.
+    // Never reuse a credential already rejected by an earlier provider attempt.
     if(rejectedCredentialKeys.has(key))continue;
-    status('Task Agent: '+({gemini:'Gemini 3.8', grok:'Grok',groq:'Groq',openai:'ChatGPT',muse:'Muse Spark'}[provider])+' পরিকল্পনা করছে…');
+    status('Task Agent: '+({gemini:'Gemini 3.8',groq:'Groq'}[provider]||'AI')+' পরিকল্পনা করছে…');
     // Each provider gets one bounded planner attempt. 503/timeout/schema failures
     // move directly to the next configured provider instead of repeating a slow pass.
     const plannerTimeout=Math.min(6500,Math.max(1200,remainingBudget));
