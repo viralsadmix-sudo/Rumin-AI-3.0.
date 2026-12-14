@@ -18,6 +18,12 @@ class AgentCoreTest {
         assertTrue(core.complete("whatsapp-voice-test", true, "অডিও share screen খোলা হয়েছে; এখনো পাঠানো হয়নি।"))
     }
 
+    @Test fun whatsappBusinessVoiceIsRegisteredInTheUniversalAgent() {
+        val core = AgentCore()
+        assertTrue(core.begin("whatsapp_business_voice", "Sabbir Ahmed 304", "কালকে মিটিং আছে।", "command", "whatsapp-business-voice-test"))
+        assertTrue(core.complete("whatsapp-business-voice-test", true, "WhatsApp Business audio share screen opened; not sent."))
+    }
+
     @Test fun whatsappTextIsRegisteredInTheUniversalAgent() {
         val core = AgentCore()
         assertTrue(core.begin("whatsapp_text", "Rahim", "কাল দেখা হবে।", "command", "whatsapp-text-test"))

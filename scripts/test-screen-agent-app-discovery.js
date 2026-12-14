@@ -8,6 +8,8 @@ const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
 const service = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt', 'utf8');
 const gradle = fs.readFileSync('app/build.gradle.kts', 'utf8');
 const accessibilityXml = fs.readFileSync('app/src/main/res/xml/rumin_accessibility_service.xml', 'utf8');
+const liveVoice = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
+const voiceIntent = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminVoiceIntentGuard.kt', 'utf8');
 
 assert.match(core, /"open_app",\s*"list_apps"/, 'list_apps must be registered as a native command');
 assert.match(main, /if \(action == "list_apps"\)/, 'MainActivity must implement list_apps');
@@ -29,4 +31,11 @@ assert.match(accessibilityXml, /android:canTakeScreenshot="true"/, 'Accessibilit
 assert.match(html, /ocrText:result\.ocrText\|\|''/, 'planner screen evidence must include OCR text');
 
 
-console.log('PASS: native app discovery, WA Business alias, evidence-gated screen inspection, and screenshot OCR checks');
+assert.ok(html.includes('function isScreenReadRequest(raw)'), 'natural language screen-read requests must be detected deterministically');
+assert.ok(html.includes('readCurrentScreen(userText,true,false)'), 'Live Voice screen-read requests must use native inspection rather than a generic refusal');
+assert.ok(html.includes('readCurrentScreen(text,false,true)'), 'typed screen-read requests must use native inspection');
+assert.ok(liveVoice.includes('RuminVoiceIntentGuard.isScreenReadRequest(userText)'), 'Gemini Live must suppress generic audio replies for screen-read requests');
+assert.ok(voiceIntent.includes('স্ক্রিন') && voiceIntent.includes('স্কিন') && voiceIntent.includes('screen'), 'native screen-read intent guard must recognize Bengali pronunciation variants and English');
+assert.ok(html.includes('স্কিন|screen'), 'web voice router must recognize colloquial Bengali screen pronunciation');
+
+console.log('PASS: native app discovery, WA Business alias, evidence-gated screen inspection, deterministic screen-read routing, and screenshot OCR checks');

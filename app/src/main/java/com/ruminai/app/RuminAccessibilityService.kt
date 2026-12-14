@@ -58,14 +58,14 @@ class RuminAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Reads the Accessibility tree first, then supplements it with screenshot OCR.
-     * The bundled ML Kit recognizer reads Latin script; Bengali labels are read
-     * from Accessibility nodes when the launcher exposes them.
+     * Reads semantic Android UI nodes, Latin text via ML Kit, and Bengali script
+     * via on-device Tesseract. Screenshot pixels stay on device.
      */
     fun inspectScreenWithOcr(callback: (JSONObject) -> Unit) {
         val base = runNativeAction("inspect_screen", "")
         if (Build.VERSION.SDK_INT < 30) {
-            base.put("ocrAvailable", false).put("ocrError", "স্ক্রিনশট OCR-এর জন্য Android 11 বা নতুন সংস্করণ দরকার।")
+            base.put("ocrAvailable", false)
+                .put("ocrError", "স্ক্রিনশট OCR-এর জন্য Android 11 বা নতুন সংস্করণ দরকার।")
             callback(base)
             return
         }
@@ -81,46 +81,73 @@ class RuminAccessibilityService : AccessibilityService() {
                         buffer.close()
                         hardwareBuffer = null
                         if (softwareBitmap == null) {
-                            base.put("ocrAvailable", false).put("ocrError", "স্ক্রিনশট থেকে ছবি তৈরি করা যায়নি।")
+                            base.put("ocrAvailable", false)
+                                .put("ocrError", "স্ক্রিনশট থেকে ছবি তৈরি করা যায়নি।")
                             callback(base)
                             return
                         }
+
                         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                        var completed = false
+                        fun finishOcr(latinText: String, latinError: String = "") {
+                            if (completed) return
+                            completed = true
+                            BengaliScreenOcr.recognizeAsync(this@RuminAccessibilityService, softwareBitmap) { bengali ->
+                                try {
+                                    val merged = ScreenOcrText.merge(latinText, bengali.text)
+                                    base.put("ocrAvailable", merged.isNotBlank())
+                                        .put("ocrText", merged)
+                                        .put("ocrLanguages", "Latin + Bengali")
+                                    if (merged.isNotBlank()) {
+                                        base.put("ok", true)
+                                        base.put(
+                                            "message",
+                                            base.optString("message") + " স্ক্রিনশটের Latin ও বাংলা লেখা অন-ডিভাইসে পড়া হয়েছে।"
+                                        )
+                                    } else {
+                                        val errors = listOf(latinError, bengali.error)
+                                            .filter { it.isNotBlank() }.distinct()
+                                        base.put(
+                                            "ocrError",
+                                            errors.joinToString(" ") .ifBlank { "স্ক্রিনে পড়ার মতো লেখা শনাক্ত হয়নি।" }
+                                        )
+                                    }
+                                } finally {
+                                    if (!softwareBitmap.isRecycled) softwareBitmap.recycle()
+                                    recognizer.close()
+                                    callback(base)
+                                }
+                            }
+                        }
+
                         recognizer.process(InputImage.fromBitmap(softwareBitmap, 0))
                             .addOnSuccessListener { visionText ->
-                                val text = visionText.text.trim().take(8000)
-                                base.put("ocrAvailable", true).put("ocrText", text)
-                                if (text.isNotBlank()) {
-                                    base.put("ok", true)
-                                    base.put("message", base.optString("message") + " স্ক্রিনশট OCR-এ অতিরিক্ত লেখা পাওয়া গেছে।")
-                                }
-                                callback(base)
+                                finishOcr(visionText.text.trim().take(8000))
                             }
                             .addOnFailureListener { error ->
-                                base.put("ocrAvailable", false).put("ocrError", error.message ?: "OCR পড়া যায়নি।")
-                                callback(base)
-                            }
-                            .addOnCompleteListener {
-                                softwareBitmap.recycle()
-                                recognizer.close()
+                                finishOcr("", error.message ?: "Latin OCR পড়া যায়নি।")
                             }
                     } catch (error: Exception) {
                         try { hardwareBuffer?.close() } catch (_: Exception) {}
-                        base.put("ocrAvailable", false).put("ocrError", error.message ?: "OCR ব্যর্থ হয়েছে।")
+                        base.put("ocrAvailable", false)
+                            .put("ocrError", error.message ?: "স্ক্রিনশট OCR ব্যর্থ হয়েছে।")
                         callback(base)
                     }
                 }
 
                 override fun onFailure(errorCode: Int) {
-                    base.put("ocrAvailable", false).put("ocrError", "Android স্ক্রিনশট নিতে পারেনি (কোড $errorCode)।")
+                    base.put("ocrAvailable", false)
+                        .put("ocrError", "Android স্ক্রিনশট নিতে পারেনি (কোড $errorCode)।")
                     callback(base)
                 }
             })
         } catch (error: Exception) {
-            base.put("ocrAvailable", false).put("ocrError", error.message ?: "স্ক্রিনশট OCR চালু করা যায়নি।")
+            base.put("ocrAvailable", false)
+                .put("ocrError", error.message ?: "স্ক্রিনশট OCR চালু করা যায়নি।")
             callback(base)
         }
     }
+
 
 
     fun sensitiveTargetAt(value: String): String {
@@ -250,6 +277,14 @@ class RuminAccessibilityService : AccessibilityService() {
             .put("right", bounds.right).put("bottom", bounds.bottom)
     }
 
+    private fun applicationLabel(packageName: String): String {
+        if (packageName.isBlank()) return ""
+        return try {
+            val info = packageManager.getApplicationInfo(packageName, 0)
+            packageManager.getApplicationLabel(info).toString().take(100)
+        } catch (_: Exception) { packageName }
+    }
+
     fun runNativeAction(name: String, value: String): JSONObject {
         return try {
             when (name) {
@@ -283,6 +318,7 @@ class RuminAccessibilityService : AccessibilityService() {
                         val readable = elements.length() > 0
                         JSONObject().put("ok", readable).put("items", rows).put("elements", elements)
                             .put("packageName", snapshot.packageName)
+                            .put("appLabel", applicationLabel(snapshot.packageName))
                             .put("windowClass", snapshot.windowClass)
                             .put("fingerprint", snapshot.fingerprint)
                             .put("capturedAt", snapshot.capturedAt)
@@ -357,22 +393,38 @@ class RuminAccessibilityService : AccessibilityService() {
                 }
                 "type_text" -> {
                     val root = rootInActiveWindow
-                    val field = walk(root) { it.isEditable && (it.isFocused || it.isVisibleToUser) }
-                    var ok = false
-                    if (field != null) {
+                    val editable = mutableListOf<AccessibilityNodeInfo>()
+                    fun collectEditable(node: AccessibilityNodeInfo?, depth: Int) {
+                        if (node == null || depth > 22) return
+                        if (node.isEditable && node.isVisibleToUser) editable.add(node)
+                        for (i in 0 until node.childCount) collectEditable(node.getChild(i), depth + 1)
+                    }
+                    collectEditable(root, 0)
+                    val field = editable.firstOrNull { it.isFocused } ?: editable.singleOrNull()
+                    if (field == null) {
+                        val ambiguous = editable.size > 1
+                        JSONObject().put("ok", false)
+                            .put("status", if (ambiguous) "AMBIGUOUS" else "NOT_FOUND")
+                            .put("message", if (ambiguous) "স্ক্রিনে একাধিক লেখার ঘর আছে; কোন ঘরে লিখতে হবে তা নিশ্চিত না হওয়ায় লেখা বসাইনি। আগে সঠিক Search/Message ঘর নির্বাচন করুন।" else "স্ক্রিনে কোনো দৃশ্যমান লেখার ঘর পাওয়া যায়নি।")
+                    } else {
                         if (!field.isFocused) field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                         val args = Bundle().apply {
                             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
                         }
-                        ok = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                        var ok = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
                         if (!ok) {
-                            val bounds = Rect(); field.getBoundsInScreen(bounds)
-                            if (bounds.width() > 0 && bounds.height() > 0) {
-                                gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))
+                            val bounds = Rect()
+                            field.getBoundsInScreen(bounds)
+                            if (bounds.width() > 0 && bounds.height() > 0 &&
+                                gesture(listOf(bounds.centerX().toFloat() to bounds.centerY().toFloat()))) {
+                                val refreshed = walk(rootInActiveWindow) { it.isEditable && it.isFocused }
+                                if (refreshed != null) ok = refreshed.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
                             }
                         }
+                        JSONObject().put("ok", ok)
+                            .put("status", if (ok) "TEXT_SET" else "ACTION_FAILED")
+                            .put("message", if (ok) "নির্বাচিত ইনপুট ঘরে লেখা বসানো হয়েছে।" else "সঠিক ইনপুট ঘর ফোকাস করা গেলেও লেখা বসানো যায়নি।")
                     }
-                    JSONObject().put("ok", ok).put("message", if (ok) "ইনপুট ঘরে লেখা বসানো হয়েছে।" else if (field == null) "স্ক্রিনে কোনো দৃশ্যমান লেখার ঘর পাওয়া যায়নি।" else "লেখার ঘর নির্বাচন হয়েছে, কিন্তু লেখা বসানো যায়নি।")
                 }
                 "scroll_down", "scroll_up" -> {
                     val root = rootInActiveWindow

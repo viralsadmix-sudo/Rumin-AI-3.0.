@@ -59,6 +59,8 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Bengali-script screenshot OCR; Tesseract 5 supports current Android/16 KB page sizes.
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     // Official sherpa-onnx Android AAR is downloaded and SHA-256 verified in CI.
     // For a local build, place the official v2.0.3 AAR at app/libs/sherpa-onnx-2.0.3.aar.
     implementation(files("libs/sherpa-onnx-2.0.3.aar"))
