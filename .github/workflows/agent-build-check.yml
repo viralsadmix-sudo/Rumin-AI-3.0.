@@ -2,7 +2,7 @@ name: Rumin Agent Code Validation # provider recovery, cooldown and multi-platfo
 
 on:
   pull_request:
-    branches: ["main", "fix/hindi-home-and-gemini-503-failover", "fix/screen-agent-app-discovery-2026-12-08"]
+    branches: ["main", "fix/hindi-home-and-gemini-503-failover", "fix/screen-agent-app-discovery-2026-12-08", "fix/whatsapp-business-agent-reliability-2026-12-08"]
     paths:
       - "app/**"
       - "scripts/**"
@@ -10,7 +10,7 @@ on:
       - "settings.gradle.kts"
       - ".github/workflows/agent-build-check.yml"
   push:
-    branches: ["feature/agent-reliability-four-core", "fix/whatsapp-business-agent-reliability-2026-12-08"]
+    branches: ["feature/agent-reliability-four-core", "fix/whatsapp-business-agent-reliability-2026-12-08", "fix/live-screen-read-and-language-guard-2026-12-08"]
 
 concurrency:
   group: rumin-agent-apk-${{ github.workflow }}-${{ github.ref }}
