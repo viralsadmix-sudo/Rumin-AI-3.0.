@@ -134,7 +134,7 @@ class GeminiLiveVoice(
                             JSONObject()
                                 .put("name", "stop_live_camera")
                                 .put("description", "ক্যামেরার stream বন্ধ করো।")
-                                .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject()))
+                                .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject())))
                     )))
                         .put("generationConfig", JSONObject()
                             .put("responseModalities", JSONArray().put("AUDIO"))
