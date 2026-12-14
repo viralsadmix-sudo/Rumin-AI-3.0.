@@ -1080,14 +1080,19 @@ async function askAI(msgs=hist,extra='',role='answer'){
 async function askAgentAI(msgs=hist,extra='',role='planner'){
   // The selected Provider is the primary Rumin execution planner; other configured providers are bounded backups.
   // Gemini Live remains the voice transport and receives the verified execution result.
-  const configuredProviders=[
+  const providerEntries=[
     ['gemini',LS.get('rumin_gemini_key')],
     ['gemini-lite',LS.get('rumin_gemini_key')],
     ['groq',LS.get('rumin_groqcloud_key')],
     ['grok',LS.get('rumin_grok_key')],
     ['openai',LS.get('rumin_openai_key')],
     ['muse',LS.get('rumin_muse_key')]
-  ].filter(x=>x[1]);
+  ];
+  const selected=LS.get('rumin_provider','gemini');
+  const configuredProviders=providerEntries.filter(x=>x[1]).sort((a,b)=>{
+    const rank=p=>p===selected?0:(selected==='gemini'&&p==='gemini-lite'?1:2);
+    return rank(a[0])-rank(b[0]);
+  });
   if(!configuredProviders.length)throw new Error('কোনো AI Provider Key সেভ করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');
   const providers=configuredProviders.filter(x=>!providerCoolingDown(x[0]));
   if(!providers.length)throw new Error('সব সংরক্ষিত AI Provider cooldown-এ আছে। '+providerCooldownSummary(configuredProviders)+'. অ্যাপ খোলা ও সমর্থিত Native Action চলবে; জটিল AI পরিকল্পনা আপাতত অপেক্ষা করবে।');
