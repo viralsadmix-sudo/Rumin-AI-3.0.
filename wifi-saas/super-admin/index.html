@@ -93,6 +93,20 @@ main{min-width:0;padding:25px clamp(14px,3vw,36px) 42px}.top{display:flex;justif
   </section>
   <section id="panel-businesses" class="panel">
     <div class="section-head"><h2>Business Applications & Tenants</h2><span>Approve, reject or suspend</span></div>
+    <section class="card" style="margin-bottom:16px">
+      <div class="section-head"><h2>নতুন Business Owner তৈরি / Invite</h2><span>Super Admin only · MFA required</span></div>
+      <p class="subtle" style="margin:0 0 12px">Owner-এর email-এ নিরাপদ invitation link যাবে। নতুন account ও Business Application Pending থাকবে। Email verification-এর পর Owner login করতে পারবে; তুমি Approve + License দিলে Dashboard চালু হবে।</p>
+      <form id="createOwnerForm">
+        <div class="grid">
+          <div class="field"><label>Owner Name *</label><input id="inviteOwnerName" required minlength="2" maxlength="120"></div>
+          <div class="field"><label>Owner Email *</label><input id="inviteOwnerEmail" type="email" required maxlength="254" autocomplete="email"></div>
+          <div class="field"><label>Business Name *</label><input id="inviteBusinessName" required minlength="2" maxlength="120"></div>
+          <div class="field"><label>Mobile Number *</label><input id="inviteOwnerPhone" required minlength="8" maxlength="24" inputmode="tel"></div>
+          <div class="field full"><label>Business Location *</label><input id="inviteBusinessAddress" required minlength="3" maxlength="240"></div>
+        </div>
+        <button class="btn success small" id="createOwnerButton" type="submit" style="margin-top:12px">Invite Owner + Create Pending Application</button>
+      </form>
+    </section>
     <section class="card table-wrap"><table><thead><tr><th>BUSINESS</th><th>OWNER ID</th><th>PHONE / ADDRESS</th><th>CREATED</th><th>STATUS</th><th>ADMIN ACTIONS</th></tr></thead><tbody id="businessRows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></section>
   </section>
   <section id="panel-licenses" class="panel">
@@ -324,6 +338,25 @@ $('loginForm').addEventListener('submit',async e=>{
 $('mfaForm').addEventListener('submit',async e=>{e.preventDefault();const code=$('totpCode').value.trim();if(!/^[0-9]{6}$/.test(code)){message('mfaMessage','৬ সংখ্যার কোড লিখুন।','error');return;}const b=$('verifyButton');b.disabled=true;try{await verifyMfa(code);}catch(err){message('mfaMessage',err.message||String(err),'error');}finally{b.disabled=false;}});
 $('cancelMfa').addEventListener('click',async()=>{await db.auth.signOut();pendingFactorId=null;pendingChallengeId=null;showLogin();});
 $('logoutButton').addEventListener('click',async()=>{await db.auth.signOut();pendingFactorId=null;pendingChallengeId=null;showLogin();});
+$('createOwnerForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const button=$('createOwnerButton');button.disabled=true;
+ try{
+  const {data,error}=await db.functions.invoke('admin-create-business-owner',{body:{
+   owner_name:$('inviteOwnerName').value.trim(),
+   owner_email:$('inviteOwnerEmail').value.trim().toLowerCase(),
+   business_name:$('inviteBusinessName').value.trim(),
+   contact_phone:$('inviteOwnerPhone').value.trim(),
+   address:$('inviteBusinessAddress').value.trim()
+  }});
+  if(error)throw error;
+  if(!data?.ok)throw new Error(data?.error||'Owner invitation failed');
+  showToast('Owner invitation sent. Business Application is Pending.','ok');
+  e.target.reset();
+  await loadDashboard();
+ }catch(err){showToast(err.message||String(err),'error');}
+ finally{button.disabled=false;}
+});
 $('refreshButton').addEventListener('click',loadDashboard);
 if(!db){message('loginMessage','Supabase SDK load হয়নি। Network connection চালু করে page reload করুন।','error');}
 else{
