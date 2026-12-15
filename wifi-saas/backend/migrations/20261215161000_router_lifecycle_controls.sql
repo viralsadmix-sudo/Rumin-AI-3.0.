@@ -97,3 +97,25 @@ end;
 $function$;
 revoke all on function public.router_claim_commands(uuid,integer) from public,anon,authenticated;
 grant execute on function public.router_claim_commands(uuid,integer) to service_role;
+
+create or replace function public.owner_test_router(p_router_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $function$
+declare v_router public.business_routers%rowtype; v_command public.router_commands%rowtype;
+begin
+  select * into v_router from public.business_routers where id=p_router_id for update;
+  if not found or not private.owns_business(v_router.business_id) or not private.business_is_active(v_router.business_id) then
+    raise exception 'Router not found or owner access denied' using errcode='42501';
+  end if;
+  if v_router.status<>'connected' then raise exception 'Router must be paired and connected before testing'; end if;
+  insert into public.router_commands(router_id,business_id,command_type,payload)
+  values(v_router.id,v_router.business_id,'test',jsonb_build_object('requested_by',auth.uid()))
+  returning * into v_command;
+  insert into public.router_events(router_id,business_id,event_type,details)
+  values(v_router.id,v_router.business_id,'router_test_queued',jsonb_build_object('command_id',v_command.id));
+  return jsonb_build_object('router_id',v_router.id,'command_id',v_command.id,'status','queued');
+end;
+$function$;
+revoke all on function public.owner_test_router(uuid) from public,anon;
+grant execute on function public.owner_test_router(uuid) to authenticated;
+
