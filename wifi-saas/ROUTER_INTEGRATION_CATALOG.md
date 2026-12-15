@@ -1,38 +1,72 @@
-# Rumin Wi-Fi SaaS — Initial Router Integration Targets
+# Rumin Wi-Fi SaaS — Bangladesh-first Router Compatibility
 
-## Role ownership
-- Super Admin manages Business Owner accounts, approval, licenses, suspension and platform-wide governance.
-- Each Business Owner manages only their own router/site connections, SSID association, Customer Portal, packages, payment instructions and customer access requests.
-- A Business Owner must never read or control another tenant's routers, customers, payment requests or portal settings.
-- A Customer can request access; only that tenant's Business Owner can approve or reject it. Router access is granted only by a trusted backend adapter after approval.
+## Product priority
+The first supported customer-router families are the brands commonly found in Bangladesh's small-town and rural markets:
+1. **Netis**
+2. **Tenda**
+3. **TP-Link**
 
-## Initial engineering targets (not yet production-supported)
-These are the first integration families to implement and test. A brand name alone does not mean every model or firmware is compatible.
+These are the Wi-Fi access-point/router brands the Business Owner should see first in onboarding. MikroTik, Omada and direct controller integrations are advanced/later targets, not the default deployment path.
 
-| Priority | Family | Intended integration | Current status |
+## Important compatibility fact
+A brand name is not a router API. Stock firmware and captive-portal features vary by exact model and firmware. Do not claim that all Netis, Tenda or TP-Link models can be remotely controlled directly. The initial reliable design is a **Rumin Universal Gateway** placed between the upstream Internet modem and the customer Wi-Fi router:
+- The Universal Gateway performs DHCP/routing/firewall enforcement and runs openNDS captive portal.
+- Netis/Tenda/TP-Link is configured as an Access Point (AP mode / DHCP disabled / LAN-to-LAN as supported by that model), not as the enforcement gateway.
+- Unauthenticated clients are blocked at the gateway except DNS, portal and explicitly allow-listed payment hosts.
+- After Business Owner payment approval, the gateway authorizes the client MAC; expiry/revocation deauthenticates it.
+- Pairing secret belongs to the Universal Gateway, never the customer-facing AP router.
+
+A gateway can be a supported Linux/OpenNDS appliance with two Ethernet interfaces or a compatible OpenWrt gateway device. The AP brand remains Netis/Tenda/TP-Link.
+
+## Current adapter mapping
+| Customer router brand | Default adapter | Intended role | Status |
 |---|---|---|---|
-| 1 | OpenWrt-compatible router with openNDS | Outbound gateway agent + secure FAS + signed Customer Portal context | Source implemented — not hardware-verified |
-| 2 | MikroTik RouterOS 7 | Hotspot MAC access command poller; direct captive-login signed-context bridge still pending | Partial adapter — not end-to-end |
-| 3 | TP-Link Omada ecosystem | Omada Controller integration, only for supported controller/device versions | Later target — not verified |
-| 4 | Other TP-Link, Tenda, Netis, D-Link, Huawei, ZTE, Mercusys, Xiaomi, ASUS, Totolink, Cudy, Linksys and Generic | Model-specific API/controller or Universal Gateway fallback | Compatibility unknown until exact model/firmware is supplied and tested |
+| Netis | `universal_gateway` | Wi-Fi AP behind Rumin Gateway | Code path + setup guide; exact model not hardware-tested |
+| Tenda | `universal_gateway` | Wi-Fi AP behind Rumin Gateway | Code path + setup guide; exact model not hardware-tested |
+| TP-Link (non-Omada) | `universal_gateway` | Wi-Fi AP behind Rumin Gateway | Code path + setup guide; exact model not hardware-tested |
+| TP-Link Omada | `tp_link_omada` | Controller-managed direct integration | Later target; not implemented |
+| MikroTik RouterOS 7 | `mikrotik_routeros7` | Advanced direct access-control adapter | Partial; not first priority |
+| OpenWrt + openNDS | `openwrt_opennds` | Gateway enforcement appliance | Agent source exists; hardware acceptance pending |
 
-## Required onboarding fields
-Business Owner can add a router under their own account using brand, exact model, firmware version, SSID, optional MAC/serial, location and preferred connection family. QR/barcode/OCR may prefill label details, but scanning does not pair or authorize the router.
+## Onboarding rules
+- Put Netis, Tenda and TP-Link first in the Brand selector.
+- Selecting any of these brands automatically selects `universal_gateway`.
+- Explain clearly that the pairing secret must be installed on the separate gateway, not typed into the stock AP router.
+- Ask for exact model, firmware, SSID and AP-mode capability. Label photos/OCR only prefill data; they do not prove compatibility.
+- Never mark Connected/Supported based on form submission or successful pairing alone. Require gateway heartbeat plus captive-portal, authorize, expiry and revoke acceptance.
 
-## Secure connection contract
-1. Pair each router/gateway to one tenant/site using a one-time, expiring pairing challenge.
-2. Router/gateway initiates an outbound authenticated TLS connection; do not expose router administration ports publicly.
-3. Store credentials only in a protected backend secret store. Never collect router passwords in the browser form or ship them in Android assets.
-4. Bind the portal tenant to the authenticated router/site identity, not the SSID string.
-5. Keep unauthenticated clients in a walled garden. Allow only portal and explicitly approved payment endpoints.
-6. Owner approval triggers a server-side, device/session-specific grant with expiry. Expiry/rejection triggers revocation.
-7. Audit pairing, test connection, approval, grant, expiry and revocation.
+## Deployment topology
+```
+Internet modem / ISP
+        |
+Rumin Universal Gateway
+(two Ethernet interfaces; firewall + DHCP + openNDS + Rumin agent)
+        |
+Netis / Tenda / TP-Link Wi-Fi router in AP mode
+        |
+Customer phones / laptops
+```
 
-## Compatibility policy
-- OpenWrt + openNDS is the first full captive-portal integration target. MikroTik RouterOS 7 currently has an access-command poller only; use OpenWrt as the captive portal gateway when MikroTik is the Wi-Fi access point.
-- Never show a router as Connected or Supported until a real Test Connection and captive-portal/access-control acceptance test passes for the exact model and firmware.
-- For consumer routers without a usable API/captive portal, use a compatible MikroTik/OpenWrt gateway as the enforcement device; the consumer router may operate as an access point only if its configuration permits it.
-- Add new models incrementally when the owner supplies exact model/firmware and available API/controller documentation.
+Do not connect the consumer AP's WAN port unless that exact model's AP mode requires it. Follow the model's AP-mode instructions. Avoid double NAT and disable the AP's DHCP server when the gateway provides DHCP.
 
-## Current UI boundary
-The Owner Dashboard router form currently records a local preview inventory only. It does not pair hardware, store credentials, change router configuration, open a captive portal, or activate customer internet. Backend router registry, pairing service, adapters and hardware tests remain required.
+## Security and tenant boundaries
+- One gateway pairing identity belongs to exactly one Business Owner site.
+- SSID text is descriptive only; never use it to authenticate or identify a tenant.
+- Gateway connects outbound over HTTPS; do not expose router admin ports to the public Internet.
+- Keep router credentials out of browser forms, Android assets and Git.
+- Customer requests remain pending until the Business Owner verifies payment.
+- A session becomes active only after the gateway ACKs the authorize command.
+- Expiry queues a revoke command; failed revoke remains visible and must not be reported as disconnected until ACKed.
+
+## Verification checklist
+1. Confirm exact Netis/Tenda/TP-Link model can operate as an AP/bridge.
+2. Confirm gateway is physically upstream of the AP and receives all customer traffic.
+3. Pair the gateway and verify heartbeat.
+4. Connect a fresh client; confirm only portal and allow-listed endpoints work.
+5. Submit a payment reference; confirm no internet before owner approval.
+6. Approve payment; confirm gateway ACK and internet access.
+7. Confirm expiry/revoke removes internet access.
+8. Test reconnect, router restart, gateway restart, IPv4 and IPv6.
+9. Repeat with the exact model/firmware before advertising it as certified.
+
+**No Netis, Tenda or TP-Link hardware has been physically tested by this code change.** This branch provides the Bangladesh-first onboarding and gateway architecture; real-device acceptance is intentionally left for the owner.
