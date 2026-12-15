@@ -115,7 +115,7 @@ jobs:
               "issued_by_name", "Sabbir Ahmed Rubel", "Super Admin", "issued_by_phone", "01784904304",
               "business_portal_settings", "business_payment_methods", "business_routers", "router_commands",
               "owner_submit_business_application", "owner_register_router", "owner_decide_access_request",
-              "owner_retry_router_session", "router_claim_commands", "router_ack_command",
+              "owner_retry_router_session", "owner_rotate_router_pairing", "owner_disable_router", "router_claim_commands", "router_ack_command",
               "router_sign_context", "router_verify_context", "businesses_update_admin_only",
           ]:
               if token not in migration_text:
@@ -136,7 +136,7 @@ jobs:
               "wifi-saas/router-agents/openwrt/rumin-openwrt-agent.sh",
               "wifi-saas/router-agents/openwrt/rumin-opennds-fas.php",
               "wifi-saas/router-agents/openwrt/rumin-agent.init",
-              "wifi-saas/router-agents/mikrotik/rumin-routeros7-starter.rsc",
+              "wifi-saas/router-agents/mikrotik/rumin-routeros7-starter.rsc",\n              "wifi-saas/router-agents/mikrotik/rumin-routeros7-pair.rsc",
               "wifi-saas/ROUTER_AGENT_SETUP.md",
           ]
           for item in required_paths:
