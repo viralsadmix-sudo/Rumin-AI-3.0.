@@ -101,7 +101,7 @@ jobs:
           }
           for name, path in pages.items():
               html = path.read_text(encoding="utf-8")
-              match = re.search(r"<script>\\s*(.*?)</script>", html, re.S)
+              match = re.search(r"<script>\s*(.*?)</script>", html, re.S)
               if not match:
                   raise SystemExit(f"Missing {name} application script")
               Path(f"/tmp/rumin-{name}.js").write_text(match.group(1), encoding="utf-8")
