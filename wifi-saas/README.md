@@ -12,6 +12,7 @@ Rumin Wi-Fi SaaS is a shared multi-tenant platform inside Rumin AI 3.0. It is no
 - Super Admin password login + TOTP MFA; privileged database actions require AAL2.
 - License issuer phone is read from the authenticated Super Admin profile; no phone number is hard-coded in source.
 - Business Owner sign-up/login, pending business application RPC and license-gated Owner workspace.
+- Super Admin-only Business Owner invitation flow: verified AAL2 session, server-side Auth invite, profile role assignment and pending business creation; invite link returns to the Owner Portal.
 - Owner package CRUD, per-day pricing, Customer Portal Builder and publish state.
 - Tenant-scoped manual payment methods and Owner payment verification.
 - Router inventory, one-time random bearer credential, SHA-256 credential storage and pairing rotation.
