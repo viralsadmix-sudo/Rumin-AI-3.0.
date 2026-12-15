@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
     await db.from("portal_request_rate_limits").insert({ router_id: context.router_id, phone_hash: phoneHash });
     const requestCode = "RUM-" + crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase();
     const { data: request, error: requestError } = await db.from("customer_requests").insert({
-      business_id: site.business.id, customer_user_id: null, customer_name: null, customer_phone: phone,
+      business_id: site.business.id, customer_user_id: null, customer_name: 'Wi-Fi Customer', customer_phone: phone,
       requested_days: billedDays, quoted_price_paisa: amount, status: "pending", router_id: context.router_id,
       client_mac: context.client_mac, client_ip: context.client_ip || null, payment_method_id: method.id, request_code: requestCode,
     }).select("id,request_code,status,quoted_price_paisa").single();
