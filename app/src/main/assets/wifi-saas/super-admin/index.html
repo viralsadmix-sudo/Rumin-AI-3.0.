@@ -129,7 +129,7 @@ const PROJECT_URL='https://jzhrngxneitdbzqtxbdn.supabase.co';
 const PUBLISHABLE_KEY='sb_publishable_GP3dDb7FxN9we15tRGTvvg_O3bYH_Vx';
 const $=id=>document.getElementById(id);
 const db=window.supabase&&window.supabase.createClient?window.supabase.createClient(PROJECT_URL,PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
-let pendingFactorId=null,pendingChallengeId=null,authRouting=false,toastTimer=null,cache={businesses:[],licenses:[],requests:[],payments:[],audit:[]};
+let pendingFactorId=null,pendingChallengeId=null,authRouting=false,passwordRecoveryFlow=window.location.hash.includes('type=recovery'),toastTimer=null,cache={businesses:[],licenses:[],requests:[],payments:[],audit:[]};
 function escapeHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function date(v){if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});}
 function money(paisa){return new Intl.NumberFormat('en-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(Number(paisa||0)/100);}
@@ -300,11 +300,11 @@ $('refreshButton').addEventListener('click',loadDashboard);
 if(!db){message('loginMessage','Supabase SDK load হয়নি। Network connection চালু করে page reload করুন।','error');}
 else{
  db.auth.onAuthStateChange((event,session)=>{
-  if(event==='PASSWORD_RECOVERY'){showAuthPanel('newPasswordPanel');return;}
+  if(event==='PASSWORD_RECOVERY'){passwordRecoveryFlow=true;showAuthPanel('newPasswordPanel');return;}
   if((event==='INITIAL_SESSION'||event==='SIGNED_IN')&&session&&!authRouting){authRouting=true;setTimeout(()=>requireAdmin(session).catch(e=>showLogin(e.message)).finally(()=>{authRouting=false;}),0);}
   if(event==='SIGNED_OUT')showLogin();
  });
- db.auth.getSession().then(({data})=>{if(data.session&&!authRouting){authRouting=true;requireAdmin(data.session).catch(e=>showLogin(e.message)).finally(()=>{authRouting=false;});}});
+ db.auth.getSession().then(({data})=>{if(data.session&&!authRouting&&!passwordRecoveryFlow){authRouting=true;requireAdmin(data.session).catch(e=>showLogin(e.message)).finally(()=>{authRouting=false;});}});
 }
 })();
 </script>
