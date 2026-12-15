@@ -223,7 +223,7 @@ async function loadDashboard(){
    db.from('businesses').select('id',{count:'exact',head:true}).eq('status','pending'),
    db.from('business_licenses').select('id',{count:'exact',head:true}).eq('status','active'),
    db.from('payment_records').select('id',{count:'exact',head:true}).eq('status','pending'),
-   db.from('business_licenses').select('id,business_id,license_code,status,starts_at,expires_at,issued_by_name,issued_by_role,created_at').order('created_at',{ascending:false}).limit(100),
+   db.from('business_licenses').select('id,business_id,license_code,status,starts_at,expires_at,created_at').order('created_at',{ascending:false}).limit(100),
    db.from('customer_requests').select('id,business_id,customer_name,customer_phone,requested_days,quoted_price_paisa,status,created_at').order('created_at',{ascending:false}).limit(100),
    db.from('payment_records').select('id,request_id,amount_paisa,method,transaction_reference,status,created_at').order('created_at',{ascending:false}).limit(100),
    db.from('audit_logs').select('id,actor_user_id,business_id,action,target_type,target_id,details,created_at').order('created_at',{ascending:false}).limit(100)
