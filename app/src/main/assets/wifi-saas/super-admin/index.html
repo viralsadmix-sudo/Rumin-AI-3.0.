@@ -68,6 +68,7 @@ main{min-width:0;padding:25px clamp(14px,3vw,36px) 42px}.top{display:flex;justif
     <a href="#payments" data-tab="payments">৳ Payments & Requests</a>
     <a href="#audit" data-tab="audit">☷ Audit & Security</a>
     <a href="#roadmap" data-tab="roadmap">⌁ Router & Features</a>
+    <a href="#catalog" data-tab="catalog">▣ Router Model Catalog</a>
   </nav></div>
   <div class="aside-foot">Rumin AI · Wi-Fi SaaS<br>Owner-only access · MFA required<br><button id="logoutButton" class="btn secondary small" style="margin-top:10px">Sign out</button></div>
 </aside>
@@ -108,6 +109,10 @@ main{min-width:0;padding:25px clamp(14px,3vw,36px) 42px}.top{display:flex;justif
     <div class="section-head"><h2>Audit & Security</h2><span>Business and license changes recorded by database triggers</span></div>
     <section class="card table-wrap"><table><thead><tr><th>TIME</th><th>ACTOR</th><th>ACTION</th><th>TARGET</th><th>BUSINESS ID</th><th>DETAILS</th></tr></thead><tbody id="auditRows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></section>
   </section>
+  <section id="panel-catalog" class="panel">
+    <div class="section-head"><h2>Router Model Catalog Review</h2><span>Business Owners submit model photos; Super Admin verifies before catalog approval</span></div>
+    <section class="card table-wrap"><table><thead><tr><th>PHOTO</th><th>BRAND / MODEL</th><th>FIRMWARE / NOTES</th><th>BUSINESS</th><th>SUBMITTED</th><th>STATUS / ACTION</th></tr></thead><tbody id="routerModelRows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></section>
+  </section>
   <section id="panel-roadmap" class="panel">
     <div class="section-head"><h2>Router Catalog & Feature Control</h2><span>Not yet connected to router adapters</span></div>
     <section class="card">
@@ -129,7 +134,7 @@ const PROJECT_URL='https://jzhrngxneitdbzqtxbdn.supabase.co';
 const PUBLISHABLE_KEY='sb_publishable_GP3dDb7FxN9we15tRGTvvg_O3bYH_Vx';
 const $=id=>document.getElementById(id);
 const db=window.supabase&&window.supabase.createClient?window.supabase.createClient(PROJECT_URL,PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
-let pendingFactorId=null,pendingChallengeId=null,authRouting=false,passwordRecoveryFlow=window.location.hash.includes('type=recovery'),toastTimer=null,cache={businesses:[],licenses:[],requests:[],payments:[],audit:[]};
+let pendingFactorId=null,pendingChallengeId=null,authRouting=false,passwordRecoveryFlow=window.location.hash.includes('type=recovery'),toastTimer=null,cache={businesses:[],licenses:[],requests:[],payments:[],audit:[],models:[]};
 function escapeHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function date(v){if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});}
 function money(paisa){return new Intl.NumberFormat('en-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(Number(paisa||0)/100);}
@@ -226,10 +231,11 @@ async function loadDashboard(){
    db.from('business_licenses').select('id,business_id,license_code,status,starts_at,expires_at,created_at').order('created_at',{ascending:false}).limit(100),
    db.from('customer_requests').select('id,business_id,customer_name,customer_phone,requested_days,quoted_price_paisa,status,created_at').order('created_at',{ascending:false}).limit(100),
    db.from('payment_records').select('id,request_id,amount_paisa,method,transaction_reference,status,created_at').order('created_at',{ascending:false}).limit(100),
-   db.from('audit_logs').select('id,actor_user_id,business_id,action,target_type,target_id,details,created_at').order('created_at',{ascending:false}).limit(100)
+   db.from('audit_logs').select('id,actor_user_id,business_id,action,target_type,target_id,details,created_at').order('created_at',{ascending:false}).limit(100),
+   db.from('router_model_submissions').select('id,business_id,brand,model,firmware_version,photo_url,notes,status,created_at').order('created_at',{ascending:false}).limit(200)
   ]);
   const error=results.find(r=>r.error);if(error)throw error.error;
-  cache.businesses=results[0].data||[];cache.licenses=results[4].data||[];cache.requests=results[5].data||[];cache.payments=results[6].data||[];cache.audit=results[7].data||[];
+  cache.businesses=results[0].data||[];cache.licenses=results[4].data||[];cache.requests=results[5].data||[];cache.payments=results[6].data||[];cache.audit=results[7].data||[];cache.models=results[8].data||[];
   setMetric('metricBusinesses',results[0].count||0);setMetric('metricPending',results[1].count||0);setMetric('metricLicenses',results[2].count||0);setMetric('metricPayments',results[3].count||0);
   renderBusinessRows(cache.businesses,'businessRows');
   renderBusinessRows(cache.businesses.slice(0,8),'overviewBusinesses');
@@ -238,6 +244,7 @@ async function loadDashboard(){
   $('paymentRows').innerHTML=cache.payments.length?cache.payments.map(x=>'<tr><td>'+escapeHtml(x.transaction_reference||'—')+'</td><td><span class="subtle">'+escapeHtml(x.request_id.slice(0,10))+'…</span></td><td>'+money(x.amount_paisa)+'</td><td>'+escapeHtml(x.method||'—')+'</td><td>'+status(x.status)+'</td><td>'+date(x.created_at)+'</td></tr>').join(''):'<tr><td colspan="6" class="empty">কোনো Payment Record নেই।</td></tr>';
   const auditHtml=cache.audit.map(x=>'<tr><td>'+date(x.created_at)+'</td><td><span class="subtle">'+escapeHtml((x.actor_user_id||'system').slice(0,8))+'</span></td><td>'+escapeHtml(x.action)+'</td><td>'+escapeHtml((x.target_type||'')+'/'+(x.target_id||''))+'</td><td><span class="subtle">'+escapeHtml((x.business_id||'').slice(0,8))+'</span></td><td><span class="subtle">'+escapeHtml(JSON.stringify(x.details||{}).slice(0,180))+'</span></td></tr>').join('')||'<tr><td colspan="6" class="empty">এখনো Audit Event নেই।</td></tr>';
   $('auditRows').innerHTML=auditHtml;
+  $('routerModelRows').innerHTML=cache.models.length?cache.models.map(x=>'<tr><td>'+(x.photo_url?'<a href="'+escapeHtml(x.photo_url)+'" target="_blank" rel="noopener noreferrer"><img src="'+escapeHtml(x.photo_url)+'" alt="Router" style="width:76px;height:54px;object-fit:contain"></a>':'—')+'</td><td><b>'+escapeHtml(x.brand)+' / '+escapeHtml(x.model)+'</b></td><td>'+escapeHtml(x.firmware_version||'—')+'<div class="subtle">'+escapeHtml(x.notes||'')+'</div></td><td><span class="subtle">'+escapeHtml(x.business_id.slice(0,10))+'…</span></td><td>'+date(x.created_at)+'</td><td>'+status(x.status)+(x.status==='pending'?'<div class="row-actions"><button class="btn success small" data-action="approve-model" data-id="'+escapeHtml(x.id)+'">Approve</button><button class="btn danger small" data-action="reject-model" data-id="'+escapeHtml(x.id)+'">Reject</button></div>':'')+'</td></tr>').join(''):'<tr><td colspan="6" class="empty">কোনো Model প্রস্তাব জমা হয়নি।</td></tr>';
   $('overviewAudit').innerHTML=cache.audit.slice(0,6).map(x=>'<tr><td>'+date(x.created_at)+'</td><td>'+escapeHtml(x.action)+'</td><td>'+escapeHtml((x.target_type||'')+'/'+(x.target_id||''))+'</td><td><span class="subtle">'+escapeHtml((x.business_id||'').slice(0,8))+'</span></td></tr>').join('')||'<tr><td colspan="4" class="empty">কোনো event নেই।</td></tr>';
   hide('globalMessage');
  }catch(e){message('globalMessage','ডেটা লোড করা যায়নি: '+(e.message||String(e)),'error');}
@@ -259,6 +266,12 @@ async function action(button){
    if(!confirm('এই Business-এর status '+next+' করতে চান? Active license revoke হবে।'))return;
    const {error}=await db.rpc('admin_set_business_status',{p_business_id:id,p_status:next});if(error)throw error;
    showToast('Business status updated: '+next,'ok');
+  }else if(act==='approve-model'||act==='reject-model'){
+   const next=act==='approve-model'?'approved':'rejected';
+   if(!confirm('এই Router Model '+next+' করবেন?'))return;
+   const {error}=await db.from('router_model_submissions').update({status:next,reviewed_by:(await db.auth.getUser()).data.user.id,reviewed_at:new Date().toISOString()}).eq('id',id);
+   if(error)throw error;
+   showToast('Router Model '+next,'ok');
   }else if(act==='revoke-license'){
    if(!confirm('এই License revoke করবেন?'))return;
    const {error}=await db.from('business_licenses').update({status:'revoked'}).eq('id',id);if(error)throw error;
