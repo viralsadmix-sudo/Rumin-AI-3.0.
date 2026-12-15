@@ -37,6 +37,11 @@ jobs:
               Path("app/src/main/assets/index.html"),
               Path("app/src/main/assets/wifi-saas/business-portal/index.html"),
               Path("app/src/main/assets/wifi-saas/customer-portal.html"),
+              Path("app/src/main/assets/wifi-saas/index.html"),
+              Path("app/src/main/assets/wifi-saas/customer-portal/index.html"),
+              Path("app/src/main/assets/wifi-saas/super-admin/index.html"),
+              Path("wifi-saas/index.html"),
+              Path("wifi-saas/customer-portal/index.html"),
               Path("wifi-saas/super-admin/index.html"),
           ]
 
@@ -56,6 +61,8 @@ jobs:
           required = [
               'data-v="wifi"',
               'id="v-wifi"',
+              'id="wifiWebsite"',
+              'wifi-saas/index.html',
               'wifi-saas/business-portal/index.html',
               'wifi-saas/customer-portal.html',
           ]
