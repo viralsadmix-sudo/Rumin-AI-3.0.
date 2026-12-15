@@ -70,3 +70,21 @@ Do not connect the consumer AP's WAN port unless that exact model's AP mode requ
 9. Repeat with the exact model/firmware before advertising it as certified.
 
 **No Netis, Tenda or TP-Link hardware has been physically tested by this code change.** This branch provides the Bangladesh-first onboarding and gateway architecture; real-device acceptance is intentionally left for the owner.
+
+## Dynamic model catalog and owner-submitted photos
+- Business Owners can submit a previously unlisted router model with brand, exact model, firmware, notes and a front/label photo.
+- Photos are stored in the `router-model-photos` Storage bucket (JPG/PNG/WEBP, maximum 5 MB) under the submitting Business folder.
+- New submissions remain `pending`; Super Admin reviews the photo/model and approves or rejects them in the Router Model Catalog panel.
+- An approved catalog entry is a known model record, **not** proof that its stock firmware can enforce captive portal or access expiry. Compatibility still requires model/firmware acceptance tests.
+- Netis, Tenda and TP-Link remain the first three brands in the Owner onboarding selector. New local models can be added without shipping a website code change once the catalog migration is deployed.
+
+## Initial pilot capacity
+- Pilot mode starts with a platform-wide maximum of **3 gateways** (pending pairing, connected or offline count against the cap).
+- A disabled gateway releases a pilot slot.
+- Super Admin can later adjust `wifi_platform_settings.pilot_gateway_limit` or turn off `pilot_mode` after the first 2–3 live tests.
+
+## One-device and tethering limitation
+- Captive-portal context is signed with the gateway-observed client MAC; copying the portal URL/QR context to another device does not change the MAC that the gateway authorizes.
+- A database uniqueness guard prevents more than one pending/active session for the same client MAC on one gateway.
+- **This does not reliably stop a customer phone from using its own Wi-Fi hotspot/tethering after that phone has been authorized.** Downstream tethered devices can be NATed behind the authorized phone, so the gateway may still see only the authorized phone's MAC. A stock Netis/Tenda/TP-Link AP cannot universally identify or block every phone's tethering mode.
+- Do not advertise tethering prevention as guaranteed. Stronger enforcement needs a gateway-level policy plus tests on the exact phone OS and AP/gateway topology; MAC binding alone is not sufficient.
