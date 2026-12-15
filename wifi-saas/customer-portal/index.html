@@ -31,7 +31,7 @@ try{
   document.getElementById('ssidDisplay').textContent=ssid?'Connected Wi-Fi: '+ssid:'';
   document.body.style.backgroundColor=validColor(portal.background,'#080b1b');
   document.querySelector('.card').style.backgroundColor=validColor(portal.background,'#141c35');
-  document.documentElement.style.setProperty('--owner-accent',validColor(portal.accent,'#ff2bd6'));
+  const accent=validColor(portal.accent,'#ff2bd6'),buttonColor=validColor(portal.button,'#477eea');document.documentElement.style.setProperty('--owner-accent',accent);document.getElementById('portalBrand').style.color=accent;document.getElementById('submit').style.background='linear-gradient(100deg,'+accent+','+buttonColor+')';
   const banner=safeImageUrl(portal.banner);if(banner){const img=document.getElementById('portalBanner');img.src=banner;img.hidden=false;}
   const logo=safeImageUrl(portal.logo);if(logo){const img=document.createElement('img');img.src=logo;img.alt='Business logo';img.style.cssText='max-width:64px;max-height:48px;object-fit:contain;vertical-align:middle;margin-right:8px';document.getElementById('portalBrand').prepend(img);}
   document.getElementById('portalTerms').textContent=String(portal.terms||'').slice(0,1000);
