@@ -8,7 +8,7 @@ const store = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTaskMemory
 assert(html.includes('id="todayTasksPanel"'), 'Today Tasks panel must exist');
 assert(html.includes('id="todayTasksList"'), 'Today Tasks list container must exist');
 assert(html.includes("function refreshTodayTasks()"), 'Today Tasks refresh function must exist');
-assert(html.includes('localDayKey=new Date()') || html.includes('localDayKey=d=>'), 'Today Tasks must use device-local date parts rather than locale-dependent date formatting');
+assert(html.includes("const pending=all.filter(t=>t&&String(t.status||'')!=='completed'&&String(t.status||'')!=='cancelled')"), 'Task panel must list all unfinished tasks regardless of creation date');
 assert(html.includes("N.listPersistentTasks(false)"), 'Today Tasks must read persistent native task records');
 assert(html.includes("on('refreshTodayTasks',refreshTodayTasks)"), 'Today Tasks refresh control must be wired');
 assert(html.includes('refreshTodayTasks();'), 'Today Tasks must load on app startup');
