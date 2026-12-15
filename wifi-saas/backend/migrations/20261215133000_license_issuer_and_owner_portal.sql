@@ -9,8 +9,8 @@ alter table public.business_licenses
 update public.business_licenses
 set issued_by_name = 'Sabbir Ahmed Rubel',
     issued_by_role = 'Super Admin'
-where nullif(btrim(issued_by_name), '') is null
-   or nullif(btrim(issued_by_role), '') is null;
+where issued_by_name is distinct from 'Sabbir Ahmed Rubel'
+   or issued_by_role is distinct from 'Super Admin';
 
 alter table public.business_licenses
   alter column issued_by_name set default 'Sabbir Ahmed Rubel',
@@ -18,9 +18,9 @@ alter table public.business_licenses
 
 alter table public.business_licenses
   add constraint business_licenses_issuer_name_nonblank
-    check (length(btrim(issued_by_name)) > 0),
+    check (issued_by_name = 'Sabbir Ahmed Rubel'),
   add constraint business_licenses_issuer_role_nonblank
-    check (length(btrim(issued_by_role)) > 0);
+    check (issued_by_role = 'Super Admin');
 
 create table if not exists public.business_portal_settings (
   id uuid primary key default gen_random_uuid(),
@@ -59,7 +59,7 @@ create table if not exists public.business_payment_methods (
   customer_instructions text not null default '',
   enabled boolean not null default true,
   sort_order integer not null default 0,
-  provider_metadata jsonb not null default '{}'::jsonb,
+  public_metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint business_payment_methods_type_check
