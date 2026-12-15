@@ -1,0 +1,19 @@
+[Unit]
+Description=Rumin Wi-Fi Universal Gateway Agent (openNDS)
+After=network-online.target opennds.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/usr/local/sbin/rumin-universal-gateway-agent
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/run /var/log
+
+[Install]
+WantedBy=multi-user.target
