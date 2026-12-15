@@ -114,6 +114,7 @@ create table if not exists public.router_events (
 create index if not exists router_events_business_created_idx on public.router_events(business_id,created_at desc);
 
 alter table public.customer_requests alter column customer_user_id drop not null;
+alter table public.wifi_sessions alter column customer_user_id drop not null;
 alter table public.customer_requests
   add column if not exists router_id uuid references public.business_routers(id) on delete set null,
   add column if not exists client_mac text,
@@ -273,7 +274,7 @@ language plpgsql security definer set search_path=''
 as $function$
 declare v_business_id uuid;
 begin
-  if auth.role() <> 'service_role' then raise exception 'Service role required' using errcode='42501'; end if;
+  if coalesce(auth.jwt() ->> 'role','') <> 'service_role' then raise exception 'Service role required' using errcode='42501'; end if;
   select business_id into v_business_id from public.business_routers where id=p_router_id and status='connected';
   if v_business_id is null then raise exception 'Connected router not found'; end if;
   -- Queue revocation for any session that has reached its expiry.
