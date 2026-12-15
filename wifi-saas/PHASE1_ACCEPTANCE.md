@@ -3,7 +3,8 @@
 ## Super Admin
 - [x] Password sign-in, TOTP enrollment/challenge and AAL2 enforcement in database helper.
 - [x] Business application review, approval + license issue, reject/suspend, license renew/revoke.
-- [x] License issuer name, role and direct phone attribution in source.
+- [x] License issuer metadata uses the authenticated Super Admin profile; no phone number is hard-coded in source.
+- [x] Router model submission review and publish workflow.
 - [ ] Production URL + Android WebView MFA acceptance and RLS negative tests.
 
 ## Business Owner / tenant
@@ -17,19 +18,18 @@
 - [x] QR/barcode scanning and label OCR UI helpers (browser camera/OCR availability varies).
 - [x] Request Accept/Reject RPC queues router commands; successful router ACK is required before session activation.
 - [x] Session expiry is converted into router revoke commands during gateway polling.
-- [x] Apply license/portal, owner/router schema, router lifecycle controls and foreign-key index migrations to production Supabase; table inventory confirms the schema.
-- [x] Apply least-privilege service_role CRUD grants for the Edge Function adapter tables; verified grants through information_schema.
-- [x] Verify Owner and Super Admin RLS policies; customer request/payment direct writes are revoked and routed through guarded RPCs.
+- [x] Production Supabase migrations applied through one-time QR/MAC binding, model catalog, pilot cap, dynamic license issuer phone and router policy hardening.
+- [x] Owner and Super Admin RLS policies inventoried; shared catalog is read-only to Owners and writable only by AAL2 Super Admin.
 - [ ] Run authenticated cross-tenant negative tests with separate real Owner accounts.
 - [ ] Browser/Android WebView acceptance for Owner auth, package/portal/payment CRUD and cross-tenant denial.
 
 ## Customer Portal
-- [x] Signed short-lived HMAC context binds portal session to a router ID and client MAC.
+- [x] Signed 10-minute portal context with a server-side one-time nonce bound to the gateway-observed client MAC.
 - [x] Public portal endpoint resolves the tenant from a connected router and active license.
 - [x] Server-side package/duration pricing and request creation with payment record.
-- [x] Rate limit on request submissions.
-- [x] Deploy latest `wifi-router-gateway` v3 and `wifi-customer-portal` v2; both are ACTIVE with JWT verification disabled because they implement router bearer/HMAC context authentication.
-- [x] HMAC portal context sign/verify round-trip passed in a database smoke test.
+- [x] Per-router/per-phone request rate limit.
+- [x] Deploy latest `wifi-router-gateway` v4 and `wifi-customer-portal` v3; both are ACTIVE with JWT verification disabled because they implement router bearer/HMAC context authentication.
+- [x] Database schema and Edge Function deployment inventory verified.
 - [ ] Verify live router pair → FAS redirect → customer request → owner approval → router ACK on physical hardware.
 - [ ] Verify captive portal detection, redirect and walled garden on real phones.
 
@@ -37,17 +37,23 @@
 - [x] Router registry, SHA-256 credential hash, 24-hour pairing window and authenticated outbound gateway API source.
 - [x] Command queue, lease/ACK protocol, authorization/revocation and expiry processing.
 - [x] OpenWrt/openNDS polling agent + local secure FAS bridge source.
-- [x] MikroTik RouterOS 7 one-time pair script + scheduled command poller source; captive-login signed-context bridge remains incomplete.
+- [x] Linux Universal Gateway agent + systemd service.
+- [x] Bangladesh-first Netis/Tenda/TP-Link AP deployment guide and router model catalog review.
+- [x] MikroTik RouterOS 7 one-time pair script + scheduled command poller starter; captive-login signed-context bridge remains incomplete.
 - [ ] Exact model/firmware pairing, captive portal, authorize, expiry and revoke hardware acceptance.
-- [ ] TP-Link Omada controller adapter and other model-specific adapters.
+- [ ] TP-Link Omada controller adapter and other model-specific direct adapters.
 - [ ] Mark any model Supported only after the exact hardware test.
 
 ## Security review notes
-- [x] RLS catalog policies consolidated; overlapping permissive policies removed and auth.uid() initialization-plan warnings cleared.
-- [x] Backend-only table CRUD grants and router HMAC signing functions verified. Owner RPCs use SECURITY DEFINER with empty search_path, authenticated-only execute grants and explicit tenant ownership checks; router RPCs are service_role-only. Supabase Advisor still labels these intentional Owner RPCs as SECURITY DEFINER warnings.
+- [x] Catalog RLS SELECT/INSERT/UPDATE/DELETE policies separated; overlapping permissive SELECT policy removed.
+- [x] Owner RPCs explicitly reject unauthenticated callers and verify tenant ownership + active license; gateway RPCs are service_role-only.
+- [x] Backend-only table CRUD grants and router HMAC signing functions verified.
 - [ ] Supabase Auth leaked-password protection remains disabled (pre-existing project setting); enable it in Authentication → Settings before public customer onboarding.
-- [ ] Unused-index INFO findings are expected before live customer/router traffic; re-check after usage data exists.
+- [ ] Re-check unused-index INFO findings after live customer/router traffic exists.
 
 ## Deployment truth
-- GitHub Pages Owner/Customer portal source is deployed. Supabase schema migrations and latest Edge Function versions are deployed and inventoried. The Wi-Fi SaaS CI validation passed on the latest validation commit. The APK release workflow is manual-only until the website milestone is accepted.
-- The real router/device testing is reserved for the user after code-side deployment and checks are complete.
+- GitHub Pages deployment succeeded for the Business Owner/Customer portal website.
+- Supabase migrations and Edge Functions are deployed and inventoried; latest Wi-Fi SaaS CI validation passed.
+- PR #132 and PR #133 remain open/draft and are not merged into `main`.
+- No physical router/device test is claimed. The real router testing is reserved for the user after code-side deployment and checks are complete.
+- APK is not being delivered as part of this Wi-Fi SaaS task.
