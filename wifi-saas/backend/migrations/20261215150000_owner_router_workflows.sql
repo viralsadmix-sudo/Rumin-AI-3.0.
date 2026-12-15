@@ -91,8 +91,8 @@ begin
     raise exception 'Portal context payload is incomplete';
   end if;
   select secret into v_secret from private.router_context_secrets where singleton=true;
-  v_body:=translate(rtrim(replace(encode(convert_to(p_payload::text,'UTF8'),'base64'),E'\\n',''),'='),'+/','-_');
-  v_signature:=translate(rtrim(replace(encode(extensions.hmac(convert_to(v_body,'UTF8'),v_secret,'sha256'),'base64'),E'\\n',''),'='),'+/','-_');
+  v_body:=translate(rtrim(replace(encode(convert_to(p_payload::text,'UTF8'),'base64'),E'\n',''),'='),'+/','-_');
+  v_signature:=translate(rtrim(replace(encode(extensions.hmac(convert_to(v_body,'UTF8'),v_secret,'sha256'),'base64'),E'\n',''),'='),'+/','-_');
   return v_body||'.'||v_signature;
 end;
 $function$;
