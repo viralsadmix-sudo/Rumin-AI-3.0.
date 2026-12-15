@@ -124,9 +124,17 @@ jobs:
           for token in ["Router Model Catalog Review", "admin_review_router_model", "router_model_submissions"]:
               if token not in admin:
                   raise SystemExit(f"Missing Super Admin model catalog workflow: {token}")
-          for token in ["wifi-customer-portal", "ctx", "payment_method_id", "transaction_reference", "router_consume_portal_context", "already used", "client_mac"]:
+          for token in ["wifi-customer-portal", "ctx", "payment_method_id", "transaction_reference"]:
               if token not in customer:
                   raise SystemExit(f"Missing Customer Portal workflow: {token}")
+          customer_edge = Path("wifi-saas/backend/functions/wifi-customer-portal/index.ts").read_text(encoding="utf-8")
+          for token in ["router_consume_portal_context", "context.nonce", "context.client_mac"]:
+              if token not in customer_edge:
+                  raise SystemExit(f"Missing single-use QR/MAC binding: {token}")
+          gateway_edge = Path("wifi-saas/backend/functions/wifi-router-gateway/index.ts").read_text(encoding="utf-8")
+          for token in ["router_register_portal_context", "nonce", "client_mac"]:
+              if token not in gateway_edge:
+                  raise SystemExit(f"Missing gateway-issued QR context binding: {token}")
 
           required_paths = [
               "wifi-saas/backend/functions/wifi-router-gateway/index.ts",
