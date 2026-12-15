@@ -1,0 +1,68 @@
+name: Rumin Wi-Fi SaaS Integration Validation
+
+on:
+  push:
+    branches:
+      - feature/wifi-saas-super-admin-dashboard-v1
+    paths:
+      - 'app/src/main/assets/**'
+      - 'wifi-saas/**'
+      - '.github/workflows/wifi-saas-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android-and-ui-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Validate embedded Wi-Fi portal files
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          files = [
+              Path("app/src/main/assets/index.html"),
+              Path("app/src/main/assets/wifi-saas/business-portal/index.html"),
+              Path("app/src/main/assets/wifi-saas/customer-portal.html"),
+              Path("wifi-saas/super-admin/index.html"),
+          ]
+
+          class Validator(HTMLParser):
+              def error(self, message):
+                  raise RuntimeError(message)
+
+          for path in files:
+              if not path.is_file():
+                  raise SystemExit(f"Missing required UI file: {path}")
+              parser = Validator()
+              parser.feed(path.read_text(encoding="utf-8"))
+              parser.close()
+              print(f"HTML parsed: {path}")
+
+          app = files[0].read_text(encoding="utf-8")
+          required = [
+              'data-v="wifi"',
+              'id="v-wifi"',
+              'wifi-saas/business-portal/index.html',
+              'wifi-saas/customer-portal.html',
+          ]
+          for token in required:
+              if token not in app:
+                  raise SystemExit(f"Missing app integration marker: {token}")
+          print("Wi-Fi SaaS app entry point and local portal routes verified.")
+          PY
+      - name: Build Android debug variant
+        run: gradle --no-daemon assembleDebug
