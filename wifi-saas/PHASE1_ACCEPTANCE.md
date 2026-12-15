@@ -42,6 +42,12 @@
 - [ ] TP-Link Omada controller adapter and other model-specific adapters.
 - [ ] Mark any model Supported only after the exact hardware test.
 
+## Security review notes
+- [x] RLS catalog policies consolidated; overlapping permissive policies removed and auth.uid() initialization-plan warnings cleared.
+- [x] Backend-only table CRUD grants and router HMAC signing functions verified. Owner RPCs use SECURITY DEFINER with empty search_path, authenticated-only execute grants and explicit tenant ownership checks; router RPCs are service_role-only. Supabase Advisor still labels these intentional Owner RPCs as SECURITY DEFINER warnings.
+- [ ] Supabase Auth leaked-password protection remains disabled (pre-existing project setting); enable it in Authentication → Settings before public customer onboarding.
+- [i] Unused-index INFO findings are expected before live customer/router traffic; re-check after usage data exists.
+
 ## Deployment truth
 - GitHub Pages Owner/Customer portal source is deployed. Supabase schema migrations and latest Edge Function versions are deployed and inventoried. The Wi-Fi SaaS CI validation passed on the latest validation commit. The APK release workflow is manual-only until the website milestone is accepted.
 - The real router/device testing is reserved for the user after code-side deployment and checks are complete.
