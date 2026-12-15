@@ -26,11 +26,12 @@ as $function$
 declare v_settings public.wifi_platform_settings%rowtype; v_count integer;
 begin
   if new.status='disabled' then return new; end if;
+  if tg_op='UPDATE' and old.status <> 'disabled' then return new; end if;
   perform pg_advisory_xact_lock(hashtext('rumin_wifi_pilot_gateway_cap'));
   select * into v_settings from public.wifi_platform_settings where singleton=true;
   if coalesce(v_settings.pilot_mode,false) then
     select count(*) into v_count from public.business_routers
-    where status <> 'disabled';
+    where status in ('pending_pairing','connected','offline');
     if v_count >= v_settings.pilot_gateway_limit then
       raise exception 'Rumin Wi-Fi pilot is limited to % gateways. Super Admin must expand or end pilot mode before adding another gateway.',v_settings.pilot_gateway_limit
         using errcode='54000';
@@ -41,7 +42,7 @@ end;
 $function$;
 drop trigger if exists wifi_pilot_gateway_limit on public.business_routers;
 create trigger wifi_pilot_gateway_limit
-before insert on public.business_routers
+before insert or update of status on public.business_routers
 for each row execute function private.enforce_wifi_pilot_gateway_limit();
 
 -- A signed captive-portal context is bound to the gateway-observed client MAC.
