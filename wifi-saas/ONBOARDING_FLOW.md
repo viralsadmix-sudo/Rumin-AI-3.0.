@@ -67,3 +67,5 @@ The current GitHub Pages site is a static UI preview, not an operational Wi-Fi s
 - The current Portal Builder is a local browser preview only. Production must persist settings in business_portal_settings and resolve them through a trusted router/site binding.
 - Payment methods are tenant-scoped records; manual methods can be configured independently and future payment gateways use provider adapters. API secrets must remain server-side.
 - Every license must show issuer attribution: **Sabbir Ahmed Rubel — Super Admin**. The database and privileged license RPCs, not client form fields, enforce that attribution.
+
+- Mandatory license footer identity includes **Sabbir Ahmed Rubel — Super Admin — 01784904304** with tap-to-call (`tel:`) and WhatsApp direct-contact link. The phone is fixed in the privileged database issuance RPC, not supplied by a client.
