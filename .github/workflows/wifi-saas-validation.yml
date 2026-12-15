@@ -104,7 +104,7 @@ jobs:
               raise SystemExit("Expected the Super Admin and Owner Portal SQL migration source files")
           migration_text = "\n".join(path.read_text(encoding="utf-8") for path in migrations)
           required = [
-              "issued_by_name", "Sabbir Ahmed Rubel", "Super Admin",
+              "issued_by_name", "Sabbir Ahmed Rubel", "Super Admin", "issued_by_phone", "01784904304",
               "business_portal_settings", "business_payment_methods",
               "business_portal_settings_owner_update", "business_payment_methods_owner_update",
           ]
@@ -113,6 +113,10 @@ jobs:
                   raise SystemExit(f"Missing portal/license migration contract: {token}")
           owner_html = pages["business-portal"].read_text(encoding="utf-8")
           customer_html = pages["customer-portal"].read_text(encoding="utf-8")
+          admin_html = pages["super-admin"].read_text(encoding="utf-8")
+          for token in ["Sabbir Ahmed Rubel", "Super Admin", "01784904304", "tel:+8801784904304", "https://wa.me/8801784904304"]:
+              if token not in admin_html:
+                  raise SystemExit(f"Missing mandatory Super Admin direct contact: {token}")
           for token in ['data-view="portal"', 'id="portalSsid"', 'id="portalPayments"', 'portalSettingsKey']:
               if token not in owner_html:
                   raise SystemExit(f"Missing Owner Portal Builder feature: {token}")
