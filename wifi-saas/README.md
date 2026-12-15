@@ -36,7 +36,7 @@ Do not claim direct router API support or mark a model certified based on brand 
 - Supabase project ref: `jzhrngxneitdbzqtxbdn`.
 - SQL source: `wifi-saas/backend/migrations/`.
 - Edge Function source: `wifi-saas/backend/functions/`.
-- All 16 Wi-Fi SaaS migrations through the router catalog, one-time QR binding, dynamic license issuer phone and RLS policy hardening are applied to the connected Supabase project.
+- All 17 Wi-Fi SaaS migrations through the router catalog, one-time QR binding, dynamic license issuer phone and RLS policy hardening are applied to the connected Supabase project.
 - `wifi-router-gateway` is ACTIVE at version 4; `wifi-customer-portal` is ACTIVE at version 3. Both use `verify_jwt=false` intentionally because the gateway uses a router bearer credential and the customer portal uses signed one-time context; each handler validates its own credential.
 - Edge Functions use the injected service-role key server-side only; it is never shipped to browser/APK code.
 - Router credentials are stored as SHA-256 hashes and never returned to the Owner UI after initial display.
