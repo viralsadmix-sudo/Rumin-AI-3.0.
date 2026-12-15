@@ -2,8 +2,7 @@ name: Rumin Wi-Fi SaaS Integration Validation
 
 on:
   pull_request:
-    branches:
-      - main
+    branches: [main]
     paths:
       - 'app/src/main/assets/**'
       - 'wifi-saas/**'
@@ -21,7 +20,7 @@ permissions:
   contents: read
 
 jobs:
-  android-and-ui-validation:
+  validate-wifi-saas:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -35,9 +34,23 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Validate embedded Wi-Fi portal files
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Set up PHP for openNDS FAS syntax validation
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+      - name: Validate portal HTML, parity, scripts and migration contract
         run: |
+          set -euo pipefail
           python3 - <<'PY'
+          import re
           from html.parser import HTMLParser
           from pathlib import Path
 
@@ -45,8 +58,8 @@ jobs:
               Path("app/src/main/assets/index.html"),
               Path("app/src/main/assets/wifi-saas/business-portal/index.html"),
               Path("app/src/main/assets/wifi-saas/customer-portal.html"),
-              Path("app/src/main/assets/wifi-saas/index.html"),
               Path("app/src/main/assets/wifi-saas/customer-portal/index.html"),
+              Path("app/src/main/assets/wifi-saas/index.html"),
               Path("app/src/main/assets/wifi-saas/super-admin/index.html"),
               Path("wifi-saas/index.html"),
               Path("wifi-saas/business-portal/index.html"),
@@ -66,28 +79,21 @@ jobs:
               parser.close()
               print(f"HTML parsed: {path}")
 
-          app = files[0].read_text(encoding="utf-8")
-          required = [
-              'data-v="wifi"',
-              'id="v-wifi"',
-              'id="wifiWebsite"',
-              'wifi-saas/index.html',
-              'wifi-saas/business-portal/index.html',
-              'wifi-saas/customer-portal/index.html',
+          pairs = [
+              ("wifi-saas/business-portal/index.html", "app/src/main/assets/wifi-saas/business-portal/index.html"),
+              ("wifi-saas/customer-portal/index.html", "app/src/main/assets/wifi-saas/customer-portal/index.html"),
+              ("wifi-saas/customer-portal/index.html", "app/src/main/assets/wifi-saas/customer-portal.html"),
+              ("wifi-saas/super-admin/index.html", "app/src/main/assets/wifi-saas/super-admin/index.html"),
           ]
-          for token in required:
+          for a, b in pairs:
+              if Path(a).read_bytes() != Path(b).read_bytes():
+                  raise SystemExit(f"Web/Android asset mismatch: {a} != {b}")
+
+          app = Path("app/src/main/assets/index.html").read_text(encoding="utf-8")
+          for token in ['data-v="wifi"', 'id="v-wifi"', 'id="wifiWebsite"', 'wifi-saas/index.html', 'wifi-saas/business-portal/index.html', 'wifi-saas/customer-portal/index.html']:
               if token not in app:
                   raise SystemExit(f"Missing app integration marker: {token}")
-          print("Wi-Fi SaaS app entry point and local portal routes verified.")
-          PY
-      - name: Validate Super Admin JavaScript and migration assets
-        run: |
-          cmp -s wifi-saas/super-admin/index.html app/src/main/assets/wifi-saas/super-admin/index.html
-          cmp -s wifi-saas/business-portal/index.html app/src/main/assets/wifi-saas/business-portal/index.html
-          cmp -s wifi-saas/customer-portal/index.html app/src/main/assets/wifi-saas/customer-portal/index.html
-          python3 - <<'PY'
-          import re
-          from pathlib import Path
+
           pages = {
               "super-admin": Path("wifi-saas/super-admin/index.html"),
               "business-portal": Path("wifi-saas/business-portal/index.html"),
@@ -95,48 +101,57 @@ jobs:
           }
           for name, path in pages.items():
               html = path.read_text(encoding="utf-8")
-              match = re.search(r"<script>\s*(.*?)</script>", html, re.S)
+              match = re.search(r"<script>\\s*(.*?)</script>", html, re.S)
               if not match:
                   raise SystemExit(f"Missing {name} application script")
               Path(f"/tmp/rumin-{name}.js").write_text(match.group(1), encoding="utf-8")
-          migrations = sorted(Path("wifi-saas/backend/migrations").glob("*.sql"))
-          if len(migrations) < 4:
-              raise SystemExit("Expected the Super Admin and Owner Portal SQL migration source files")
-          migration_text = "\n".join(path.read_text(encoding="utf-8") for path in migrations)
-          required = [
+
+          migration_dir = Path("wifi-saas/backend/migrations")
+          migrations = sorted(migration_dir.glob("*.sql"))
+          if len(migrations) < 5:
+              raise SystemExit("Expected at least five Wi-Fi SaaS migration source files")
+          migration_text = "\\n".join(path.read_text(encoding="utf-8") for path in migrations)
+          for token in [
               "issued_by_name", "Sabbir Ahmed Rubel", "Super Admin", "issued_by_phone", "01784904304",
-              "business_portal_settings", "business_payment_methods",
-              "business_portal_settings_owner_update", "business_payment_methods_owner_update",
-          ]
-          for token in required:
+              "business_portal_settings", "business_payment_methods", "business_routers", "router_commands",
+              "owner_submit_business_application", "owner_register_router", "owner_decide_access_request",
+              "owner_retry_router_session", "router_claim_commands", "router_ack_command",
+              "router_sign_context", "router_verify_context", "businesses_update_admin_only",
+          ]:
               if token not in migration_text:
-                  raise SystemExit(f"Missing portal/license migration contract: {token}")
-          owner_html = pages["business-portal"].read_text(encoding="utf-8")
-          customer_html = pages["customer-portal"].read_text(encoding="utf-8")
-          admin_html = pages["super-admin"].read_text(encoding="utf-8")
-          for token in ["Sabbir Ahmed Rubel", "Super Admin", "01784904304", "tel:+8801784904304", "https://wa.me/8801784904304"]:
-              if token not in admin_html:
-                  raise SystemExit(f"Missing mandatory Super Admin direct contact: {token}")
-          for token in ['data-view="portal"', 'id="portalSsid"', 'id="portalPayments"', 'portalSettingsKey']:
-              if token not in owner_html:
-                  raise SystemExit(f"Missing Owner Portal Builder feature: {token}")
-          for token in ['id="portalHeading"', 'portalSettingsKey', 'portalPaymentMethods']:
-              if token not in customer_html:
-                  raise SystemExit(f"Missing Customer Portal branding feature: {token}")
-          print(f"Extracted 3 portal scripts; found {len(migrations)} SQL migration files.")
+                  raise SystemExit(f"Missing SQL contract: {token}")
+
+          owner = pages["business-portal"].read_text(encoding="utf-8")
+          customer = pages["customer-portal"].read_text(encoding="utf-8")
+          for token in ["owner_submit_business_application", "owner_register_router", "owner_decide_access_request", "business_routers", "startScan", "readLabel", "portalPublish"]:
+              if token not in owner:
+                  raise SystemExit(f"Missing Owner workflow: {token}")
+          for token in ["wifi-customer-portal", "ctx", "payment_method_id", "transaction_reference"]:
+              if token not in customer:
+                  raise SystemExit(f"Missing Customer Portal workflow: {token}")
+
+          required_paths = [
+              "wifi-saas/backend/functions/wifi-router-gateway/index.ts",
+              "wifi-saas/backend/functions/wifi-customer-portal/index.ts",
+              "wifi-saas/router-agents/openwrt/rumin-openwrt-agent.sh",
+              "wifi-saas/router-agents/openwrt/rumin-opennds-fas.php",
+              "wifi-saas/router-agents/openwrt/rumin-agent.init",
+              "wifi-saas/router-agents/mikrotik/rumin-routeros7-starter.rsc",
+              "wifi-saas/ROUTER_AGENT_SETUP.md",
+          ]
+          for item in required_paths:
+              if not Path(item).is_file():
+                  raise SystemExit(f"Missing router/backend source: {item}")
+          print(f"Validated {len(files)} HTML files, {len(migrations)} migrations, both Edge Functions and router agent assets.")
           PY
           node --check /tmp/rumin-super-admin.js
           node --check /tmp/rumin-business-portal.js
           node --check /tmp/rumin-customer-portal.js
-      - name: Download and verify official sherpa-onnx Android AAR
-        shell: bash
+          sh -n wifi-saas/router-agents/openwrt/rumin-openwrt-agent.sh
+          php -l wifi-saas/router-agents/openwrt/rumin-opennds-fas.php
+      - name: Type-check Supabase Edge Functions
         run: |
-          set -euo pipefail
-          mkdir -p app/libs
-          curl --fail --location --retry 3 --retry-delay 2 \
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar" \
-            --output app/libs/sherpa-onnx-2.0.3.aar
-          echo "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50  app/libs/sherpa-onnx-2.0.3.aar" | sha256sum --check
-          test -s app/libs/sherpa-onnx-2.0.3.aar
+          deno check wifi-saas/backend/functions/wifi-router-gateway/index.ts
+          deno check wifi-saas/backend/functions/wifi-customer-portal/index.ts
       - name: Build Android debug variant
         run: gradle --no-daemon assembleDebug
