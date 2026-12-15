@@ -244,7 +244,7 @@ $('logoutButton').addEventListener('click',async()=>{await db.auth.signOut();pen
 $('refreshButton').addEventListener('click',loadDashboard);
 if(!db){message('loginMessage','Supabase SDK load হয়নি। Network connection চালু করে page reload করুন।','error');}
 else{
- db.auth.onAuthStateChange((event,session)=>{if((event==='INITIAL_SESSION'||event==='SIGNED_IN')&&session&&!authRouting){authRouting=true;setTimeout(()=>requireAdmin(session).catch(e=>showLogin(e.message)).finally(()=>{authRouting=false;}),0);}if(event==='SIGNED_OUT')showLogin();});
+ db.auth.onAuthStateChange((event,session)=>{if((event==='INITIAL_SESSION')&&session&&!authRouting){authRouting=true;setTimeout(()=>requireAdmin(session).catch(e=>showLogin(e.message)).finally(()=>{authRouting=false;}),0);}if(event==='SIGNED_OUT')showLogin();});
  db.auth.getSession().then(({data})=>{if(data.session&&!authRouting){authRouting=true;requireAdmin(data.session).catch(e=>showLogin(e.message)).finally(()=>{authRouting=false;});}});
 }
 })();
