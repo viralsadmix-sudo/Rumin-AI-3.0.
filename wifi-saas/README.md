@@ -39,6 +39,16 @@ Rumin Wi-Fi SaaS is a shared multi-tenant platform. It is not a separate APK per
 
 Brand alone never means supported. Mark a model Connected only after authenticated pairing; mark it Supported only after captive portal, request, owner approval, authorize, expiry and revoke tests on the exact model/firmware.
 
+## Verified deployment snapshot — 2026-12-15
+- Production Supabase migration inventory includes the license/portal, owner/router, router lifecycle, foreign-key index and service-role grant migrations.
+- `wifi-router-gateway` is ACTIVE at version 3; `wifi-customer-portal` is ACTIVE at version 2.
+- Service-role CRUD grants were checked for the backend adapter tables. Authenticated Owner access to `business_routers` is column-limited; the credential hash is not selectable.
+- Owner RPCs are SECURITY DEFINER with an empty search_path and authenticated-only grants; router signing/claim/ACK RPCs are service_role-only.
+- Database HMAC sign/verify round-trip passed. RLS policy inventory was inspected.
+- GitHub Pages deployment of the Owner/Customer website succeeded; the latest documentation-only deployment is running.
+- No real router has been connected or hardware-tested. The first full portal/FAS path is OpenWrt + openNDS; MikroTik RouterOS 7 has a command poller starter, but its captive-login signed-context bridge is still incomplete.
+- APK release workflow is manual-only until the website milestone is accepted.
+
 ## Deployment and acceptance boundaries
 - SQL migrations and Edge Functions are committed as source. Live deployment must be confirmed by Supabase migration/function inventory; a Git commit alone is not deployment.
 - The Owner/Customer UI can run only after the migrations and Edge Functions are deployed.
