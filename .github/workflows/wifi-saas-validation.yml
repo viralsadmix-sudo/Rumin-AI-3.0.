@@ -137,6 +137,9 @@ jobs:
               "wifi-saas/router-agents/mikrotik/rumin-routeros7-starter.rsc",
               "wifi-saas/router-agents/mikrotik/rumin-routeros7-pair.rsc",
               "wifi-saas/ROUTER_AGENT_SETUP.md",
+              "wifi-saas/backend/migrations/20261215170000_bd_router_catalog_pilot_and_device_binding.sql",
+              "wifi-saas/backend/migrations/20261215171000_publish_router_model_catalog.sql",
+              "wifi-saas/backend/migrations/20261215171500_admin_router_model_review_rpc.sql",
           ]
           for item in required_paths:
               if not Path(item).is_file():
