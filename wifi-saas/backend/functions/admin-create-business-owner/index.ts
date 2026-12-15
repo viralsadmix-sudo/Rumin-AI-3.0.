@@ -1,0 +1,116 @@
+import { createClient } from "npm:@supabase/supabase-js@2.49.8";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "https://viralsadmix-sudo.github.io",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+  "Content-Type": "application/json",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: corsHeaders });
+
+const projectUrl = Deno.env.get("SUPABASE_URL")!;
+const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const adminDb = createClient(projectUrl, serviceKey, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+function validText(value: unknown, min: number, max: number): value is string {
+  return typeof value === "string" && value.trim().length >= min && value.trim().length <= max;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "POST required" }, 405);
+  if (req.headers.get("origin") !== "https://viralsadmix-sudo.github.io") {
+    return json({ error: "Origin not allowed" }, 403);
+  }
+
+  let invitedUserId: string | null = null;
+  try {
+    const authorization = req.headers.get("authorization") || "";
+    const token = authorization.replace(/^Bearer\s+/i, "").trim();
+    if (!token || token === authorization) return json({ error: "Authenticated Super Admin session required" }, 401);
+
+    // Verify the caller's JWT and require a completed TOTP step-up (AAL2).
+    const caller = createClient(projectUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: claimsData, error: claimsError } = await caller.auth.getClaims(token);
+    const claims = claimsData?.claims as Record<string, unknown> | undefined;
+    if (claimsError || !claims?.sub) return json({ error: "Session is invalid or expired. Sign in again." }, 401);
+    if (claims.aal !== "aal2") return json({ error: "Super Admin TOTP verification (AAL2) is required." }, 403);
+
+    const { data: profile, error: profileError } = await adminDb
+      .from("profiles").select("role").eq("id", String(claims.sub)).maybeSingle();
+    if (profileError) throw profileError;
+    if (profile?.role !== "platform_admin") return json({ error: "Only the Super Admin can invite Business Owners." }, 403);
+
+    const body = await req.json();
+    const email = String(body.owner_email || "").trim().toLowerCase();
+    const ownerName = String(body.owner_name || "").trim();
+    const businessName = String(body.business_name || "").trim();
+    const phone = String(body.contact_phone || "").trim();
+    const address = String(body.address || "").trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return json({ error: "একটি সঠিক Owner email address দিন।" }, 400);
+    }
+    if (!validText(ownerName, 2, 120)) return json({ error: "Owner name ২–১২০ অক্ষরের মধ্যে দিন।" }, 400);
+    if (!validText(businessName, 2, 120)) return json({ error: "Business name ২–১২০ অক্ষরের মধ্যে দিন।" }, 400);
+    if (!validText(phone, 8, 24)) return json({ error: "সঠিক Mobile Number দিন।" }, 400);
+    if (!validText(address, 3, 240)) return json({ error: "Business Location দিন।" }, 400);
+
+    const redirectTo = "https://viralsadmix-sudo.github.io/Rumin-AI-3.0./business-portal/index.html";
+    const { data: inviteData, error: inviteError } = await adminDb.auth.admin.inviteUserByEmail(email, {
+      data: { full_name: ownerName, phone },
+      redirectTo,
+    });
+    if (inviteError) {
+      const msg = inviteError.message || "Invitation could not be sent.";
+      if (/already registered|already exists|already been registered/i.test(msg)) {
+        return json({ error: "এই email-এ আগে থেকেই Auth account আছে। অন্য email ব্যবহার করুন অথবা ওই Owner-কে তার account দিয়ে আবেদন করতে বলুন।" }, 409);
+      }
+      return json({ error: "Owner invitation পাঠানো যায়নি: " + msg }, 400);
+    }
+    const invitedUser = inviteData.user;
+    if (!invitedUser?.id) throw new Error("Auth invitation succeeded but no user ID was returned.");
+    invitedUserId = invitedUser.id;
+
+    const { error: profileUpsertError } = await adminDb.from("profiles").upsert({
+      id: invitedUser.id,
+      full_name: ownerName,
+      phone,
+      role: "business_owner",
+    }, { onConflict: "id" });
+    if (profileUpsertError) throw profileUpsertError;
+
+    const { data: business, error: businessError } = await adminDb.from("businesses").insert({
+      owner_user_id: invitedUser.id,
+      name: businessName,
+      contact_phone: phone,
+      address,
+      status: "pending",
+    }).select("id,name,status").single();
+    if (businessError) throw businessError;
+
+    invitedUserId = null;
+    return json({
+      ok: true,
+      invite_sent: true,
+      owner_user_id: invitedUser.id,
+      business_id: business.id,
+      business_name: business.name,
+      status: business.status,
+      message: "Business Owner invitation sent. The application is pending Super Admin approval and license issuance.",
+    });
+  } catch (error) {
+    if (invitedUserId) {
+      await adminDb.auth.admin.deleteUser(invitedUserId);
+    }
+    const message = error instanceof Error ? error.message : "Unexpected server error";
+    return json({ error: message }, 500);
+  }
+});
