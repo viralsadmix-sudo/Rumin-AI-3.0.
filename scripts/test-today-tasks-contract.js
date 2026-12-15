@@ -74,7 +74,10 @@ assert(html.includes("callTool('inspect_screen','smart','',7000)"), 'Every Rumin
 assert(html.includes('pixel-level live video sharing still requires the Android consent prompt'), 'Screen reading must not bypass Android MediaProjection consent');
 assert(html.includes("if(live&&!resume?.awaitingPermission&&!explicitlyStoppingScreenShare)"), 'Every Live phone command must request screen access, while explicit stop-share commands remain able to stop it');
 assert(html.includes("const shareRequest=await callTool('start_screen_share')"), 'Rumin Agent must own automatic Live screen-share startup');
-assert(html.includes("awaitingPermission:'screen_share'"), 'Agent must pause safely until Android MediaProjection consent is granted');
+assert(html.includes("awaitingPermission:'screen_share'"), 'Agent must preserve a recoverable checkpoint while Android MediaProjection consent is pending');
+assert(activity.includes('isScreenShareConsentPending'), 'Native bridge must expose pending Android consent state to the Agent');
+assert(html.includes('for(let consentWait=0;consentWait<240;consentWait++)'), 'Agent must wait for the one-time Android consent instead of requiring a second spoken command');
+assert(html.includes('Screen Share verified after Android consent; Agent resumed automatically'), 'Agent must automatically resume the original phone task after the first real screen frame is submitted');
 assert(html.includes("get_rumin_visual_capabilities"), 'Agent must verify that a real screen frame was submitted before resuming after consent');
 
 

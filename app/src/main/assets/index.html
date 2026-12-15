@@ -575,8 +575,10 @@ async function callRuminVisualTool(tool,a='',b=''){
     if(tool==='stop_live_camera'){stopRuminCamera();const state=getRuminVisualCapabilities();return {...state,ok:!state.camera_active,message:state.camera_active?'ক্যামেরা বন্ধ করা যায়নি।':'ক্যামেরা বন্ধ হয়েছে।'};}
     if(tool==='start_screen_share'){
       if(!N||typeof N.startScreenShare!=='function')return {ok:false,message:'Screen Share native bridge নেই.'};
+      const current=getRuminVisualCapabilities();
+      if(current.screen_share_active)return {...current,ok:true,permission_prompt_requested:false,verified:current.screen_share_ready,message:'আগের Screen Share সেশন চালু আছে; নতুন অনুমতি লাগবে না।'};
       const accepted=!!N.startScreenShare(),state=getRuminVisualCapabilities();
-      return {...state,ok:accepted,permission_prompt_requested:accepted,verified:state.screen_share_active,message:accepted?(state.screen_share_active?'Screen Share চালু আছে।':'Android-এর Screen Share অনুমতি prompt চাওয়া হয়েছে; অনুমতি দিলে চালু হবে।'):'Screen Share prompt খোলা যায়নি।'};
+      return {...state,ok:accepted,permission_prompt_requested:accepted&&!state.screen_share_active,verified:state.screen_share_ready,message:accepted?(state.screen_share_active?'Screen Share চালু আছে।':'Android-এর Screen Share অনুমতি prompt চাওয়া হয়েছে; অনুমতি দিলে চালু হবে।'):'Screen Share prompt খোলা যায়নি।'};
     }
     if(tool==='stop_screen_share'){
       if(!N||typeof N.stopScreenShare!=='function')return {ok:false,message:'Screen Share native bridge নেই.'};
@@ -676,9 +678,13 @@ window.onLiveToolCall=async(callId,functionName,argsJson)=>{
     }
     if(functionName==='start_screen_share'){
       if(!N||typeof N.startScreenShare!=='function'){await sendLiveToolResult(callId,functionName,{ok:false,message:'Screen Share native bridge নেই।'});return}
+      const current=getRuminVisualCapabilities();
+      if(current.screen_share_active){
+        await sendLiveToolResult(callId,functionName,{...current,ok:true,permission_prompt_requested:false,verified:current.screen_share_ready,message:'আগের Screen Share সেশন চালু আছে; নতুন অনুমতি লাগবে না।'});return;
+      }
       const accepted=!!N.startScreenShare();
       const state=getRuminVisualCapabilities();
-      await sendLiveToolResult(callId,functionName,{ok:accepted,permission_prompt_requested:accepted,screen_share_active:state.screen_share_active,message:accepted?(state.screen_share_active?'Screen Share চালু আছে।':'Android-এর Screen Share permission prompt চাওয়া হয়েছে; অনুমতি দিলে চালু হবে।'):'Screen Share permission prompt খোলা যায়নি।'});return;
+      await sendLiveToolResult(callId,functionName,{...state,ok:accepted,permission_prompt_requested:accepted&&!state.screen_share_active,verified:state.screen_share_ready,message:accepted?(state.screen_share_active?'Screen Share চালু আছে।':'Android-এর Screen Share permission prompt চাওয়া হয়েছে; অনুমতি দিলে চালু হবে।'):'Screen Share permission prompt খোলা যায়নি।'});return;
     }
     if(functionName==='stop_screen_share'){
       if(!N||typeof N.stopScreenShare!=='function'){await sendLiveToolResult(callId,functionName,{ok:false,message:'Screen Share native bridge নেই।'});return}
@@ -1587,12 +1593,35 @@ async function agent(goal,firstAction=null,resume=null){
       if(shareRequest&&shareRequest.permission_prompt_requested&&!shareRequest.screen_share_active){
         log.push('স্বয়ংক্রিয় Screen Share → Android consent prompt requested; waiting for user approval');
         persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:false,screen,log,recipe,memoryTaskId,status:'paused',awaitingPermission:'screen_share'});
-        busy=false;agentRun=false;
-        try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
-        activePersistentTaskId='';
-        const message='বস, আপনার কমান্ডটি করার আগে Rumin-কে স্ক্রিন দেখানোর জন্য Android-এর অনুমতি চেয়েছি। system prompt-এ “Start now/এখনই শুরু করুন” অনুমতি দিন। তারপর “চালিয়ে যাও” বললেই Rumin স্ক্রিন দেখে কাজ করবে।';
-        reply(message,'calm');idle();
-        return {ok:false,pending_user_consent:true,verified:false,message,screen_share_active:false,awaitingPermission:'screen_share'};
+        status('Android-এর স্ক্রিন অনুমতির অপেক্ষায় আছি… অনুমতি পেলেই আগের কমান্ড চালিয়ে যাব।');
+        let ready=false,visualState=await callTool('get_rumin_visual_capabilities');
+        // Keep the same Agent task alive while the user responds to Android's one-time
+        // MediaProjection prompt. Do not require a second spoken "continue" command.
+        for(let consentWait=0;consentWait<240;consentWait++){
+          if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
+          if(visualState.screen_share_active&&visualState.screen_share_first_frame_submitted){ready=true;break;}
+          await sleep(500);
+          visualState=await callTool('get_rumin_visual_capabilities');
+          if(visualState.screen_share_active&&visualState.screen_share_first_frame_submitted){ready=true;break;}
+          const consentPending=!!(N&&typeof N.isScreenShareConsentPending==='function'&&N.isScreenShareConsentPending());
+          // Once the Android dialog closes, allow the foreground projection service
+          // up to ten seconds to initialize and submit its first real frame.
+          if(!consentPending&&consentWait>=20)break;
+        }
+        if(!ready){
+          persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:false,screen,log,recipe,memoryTaskId,status:'paused',awaitingPermission:'screen_share'});
+          busy=false;agentRun=false;
+          try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
+          activePersistentTaskId='';
+          const consentPending=!!(N&&typeof N.isScreenShareConsentPending==='function'&&N.isScreenShareConsentPending());
+          const message=consentPending
+            ?'বস, Android-এর স্ক্রিন অনুমতির অপেক্ষা শেষ হয়নি। অনুমতি দিলে রুমিন আগের কমান্ডটি চালিয়ে যাবে; প্রয়োজনে “চালিয়ে যাও” বলুন।'
+            :'বস, Android-এর স্ক্রিন অনুমতি পাওয়া যায়নি বা ক্যাপচার শুরু হয়নি। অনুমতি আবার দিলে “চালিয়ে যাও” বললেই রুমিন আগের কমান্ডটি চালাবে।';
+          reply(message,'calm');idle();
+          return {ok:false,pending:true,pending_user_consent:!visualState.screen_share_active,verified:false,message,screen_share_active:!!visualState.screen_share_active,screen_share_first_frame_submitted:!!visualState.screen_share_first_frame_submitted,awaitingPermission:'screen_share'};
+        }
+        log.push('Screen Share verified after Android consent; Agent resumed automatically without another spoken command.');
+        persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:false,screen,log,recipe,memoryTaskId});
       }
       if(!shareRequest||!shareRequest.ok){
         log.push('স্বয়ংক্রিয় Screen Share চালু করা যায়নি; OCR-only fallback: '+String(shareRequest?.message||'Live screen capture unavailable'));
