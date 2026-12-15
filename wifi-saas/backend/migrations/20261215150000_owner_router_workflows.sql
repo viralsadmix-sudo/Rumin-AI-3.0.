@@ -25,11 +25,12 @@ begin
   if length(btrim(coalesce(p_name,''))) not between 2 and 120 then raise exception 'Business name must be 2–120 characters'; end if;
   if length(btrim(coalesce(p_contact_phone,''))) not between 8 and 24 then raise exception 'Valid contact phone is required'; end if;
   if length(btrim(coalesce(p_address,''))) not between 3 and 240 then raise exception 'Business address is required'; end if;
+  if exists(select 1 from public.profiles where id=v_uid and role='platform_admin') then raise exception 'Platform Admin accounts cannot register as Business Owners' using errcode='42501'; end if;
   if exists(select 1 from public.businesses where owner_user_id=v_uid) then
     raise exception 'A business application already exists for this account';
   end if;
   insert into public.profiles(id,full_name,phone,role)
-  values(v_uid,coalesce(nullif(btrim(p_name),''),''),btrim(p_contact_phone),'business_owner')
+  values(v_uid,coalesce(nullif(btrim(auth.jwt()->'user_metadata'->>'full_name'),''),btrim(p_name)),btrim(p_contact_phone),'business_owner')
   on conflict(id) do update set phone=excluded.phone,
     role=case when public.profiles.role='platform_admin' then public.profiles.role else 'business_owner' end;
   insert into public.businesses(owner_user_id,name,contact_phone,address,status)
@@ -182,6 +183,9 @@ alter table public.customer_requests
 create unique index if not exists customer_requests_request_code_uidx on public.customer_requests(request_code) where request_code is not null;
 alter table public.payment_records
   add column if not exists payment_method_id uuid references public.business_payment_methods(id) on delete set null;
+create unique index if not exists payment_records_method_transaction_uidx
+  on public.payment_records(payment_method_id,transaction_reference)
+  where payment_method_id is not null and transaction_reference is not null and length(btrim(transaction_reference))>0;
 alter table public.wifi_sessions
   add column if not exists router_id uuid references public.business_routers(id) on delete set null,
   add column if not exists client_mac text,
