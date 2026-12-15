@@ -44,9 +44,9 @@ Deno.serve(async (req) => {
       await db.from("router_events").insert({ router_id: router.id, business_id: router.business_id, event_type: "router_paired", details: { agent: String(body.agent || "generic").slice(0, 80) } });
       return json({ ok: true, router_id: router.id, status: "connected", message: "Router paired. Configure captive portal and walled garden before customer service." });
     }
-    if (router.status !== "connected" && action !== "pair") return json({ error: "Router is not paired" }, 409);
+    if (router.status !== "connected" && !(router.status === "disabled" && ["heartbeat", "poll", "ack"].includes(action)) && action !== "pair") return json({ error: "Router is not paired" }, 409);
     if (action === "heartbeat") {
-      const { error } = await db.from("business_routers").update({ last_seen_at: new Date().toISOString(), last_ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null, status: "connected" }).eq("id", router.id);
+      const { error } = await db.from("business_routers").update({ last_seen_at: new Date().toISOString(), last_ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null }).eq("id", router.id);
       if (error) throw error;
       return json({ ok: true, server_time: new Date().toISOString() });
     }
