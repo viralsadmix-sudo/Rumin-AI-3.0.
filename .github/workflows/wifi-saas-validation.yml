@@ -78,7 +78,7 @@ jobs:
           import re
           from pathlib import Path
           html = Path("wifi-saas/super-admin/index.html").read_text(encoding="utf-8")
-          match = re.search(r"<script>\\s*(.*?)</script>", html, re.S)
+          match = re.search(r"<script>\s*(.*?)</script>", html, re.S)
           if not match:
               raise SystemExit("Missing Super Admin application script")
           Path("/tmp/rumin-super-admin.js").write_text(match.group(1), encoding="utf-8")
