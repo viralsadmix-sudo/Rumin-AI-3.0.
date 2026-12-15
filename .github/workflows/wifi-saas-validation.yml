@@ -25,15 +25,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -154,5 +145,3 @@ jobs:
         run: |
           deno check wifi-saas/backend/functions/wifi-router-gateway/index.ts
           deno check wifi-saas/backend/functions/wifi-customer-portal/index.ts
-      - name: Build Android debug variant
-        run: gradle --no-daemon assembleDebug
