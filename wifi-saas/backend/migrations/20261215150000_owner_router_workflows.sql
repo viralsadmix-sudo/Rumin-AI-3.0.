@@ -286,7 +286,7 @@ begin
   with expired as (
     select s.id,s.router_id,s.business_id,s.client_mac
     from public.wifi_sessions s
-    where s.router_id=p_router_id and s.status='active' and s.expires_at<=now()
+    where s.router_id=p_router_id and s.status='active' and (s.expires_at<=now() or not private.business_is_active(s.business_id))
     for update skip locked
   )
   insert into public.router_commands(router_id,business_id,session_id,command_type,payload)
@@ -294,7 +294,7 @@ begin
   from expired e
   where not exists(select 1 from public.router_commands c where c.session_id=e.id and c.command_type='revoke' and c.status in ('pending','leased','acknowledged'));
   update public.wifi_sessions set status='expired'
-  where router_id=p_router_id and status='active' and expires_at<=now();
+  where router_id=p_router_id and status='active' and (expires_at<=now() or not private.business_is_active(business_id));
   return query
     with picked as (
       select c.id from public.router_commands c
@@ -348,6 +348,32 @@ grant execute on function public.router_ack_command(uuid,uuid,boolean,jsonb) to 
 drop policy if exists business_payment_methods_owner_delete on public.business_payment_methods;
 create policy business_payment_methods_owner_delete on public.business_payment_methods
 for delete to authenticated using(private.owns_business(business_id) and private.business_is_active(business_id));
+
+
+create or replace function public.owner_retry_router_session(p_session_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $function$
+declare v_session public.wifi_sessions%rowtype; v_router public.business_routers%rowtype; v_command public.router_commands%rowtype;
+begin
+  select * into v_session from public.wifi_sessions where id=p_session_id for update;
+  if not found or not private.owns_business(v_session.business_id) or not private.business_is_active(v_session.business_id) then
+    raise exception 'Session not found or owner access denied' using errcode='42501';
+  end if;
+  if v_session.status <> 'pending' then raise exception 'Only pending sessions can be retried'; end if;
+  select * into v_router from public.business_routers where id=v_session.router_id and business_id=v_session.business_id and status in ('connected','offline');
+  if not found then raise exception 'Router is unavailable'; end if;
+  if exists(select 1 from public.router_commands where session_id=v_session.id and command_type='authorize' and status in ('pending','leased')) then
+    raise exception 'An authorization command is already queued';
+  end if;
+  insert into public.router_commands(router_id,business_id,session_id,command_type,payload)
+  values(v_router.id,v_session.business_id,v_session.id,'authorize',jsonb_build_object('session_id',v_session.id,'client_mac',v_session.client_mac,'duration_days',greatest(1,least(365,coalesce((select requested_days from public.customer_requests where id=v_session.request_id),1)))))
+  returning * into v_command;
+  update public.wifi_sessions set provision_error=null where id=v_session.id;
+  return jsonb_build_object('session_id',v_session.id,'router_command_id',v_command.id,'status','queued');
+end;
+$function$;
+revoke all on function public.owner_retry_router_session(uuid) from public,anon;
+grant execute on function public.owner_retry_router_session(uuid) to authenticated;
 
 -- Keep all operational data private to backend adapters and authenticated tenant owners.
 -- Router command/session tables are written only by trusted backend functions using service credentials.
