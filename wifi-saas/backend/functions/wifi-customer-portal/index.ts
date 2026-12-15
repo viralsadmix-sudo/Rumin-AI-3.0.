@@ -58,7 +58,8 @@ Deno.serve(async (req) => {
     if (!Number.isSafeInteger(amount) || amount < 1) return json({ error: "প্যাকেজ মূল্য সঠিক নয়" }, 400);
     const phoneHashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(phone));
     const phoneHash = [...new Uint8Array(phoneHashBytes)].map(x => x.toString(16).padStart(2, "0")).join("");
-    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();\n    await db.from("portal_request_rate_limits").delete().lt("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    await db.from("portal_request_rate_limits").delete().lt("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
     const { count } = await db.from("portal_request_rate_limits").select("id", { count: "exact", head: true }).eq("router_id", context.router_id).eq("phone_hash", phoneHash).gte("created_at", since);
     if ((count || 0) >= 5) return json({ error: "অনেকগুলো অনুরোধ পাঠানো হয়েছে। ১০ মিনিট পরে আবার চেষ্টা করুন।" }, 429);
     await db.from("portal_request_rate_limits").insert({ router_id: context.router_id, phone_hash: phoneHash });
