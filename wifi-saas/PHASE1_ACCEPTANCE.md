@@ -32,3 +32,16 @@
 - Customer internet activation and expiry execution.
 
 These features must not be represented as operational until implemented and tested.
+
+
+## Additional portal ownership and license attribution gates
+- [x] Source schema drafted for tenant-scoped owner portal settings and multiple payment methods with owner RLS policies.
+- [x] License issuer columns and privileged RPC source enforce the fixed issuer label: Sabbir Ahmed Rubel — Super Admin.
+- [x] Super Admin license list displays issuer name and role on every license row.
+- [x] Owner Portal Builder and Customer Portal branding preview added to website and Android WebView assets.
+- [ ] Apply and review the new migration in Supabase; verify grants and RLS with owner/admin/anonymous test accounts.
+- [ ] Replace localStorage preview with authenticated tenant-scoped Supabase persistence and publish flow.
+- [ ] Implement secure router/site pairing; synchronize router-reported SSID without using SSID as tenant authentication.
+- [ ] Add tenant-isolation negative tests and customer portal resolution tests.
+- [ ] Implement payment method management and provider adapters; verify payments server-side.
+- [ ] Implement router walled garden, access grants, expiry and revocation.
