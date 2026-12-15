@@ -269,7 +269,7 @@ async function action(button){
   }else if(act==='approve-model'||act==='reject-model'){
    const next=act==='approve-model'?'approved':'rejected';
    if(!confirm('এই Router Model '+next+' করবেন?'))return;
-   const {error}=await db.from('router_model_submissions').update({status:next,reviewed_by:(await db.auth.getUser()).data.user.id,reviewed_at:new Date().toISOString()}).eq('id',id);
+   const {data,error}=await db.rpc('admin_review_router_model',{p_submission_id:id,p_decision:next==='approved'?'approve':'reject'});
    if(error)throw error;
    showToast('Router Model '+next,'ok');
   }else if(act==='revoke-license'){
