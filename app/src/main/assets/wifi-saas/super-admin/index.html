@@ -1,83 +1,252 @@
 <!doctype html>
 <html lang="bn">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Rumin AI — Wi-Fi SaaS Super Admin</title>
 <style>
 :root{color-scheme:dark;--bg:#080b1b;--panel:#11172d;--panel2:#151d38;--line:#273252;--text:#edf1ff;--muted:#9ba8c9;--pink:#ff2bd6;--blue:#5594ff;--green:#38d69a;--amber:#f5bb55;--red:#ff7188}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#20205a 0,transparent 65%),var(--bg);color:var(--text);font:15px system-ui,'Noto Sans Bengali',sans-serif}
-button{font:inherit;color:inherit}.layout{min-height:100vh;display:grid;grid-template-columns:250px 1fr}
-aside{background:#0b1023;border-right:1px solid var(--line);padding:22px 16px;display:flex;flex-direction:column;gap:22px}
-.brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:19px}.logo{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,var(--pink),var(--blue));color:white;font-weight:900}
-.brand small{display:block;font-size:10px;color:var(--muted);font-weight:500;letter-spacing:.12em}
-.owner{padding:12px;border:1px solid #4e3b80;background:#17152f;border-radius:13px}.owner b{display:block;font-size:13px}.owner span{font-size:11px;color:#c4a9ff}
-.nav-label{font-size:10px;letter-spacing:.14em;color:#7180a6;padding:0 10px;margin:8px 0}
-nav{display:grid;gap:5px}nav a{color:#aeb9d6;text-decoration:none;padding:11px 12px;border-radius:10px;font-size:13px}nav a.active,nav a:hover{background:#1d2544;color:white}nav a.active{box-shadow:inset 3px 0 var(--pink)}
-.aside-foot{margin-top:auto;color:#7180a6;font-size:11px;line-height:1.6}
-main{min-width:0;padding:26px clamp(16px,3vw,38px) 42px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}.eyebrow{color:#9ca9cc;font-size:11px;letter-spacing:.14em;text-transform:uppercase}.top h1{font-size:clamp(23px,3vw,32px);margin:5px 0 0}.owner-chip{border:1px solid #3b4770;background:#111a32;padding:9px 13px;border-radius:12px;font-size:12px;white-space:nowrap}
-.notice{border:1px solid #72542c;background:#2b2115;color:#f4d39a;padding:13px 15px;border-radius:12px;font-size:12px;line-height:1.6;margin-bottom:22px}.notice strong{color:#ffe4b3}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.card{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:15px;padding:17px;min-width:0}.metric-label{font-size:12px;color:var(--muted)}.metric{font-size:30px;font-weight:750;margin:10px 0 4px}.metric-note{font-size:11px;color:#7f8daf}.metric-icon{float:right;color:#b9a3ff;font-size:19px}
-.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:27px 0 13px}.section-head h2{font-size:17px;margin:0}.section-head span{font-size:11px;color:var(--muted)}
-.columns{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,.85fr);gap:14px}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:560px}th,td{text-align:left;padding:13px 10px;border-bottom:1px solid #27304b;font-size:12px}th{color:#8e9cbe;font-weight:600}td{color:#dce3fa}.status{display:inline-block;padding:4px 8px;border-radius:30px;font-size:10px;background:#342817;color:#f4c66d}.status.active{background:#123629;color:#69e4b1}.status.pending{background:#342817;color:#f4c66d}.status.review{background:#202c4d;color:#9fc0ff}
-.actions{display:grid;gap:9px}.action{padding:12px;border:1px solid var(--line);border-radius:11px;background:#10172d}.action b{display:block;font-size:12px}.action small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
-.feature{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #27304b;font-size:12px}.feature:last-child{border:0}.pill{font-size:10px;color:#a9c7ff;background:#1b2c50;padding:4px 8px;border-radius:20px}
-@media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}}
-@media(max-width:680px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:14px}.owner,.aside-foot,.nav-label{display:none}nav{display:flex;overflow:auto}nav a{white-space:nowrap;padding:9px}.brand{margin-bottom:3px}main{padding:19px 14px 32px}.top{align-items:flex-start;flex-direction:column}.grid{gap:9px}.card{padding:13px}.metric{font-size:25px}}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#20205a 0,transparent 65%),var(--bg);color:var(--text);font:14px system-ui,'Noto Sans Bengali',sans-serif}button,input,select{font:inherit}button{cursor:pointer;color:inherit}.hidden{display:none!important}
+.auth-wrap{min-height:100vh;display:grid;place-items:center;padding:20px}.auth-card{width:min(100%,460px);background:linear-gradient(155deg,#171f3d,#10162b);border:1px solid #354267;border-radius:20px;padding:26px;box-shadow:0 24px 80px #0008}.brand{display:flex;align-items:center;gap:12px;font-weight:850;font-size:20px}.logo{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,var(--pink),var(--blue));color:white;font-weight:900}.brand small{display:block;font-size:10px;color:var(--muted);font-weight:500;letter-spacing:.13em}.auth-card h1{font-size:23px;margin:24px 0 6px}.muted{color:var(--muted);line-height:1.65}.field{display:grid;gap:7px;margin:15px 0}.field label{font-size:12px;color:#bdc8e4}.field input,.field select{width:100%;border:1px solid #3a476b;background:#0b1226;color:white;border-radius:10px;padding:12px;outline:none}.field input:focus,.field select:focus{border-color:var(--pink)}.btn{border:0;border-radius:10px;padding:11px 14px;background:linear-gradient(100deg,#a72b9b,#3d6ed0);font-weight:750}.btn:disabled{opacity:.55;cursor:not-allowed}.btn.secondary{background:#253252;border:1px solid #3a4a72}.btn.danger{background:#512333;border:1px solid #843c54}.btn.success{background:#124433;border:1px solid #24795a}.btn.small{font-size:11px;padding:7px 9px}.wide{width:100%}.message{font-size:12px;line-height:1.55;margin-top:12px;padding:10px;border-radius:9px;background:#18233d;color:#c6d8ff}.message.error{background:#3b1e2b;color:#ffc1ce}.message.ok{background:#12382e;color:#a6f0d0}.qr{display:block;width:210px;height:210px;max-width:100%;object-fit:contain;background:white;padding:9px;border-radius:12px;margin:14px auto}.secret{overflow-wrap:anywhere;background:#0a1022;border:1px dashed #58678d;padding:10px;border-radius:8px;font-family:monospace;text-align:center}
+.layout{min-height:100vh;display:grid;grid-template-columns:245px 1fr}aside{background:#0b1023;border-right:1px solid var(--line);padding:20px 15px;display:flex;flex-direction:column;gap:20px}.owner{padding:12px;border:1px solid #4e3b80;background:#17152f;border-radius:13px}.owner b{display:block;font-size:12px}.owner span{font-size:11px;color:#c4a9ff}.nav-label{font-size:10px;letter-spacing:.14em;color:#7180a6;padding:0 10px;margin:8px 0}nav{display:grid;gap:5px}nav a{color:#aeb9d6;text-decoration:none;padding:10px 12px;border-radius:10px;font-size:12px}nav a.active,nav a:hover{background:#1d2544;color:white}nav a.active{box-shadow:inset 3px 0 var(--pink)}.aside-foot{margin-top:auto;color:#7180a6;font-size:10px;line-height:1.7}
+main{min-width:0;padding:25px clamp(14px,3vw,36px) 42px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}.eyebrow{color:#9ca9cc;font-size:10px;letter-spacing:.14em;text-transform:uppercase}.top h1{font-size:clamp(22px,3vw,31px);margin:5px 0 0}.owner-chip{border:1px solid #3b4770;background:#111a32;padding:9px 12px;border-radius:12px;font-size:11px;white-space:nowrap}.toolbar{display:flex;gap:8px;align-items:center}.notice{border:1px solid #245c4a;background:#102b25;color:#b5f1d6;padding:11px 14px;border-radius:11px;font-size:11px;line-height:1.6;margin-bottom:18px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.card{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:15px;min-width:0}.metric-label{font-size:11px;color:var(--muted)}.metric{font-size:28px;font-weight:750;margin:8px 0 3px}.metric-note{font-size:10px;color:#7f8daf}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:25px 0 11px}.section-head h2{font-size:16px;margin:0}.section-head span{font-size:10px;color:var(--muted)}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:700px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #27304b;font-size:11px;vertical-align:middle}th{color:#8e9cbe;font-weight:650;white-space:nowrap}td{color:#dce3fa}.status{display:inline-block;padding:4px 8px;border-radius:30px;font-size:10px;background:#342817;color:#f4c66d}.status.active,.status.approved,.status.verified{background:#123629;color:#69e4b1}.status.pending{background:#342817;color:#f4c66d}.status.rejected,.status.suspended,.status.revoked{background:#40202b;color:#ff9bad}.status.review{background:#202c4d;color:#9fc0ff}.row-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.row-actions select{background:#0b1226;border:1px solid #354267;color:#eaf0ff;border-radius:8px;padding:6px;font-size:10px}.subtle{color:#8492b4;font-size:10px}.tabs{display:flex;gap:6px;flex-wrap:wrap}.tab{border:1px solid #354267;background:#10172d;border-radius:9px;padding:8px 11px;font-size:11px}.tab.active{background:#29365b;border-color:#6577ad}.panel{display:none}.panel.active{display:block}.empty{text-align:center;color:#8290b3;padding:26px!important}.toast{position:fixed;right:16px;bottom:16px;z-index:50;max-width:min(420px,calc(100vw - 32px));background:#18233d;border:1px solid #46577f;padding:12px 15px;border-radius:11px;font-size:12px;box-shadow:0 10px 35px #0008}.toast.error{background:#3b1e2b;border-color:#8c425a}.toast.ok{background:#12382e;border-color:#267457}
+@media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:13px}.owner,.aside-foot,.nav-label{display:none}nav{display:flex;overflow:auto}nav a{white-space:nowrap;padding:9px}.brand{margin-bottom:2px}main{padding:18px 12px 30px}.top{align-items:flex-start;flex-direction:column}.owner-chip{white-space:normal}.grid{gap:8px}.card{padding:12px}.metric{font-size:24px}.section-head{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
 <body>
-<div class="layout">
+<section id="authView" class="auth-wrap">
+  <div class="auth-card">
+    <div class="brand"><div class="logo">R</div><div>Rumin AI<small>WI-FI SAAS · SUPER ADMIN</small></div></div>
+    <div id="loginPanel">
+      <h1>Super Admin Login</h1><p class="muted">শুধু আগে থেকে অনুমোদিত Platform Owner প্রবেশ করতে পারবেন। নতুন Super Admin registration বন্ধ।</p>
+      <form id="loginForm">
+        <div class="field"><label for="email">Admin Email</label><input id="email" type="email" autocomplete="username" required placeholder="admin@example.com"></div>
+        <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
+        <button class="btn wide" id="loginButton" type="submit">নিরাপদে লগইন</button>
+      </form>
+      <div id="loginMessage" class="message hidden"></div>
+    </div>
+    <div id="mfaPanel" class="hidden">
+      <h1 id="mfaTitle">দ্বিতীয় নিরাপত্তা যাচাই</h1><p id="mfaDescription" class="muted"></p>
+      <div id="qrArea" class="hidden"><img id="qrImage" class="qr" alt="Authenticator QR code"><div class="subtle">QR scan না হলে এই secret authenticator app-এ manually যোগ করুন:</div><div id="totpSecret" class="secret"></div></div>
+      <form id="mfaForm"><div class="field"><label for="totpCode">৬ সংখ্যার Authenticator Code</label><input id="totpCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"></div><button class="btn wide" id="verifyButton" type="submit">কোড যাচাই করুন</button></form>
+      <div id="mfaMessage" class="message hidden"></div>
+      <button class="btn secondary wide" id="cancelMfa" type="button" style="margin-top:10px">লগইন বাতিল</button>
+    </div>
+  </div>
+</section>
+<section id="adminView" class="layout hidden">
 <aside>
   <div class="brand"><div class="logo">R</div><div>Rumin AI<small>WI-FI SAAS CONTROL</small></div></div>
-  <div class="owner"><b>Platform Owner</b><span>Super Admin • Private Control</span></div>
+  <div class="owner"><b id="ownerEmail">Platform Owner</b><span>Super Admin · MFA verified</span></div>
   <div><div class="nav-label">PLATFORM</div><nav>
-    <a class="active" href="#overview">▦ Overview</a>
-    <a href="#applications">▣ Business Applications</a>
-    <a href="#licenses">◇ Licenses</a>
-    <a href="#businesses">▤ Businesses</a>
-    <a href="#routers">⌁ Router Catalog</a>
-    <a href="#features">✳ Feature Control</a>
-    <a href="#audit">☷ Audit & Security</a>
+    <a class="active" href="#overview" data-tab="overview">▦ Overview</a>
+    <a href="#applications" data-tab="businesses">▣ Business Applications</a>
+    <a href="#licenses" data-tab="licenses">◇ Licenses</a>
+    <a href="#payments" data-tab="payments">৳ Payments & Requests</a>
+    <a href="#audit" data-tab="audit">☷ Audit & Security</a>
+    <a href="#roadmap" data-tab="roadmap">⌁ Router & Features</a>
   </nav></div>
-  <div class="aside-foot">Rumin AI • Wi-Fi SaaS<br>Phase 1 dashboard prototype</div>
+  <div class="aside-foot">Rumin AI · Wi-Fi SaaS<br>Owner-only access · MFA required<br><button id="logoutButton" class="btn secondary small" style="margin-top:10px">Sign out</button></div>
 </aside>
 <main>
-  <header class="top" id="overview"><div><div class="eyebrow">Rumin AI / Separate Admin Section</div><h1>Wi-Fi SaaS Control Center</h1></div><div class="owner-chip">🔐 Owner-only area · Backend not connected</div></header>
-  <div class="notice"><strong>Prototype / Not for production:</strong> এই Dashboard-এর UI তৈরি করা হয়েছে। এখনো Owner Authentication, MFA, Database বা Live API যুক্ত হয়নি। কোনো ব্যবসার অ্যাকাউন্ট বা লাইসেন্স এখানে বাস্তবে অনুমোদিত হচ্ছে না। নিরাপদ Backend যুক্ত না হওয়া পর্যন্ত এটি Public Hosting-এ চালু করা যাবে না।</div>
-  <section class="grid" aria-label="Platform metrics">
-    <div class="card"><span class="metric-icon">▣</span><div class="metric-label">Business Applications</div><div class="metric">—</div><div class="metric-note">Live data সংযুক্ত নয়</div></div>
-    <div class="card"><span class="metric-icon">◇</span><div class="metric-label">Active Licenses</div><div class="metric">—</div><div class="metric-note">License service pending</div></div>
-    <div class="card"><span class="metric-icon">⌁</span><div class="metric-label">Registered Routers</div><div class="metric">—</div><div class="metric-note">Router registry pending</div></div>
-    <div class="card"><span class="metric-icon">◉</span><div class="metric-label">Active Businesses</div><div class="metric">—</div><div class="metric-note">Tenant service pending</div></div>
-  </section>
-  <div class="section-head" id="applications"><h2>Business Application Queue</h2><span>Approval requires owner authorization</span></div>
-  <div class="columns">
-    <section class="card table-wrap"><table><thead><tr><th>BUSINESS</th><th>OWNER</th><th>APPLICATION</th><th>LICENSE</th><th>STATUS</th></tr></thead><tbody><tr><td colspan="5" style="text-align:center;color:#8f9cbd;padding:28px">এখনো Backend সংযুক্ত নয় — কোনো বাস্তব আবেদন দেখানো হচ্ছে না।</td></tr></tbody></table></section>
-    <section class="card"><div class="section-head" style="margin:0 0 12px"><h2>Owner Controls</h2><span>Locked preview</span></div><div class="actions">
-      <div class="action"><b>Business Approval</b><small>Approve / reject / request information</small></div>
-      <div class="action"><b>License Issuance</b><small>Create, assign, renew or revoke licenses</small></div>
-      <div class="action"><b>Global Feature Flags</b><small>Enable features by plan or tenant</small></div>
-      <div class="action"><b>Platform Security</b><small>MFA, sessions, audit trail and alerts</small></div>
-    </div></section>
+  <header class="top" id="overview"><div><div class="eyebrow">Rumin AI / Private Platform Owner Area</div><h1>Wi-Fi SaaS Control Center</h1></div><div class="toolbar"><div class="owner-chip">🔐 <span id="sessionLabel">MFA verified</span></div><button class="btn secondary small" id="refreshButton">Refresh</button></div></header>
+  <div class="notice"><b>নিরাপদ Admin Session:</b> Supabase Auth + TOTP MFA + Database RLS। প্রতিটি Admin action server-side role ও AAL2 যাচাই করে। Router activation এবং live payment gateway এখনো এই প্যানেলের অংশ নয়।</div>
+  <div id="globalMessage" class="message hidden"></div>
+  <div class="grid" id="metrics">
+    <div class="card"><div class="metric-label">Business Applications</div><div class="metric" id="metricBusinesses">—</div><div class="metric-note">সর্বমোট নিবন্ধিত ব্যবসা</div></div>
+    <div class="card"><div class="metric-label">Pending Applications</div><div class="metric" id="metricPending">—</div><div class="metric-note">Owner review দরকার</div></div>
+    <div class="card"><div class="metric-label">Active Licenses</div><div class="metric" id="metricLicenses">—</div><div class="metric-note">বর্তমানে চালু</div></div>
+    <div class="card"><div class="metric-label">Pending Payments</div><div class="metric" id="metricPayments">—</div><div class="metric-note">Business Owner verification queue</div></div>
   </div>
-  <div class="section-head" id="licenses"><h2>License & Subscription Control</h2><span>Design preview</span></div>
-  <section class="card">
-    <div class="feature"><span>New license issuance</span><span class="pill">Owner-only</span></div>
-    <div class="feature"><span>Business-bound license</span><span class="pill">Tenant-bound</span></div>
-    <div class="feature"><span>Expiry and renewal enforcement</span><span class="pill">Server-side required</span></div>
-    <div class="feature"><span>Feature / router limits</span><span class="pill">Plan-based</span></div>
+  <div class="tabs" style="margin-top:22px">
+    <button class="tab active" data-tab="overview">Overview</button><button class="tab" data-tab="businesses">Businesses</button><button class="tab" data-tab="licenses">Licenses</button><button class="tab" data-tab="payments">Payments & Requests</button><button class="tab" data-tab="audit">Audit Log</button><button class="tab" data-tab="roadmap">Router / Feature Control</button>
+  </div>
+  <section id="panel-overview" class="panel active">
+    <div class="section-head"><h2>Recent Business Applications</h2><span>Real Supabase data</span></div>
+    <section class="card table-wrap"><table><thead><tr><th>BUSINESS</th><th>OWNER USER ID</th><th>PHONE</th><th>CREATED</th><th>STATUS</th><th>OWNER ACTION</th></tr></thead><tbody id="overviewBusinesses"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></section>
+    <div class="section-head"><h2>Latest Security Events</h2><span>Automatic database audit</span></div>
+    <section class="card table-wrap"><table><thead><tr><th>TIME</th><th>ACTION</th><th>TARGET</th><th>BUSINESS</th></tr></thead><tbody id="overviewAudit"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody></table></section>
   </section>
-  <div class="section-head" id="businesses"><h2>Business & Tenant Management</h2><span>Data isolation required</span></div>
-  <section class="card"><div class="feature"><span>Tenant isolation</span><span class="status review">Backend gate</span></div><div class="feature"><span>Business owner roles</span><span class="status review">RBAC gate</span></div><div class="feature"><span>Account suspension</span><span class="status review">API gate</span></div></section>
-  <div class="section-head" id="routers"><h2>Router Integration Catalog</h2><span>Hardware work is deferred</span></div>
-  <section class="card"><div class="feature"><span>Netis</span><span class="status pending">Compatibility verification pending</span></div><div class="feature"><span>Other router brands</span><span class="status review">Adapter framework planned</span></div></section>
-  <div class="section-head" id="features"><h2>Feature Control</h2><span>Remote configuration</span></div>
-  <section class="card"><div class="feature"><span>Business Portal</span><span class="pill">Planned</span></div><div class="feature"><span>Customer Captive Portal</span><span class="pill">Planned</span></div><div class="feature"><span>Payment Approval Engine</span><span class="pill">Planned</span></div><div class="feature"><span>Automatic Expiry / Disconnect</span><span class="pill">Planned</span></div></section>
-  <div class="section-head" id="audit"><h2>Audit & Security</h2><span>Immutable event history required</span></div>
-  <section class="card"><div class="feature"><span>Super Admin sign-in events</span><span class="pill">Not connected</span></div><div class="feature"><span>License / approval changes</span><span class="pill">Not connected</span></div><div class="feature"><span>Cross-tenant access alerts</span><span class="pill">Not connected</span></div></section>
+  <section id="panel-businesses" class="panel">
+    <div class="section-head"><h2>Business Applications & Tenants</h2><span>Approve, reject or suspend</span></div>
+    <section class="card table-wrap"><table><thead><tr><th>BUSINESS</th><th>OWNER ID</th><th>PHONE / ADDRESS</th><th>CREATED</th><th>STATUS</th><th>ADMIN ACTIONS</th></tr></thead><tbody id="businessRows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></section>
+  </section>
+  <section id="panel-licenses" class="panel">
+    <div class="section-head"><h2>License & Subscription Control</h2><span>Issue, renew and revoke licenses</span></div>
+    <section class="card table-wrap"><table><thead><tr><th>LICENSE</th><th>BUSINESS ID</th><th>STATUS</th><th>STARTS</th><th>EXPIRES</th><th>ACTION</th></tr></thead><tbody id="licenseRows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></section>
+  </section>
+  <section id="panel-payments" class="panel">
+    <div class="section-head"><h2>Customer Requests</h2><span>Super Admin oversight · Owner handles approvals</span></div>
+    <section class="card table-wrap"><table><thead><tr><th>CUSTOMER</th><th>PHONE</th><th>BUSINESS ID</th><th>DAYS</th><th>QUOTED PRICE</th><th>STATUS</th><th>DATE</th></tr></thead><tbody id="requestRows"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody></table></section>
+    <div class="section-head"><h2>Payment Records</h2><span>Payment gateway is not connected</span></div>
+    <section class="card table-wrap"><table><thead><tr><th>TRANSACTION REF</th><th>REQUEST ID</th><th>AMOUNT</th><th>METHOD</th><th>STATUS</th><th>SUBMITTED</th></tr></thead><tbody id="paymentRows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></section>
+  </section>
+  <section id="panel-audit" class="panel">
+    <div class="section-head"><h2>Audit & Security</h2><span>Business and license changes recorded by database triggers</span></div>
+    <section class="card table-wrap"><table><thead><tr><th>TIME</th><th>ACTOR</th><th>ACTION</th><th>TARGET</th><th>BUSINESS ID</th><th>DETAILS</th></tr></thead><tbody id="auditRows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></section>
+  </section>
+  <section id="panel-roadmap" class="panel">
+    <div class="section-head"><h2>Router Catalog & Feature Control</h2><span>Not yet connected to router adapters</span></div>
+    <section class="card">
+      <div class="feature"><span>Netis / TP-Link / MikroTik compatibility</span><span class="status review">Model-by-model testing pending</span></div>
+      <div class="feature"><span>Captive portal walled-garden enforcement</span><span class="status pending">Not deployed</span></div>
+      <div class="feature"><span>Payment provider / bKash merchant API</span><span class="status pending">Not connected</span></div>
+      <div class="feature"><span>Router access grant / automatic expiry</span><span class="status pending">Adapter service pending</span></div>
+      <div class="feature"><span>Per-tenant feature flags and plan limits</span><span class="status review">Schema/API pending</span></div>
+    </section>
+  </section>
 </main>
-</div>
-</body>
-</html>
+</section>
+<div id="toast" class="toast hidden"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+'use strict';
+const PROJECT_URL='https://jzhrngxneitdbzqtxbdn.supabase.co';
+const PUBLISHABLE_KEY='sb_publishable_GP3dDb7FxN9we15tRGTvvg_O3bYH_Vx';
+const $=id=>document.getElementById(id);
+const db=window.supabase&&window.supabase.createClient?window.supabase.createClient(PROJECT_URL,PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
+let pendingFactorId=null,pendingChallengeId=null,authRouting=false,toastTimer=null,cache={businesses:[],licenses:[],requests:[],payments:[],audit:[]};
+function escapeHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function date(v){if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});}
+function money(paisa){return new Intl.NumberFormat('en-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(Number(paisa||0)/100);}
+function status(v){return '<span class="status '+escapeHtml(v)+'">'+escapeHtml(v||'unknown')+'</span>';}
+function showToast(msg,type){const t=$('toast');t.textContent=msg;t.className='toast '+(type||'') ;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),4500);}
+function message(id,msg,type){const e=$(id);e.textContent=msg;e.className='message '+(type||'');e.classList.remove('hidden');}
+function hide(id){$(id).classList.add('hidden');}
+function showLogin(msg){$('adminView').classList.add('hidden');$('authView').classList.remove('hidden');$('loginPanel').classList.remove('hidden');$('mfaPanel').classList.add('hidden');if(msg)message('loginMessage',msg,'error');}
+function showMfa(title,desc,qr,secret){$('loginPanel').classList.add('hidden');$('mfaPanel').classList.remove('hidden');$('mfaTitle').textContent=title;$('mfaDescription').textContent=desc;$('qrArea').classList.toggle('hidden',!qr);if(qr)$('qrImage').src=qr;$('totpSecret').textContent=secret||'';$('totpCode').value='';hide('mfaMessage');}
+async function requireAdmin(session){
+ if(!session||!session.user){showLogin();return;}
+ const {data:profile,error}=await db.from('profiles').select('role').eq('id',session.user.id).maybeSingle();
+ if(error||!profile||profile.role!=='platform_admin'){await db.auth.signOut();showLogin('এই অ্যাকাউন্টে Super Admin অনুমতি নেই।');return;}
+ const {data:aal,error:aalError}=await db.auth.mfa.getAuthenticatorAssuranceLevel();
+ if(aalError){showLogin('MFA status যাচাই করা যায়নি: '+aalError.message);return;}
+ if(aal.currentLevel==='aal2'){await openDashboard(session.user);return;}
+ await beginMfa();
+}
+async function beginMfa(){
+ const {data,error}=await db.auth.mfa.listFactors();
+ if(error){message('mfaMessage','MFA factor list পাওয়া যায়নি: '+error.message,'error');return;}
+ const factors=(data&&data.totp)||[];
+ const verified=factors.find(f=>f.status==='verified');
+ if(verified){
+   pendingFactorId=verified.id;
+   const {data:challenge,error:challengeError}=await db.auth.mfa.challenge({factorId:pendingFactorId});
+   if(challengeError){message('mfaMessage','Authenticator challenge ব্যর্থ: '+challengeError.message,'error');return;}
+   pendingChallengeId=challenge.id;
+   showMfa('Authenticator Code দিন','আপনার Authenticator অ্যাপ থেকে বর্তমান ৬ সংখ্যার কোড লিখুন।',null,null);
+   return;
+ }
+ const unverified=factors.find(f=>f.status!=='verified');
+ if(unverified){await db.auth.mfa.unenroll({factorId:unverified.id});}
+ const {data:enrolled,error:enrollError}=await db.auth.mfa.enroll({factorType:'totp',friendlyName:'Rumin Wi-Fi Super Admin'});
+ if(enrollError){showMfa('MFA সেটআপ ব্যর্থ','TOTP enrollment চালু করা যায়নি। Supabase Auth MFA settings পরীক্ষা করুন।',null,null);message('mfaMessage',enrollError.message,'error');return;}
+ pendingFactorId=enrolled.id;pendingChallengeId=null;
+ showMfa('প্রথমবার Authenticator সেটআপ','Google Authenticator, Microsoft Authenticator বা অন্য TOTP অ্যাপে QR code scan করুন। এরপর ৬ সংখ্যার কোড দিন।',enrolled.totp&&enrolled.totp.qr_code,enrolled.totp&&enrolled.totp.secret);
+}
+async function verifyMfa(code){
+ if(!pendingFactorId){message('mfaMessage','MFA factor পাওয়া যায়নি। আবার লগইন করুন।','error');return;}
+ if(!pendingChallengeId){
+   const {data:challenge,error}=await db.auth.mfa.challenge({factorId:pendingFactorId});
+   if(error){message('mfaMessage',error.message,'error');return;}
+   pendingChallengeId=challenge.id;
+ }
+ const {error}=await db.auth.mfa.verify({factorId:pendingFactorId,challengeId:pendingChallengeId,code});
+ if(error){pendingChallengeId=null;message('mfaMessage','কোড সঠিক নয় বা মেয়াদ শেষ। নতুন কোড দিয়ে আবার চেষ্টা করুন। '+error.message,'error');return;}
+ pendingChallengeId=null;
+ const {data:aal,error:aalError}=await db.auth.mfa.getAuthenticatorAssuranceLevel();
+ if(aalError||aal.currentLevel!=='aal2'){message('mfaMessage','MFA যাচাই সম্পূর্ণ হয়নি। আবার চেষ্টা করুন।','error');return;}
+ const {data:{session}}=await db.auth.getSession();
+ await openDashboard(session.user);
+}
+async function openDashboard(user){
+ $('authView').classList.add('hidden');$('adminView').classList.remove('hidden');$('ownerEmail').textContent=user.email||'Platform Owner';$('sessionLabel').textContent='TOTP · AAL2 verified';
+ await loadDashboard();
+}
+function setMetric(id,value){$(id).textContent=String(value==null?0:value);}
+function renderBusinessRows(rows,target){
+ const html=rows.length?rows.map(b=>{
+  const approved=b.status==='approved';
+  return '<tr><td><b>'+escapeHtml(b.name)+'</b><div class="subtle">'+escapeHtml(b.address||'')+'</div></td><td><span class="subtle">'+escapeHtml((b.owner_user_id||'').slice(0,8))+'…</span></td><td>'+escapeHtml(b.contact_phone||'—')+'</td><td>'+date(b.created_at)+'</td><td>'+status(b.status)+'</td><td><div class="row-actions">'+(b.status==='pending'?'<button class="btn success small" data-action="approve" data-id="'+escapeHtml(b.id)+'">Approve + License</button>':'')+(approved?'<select class="license-days" aria-label="License duration"><option value="30">30 days</option><option value="7">7 days</option><option value="90">90 days</option><option value="180">180 days</option><option value="365">365 days</option></select><button class="btn secondary small" data-action="license" data-id="'+escapeHtml(b.id)+'">Issue</button>':'')+(b.status!=='rejected'?'<button class="btn danger small" data-action="reject" data-id="'+escapeHtml(b.id)+'">Reject</button>':'')+(b.status!=='suspended'?'<button class="btn danger small" data-action="suspend" data-id="'+escapeHtml(b.id)+'">Suspend</button>':'')+'</div></td></tr>';
+ }).join(''):'<tr><td colspan="6" class="empty">এখনো কোনো ব্যবসার আবেদন নেই।</td></tr>';
+ $(target).innerHTML=html;
+}
+async function loadDashboard(){
+ $('refreshButton').disabled=true;
+ try{
+  const results=await Promise.all([
+   db.from('businesses').select('id,name,owner_user_id,contact_phone,address,status,created_at',{count:'exact'}).order('created_at',{ascending:false}).limit(100),
+   db.from('businesses').select('id',{count:'exact',head:true}).eq('status','pending'),
+   db.from('business_licenses').select('id',{count:'exact',head:true}).eq('status','active'),
+   db.from('payment_records').select('id',{count:'exact',head:true}).eq('status','pending'),
+   db.from('business_licenses').select('id,business_id,license_code,status,starts_at,expires_at,created_at').order('created_at',{ascending:false}).limit(100),
+   db.from('customer_requests').select('id,business_id,customer_name,customer_phone,requested_days,quoted_price_paisa,status,created_at').order('created_at',{ascending:false}).limit(100),
+   db.from('payment_records').select('id,request_id,amount_paisa,method,transaction_reference,status,created_at').order('created_at',{ascending:false}).limit(100),
+   db.from('audit_logs').select('id,actor_user_id,business_id,action,target_type,target_id,details,created_at').order('created_at',{ascending:false}).limit(100)
+  ]);
+  const error=results.find(r=>r.error);if(error)throw error.error;
+  cache.businesses=results[0].data||[];cache.licenses=results[4].data||[];cache.requests=results[5].data||[];cache.payments=results[6].data||[];cache.audit=results[7].data||[];
+  setMetric('metricBusinesses',results[0].count||0);setMetric('metricPending',results[1].count||0);setMetric('metricLicenses',results[2].count||0);setMetric('metricPayments',results[3].count||0);
+  renderBusinessRows(cache.businesses,'businessRows');
+  renderBusinessRows(cache.businesses.slice(0,8),'overviewBusinesses');
+  $('licenseRows').innerHTML=cache.licenses.length?cache.licenses.map(x=>'<tr><td><b>'+escapeHtml(x.license_code)+'</b></td><td><span class="subtle">'+escapeHtml(x.business_id.slice(0,12))+'…</span></td><td>'+status(x.status)+'</td><td>'+date(x.starts_at)+'</td><td>'+date(x.expires_at)+'</td><td>'+(x.status==='active'?'<button class="btn danger small" data-action="revoke-license" data-id="'+escapeHtml(x.id)+'">Revoke</button>':'—')+'</td></tr>').join(''):'<tr><td colspan="6" class="empty">কোনো License তৈরি হয়নি।</td></tr>';
+  $('requestRows').innerHTML=cache.requests.length?cache.requests.map(x=>'<tr><td>'+escapeHtml(x.customer_name||'—')+'</td><td>'+escapeHtml(x.customer_phone||'—')+'</td><td><span class="subtle">'+escapeHtml(x.business_id.slice(0,10))+'…</span></td><td>'+escapeHtml(x.requested_days)+'</td><td>'+money(x.quoted_price_paisa)+'</td><td>'+status(x.status)+'</td><td>'+date(x.created_at)+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">কোনো Customer Request নেই।</td></tr>';
+  $('paymentRows').innerHTML=cache.payments.length?cache.payments.map(x=>'<tr><td>'+escapeHtml(x.transaction_reference||'—')+'</td><td><span class="subtle">'+escapeHtml(x.request_id.slice(0,10))+'…</span></td><td>'+money(x.amount_paisa)+'</td><td>'+escapeHtml(x.method||'—')+'</td><td>'+status(x.status)+'</td><td>'+date(x.created_at)+'</td></tr>').join(''):'<tr><td colspan="6" class="empty">কোনো Payment Record নেই।</td></tr>';
+  const auditHtml=cache.audit.map(x=>'<tr><td>'+date(x.created_at)+'</td><td><span class="subtle">'+escapeHtml((x.actor_user_id||'system').slice(0,8))+'</span></td><td>'+escapeHtml(x.action)+'</td><td>'+escapeHtml((x.target_type||'')+'/'+(x.target_id||''))+'</td><td><span class="subtle">'+escapeHtml((x.business_id||'').slice(0,8))+'</span></td><td><span class="subtle">'+escapeHtml(JSON.stringify(x.details||{}).slice(0,180))+'</span></td></tr>').join('')||'<tr><td colspan="6" class="empty">এখনো Audit Event নেই।</td></tr>';
+  $('auditRows').innerHTML=auditHtml;
+  $('overviewAudit').innerHTML=cache.audit.slice(0,6).map(x=>'<tr><td>'+date(x.created_at)+'</td><td>'+escapeHtml(x.action)+'</td><td>'+escapeHtml((x.target_type||'')+'/'+(x.target_id||''))+'</td><td><span class="subtle">'+escapeHtml((x.business_id||'').slice(0,8))+'</span></td></tr>').join('')||'<tr><td colspan="4" class="empty">কোনো event নেই।</td></tr>';
+  hide('globalMessage');
+ }catch(e){message('globalMessage','ডেটা লোড করা যায়নি: '+(e.message||String(e)),'error');}
+ finally{$('refreshButton').disabled=false;}
+}
+async function action(button){
+ const id=button.dataset.id,act=button.dataset.action;button.disabled=true;
+ try{
+  if(act==='approve'){
+   const row=button.closest('tr'),days=Number(row.querySelector('.license-days')?.value||30);
+   const {data,error}=await db.rpc('admin_approve_business',{p_business_id:id,p_duration_days:days});if(error)throw error;
+   showToast('ব্যবসা অনুমোদিত। License: '+data.license_code,'ok');
+  }else if(act==='license'){
+   const row=button.closest('tr'),days=Number(row.querySelector('.license-days')?.value||30);
+   const {data,error}=await db.rpc('admin_issue_license',{p_business_id:id,p_duration_days:days});if(error)throw error;
+   showToast('নতুন License তৈরি: '+data.license_code,'ok');
+  }else if(act==='reject'||act==='suspend'){
+   const next=act==='reject'?'rejected':'suspended';
+   if(!confirm('এই Business-এর status '+next+' করতে চান? Active license revoke হবে।'))return;
+   const {error}=await db.rpc('admin_set_business_status',{p_business_id:id,p_status:next});if(error)throw error;
+   showToast('Business status updated: '+next,'ok');
+  }else if(act==='revoke-license'){
+   if(!confirm('এই License revoke করবেন?'))return;
+   const {error}=await db.from('business_licenses').update({status:'revoked'}).eq('id',id);if(error)throw error;
+   showToast('License revoked','ok');
+  }
+  await loadDashboard();
+ }catch(e){showToast(e.message||String(e),'error');}
+ finally{button.disabled=false;}
+}
+document.addEventListener('click',e=>{
+ const actionButton=e.target.closest('[data-action]');if(actionButton){action(actionButton);return;}
+ const tab=e.target.closest('[data-tab]');if(tab){const name=tab.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id==='panel-'+name));}
+});
+$('loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!db){message('loginMessage','Supabase client library load হয়নি। Internet/CDN connection পরীক্ষা করুন।','error');return;}
+ const button=$('loginButton');button.disabled=true;
+ try{const {data,error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;await requireAdmin(data.session);}
+ catch(err){message('loginMessage',err.message||String(err),'error');}
+ finally{button.disabled=false;}
+});
+$('mfaForm').addEventListener('submit',async e=>{e.preventDefault();const code=$('totpCode').value.trim();if(!/^[0-9]{6}$/.test(code)){message('mfaMessage','৬ সংখ্যার কোড লিখুন।','error');return;}const b=$('verifyButton');b.disabled=true;try{await verifyMfa(code);}catch(err){message('mfaMessage',err.message||String(err),'error');}finally{b.disabled=false;}});
+$('cancelMfa').addEventListener('click',async()=>{await db.auth.signOut();pendingFactorId=null;pendingChallengeId=null;showLogin();});
+$('logoutButton').addEventListener('click',async()=>{await db.auth.signOut();pendingFactorId=null;pendingChallengeId=null;showLogin();});
+$('refreshButton').addEventListener('click',loadDashboard);
+if(!db){message('loginMessage','Supabase SDK load হয়নি। Network connection চালু করে page reload করুন।','error');}
+else{
+ db.auth.onAuthStateChange((event,session)=>{if((event==='INITIAL_SESSION'||event==='SIGNED_IN')&&session&&!authRouting){authRouting=true;setTimeout(()=>requireAdmin(session).catch(e=>showLogin(e.message)).finally(()=>{authRouting=false;}),0);}if(event==='SIGNED_OUT')showLogin();});
+ db.auth.getSession().then(({data})=>{if(data.session&&!authRouting){authRouting=true;requireAdmin(data.session).catch(e=>showLogin(e.message)).finally(()=>{authRouting=false;});}});
+}
+})();
+</script>
+</body></html>
