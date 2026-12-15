@@ -58,3 +58,5 @@ This is a shared SaaS module inside Rumin AI, not a separate APK per business.
 - The Portal Builder currently saves to browser localStorage for same-browser preview; it is not yet persisted to Supabase or published to customer devices.
 - The new migration is committed as source only and has not been applied to the live Supabase project.
 - Router/site pairing, walled-garden rules, live customer portal tenant resolution, payment verification, provider API adapters and access expiry/revocation remain unimplemented.
+
+- Every license also displays direct Super Admin contact: **01784904304** (tap-to-call) and WhatsApp contact; the issuer phone is stored server-side by the license RPCs.
