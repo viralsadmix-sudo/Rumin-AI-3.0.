@@ -140,6 +140,7 @@ jobs:
           node --check /tmp/rumin-business-portal.js
           node --check /tmp/rumin-customer-portal.js
           sh -n wifi-saas/router-agents/openwrt/rumin-openwrt-agent.sh
+          sh -n wifi-saas/router-agents/universal-gateway/rumin-universal-gateway-agent.sh
           php -l wifi-saas/router-agents/openwrt/rumin-opennds-fas.php
       - name: Type-check Supabase Edge Functions
         run: |
