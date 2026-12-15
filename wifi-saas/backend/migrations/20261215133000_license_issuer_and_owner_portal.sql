@@ -34,11 +34,16 @@ begin
 end
 $migration$;
 
-alter table public.business_licenses
-  add constraint business_licenses_issuer_name_nonblank
-    check (issued_by_name = 'Sabbir Ahmed Rubel'),
-  add constraint business_licenses_issuer_role_nonblank
-    check (issued_by_role = 'Super Admin');
+do $migration$
+begin
+  if not exists (select 1 from pg_constraint where conrelid='public.business_licenses'::regclass and conname='business_licenses_issuer_name_nonblank') then
+    alter table public.business_licenses add constraint business_licenses_issuer_name_nonblank check (issued_by_name = 'Sabbir Ahmed Rubel');
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid='public.business_licenses'::regclass and conname='business_licenses_issuer_role_nonblank') then
+    alter table public.business_licenses add constraint business_licenses_issuer_role_nonblank check (issued_by_role = 'Super Admin');
+  end if;
+end
+$migration$;
 
 create table if not exists public.business_portal_settings (
   id uuid primary key default gen_random_uuid(),
