@@ -5,6 +5,13 @@
 - **Business Owner:** owns and customizes the customer-facing portal home page for their own tenant. The Super Admin manages platform governance and security, not the daily visual design of each customer portal.
 - **Customer:** sees only the published portal for the Wi-Fi site they actually joined.
 
+## Authority and tenant hierarchy
+- **Super Admin (platform owner):** controls the platform and Business Owner lifecycle: review applications, approve/reject owners, issue/renew/revoke licenses, suspend/reactivate businesses, and inspect platform-level audit/security status.
+- **Business Owner:** after Super Admin approval and an active license, controls only their own tenant workspace: router/site inventory and pairing, SSID-to-site association, Customer Portal design/publication, packages, payment methods, customer requests, and accept/reject decisions.
+- **Customer:** can view the portal resolved for the connected site, submit a package/payment request, and see request status. A customer cannot activate internet directly.
+- **Enforcement:** Business Owner approval is necessary but not sufficient on its own; a trusted backend router adapter must successfully grant the specific device/session. No browser-side button can issue router credentials or bypass the walled garden.
+- **Tenant isolation:** every owner query and mutation is scoped to the authenticated owner’s business ID. Super Admin privileges do not grant Business Owners cross-tenant visibility.
+
 ## Owner-controlled Customer Portal Builder
 The Owner workspace will manage:
 - Business logo, banner/background, brand colors, portal title, welcome text and language.
