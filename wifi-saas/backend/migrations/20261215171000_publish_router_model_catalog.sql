@@ -20,8 +20,12 @@ grant select on public.router_model_catalog to authenticated;
 grant insert,update,delete on public.router_model_catalog to authenticated;
 create policy router_model_catalog_owner_read on public.router_model_catalog
 for select to authenticated using (true);
-create policy router_model_catalog_admin_write on public.router_model_catalog
-for all to authenticated using (private.is_platform_admin())
+create policy router_model_catalog_admin_insert on public.router_model_catalog
+for insert to authenticated with check (private.is_platform_admin());
+create policy router_model_catalog_admin_update on public.router_model_catalog
+for update to authenticated using (private.is_platform_admin())
 with check (private.is_platform_admin());
+create policy router_model_catalog_admin_delete on public.router_model_catalog
+for delete to authenticated using (private.is_platform_admin());
 create index if not exists router_model_catalog_brand_model_idx
 on public.router_model_catalog(brand,model);
