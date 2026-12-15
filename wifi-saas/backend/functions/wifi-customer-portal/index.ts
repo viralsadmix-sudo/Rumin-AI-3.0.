@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     if (packageId && !selectedPackage) return json({ error: "প্যাকেজটি পাওয়া যায়নি" }, 400);
     if (!selectedPackage && (!site.pricing || days > Number(site.pricing.max_days))) return json({ error: "এই মেয়াদ Owner-এর অনুমোদিত সীমার বাইরে" }, 400);
     const billedDays = selectedPackage ? Number(selectedPackage.duration_days) : days;
-    const amount = selectedPackage ? Number(selectedPackage.price_paisa) : days * Number(site.pricing.daily_price_paisa);
+    const amount = selectedPackage ? Number(selectedPackage.price_paisa) : days * Number(site.pricing?.daily_price_paisa ?? 0);
     if (!Number.isSafeInteger(amount) || amount < 1) return json({ error: "প্যাকেজ মূল্য সঠিক নয়" }, 400);
     const phoneHashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(phone));
     const phoneHash = [...new Uint8Array(phoneHashBytes)].map(x => x.toString(16).padStart(2, "0")).join("");
