@@ -166,8 +166,23 @@ async function beginMfa(){
    showMfa('Authenticator Code দিন','আপনার Authenticator অ্যাপ থেকে বর্তমান ৬ সংখ্যার কোড লিখুন।',null,null);
    return;
  }
- const unverified=factors.find(f=>f.status!=='verified');
- if(unverified){await db.auth.mfa.unenroll({factorId:unverified.id});}
+ const unverified=factors.filter(f=>f.status!=='verified');
+ for(const factor of unverified){
+   const {error:removeError}=await db.auth.mfa.unenroll({factorId:factor.id});
+   if(removeError){
+     showMfa('পুরোনো MFA সেটআপ পরিষ্কার করা যায়নি','আগের অসম্পূর্ণ Authenticator factor সরানো যায়নি। নিরাপত্তার কারণে নতুন factor তৈরি বন্ধ রাখা হয়েছে।',null,null);
+     message('mfaMessage','পুরোনো factor সরানোর ত্রুটি: '+removeError.message+'। আবার লগইন করে চেষ্টা করুন; সমস্যা থাকলে Supabase Dashboard → Authentication → Users থেকে unverified factor সরাতে হবে।','error');
+     return;
+   }
+ }
+ const {data:remaining,error:refreshError}=await db.auth.mfa.listFactors();
+ if(refreshError){showMfa('MFA যাচাই ব্যর্থ','পুরোনো factor সরানো হয়েছে কি না যাচাই করা যায়নি।',null,null);message('mfaMessage',refreshError.message,'error');return;}
+ const stale=(remaining&&remaining.totp||[]).filter(f=>f.status!=='verified');
+ if(stale.length){
+   showMfa('MFA সেটআপ আটকে আছে','পুরোনো অসম্পূর্ণ factor এখনো সক্রিয়।',null,null);
+   message('mfaMessage','Supabase পুরোনো factor সরানোর পরও সেটি তালিকায় দেখাচ্ছে। নতুন enrollment করা হয়নি। Dashboard থেকে unverified factor সরিয়ে আবার লগইন করুন।','error');
+   return;
+ }
  const {data:enrolled,error:enrollError}=await db.auth.mfa.enroll({factorType:'totp',friendlyName:'Rumin Wi-Fi Super Admin'});
  if(enrollError){showMfa('MFA সেটআপ ব্যর্থ','TOTP enrollment চালু করা যায়নি। Supabase Auth MFA settings পরীক্ষা করুন।',null,null);message('mfaMessage',enrollError.message,'error');return;}
  pendingFactorId=enrolled.id;pendingChallengeId=null;
