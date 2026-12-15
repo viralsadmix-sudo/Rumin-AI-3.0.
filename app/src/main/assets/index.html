@@ -238,7 +238,10 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
   <section id="todayTasksPanel" class="home-info-card" style="margin:12px 0;padding:14px;border:1px solid #51466c;border-radius:14px;background:rgba(28,20,52,.72)">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
       <b>আজকের কাজ · Today Tasks</b>
-      <button id="refreshTodayTasks" type="button" style="padding:7px 10px;border-radius:9px">রিফ্রেশ</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button id="refreshTodayTasks" type="button" style="padding:7px 10px;border-radius:9px">রিফ্রেশ</button>
+        <button id="cancelAllTodayTasks" type="button" style="padding:7px 10px;border-radius:9px;background:#9f2448">সব বাতিল</button>
+      </div>
     </div>
     <div id="todayTasksList" aria-live="polite" style="font-size:12px;line-height:1.6;margin-top:8px">কাজের তালিকা লোড হচ্ছে…</div>
   </section>
@@ -442,7 +445,25 @@ function persistAgentCheckpoint(data){
     return true;
   }catch(e){status('কাজের অগ্রগতি সংরক্ষণে সমস্যা: '+(e.message||'অজানা'));return false}
 }
-window.onRuminTaskMemoryLoaded=raw=>{try{window.__ruminPersistentTasks=JSON.parse(raw||'[]');}catch(e){window.__ruminPersistentTasks=[]}try{if(N&&typeof N.importLegacyChatHistory==='function'){const legacyText=JSON.parse(LS.get('rumin_text_history','[]'));const legacyVoice=JSON.parse(LS.get('rumin_voice_history','[]'));N.importLegacyChatHistory(JSON.stringify([...(Array.isArray(legacyText)?legacyText:[]),...(Array.isArray(legacyVoice)?legacyVoice:[])]));const archived=JSON.parse(N.loadChatHistory(30)||'[]');if(Array.isArray(archived))hist=archived.map(x=>({r:x.r,t:x.t}));}}catch(e){status('পুরোনো কথোপকথনের ইতিহাস পড়তে সমস্যা হয়েছে');}const pending=(window.__ruminPersistentTasks||[]).filter(t=>t&&t.status!=='completed'&&t.status!=='cancelled');const count=$('homePendingCount'),label=$('homePendingText');if(count)count.textContent=String(pending.length);if(label)label.textContent=pending.length?String(pending[0].description||pending[0].task||'একটি অসমাপ্ত কাজ আছে')+(pending.length>1?' — আরও '+(pending.length-1)+' টি':''):'কোনো কাজ বাকি নেই — বস, নতুন নির্দেশ দিন।';if(pending.length&&!window.__ruminStartupPendingAnnounced){window.__ruminStartupPendingAnnounced=true;const notice='বস, আপনার '+pending.length+'টি অসমাপ্ত কাজ মনে আছে। প্রথম কাজটি হলো: '+String(pending[0].description||pending[0].task||'আগের কাজটি')+'। চাইলে বাকি কাজের তালিকা বলতে পারি।';add(notice,'s');try{if(N&&typeof N.speakText==='function')N.speakText(notice)}catch(e){}}};
+window.onRuminTaskMemoryLoaded=raw=>{
+  try{window.__ruminPersistentTasks=JSON.parse(raw||'[]');}
+  catch(e){window.__ruminPersistentTasks=[]}
+  try{
+    if(N&&typeof N.importLegacyChatHistory==='function'){
+      const legacyText=JSON.parse(LS.get('rumin_text_history','[]'));
+      const legacyVoice=JSON.parse(LS.get('rumin_voice_history','[]'));
+      N.importLegacyChatHistory(JSON.stringify([...(Array.isArray(legacyText)?legacyText:[]),...(Array.isArray(legacyVoice)?legacyVoice:[])]));
+      const archived=JSON.parse(N.loadChatHistory(30)||'[]');
+      if(Array.isArray(archived))hist=archived.map(x=>({r:x.r,t:x.t}));
+    }
+  }catch(e){status('পুরোনো কথোপকথনের ইতিহাস পড়তে সমস্যা হয়েছে');}
+  const pending=(window.__ruminPersistentTasks||[]).filter(t=>t&&t.status!=='completed'&&t.status!=='cancelled');
+  const count=$('homePendingCount'),label=$('homePendingText');
+  if(count)count.textContent=String(pending.length);
+  if(label)label.textContent=pending.length?String(pending[0].description||pending[0].task||'একটি অসমাপ্ত কাজ আছে')+(pending.length>1?' — আরও '+(pending.length-1)+' টি':''):'কোনো কাজ বাকি নেই — বস, নতুন নির্দেশ দিন।';
+  // Loading task memory is silent: never announce or speak the backlog on app entry.
+  if(typeof refreshTodayTasks==='function')refreshTodayTasks();
+};
 window.onNativeAgentCheckpoint=raw=>{
   try{
     const cp=JSON.parse(raw||'{}');
@@ -1909,6 +1930,7 @@ function cancelAllUnfinishedTasks(){
       }
     }
   }catch(e){}
+  if(typeof refreshTodayTasks==='function')refreshTodayTasks();
   return {queuedCount,persistentCount};
 }
 function handle(text){
@@ -2061,28 +2083,49 @@ function stopRuminCamera(){
   $('cameraState').textContent='বন্ধ';
 }
 window.onRuminCameraPermission=granted=>{if(!granted){$('cameraState').textContent='অনুমতি মেলেনি';status('ক্যামেরার অনুমতি দেওয়া হয়নি।')}};
+function cancelPersistentTask(taskId){
+  const id=String(taskId||'').trim();
+  if(!id||!N||typeof N.updatePersistentTask!=='function')return false;
+  let ok=false;
+  try{
+    if(id===activePersistentTaskId)cancelAgentTask('ব্যবহারকারীর নির্দেশে এই অসমাপ্ত কাজ বাতিল');
+    ok=!!N.updatePersistentTask(id,'cancelled','ব্যবহারকারীর নির্দেশে বাতিল','ব্যবহারকারী তালিকা থেকে এই কাজটি বাতিল করেছেন।');
+  }catch(e){ok=false}
+  if(ok){
+    const item=(window.__ruminPersistentTasks||[]).find(t=>t&&String(t.id)===id);
+    if(item){item.status='cancelled';item.progress='ব্যবহারকারীর নির্দেশে বাতিল';item.updatedAt=Date.now()}
+    refreshTodayTasks();
+    status('নির্বাচিত অসমাপ্ত কাজ বাতিল হয়েছে');
+  }else status('কাজটি বাতিল করা যায়নি; আবার রিফ্রেশ করে চেষ্টা করুন');
+  return ok;
+}
 function refreshTodayTasks(){
   const host=$('todayTasksList');if(!host)return;
   if(!N||typeof N.listPersistentTasks!=='function'){host.textContent='এই অ্যাপ সংস্করণে Persistent Task bridge পাওয়া যায়নি।';return}
   try{
     const all=JSON.parse(N.listPersistentTasks(false)||'[]');
     if(!Array.isArray(all)){host.textContent='কাজের তালিকা পড়া যায়নি।';return}
-    const localDayKey=d=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`};
-    const todayKey=localDayKey(new Date());
-    const today=all.filter(t=>{const stamp=Number(t.createdAt||0);if(!Number.isFinite(stamp)||stamp<=0)return false;const d=new Date(stamp);return !Number.isNaN(d.getTime())&&localDayKey(d)===todayKey});
-    const pending=all.filter(t=>String(t.status||'')!=='completed'&&String(t.status||'')!=='cancelled');
+    const pending=all.filter(t=>t&&String(t.status||'')!=='completed'&&String(t.status||'')!=='cancelled').reverse();
+    window.__ruminPersistentTasks=all;
     $('homePendingCount').textContent=String(pending.length);
-    $('homePendingText').textContent=pending.length?pending.slice(-2).map(t=>String(t.description||'').slice(0,65)).join(' · '):'কোনো অসমাপ্ত কাজ নেই।';
+    $('homePendingText').textContent=pending.length?pending.slice(0,2).map(t=>String(t.description||'').slice(0,65)).join(' · '):'কোনো অসমাপ্ত কাজ নেই।';
     const labels={not_started:'শুরু হয়নি',in_progress:'চলছে',blocked:'আটকে আছে',completed:'সম্পন্ন',cancelled:'বাতিল'};
-    const visible=today.slice().reverse().slice(0,5);
     host.textContent='';
-    if(!visible.length){host.textContent='আজ এখনো কোনো কাজ সংরক্ষিত নেই।';return}
-    visible.forEach(t=>{
-      const item=document.createElement('div');item.style.cssText='padding:8px 0;border-top:1px solid rgba(150,150,200,.18)';
+    const cancelAll=$('cancelAllTodayTasks');
+    if(cancelAll)cancelAll.style.display=pending.length?'inline-block':'none';
+    if(!pending.length){host.textContent='কোনো অসমাপ্ত কাজ নেই।';return}
+    pending.slice(0,20).forEach(t=>{
+      const item=document.createElement('div');item.style.cssText='display:flex;align-items:flex-start;gap:8px;padding:9px 0;border-top:1px solid rgba(150,150,200,.18)';
+      const details=document.createElement('div');details.style.cssText='flex:1;min-width:0';
       const title=document.createElement('div');title.textContent=String(t.description||'নামহীন কাজ');
-      const meta=document.createElement('small');meta.style.opacity='.72';meta.textContent=(labels[t.status]||'অজানা অবস্থা')+(t.progress?' · '+String(t.progress):'');
-      item.appendChild(title);item.appendChild(meta);host.appendChild(item);
+      const meta=document.createElement('small');meta.style.opacity='.72';meta.textContent=(labels[t.status]||'অসমাপ্ত')+(t.progress?' · '+String(t.progress):'');
+      details.appendChild(title);details.appendChild(meta);
+      const cancel=document.createElement('button');cancel.type='button';cancel.textContent='বাতিল';cancel.setAttribute('aria-label','এই কাজ বাতিল করুন');
+      cancel.style.cssText='flex:none;padding:7px 10px;border-radius:9px;background:#9f2448;color:#fff;font-size:12px';
+      cancel.addEventListener('click',()=>cancelPersistentTask(t.id));
+      item.appendChild(details);item.appendChild(cancel);host.appendChild(item);
     });
+    if(pending.length>20){const more=document.createElement('small');more.textContent='আরও '+(pending.length-20)+'টি অসমাপ্ত কাজ আছে।';host.appendChild(more)}
   }catch(e){host.textContent='কাজের তালিকা লোডে সমস্যা: '+(e.message||'অজানা ত্রুটি')}
 }
 
@@ -2427,6 +2470,11 @@ on('captureRuminCamera',captureRuminCamera);
 on('analyzeRuminCamera',analyzeRuminCamera);
 on('stopRuminCamera',stopRuminCamera);
 on('refreshTodayTasks',refreshTodayTasks);
+on('cancelAllTodayTasks',()=>{
+  const result=cancelAllUnfinishedTasks();
+  refreshTodayTasks();
+  status('সব অসমাপ্ত কাজ বাতিলের চেষ্টা সম্পন্ন: '+result.persistentCount+'টি রেকর্ড বাতিল হয়েছে');
+});
 
 try{$('liveVoiceName').value=(N&&typeof N.getLiveVoiceName==='function'?N.getLiveVoiceName():'Sulafat')||'Sulafat'}catch(e){}
 $('liveVoiceName').addEventListener('change',()=>{try{const ok=N&&typeof N.setLiveVoiceName==='function'&&N.setLiveVoiceName($('liveVoiceName').value);status(ok?'Live Voice কণ্ঠ সেভ হয়েছে। পরের সংযোগে কার্যকর হবে।':'কণ্ঠ সেভ করা যায়নি।')}catch(e){status('কণ্ঠ সেটিংস সেভ করা যায়নি।')}});
