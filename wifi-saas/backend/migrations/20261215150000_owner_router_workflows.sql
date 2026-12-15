@@ -63,6 +63,11 @@ $function$;
 revoke all on function public.owner_update_business_profile(uuid,text,text,text) from public,anon;
 grant execute on function public.owner_update_business_profile(uuid,text,text,text) to authenticated;
 
+alter table public.wifi_packages
+  add column if not exists speed_label text not null default '',
+  add column if not exists data_allowance text not null default 'Unlimited',
+  add column if not exists display_order integer not null default 0;
+
 -- Router inventory: the credential hash is never readable by browser clients.
 create table if not exists public.business_routers (
   id uuid primary key default gen_random_uuid(),
