@@ -28,3 +28,11 @@ Build the Super Admin dashboard UI and establish its backend/security contract. 
 
 ## Phase 1 security gate
 No production deployment until owner-only Super Admin authentication, MFA, server-side role checks, tenant isolation, audit logs, secret handling, and automated authorization tests pass.
+
+
+## Website + Android app relationship
+- The website entry point is `wifi-saas/index.html`.
+- The Rumin AI Android app opens the bundled copy of that same website entry point from its dedicated Wi-Fi section.
+- Both are intended to use one future HTTPS API and one tenant-aware database; do not create separate per-business APKs or independent business databases.
+- The current website and app pages are static UI previews. They are not yet deployed to a public domain and are not connected to a shared backend.
+- Before production, configure one official domain and API base URL, enforce the same server-side identity/tenant/license rules for web and app, and use secure sessions/MFA for the platform owner.
