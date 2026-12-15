@@ -9,7 +9,7 @@
 
 ## Business Owner / tenant
 - [x] Owner Auth sign-up/login UI and pending application RPC source.
-- [x] Business Owner is license-gated; owner cannot change own business status or issue licenses.
+- [x] Business Owner is license-gated; owner cannot change own business status or issue licenses; Super Admin cannot self-register as a Business Owner through either RPC or direct RLS-protected insert.
 - [x] Tenant-scoped package and duration-pricing UI.
 - [x] Portal Builder persistence through tenant-scoped Supabase tables and publish flag.
 - [x] Multiple manual payment methods with tenant isolation.
