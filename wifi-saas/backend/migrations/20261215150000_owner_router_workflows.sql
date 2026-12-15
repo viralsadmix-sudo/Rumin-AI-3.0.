@@ -381,10 +381,10 @@ create or replace function public.router_claim_commands(p_router_id uuid,p_limit
 returns setof public.router_commands
 language plpgsql security definer set search_path=''
 as $function$
-declare v_business_id uuid;
+declare v_business_id uuid; v_router_status text;
 begin
   if coalesce(auth.jwt() ->> 'role','') <> 'service_role' then raise exception 'Service role required' using errcode='42501'; end if;
-  select business_id into v_business_id from public.business_routers where id=p_router_id and status='connected';
+  select business_id,status into v_business_id,v_router_status from public.business_routers where id=p_router_id and status in ('connected','disabled');
   if v_business_id is null then raise exception 'Connected router not found'; end if;
   -- Queue revocation for any session that has reached its expiry.
   with expired as (
