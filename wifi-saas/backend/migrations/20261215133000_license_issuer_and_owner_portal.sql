@@ -232,9 +232,9 @@ begin
   if not found then raise exception 'Business not found'; end if;
   if v_business.status <> 'approved' then raise exception 'Approve the business before issuing a license'; end if;
   update public.business_licenses set status='revoked' where business_id=p_business_id and status='active';
-  insert into public.business_licenses(business_id,license_code,status,starts_at,expires_at,issued_by_name,issued_by_role)
-  values(p_business_id,'RUM-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,16)),'active',now(),now()+make_interval(days=>p_duration_days),'Sabbir Ahmed Rubel','Super Admin')
+  insert into public.business_licenses(business_id,license_code,status,starts_at,expires_at,issued_by_name,issued_by_role,issued_by_phone)
+  values(p_business_id,'RUM-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,16)),'active',now(),now()+make_interval(days=>p_duration_days),'Sabbir Ahmed Rubel','Super Admin','01784904304')
   returning * into v_license;
-  return jsonb_build_object('business_id',v_business.id,'business_name',v_business.name,'license_id',v_license.id,'license_code',v_license.license_code,'starts_at',v_license.starts_at,'expires_at',v_license.expires_at,'duration_days',p_duration_days,'issued_by_name',v_license.issued_by_name,'issued_by_role',v_license.issued_by_role);
+  return jsonb_build_object('business_id',v_business.id,'business_name',v_business.name,'license_id',v_license.id,'license_code',v_license.license_code,'starts_at',v_license.starts_at,'expires_at',v_license.expires_at,'duration_days',p_duration_days,'issued_by_name',v_license.issued_by_name,'issued_by_role',v_license.issued_by_role,'issued_by_phone',v_license.issued_by_phone);
 end;
 $function$;
