@@ -152,6 +152,7 @@ jobs:
               "wifi-saas/backend/migrations/20261215173000_one_time_qr_context_binding.sql",
               "wifi-saas/backend/migrations/20261215174000_dynamic_license_issuer_phone.sql",
               "wifi-saas/backend/migrations/20261215175000_router_catalog_policy_and_owner_rpc_hardening.sql",
+              "wifi-saas/backend/migrations/20261215175500_block_admin_business_self_registration.sql",
           ]
           for item in required_paths:
               if not Path(item).is_file():
