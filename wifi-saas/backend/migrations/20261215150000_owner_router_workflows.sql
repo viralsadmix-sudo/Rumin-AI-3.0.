@@ -265,4 +265,83 @@ create policy pricing_owner_manage on public.duration_pricing
 for all to authenticated using(private.owns_business(business_id) and private.business_is_active(business_id))
 with check(private.owns_business(business_id) and private.business_is_active(business_id));
 
+
+-- Atomic command leasing prevents two router pollers from receiving the same action.
+create or replace function public.router_claim_commands(p_router_id uuid,p_limit integer default 10)
+returns setof public.router_commands
+language plpgsql security definer set search_path=''
+as $function$
+declare v_business_id uuid;
+begin
+  if auth.role() <> 'service_role' then raise exception 'Service role required' using errcode='42501'; end if;
+  select business_id into v_business_id from public.business_routers where id=p_router_id and status='connected';
+  if v_business_id is null then raise exception 'Connected router not found'; end if;
+  -- Queue revocation for any session that has reached its expiry.
+  with expired as (
+    select s.id,s.router_id,s.business_id,s.client_mac
+    from public.wifi_sessions s
+    where s.router_id=p_router_id and s.status='active' and s.expires_at<=now()
+    for update skip locked
+  )
+  insert into public.router_commands(router_id,business_id,session_id,command_type,payload)
+  select e.router_id,e.business_id,e.id,'revoke',jsonb_build_object('session_id',e.id,'client_mac',e.client_mac)
+  from expired e
+  where not exists(select 1 from public.router_commands c where c.session_id=e.id and c.command_type='revoke' and c.status in ('pending','leased','acknowledged'));
+  update public.wifi_sessions set status='expired'
+  where router_id=p_router_id and status='active' and expires_at<=now();
+  return query
+    with picked as (
+      select c.id from public.router_commands c
+      where c.router_id=p_router_id and c.expires_at>now()
+        and (c.status='pending' or (c.status='leased' and c.lease_expires_at<now()))
+      order by c.created_at
+      for update skip locked limit greatest(1,least(coalesce(p_limit,10),25))
+    )
+    update public.router_commands c
+      set status='leased',attempts=c.attempts+1,lease_expires_at=now()+interval '90 seconds',updated_at=now()
+    from picked where c.id=picked.id returning c.*;
+end;
+$function$;
+revoke all on function public.router_claim_commands(uuid,integer) from public,anon,authenticated;
+grant execute on function public.router_claim_commands(uuid,integer) to service_role;
+
+create or replace function public.router_ack_command(
+  p_router_id uuid,p_command_id uuid,p_success boolean,p_result jsonb default '{}'::jsonb
+) returns jsonb language plpgsql security definer set search_path=''
+as $function$
+declare v_command public.router_commands%rowtype; v_days integer;
+begin
+  if auth.role() <> 'service_role' then raise exception 'Service role required' using errcode='42501'; end if;
+  select * into v_command from public.router_commands
+  where id=p_command_id and router_id=p_router_id and status='leased' for update;
+  if not found then raise exception 'Leased router command not found'; end if;
+  update public.router_commands set status=case when p_success then 'acknowledged' else 'failed' end,
+    result=coalesce(p_result,'{}'::jsonb),lease_expires_at=null,updated_at=now()
+  where id=v_command.id;
+  if v_command.session_id is not null then
+    if v_command.command_type='authorize' and p_success then
+      v_days:=greatest(1,least(365,coalesce((v_command.payload->>'duration_days')::integer,1)));
+      update public.wifi_sessions set status='active',started_at=now(),expires_at=now()+make_interval(days=>v_days),provision_error=null
+      where id=v_command.session_id and status='pending';
+    elsif v_command.command_type='authorize' and not p_success then
+      update public.wifi_sessions set provision_error=left(coalesce(p_result->>'error','Router rejected authorization'),500)
+      where id=v_command.session_id and status='pending';
+    elsif v_command.command_type='revoke' and p_success then
+      update public.wifi_sessions set status='revoked',revoked_at=now() where id=v_command.session_id and status in ('active','expired');
+    end if;
+  end if;
+  insert into public.router_events(router_id,business_id,event_type,details)
+  values(p_router_id,v_command.business_id,'command_'||case when p_success then 'acknowledged' else 'failed' end,
+    jsonb_build_object('command_id',p_command_id,'command_type',v_command.command_type,'result',coalesce(p_result,'{}'::jsonb)));
+  return jsonb_build_object('command_id',p_command_id,'status',case when p_success then 'acknowledged' else 'failed' end);
+end;
+$function$;
+revoke all on function public.router_ack_command(uuid,uuid,boolean,jsonb) from public,anon,authenticated;
+grant execute on function public.router_ack_command(uuid,uuid,boolean,jsonb) to service_role;
+
+drop policy if exists business_payment_methods_owner_delete on public.business_payment_methods;
+create policy business_payment_methods_owner_delete on public.business_payment_methods
+for delete to authenticated using(private.owns_business(business_id) and private.business_is_active(business_id));
+
+-- Keep all operational data private to backend adapters and authenticated tenant owners.
 -- Router command/session tables are written only by trusted backend functions using service credentials.
