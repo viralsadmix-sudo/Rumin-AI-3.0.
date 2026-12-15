@@ -11,8 +11,8 @@ These are the first integration families to implement and test. A brand name alo
 
 | Priority | Family | Intended integration | Current status |
 |---|---|---|---|
-| 1 | MikroTik RouterOS (start with RouterOS v7; model/firmware test required) | RouterOS API / RADIUS-compatible gateway workflow | Target only — not hardware-verified |
-| 2 | OpenWrt-compatible router with openNDS | Captive portal + backend-controlled authorization | Target only — not hardware-verified |
+| 1 | OpenWrt-compatible router with openNDS | Outbound gateway agent + secure FAS + signed Customer Portal context | Source implemented — not hardware-verified |
+| 2 | MikroTik RouterOS 7 | Hotspot MAC access command poller; direct captive-login signed-context bridge still pending | Partial adapter — not end-to-end |
 | 3 | TP-Link Omada ecosystem | Omada Controller integration, only for supported controller/device versions | Later target — not verified |
 | 4 | Other TP-Link, Tenda, Netis, D-Link, Huawei, ZTE, Mercusys, Xiaomi, ASUS, Totolink, Cudy, Linksys and Generic | Model-specific API/controller or Universal Gateway fallback | Compatibility unknown until exact model/firmware is supplied and tested |
 
@@ -29,6 +29,7 @@ Business Owner can add a router under their own account using brand, exact model
 7. Audit pairing, test connection, approval, grant, expiry and revocation.
 
 ## Compatibility policy
+- OpenWrt + openNDS is the first full captive-portal integration target. MikroTik RouterOS 7 currently has an access-command poller only; use OpenWrt as the captive portal gateway when MikroTik is the Wi-Fi access point.
 - Never show a router as Connected or Supported until a real Test Connection and captive-portal/access-control acceptance test passes for the exact model and firmware.
 - For consumer routers without a usable API/captive portal, use a compatible MikroTik/OpenWrt gateway as the enforcement device; the consumer router may operate as an access point only if its configuration permits it.
 - Add new models incrementally when the owner supplies exact model/firmware and available API/controller documentation.
