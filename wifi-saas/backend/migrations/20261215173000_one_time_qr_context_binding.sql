@@ -22,7 +22,7 @@ begin
   if coalesce(auth.jwt()->>'role','') <> 'service_role' then
     raise exception 'Service role required' using errcode='42501';
   end if;
-  if p_nonce is null or p_router_id is null or p_client_mac !~* '^([0-9a-f]{2}:){5}[0-9a-f]{2}$'
+  if p_nonce is null or p_router_id is null or p_client_mac is null or p_client_mac !~* '^([0-9a-f]{2}:){5}[0-9a-f]{2}$'
      or p_expires_at <= now() or p_expires_at > now()+interval '15 minutes' then
     raise exception 'Invalid portal context registration';
   end if;
