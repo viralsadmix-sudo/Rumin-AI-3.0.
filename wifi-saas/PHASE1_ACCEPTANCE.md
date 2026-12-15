@@ -1,49 +1,34 @@
 # Phase 1 — Super Admin Dashboard Acceptance Gates
 
-## Scope
-Phase 1 delivers the Wi-Fi SaaS dashboard structure and its secure backend contract. It does not connect physical routers or activate customer internet.
+## Implemented in this branch
+- Supabase password sign-in for the pre-provisioned Platform Owner; no public Super Admin signup.
+- TOTP enrollment and challenge/verification flow in the dashboard.
+- `private.is_platform_admin()` requires both `profiles.role = 'platform_admin'` and JWT `aal2`.
+- Existing RLS policies use the private helper for privileged platform-owner access.
+- Business applications, licenses, requests, payments and audit rows are read from Supabase; empty states are not fabricated.
+- Atomic RPCs approve a business and issue a license, issue/renew a license, or reject/suspend a business and revoke active licenses.
+- Business and license row changes write audit events through private database triggers.
+- No service-role key is shipped in browser or Android code.
 
-## Owner-only Super Admin
-- Super Admin identity is provisioned only by a controlled server-side bootstrap process.
-- No public registration endpoint can create or promote a Super Admin.
-- Require MFA for Super Admin sessions.
-- Enforce owner role and permissions on every privileged API request.
-- Use secure, revocable sessions and login rate limiting.
-- Log sign-in, approval, license, feature-flag, and security actions with actor, timestamp, target, and outcome.
-- Do not store owner credentials or signing secrets in the Android APK, browser JavaScript, or Git repository.
+## Still required before production
+- Verify MFA enrollment and sign-in from the actual production URL and Android WebView.
+- Add automated tests for unauthenticated denial, Business Owner denial, AAL1 denial, AAL2 owner success, cross-tenant read/write denial, license expiry and idempotency.
+- Add rate limiting and review Supabase Auth password/leaked-password settings.
+- Complete Business Owner authentication, onboarding and tenant-scoped workspace.
+- Complete customer payment submission, Business Owner payment verification, router access grants and automatic expiry/revocation.
+- Verify audit coverage for sign-in, security events, all privileged mutations and outcomes.
+- Configure official HTTPS domain and Auth redirect allow-list.
 
-## Business onboarding and licensing
-- Registration creates a pending application only.
-- Dashboard access is denied until both owner approval and an active license are present.
-- License is bound to one tenant and has explicit status, validity window, plan, and limits.
-- Suspension or revocation is enforced server-side on subsequent requests and active sessions.
-- Business owners cannot create platform admins or issue licenses to other businesses.
+## Owner-only security rules
+- Super Admin identity is provisioned out-of-band.
+- Every privileged database policy checks the platform-admin role and MFA assurance level.
+- Business Owners cannot create platform admins or issue licenses to other businesses.
+- Do not put service-role keys, owner credentials or signing secrets in the APK, browser JavaScript or Git.
 
-## Tenant isolation
-- Resolve tenant membership from the authenticated server session.
-- Never trust a client-supplied tenant ID as authorization.
-- Apply tenant scope to every business-owned query and mutation.
-- Add negative tests proving Tenant A cannot read, update, enumerate, or export Tenant B records.
-
-## Dashboard behavior
-- Empty/loading/error states must be explicit; never fabricate live counts.
-- Prototype metrics remain placeholders until API-backed data exists.
-- Privileged controls stay disabled until server-side authorization is implemented.
-- Do not publish the current static prototype as a live admin console.
-
-## Security test gates
-- Unauthenticated request to any admin endpoint is denied.
-- Business Owner request to admin endpoint is denied.
-- Non-owner platform staff cannot perform owner-only actions unless a future explicit permission is granted.
-- Cross-tenant read/write attempts are denied.
-- Expired, revoked, or suspended licenses deny protected business operations.
-- Duplicate approval/license/payment events are idempotent.
-- Audit events are generated for every privileged mutation.
-
-## Out of scope for Phase 1
+## Out of scope until router adapters are implemented
 - Physical router configuration or firmware flashing.
-- Live captive portal enforcement.
-- bKash live merchant integration.
-- Customer internet activation or expiry execution.
+- Live captive-portal enforcement and walled-garden rules.
+- Live bKash merchant integration.
+- Customer internet activation and expiry execution.
 
-These remain future phases and must not be represented as operational until implemented and tested.
+These features must not be represented as operational until implemented and tested.
