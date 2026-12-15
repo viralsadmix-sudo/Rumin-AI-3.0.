@@ -72,7 +72,7 @@ jobs:
               'id="wifiWebsite"',
               'wifi-saas/index.html',
               'wifi-saas/business-portal/index.html',
-              'wifi-saas/customer-portal.html',
+              'wifi-saas/customer-portal/index.html',
           ]
           for token in required:
               if token not in app:
