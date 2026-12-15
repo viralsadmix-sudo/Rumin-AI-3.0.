@@ -1,24 +1,28 @@
 # Rumin AI Wi-Fi SaaS — App Integration
 
 ## Delivered in this branch
-- Created a public-facing shared website landing page at `wifi-saas/index.html`.
-- Bundled the website landing page and its registration/customer/admin preview routes under the Android app assets.
-- Added a **সম্পূর্ণ Wi-Fi Website খুলুন** action in the Rumin AI Wi-Fi section; it opens the bundled website in the app WebView.
-- Added a dedicated **Wi-Fi** navigation entry to the existing Rumin AI Android WebView app shell.
-- Added a Wi-Fi SaaS landing view with three distinct surfaces: private Super Admin (locked notice), Business Registration, and Customer Captive Portal preview.
-- Bundled the shared Business Registration preview and captive portal preview under Android assets so the app can open them locally without a deployed domain.
-- Added a close action for the embedded preview frame.
+- Shared Wi-Fi SaaS landing page in website and Android asset copies.
+- Dedicated Wi-Fi navigation entry in the Android app shell.
+- Bundled Business Portal and Customer Portal previews.
+- Connected Super Admin page in both website and Android assets.
+- Super Admin password login, TOTP MFA enrollment/challenge and database-backed AAL2 authorization.
+- Live Super Admin views for business applications, licenses, customer requests, payment records and audit events.
+- Business approve/reject/suspend and license issue/renew/revoke actions backed by Supabase policies and RPCs.
 
-## Safety and product behavior
-- The app landing view does not expose a working Super Admin console. Owner-only login and MFA must be implemented and verified on the server before privileged access is added.
-- Business registration is still a non-persistent UI prototype. It must not imply that an application has been submitted.
-- The customer portal preview clearly states that payment submission does not grant internet access. Real access requires owner verification followed by a server-authorized router session with a fixed expiry.
-- No router API, payment gateway, live database, or public registration URL is connected.
+## Security
+- The browser contains only the Supabase publishable key; no service-role key or admin password is embedded.
+- RLS requires a Platform Owner profile and a verified AAL2 session for privileged admin access.
+- Public registration cannot create or promote a Super Admin.
+- Business and license mutations are audited by database triggers.
+- Customer payment submission still does not activate internet. Router enforcement is not implemented.
 
-## Verification status
-- Source edits and asset paths were checked through GitHub after commit.
-- Runtime WebView navigation and Android build have not yet been executed in this environment.
-- Before merge: run the Android build workflow, install the resulting build on a test device, verify the Wi-Fi tab, open/close both local previews, and confirm existing Home/Chat/Actions/Settings navigation still works.
+## Verification still required
+- CI must pass for the latest branch head.
+- Verify TOTP enrollment and login from browser and Android WebView.
+- Verify AAL1, non-admin and unauthenticated requests are denied.
+- Verify approve/reject/suspend/license operations and corresponding audit events with a test business.
+- Build and install the Android app; verify Wi-Fi navigation and embedded Admin page.
+- Signed release APK and real device testing are separate from this code-side work.
 
-## Shared live-service target
-The public website and Android app are intended to authenticate against the same HTTPS API and tenant database after deployment. A production domain and API base URL have not yet been configured, so the current app opens bundled previews rather than a live hosted website.
+## Shared backend
+The website and Android app use the same Supabase project and database policies. The Business Portal, Customer Portal, payment provider and router gateway remain preview-only until their server-side workflows are implemented.
