@@ -50,7 +50,7 @@ Do not claim direct router API support or mark a model certified based on brand 
 - Supabase Auth leaked-password protection is still disabled in the connected project and must be enabled in Authentication → Settings before public onboarding.
 
 ## Deployment and acceptance boundaries
-- GitHub Pages deployment and Wi-Fi SaaS CI have passed on the latest completed runs; the newest Pages deployment after policy/doc updates is still queued.
+- GitHub Pages deployment and Wi-Fi SaaS CI both succeeded on the latest branch head; Pages reported success for commit `07a33823f8d8f07c31df08e2a93b3e09696293d3`.
 - PR #132 and PR #133 remain open/draft and are not merged into `main`.
 - No physical Netis/Tenda/TP-Link router has been connected or certified. The real gateway/router test is reserved for the user after code-side completion.
 - No live bKash/Nagad payment-provider API is included; manual account instructions and Owner verification are supported.
