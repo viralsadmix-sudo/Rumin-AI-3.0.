@@ -123,7 +123,7 @@ jobs:
               if token not in owner:
                   raise SystemExit(f"Missing Owner workflow: {token}")
           admin = pages["super-admin"].read_text(encoding="utf-8")
-          for token in ["Router Model Catalog Review", "admin_review_router_model", "router_model_submissions"]:
+          for token in ["Router Model Catalog Review", "admin_review_router_model", "router_model_submissions", "createOwnerForm", "admin-create-business-owner"]:
               if token not in admin:
                   raise SystemExit(f"Missing Super Admin model catalog workflow: {token}")
           for token in ["wifi-customer-portal", "ctx", "payment_method_id", "transaction_reference"]:
@@ -141,6 +141,7 @@ jobs:
           required_paths = [
               "wifi-saas/backend/functions/wifi-router-gateway/index.ts",
               "wifi-saas/backend/functions/wifi-customer-portal/index.ts",
+              "wifi-saas/backend/functions/admin-create-business-owner/index.ts",
               "wifi-saas/router-agents/openwrt/rumin-openwrt-agent.sh",
               "wifi-saas/router-agents/openwrt/rumin-opennds-fas.php",
               "wifi-saas/router-agents/openwrt/rumin-agent.init",
@@ -170,3 +171,4 @@ jobs:
         run: |
           deno check wifi-saas/backend/functions/wifi-router-gateway/index.ts
           deno check wifi-saas/backend/functions/wifi-customer-portal/index.ts
+          deno check wifi-saas/backend/functions/admin-create-business-owner/index.ts
