@@ -72,6 +72,7 @@ jobs:
               print(f"HTML parsed: {path}")
 
           pairs = [
+              ("wifi-saas/index.html", "app/src/main/assets/wifi-saas/index.html"),
               ("wifi-saas/business-portal/index.html", "app/src/main/assets/wifi-saas/business-portal/index.html"),
               ("wifi-saas/customer-portal/index.html", "app/src/main/assets/wifi-saas/customer-portal/index.html"),
               ("wifi-saas/customer-portal/index.html", "app/src/main/assets/wifi-saas/customer-portal.html"),
