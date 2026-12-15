@@ -403,7 +403,8 @@ begin
     with picked as (
       select c.id from public.router_commands c
       where c.router_id=p_router_id and c.expires_at>now()
-        and (v_router_status='connected' or c.command_type='revoke')\n        and (c.status='pending' or (c.status='leased' and c.lease_expires_at<now()))
+        and (v_router_status='connected' or c.command_type='revoke')
+        and (c.status='pending' or (c.status='leased' and c.lease_expires_at<now()))
       order by c.created_at
       for update skip locked limit greatest(1,least(coalesce(p_limit,10),25))
     )
