@@ -1,62 +1,47 @@
 # Rumin AI — Wi-Fi SaaS
 
-This is a shared SaaS module inside Rumin AI, not a separate APK per business.
+Rumin Wi-Fi SaaS is a shared multi-tenant platform. It is not a separate APK per Business Owner.
 
-## Product surfaces
-- **Super Admin:** private platform-owner console at `super-admin/index.html`.
-- **Business Portal:** shared owner workspace (registration UI remains a prototype).
-- **Customer Captive Portal:** gateway UI (router enforcement remains unimplemented).
+## Authority model
+- **Super Admin (Sabbir Ahmed Rubel):** approves/rejects Business Owner applications, issues/renews/revokes licenses, suspends businesses and manages platform security/audit.
+- **Business Owner:** after approval and an active license, manages only their own router/site, SSID, Customer Portal, packages, payment instructions, customer requests and internet sessions.
+- **Customer:** joins a Wi-Fi, receives the correct site portal, selects a package, submits payment details and waits for Owner approval.
+- Business Owners cannot approve themselves, change their own business status, issue licenses or see another tenant's records.
 
-## Implemented in the current backend-connected admin branch
-- Supabase password authentication; no public Super Admin registration.
-- TOTP authenticator enrollment/challenge/verification.
-- Database RLS helper requires the JWT assurance level `aal2` and the `platform_admin` profile role.
-- Live reads for businesses, licenses, customer requests, payment records and audit history.
-- Atomic business approval + license issuance, business reject/suspend + active-license revocation, license renewal and license revocation.
-- Database audit triggers for business and license insert/update/delete actions.
-- Publishable Supabase key only in the browser; no service-role or secret key is included.
+## Implemented in source
+- Super Admin password login + TOTP MFA; privileged database actions require AAL2.
+- Business Owner sign-up/login, pending business application RPC, license-gated Owner workspace.
+- Owner package CRUD, per-day pricing, Customer Portal Builder and publish state.
+- Multiple tenant-scoped manual payment methods.
+- Router inventory and pairing registration with one-time random bearer credential; credential hash is never selectable by browser clients.
+- QR/barcode camera scanner (when supported by the browser) and router-label OCR helper.
+- Signed short-lived customer portal context: router agents request the context; customers never receive router credentials.
+- Customer Portal resolves its tenant from the signed router context, displays the tenant's packages/payment methods and submits a pending request with server-calculated amount.
+- Owner Accept/Reject workflow atomically records the decision and queues a router command.
+- Router command leasing/ACK, session activation only after successful router ACK, and expiry/revocation commands during gateway polling.
+- OpenWrt/openNDS agent + local secure FAS bridge and a MikroTik RouterOS 7 starter adapter.
+- Web and Android WebView Owner/Customer/Super Admin pages are synchronized.
 
-## Product/security invariants
-1. Public registration must never create or promote a Super Admin.
-2. Business registration does not grant access. A business needs platform-owner approval and an active license.
-3. Tenant isolation must be enforced server-side, not only in the browser.
-4. Unauthenticated hotspot customers must receive gateway-only access plus explicit walled-garden endpoints.
-5. Payment submission is not internet activation. A Business Owner must verify payment before router access is granted.
-6. A device/session must be limited to the purchased duration; expiry must revoke access.
-7. Router compatibility must be verified for each exact model, hardware revision and firmware.
-
-## Current limitations — not production-ready yet
-- Business Owner registration/login and tenant dashboard are not connected.
-- Customer captive portal is not connected to payment submission or router gateway enforcement.
-- bKash/payment provider integration is not connected.
-- Router adapters, walled-garden enforcement, session grant/revoke and automatic expiry are not implemented.
-- Tenant-isolation negative tests, login/session hardening tests and full end-to-end tests remain required.
-- Super Admin UI has not yet passed a real browser/WebView acceptance test or a signed Android release build.
-
-## Database and migrations
+## Backend
 - Supabase project ref: `jzhrngxneitdbzqtxbdn`.
-- SQL migration source files are under `backend/migrations/`.
-- Super Admin database operations require a verified TOTP session (AAL2); do not add a service-role key to browser or Android assets.
-- The publishable key is intentionally public. RLS and MFA are the authorization boundary.
+- SQL source: `backend/migrations/`.
+- Edge Function source: `backend/functions/`.
+- Edge Functions use the injected service-role key server-side only; it is never in browser/APK code.
+- A private database HMAC key signs/verifies short-lived portal contexts; only service_role can call the signing RPCs.
+- Router credentials are stored as SHA-256 hashes and never returned to the Owner UI after initial display.
+- Customer access is not activated by payment submission or browser code. The router agent must apply the command and ACK before the session becomes active.
 
-## Website + Android app relationship
-- Website entry point: `wifi-saas/index.html`.
-- Android app uses the bundled copy under `app/src/main/assets/wifi-saas/`.
-- Both point to the same Supabase project and use the same server-side authorization.
-- Before production, configure the official HTTPS domain, allowed Auth redirect URLs, tenant-safe Business Portal APIs, router integration and automated security tests.
+## Initial router targets
+1. MikroTik RouterOS 7 — initial starter script, requires exact model/firmware and Hotspot test.
+2. OpenWrt + openNDS — first full outbound polling/FAS agent target; requires OpenWrt 22.03+ compatible build.
+3. TP-Link Omada — planned controller adapter.
+4. Tenda, Netis, D-Link, Huawei, ZTE, Mercusys, Xiaomi, ASUS, Totolink, Cudy, Linksys and Generic — model-specific direct adapter or supported Universal Gateway fallback.
 
+Brand alone never means supported. Mark a model Connected only after authenticated pairing; mark it Supported only after captive portal, request, owner approval, authorize, expiry and revoke tests on the exact model/firmware.
 
-## New owner-portal and license work (source committed; not yet deployed)
-- Owner-controlled Customer Portal Builder preview: SSID label, portal title/welcome text, logo/banner URLs, brand colors, language, contact, terms and multiple payment-method instructions.
-- Customer Portal preview reads the same-origin owner branding configuration; the Android WebView copies are kept in sync.
-- New migration source adds tenant-scoped portal settings and multiple payment-method records with owner RLS policies.
-- Every license is attributed to **Sabbir Ahmed Rubel — Super Admin**. New license RPCs write the issuer identity server-side, and the Super Admin license table displays it under each license.
-- SSID is used for display/association only. A securely paired router/site binding must determine the tenant; SSID text alone is never trusted as authentication.
-- See PORTAL_AND_LICENSE_ARCHITECTURE.md for the system boundary and data model.
-
-## Newly introduced work is still preview/schema only
-- The Portal Builder currently saves to browser localStorage for same-browser preview; it is not yet persisted to Supabase or published to customer devices.
-- The new migration is committed as source only and has not been applied to the live Supabase project.
-- Router/site pairing, walled-garden rules, live customer portal tenant resolution, payment verification, provider API adapters and access expiry/revocation remain unimplemented.
-
-- Every license also displays direct Super Admin contact: **01784904304** (tap-to-call) and WhatsApp contact; the issuer phone is stored server-side by the license RPCs.
+## Deployment and acceptance boundaries
+- SQL migrations and Edge Functions are committed as source. Live deployment must be confirmed by Supabase migration/function inventory; a Git commit alone is not deployment.
+- The Owner/Customer UI can run only after the migrations and Edge Functions are deployed.
+- Router firmware scripts are starter agents and must be checked against the exact device build. No real hardware test has been claimed.
+- Before first production customer: verify Supabase auth email settings, domain redirects, RLS negative tests, payment reconciliation, gateway reconnect, IPv4/IPv6 walled garden and router expiry/revoke.
+- Live bKash/Nagad API payment is not included; manual owner-configured payment methods are supported, with Owner verification.
