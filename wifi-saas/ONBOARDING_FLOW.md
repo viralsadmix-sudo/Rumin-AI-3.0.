@@ -16,12 +16,13 @@
 4. Platform Owner approves or rejects the application and issues a tenant-bound license.
 5. Only after approval AND an active license, the owner can sign in to the shared Business Owner application.
 6. Owner creates packages (duration, speed/data allowance and price), for example 24 hours, 1, 2, 3, 7, 15, 20 or 30 days.
-7. Customer joins the Wi-Fi and the router redirects them to the Customer Captive Portal. Customer chooses a package and submits the request/payment details.
+7. Owner configures a per-day price and maximum allowed duration. Customer joins the Wi-Fi and the router redirects them to the Customer Captive Portal. Customer can choose a quick duration or type any whole-number duration within the Owner's limit (e.g. 4, 5, 11 or 12 days). The portal calculates total = requested days × Owner-configured daily price; the customer cannot edit the calculated price. Customer submits request/payment details.
 8. The correct Business Owner receives the request and verifies payment, then accepts or rejects it.
 9. Only an accepted, valid request should cause the backend to authorize that customer's router session. Package expiry must revoke access.
 
 ## Current UI preview
 - Owner registration and dashboard are separate tabs on the same Owner link.
+- Owner can configure per-day price and maximum allowed duration in the Owner Dashboard preview. Customer portal reads that setting in the same browser origin and calculates the total for a customer-entered integer number of days. This localStorage bridge is preview-only, not authoritative pricing.
 - Dashboard preview includes package creation with duration choices, a customer request list, and Accept/Reject preview actions.
 - Preview actions update only the page UI; they do not save data, notify an owner, charge a customer, or change router access.
 - Registration submission is disabled until backend identity, persistence, validation and anti-abuse controls exist.
@@ -32,6 +33,8 @@
 - `GET /api/v1/business-applications/me` — applicant's own status after verified identity.
 - `GET /api/v1/business/workspace` — authenticated owner, ACTIVE tenant and valid license only.
 - `POST /api/v1/business/packages` — create/update packages within the authenticated tenant.
+- `PUT /api/v1/business/pricing/duration` — owner sets server-validated daily price and allowed maximum duration for their own tenant.
+- Customer price quote must be calculated or revalidated server-side from the tenant's stored rate; never trust a browser-submitted total. Store currency in integer minor units (poisha) to avoid floating-point rounding.
 - `GET /api/v1/customer/packages` — resolve packages for the router's tenant, not a client-supplied tenant ID.
 - `POST /api/v1/customer/access-requests` — create a pending package/access request.
 - `POST /api/v1/business/access-requests/{id}/approve` and `/reject` — only the owner authorized for that request's tenant.
