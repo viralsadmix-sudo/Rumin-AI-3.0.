@@ -26,7 +26,7 @@
   RUMIN_POLL_SECONDS=15
   RUMIN_CUSTOMER_PORTAL_URL=https://viralsadmix-sudo.github.io/Rumin-AI-3.0./customer-portal/
   ```
-- Run the agent under a supervised init service. It sends heartbeat, polls leased commands, calls `ndsctl auth MAC` for authorization and `ndsctl deauth MAC` for revocation, then ACKs the result.
+- Copy `router-agents/openwrt/rumin-agent.init` to `/etc/init.d/rumin-agent`, set executable permissions, then enable/start it with `/etc/init.d/rumin-agent enable && /etc/init.d/rumin-agent start`. Set `RUMIN_PAIR_ON_START=0` in the root-only env file after the first successful pair so service restarts do not repeat pairing. It sends heartbeat, polls leased commands, calls `ndsctl auth MAC` for authorization and `ndsctl deauth MAC` for revocation, then ACKs the result.
 - Configure openNDS FAS using secure level 4 (HTTPS) and a unique local `faskey`; never use FAS security level 0. Deploy `router-agents/openwrt/rumin-opennds-fas.php` as the local FAS script and configure its root-only environment file.
 - The FAS bridge reads the router-originated client MAC/IP, asks the gateway API for a short-lived signed context, then redirects to the hosted Customer Portal. The customer browser receives only the signed context, never the router secret.
 - Confirm walled garden, captive detection, DNS, DHCP, IPv4/IPv6 and payment endpoint allow-list on the actual device.
