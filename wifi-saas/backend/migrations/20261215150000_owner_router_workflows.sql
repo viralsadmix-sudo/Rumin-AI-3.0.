@@ -247,6 +247,53 @@ $function$;
 revoke all on function public.owner_register_router(uuid,text,text,text,text,text,text,text,text,text) from public,anon;
 grant execute on function public.owner_register_router(uuid,text,text,text,text,text,text,text,text,text) to authenticated;
 
+
+create or replace function public.owner_rotate_router_pairing(p_router_id uuid,p_pairing_secret text)
+returns jsonb language plpgsql security definer set search_path=''
+as $function$
+declare v_router public.business_routers%rowtype;
+begin
+  if auth.uid() is null or length(coalesce(p_pairing_secret,''))<32 then raise exception 'Authentication and a 32-character pairing secret are required' using errcode='42501'; end if;
+  select * into v_router from public.business_routers where id=p_router_id for update;
+  if not found or not private.owns_business(v_router.business_id) or not private.business_is_active(v_router.business_id) then
+    raise exception 'Router not found or owner access denied' using errcode='42501';
+  end if;
+  update public.business_routers set credential_hash=encode(extensions.digest(convert_to(p_pairing_secret,'UTF8'),'sha256'),'hex'),
+    status='pending_pairing',pairing_expires_at=now()+interval '24 hours',last_seen_at=null,updated_at=now()
+  where id=p_router_id;
+  insert into public.router_events(router_id,business_id,event_type,details)
+  values(p_router_id,v_router.business_id,'router_pairing_rotated','{}'::jsonb);
+  return jsonb_build_object('router_id',p_router_id,'status','pending_pairing','pairing_expires_at',now()+interval '24 hours');
+end;
+$function$;
+revoke all on function public.owner_rotate_router_pairing(uuid,text) from public,anon;
+grant execute on function public.owner_rotate_router_pairing(uuid,text) to authenticated;
+
+create or replace function public.owner_disable_router(p_router_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $function$
+declare v_router public.business_routers%rowtype;
+begin
+  select * into v_router from public.business_routers where id=p_router_id for update;
+  if not found or not private.owns_business(v_router.business_id) or not private.business_is_active(v_router.business_id) then
+    raise exception 'Router not found or owner access denied' using errcode='42501';
+  end if;
+  update public.business_routers set status='disabled',updated_at=now() where id=p_router_id;
+  with active_sessions as (
+    select id,business_id,client_mac from public.wifi_sessions where router_id=p_router_id and status='active' for update
+  )
+  insert into public.router_commands(router_id,business_id,session_id,command_type,payload,expires_at)
+  select p_router_id,business_id,id,'revoke',jsonb_build_object('session_id',id,'client_mac',client_mac),'infinity'::timestamptz
+  from active_sessions;
+  update public.wifi_sessions set status='expired' where router_id=p_router_id and status='active';
+  insert into public.router_events(router_id,business_id,event_type,details)
+  values(p_router_id,v_router.business_id,'router_disabled','{}'::jsonb);
+  return jsonb_build_object('router_id',p_router_id,'status','disabled','message','Revocation commands queued');
+end;
+$function$;
+revoke all on function public.owner_disable_router(uuid) from public,anon;
+grant execute on function public.owner_disable_router(uuid) to authenticated;
+
 -- One owner decision atomically verifies/rejects payment, records the decision and queues the router command.
 create or replace function public.owner_decide_access_request(p_request_id uuid,p_decision text)
 returns jsonb language plpgsql security definer set search_path=''
