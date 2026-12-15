@@ -6,13 +6,13 @@
 
 # Pair once. Owner Dashboard must have created this Router record first.
 :local pairBody "{\\"action\\":\\"pair\\",\\"agent\\":\\"mikrotik-routeros7\\"}";
-:local pairResult [/tool fetch url=$ruminApi http-method=post http-header-field=("Content-Type:application/json,Authorization: Bearer " . $ruminToken) http-data=$pairBody output=user as-value];
+:local pairResult [/tool fetch url=$ruminApi http-method=post check-certificate=yes http-header-field=("Content-Type:application/json,Authorization: Bearer " . $ruminToken) http-data=$pairBody output=user as-value];
 :log info ("Rumin pair response: " . ($pairResult->"data"));
 
 # Create a second script from this body and schedule it every 15–30 seconds.
 # Commands are leased server-side; ACK only after the local Hotspot change succeeds.
-:local pollBody "{\\"action\\":\\"poll\\",\\"limit\\":\\"10\\"}";
-:local pollResult [/tool fetch url=$ruminApi http-method=post http-header-field=("Content-Type:application/json,Authorization: Bearer " . $ruminToken) http-data=$pollBody output=user as-value];
+:local heartbeatBody "{\\"action\\":\\"heartbeat\\"}";\n/tool fetch url=$ruminApi http-method=post check-certificate=yes http-header-field=("Content-Type:application/json,Authorization: Bearer " . $ruminToken) http-data=$heartbeatBody output=none;\n:local pollBody "{\\"action\\":\\"poll\\",\\"limit\\":\\"10\\"}";
+:local pollResult [/tool fetch url=$ruminApi http-method=post check-certificate=yes http-header-field=("Content-Type:application/json,Authorization: Bearer " . $ruminToken) http-data=$pollBody output=user as-value];
 :local parsed [:deserialize from=json value=($pollResult->"data")];
 :foreach cmd in=($parsed->"commands") do={
   :local commandId ($cmd->"id");
@@ -34,6 +34,6 @@
     :local comment ("RUMIN-" . $sessionId);
     :do {/ip hotspot ip-binding remove [find where comment=$comment]} on-error={:set success false; :set err "hotspot ip-binding remove failed"};
   }
-  :local ackBody ("{\\"action\\":\\"ack\\",\\"command_id\\":\\"".$commandId."\\",\\"success\\":\\"".$success."\\",\\"result\\":{\\"error\\":\\"".$err."\\"}}");
-  :do {/tool fetch url=$ruminApi http-method=post http-header-field=("Content-Type:application/json,Authorization: Bearer " . $ruminToken) http-data=$ackBody output=none} on-error={:log error "Rumin command ACK failed"};
+  :local ackObject {"action"="ack";"command_id"=$commandId;"success"=$success;"result"={"error"=$err}};\n  :local ackBody [:serialize to=json value=$ackObject options=json.no-string-conversion];
+  :do {/tool fetch url=$ruminApi http-method=post check-certificate=yes http-header-field=("Content-Type:application/json,Authorization: Bearer " . $ruminToken) http-data=$ackBody output=none} on-error={:log error "Rumin command ACK failed"};
 }
