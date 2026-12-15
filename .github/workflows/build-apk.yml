@@ -1,11 +1,8 @@
 name: Build Rumin AI 3.0 APK
 
 on:
+  # Release APK builds are intentionally manual until the website/Wi-Fi SaaS milestone is accepted.
   workflow_dispatch:
-  push:
-    branches: ["main", "integration/rumin-agent-release-2026-12-09"]
-  pull_request:
-    branches: ["main"]
 
 concurrency:
   group: rumin-agent-apk-${{ github.workflow }}-${{ github.ref }}

@@ -248,6 +248,24 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
  </section>
  <section class="view" id="v-chat"><div id="log"></div></section>
  <section class="view" id="v-act"><div id="grid"></div></section>
+ <section class="view" id="v-wifi" aria-label="Wi-Fi SaaS Management">
+  <div style="max-width:980px;margin:18px auto;padding:18px;color:#eef2ff">
+   <div style="font-size:11px;letter-spacing:.14em;color:#b9a2ff">RUMIN AI / BUSINESS PLATFORM</div>
+   <h2 style="margin:8px 0;font-size:25px">Wi-Fi SaaS Management</h2>
+   <p style="color:#aab6d3;line-height:1.7">একটি প্ল্যাটফর্ম থেকে Wi-Fi ব্যবসা পরিচালনা। Super Admin, Business Portal এবং Customer Captive Portal একই SaaS backend ব্যবহার করবে।</p>
+   <div style="display:flex;flex-wrap:wrap;gap:9px;margin:14px 0">
+    <button id="wifiWebsite" style="border:0;border-radius:10px;padding:11px 15px;background:#315eaa;color:white;font-weight:700">🌐 Website</button>
+    <button id="wifiAdmin" style="border:0;border-radius:10px;padding:11px 15px;background:#a34bd0;color:white;font-weight:700">🔐 Super Admin Login</button>
+    <button id="wifiRegister" style="border:0;border-radius:10px;padding:11px 15px;background:#6d45bb;color:white">🏢 Business Portal</button>
+    <button id="wifiCustomer" style="border:0;border-radius:10px;padding:11px 15px;background:#315eaa;color:white">📶 Customer Portal</button>
+   </div>
+   <div id="wifiFrameWrap" style="display:none;border:1px solid #39466d;border-radius:14px;overflow:hidden;background:#080b1b">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 13px;background:#151d38"><b id="wifiFrameTitle" style="font-size:12px">Wi-Fi SaaS</b><button id="wifiClose" style="background:#303b60;color:white;border:0;border-radius:8px;padding:6px 10px">বন্ধ করুন</button></div>
+    <iframe id="wifiFrame" title="Rumin Wi-Fi SaaS" src="about:blank" style="display:block;width:100%;height:780px;border:0;background:#080b1b" sandbox="allow-forms allow-scripts allow-same-origin"></iframe>
+   </div>
+   <p style="font-size:11px;color:#f0cc86;line-height:1.7">Admin login-এ Supabase password ও Authenticator TOTP লাগবে। Business registration, payment verification ও router internet activation এখনো আলাদা implementation phase.</p>
+  </div>
+ </section>
 </main>
 <div id="bar"><input id="txt" placeholder="লিখুন বা বলুন…" autocomplete="off"><button id="send" aria-label="পাঠান">➤</button></div>
 <nav>
@@ -255,6 +273,7 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
   <button data-v="chat"><span>💬</span>Chat</button>
   <button data-v="act"><span>▦</span>Actions</button>
   <button data-v="set"><span>⚙</span>Settings</button>
+  <button data-v="wifi"><span>📶</span>Wi-Fi</button>
 </nav>
 <div id="sheet"><div id="sheetBox"></div></div>
 <div id="voiceCapture" role="dialog" aria-live="polite" aria-modal="true">
@@ -2144,7 +2163,7 @@ function renderStoredChatHistory(){
     log.scrollTop=log.scrollHeight;
   }catch(e){status('কথোপকথনের ইতিহাস লোড হয়নি: '+String(e&&e.message||'অজানা সমস্যা'))}
 }
-function go(v){document.body.dataset.v=v;['home','chat','act'].forEach(k=>$('v-'+k).classList.toggle('on',k===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='chat')renderStoredChatHistory()}
+function go(v){document.body.dataset.v=v;['home','chat','act','wifi'].forEach(k=>$('v-'+k).classList.toggle('on',k===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='chat')renderStoredChatHistory()}
 function sheet(title,build){const b=$('sheetBox');b.innerHTML='';const h=document.createElement('h3');h.textContent=title;b.appendChild(h);build(b);$('sheet').classList.add('open')}
 function closeSheet(){$('sheet').classList.remove('open')}
 
@@ -2454,8 +2473,15 @@ on('bText',()=>{smartMode=false;promptMode=false;live=false;voiceMode=false;refr
 on('bSmart',()=>{smartMode=true;promptMode=false;go('chat');add('স্মার্ট মোড চালু। যেকোনো কাজ বলুন, ধাপে ধাপে করব। বন্ধ করতে “টেক্সট চ্যাট” চাপুন।','s')});
 on('bQuick',()=>sheet('দ্রুত কাজ',b=>QUICK.forEach(q=>opt(b,q,()=>{go('chat');handle(q)}))));
 on('bAct',()=>go('act'));on('bSet',openSettings);on('gear',openSettings);
-on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল | Sabbir Rubel Tech | কম্পিউটার ও রুবেল টেলিকম';b.appendChild(p);opt(b,'অসম্পূর্ণ উন্নতির কাজ দেখুন',showImprovementBacklog);opt(b,'প্রযুক্তি গবেষণা ও উন্নয়ন প্রস্তাব',researchRuminImprovements);opt(b,'কথোপকথনের ইতিহাস দেখুন',()=>go('chat'));opt(b,'কথোপকথন মুছুন',()=>{const ok=N&&typeof N.clearChatHistory==='function'&&N.clearChatHistory();if(!ok){status('সংরক্ষিত ইতিহাস মুছতে সমস্যা হয়েছে');return}hist=[];$('log').innerHTML='';LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');status('সংরক্ষিত কথোপকথন মুছে ফেলা হয়েছে')});opt(b,'অনুমতি চালু করুন',()=>$('perm').click())}));
+on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল | Sabbir Rubel Tech | কম্পিউটার ও রুবেল টেলিকম';b.appendChild(p);opt(b,'অসম্পূর্ণ উন্নতির কাজ দেখুন',showImprovementBacklog);opt(b,'প্রযুক্তি গবেষণা ও উন্নয়ন প্রস্তাব',researchRuminImprovements);opt(b,'কথোপকথনের ইতিহাস দেখুন',()=>go('chat'));opt(b,'কথোপকথন মুছুন',()=>{const ok=N&&typeof N.clearChatHistory==='function'&&N.clearChatHistory();if(!ok){status('সংরক্ষিত ইতিহাস মুছতে সমস্যা হয়েছে');return}hist=[];$('log').innerHTML='';LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');status('সংরক্ষিত কথোপকথন মুছে ফেলা হয়েছে')});opt(b,'অনুমতি চালু করুন',()=>$('perm').click());opt(b,'Wi-Fi SaaS Management',()=>go('wifi'))}));
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='set')openSettings();else go(b.dataset.v)}));
+
+on('wifiWebsite',()=>{ $('wifiFrameTitle').textContent='Rumin Wi-Fi Website';$('wifiFrame').src='wifi-saas/index.html';$('wifiFrameWrap').style.display='block';});
+on('wifiAdmin',()=>{ $('wifiFrameTitle').textContent='Super Admin Login';$('wifiFrame').src='wifi-saas/super-admin/index.html';$('wifiFrameWrap').style.display='block';});
+on('wifiRegister',()=>{ $('wifiFrameTitle').textContent='Business Portal';$('wifiFrame').src='wifi-saas/business-portal/index.html';$('wifiFrameWrap').style.display='block';});
+on('wifiCustomer',()=>{ $('wifiFrameTitle').textContent='Customer Captive Portal';$('wifiFrame').src='wifi-saas/customer-portal/index.html';$('wifiFrameWrap').style.display='block';});
+on('wifiClose',()=>{ $('wifiFrame').src='about:blank';$('wifiFrameWrap').style.display='none';});
+
 
 on('send',()=>handle($('txt').value));
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')handle($('txt').value)});
