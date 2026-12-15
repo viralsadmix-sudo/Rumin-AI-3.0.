@@ -16,7 +16,8 @@
 - [x] QR/barcode scanning and label OCR UI helpers (browser camera/OCR availability varies).
 - [x] Request Accept/Reject RPC queues router commands; successful router ACK is required before session activation.
 - [x] Session expiry is converted into router revoke commands during gateway polling.
-- [x] Apply the base license/portal and owner/router schema migrations to the production Supabase project; table inventory confirms the tenant/router tables and columns exist.\n- [ ] Apply the follow-up router lifecycle controls and foreign-key index migrations; verify RLS with admin/owner/other-owner/anonymous identities.
+- [x] Apply the base license/portal and owner/router schema migrations to the production Supabase project; table inventory confirms the tenant/router tables and columns exist.
+- [ ] Apply the follow-up router lifecycle controls and foreign-key index migrations; verify RLS with admin/owner/other-owner/anonymous identities.
 - [ ] Browser/Android WebView acceptance for Owner auth, package/portal/payment CRUD and cross-tenant denial.
 
 ## Customer Portal
@@ -24,7 +25,8 @@
 - [x] Public portal endpoint resolves the tenant from a connected router and active license.
 - [x] Server-side package/duration pricing and request creation with payment record.
 - [x] Rate limit on request submissions.
-- [x] Deploy initial `wifi-router-gateway` and `wifi-customer-portal` Edge Function versions; both are ACTIVE with JWT verification disabled because they implement router bearer/HMAC context authentication.\n- [ ] Redeploy the latest source revisions after router-disable lifecycle and TypeScript hardening changes; verify live signed-context issue/verify flow.
+- [x] Deploy initial `wifi-router-gateway` and `wifi-customer-portal` Edge Function versions; both are ACTIVE with JWT verification disabled because they implement router bearer/HMAC context authentication.
+- [ ] Redeploy the latest source revisions after router-disable lifecycle and TypeScript hardening changes; verify live signed-context issue/verify flow.
 - [ ] Verify captive portal detection, redirect and walled garden on real phones.
 
 ## Router gateway
