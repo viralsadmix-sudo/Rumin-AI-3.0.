@@ -10,6 +10,7 @@ Rumin Wi-Fi SaaS is a shared multi-tenant platform. It is not a separate APK per
 
 ## Implemented in source
 - Super Admin password login + TOTP MFA; privileged database actions require AAL2.
+- License issuer phone is read from the authenticated Super Admin profile; no personal phone number is hard-coded in source.
 - Business Owner sign-up/login, pending business application RPC, license-gated Owner workspace.
 - Owner package CRUD, per-day pricing, Customer Portal Builder and publish state.
 - Multiple tenant-scoped manual payment methods.
