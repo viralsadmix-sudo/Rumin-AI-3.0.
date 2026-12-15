@@ -181,7 +181,7 @@ body{background:#05060f;color:#fff}
  <section class="view" id="v-wifi" aria-label="Wi-Fi SaaS Management">
   <div style="max-width:980px;margin:18px auto;padding:18px;color:#eef2ff">
    <div style="font-size:11px;letter-spacing:.14em;color:#b9a2ff">RUMIN AI / BUSINESS PLATFORM</div>
-   <h2 style="margin:8px 0;font-size:25px">Wi-Fi SaaS Management</h2>
+   <h2 style="margin:8px 0;font-size:25px">Wi-Fi SaaS Management</h2><div style="margin:14px 0"><button id="wifiWebsite" style="border:0;border-radius:10px;padding:12px 18px;background:#a34bd0;color:white;font-weight:700">🌐 সম্পূর্ণ Wi-Fi Website খুলুন</button></div>
    <p style="color:#aab6d3;line-height:1.7">একটি প্ল্যাটফর্ম থেকে Wi-Fi ব্যবসা পরিচালনা। Business Owner আবেদন করবেন একটি shared registration page থেকে। অনুমোদন ও বৈধ লাইসেন্স ছাড়া Dashboard সক্রিয় হবে না।</p>
    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:18px 0">
     <div style="padding:14px;border:1px solid #39466d;border-radius:13px;background:#11182e"><b>🔐 Super Admin</b><p style="font-size:12px;color:#aab6d3">শুধু Platform Owner-এর জন্য। নিরাপদ server login ও MFA যুক্ত না হওয়া পর্যন্ত কোনো Admin action চালু নয়।</p><span style="font-size:11px;color:#f2c96d">Private backend pending</span></div>
@@ -833,6 +833,7 @@ on('bQuick',()=>sheet('দ্রুত কাজ',b=>QUICK.forEach(q=>opt(b,q,()
 on('bAct',()=>go('act'));on('bSet',openSettings);on('gear',openSettings);
 on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল';b.appendChild(p);opt(b,'কথোপকথন মুছুন',()=>{hist=[];$('log').innerHTML=''});opt(b,'অনুমতি চালু করুন',()=>$('perm').click());opt(b,'Wi-Fi SaaS Management',()=>go('wifi'));opt(b,'Agent কাজের লগ দেখুন',()=>{let rows=[];try{rows=JSON.parse(LS.get('rumin_agent_audit','[]'))}catch(e){}const recent=rows.slice(-20);const summary=recent.map((x,i)=>(i+1)+'. '+new Date(x.at).toLocaleString('bn-BD')+' — '+x.goal+' — '+x.entry).join('\\n');add(recent.length?summary:'এখনো কোনো Agent কাজের লগ নেই।','s');go('chat')})}));
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='set')openSettings();else go(b.dataset.v)}));
+ on('wifiWebsite',()=>{ $('wifiFrameTitle').textContent='Rumin Wi-Fi Business Website';$('wifiFrame').src='wifi-saas/index.html';$('wifiFrameWrap').style.display='block'; });
  on('wifiRegister',()=>{ $('wifiFrameTitle').textContent='Business Registration & Dashboard Preview';$('wifiFrame').src='wifi-saas/business-portal/index.html';$('wifiFrameWrap').style.display='block'; });
  on('wifiCustomer',()=>{ $('wifiFrameTitle').textContent='Customer Captive Portal Preview';$('wifiFrame').src='wifi-saas/customer-portal.html';$('wifiFrameWrap').style.display='block'; });
  on('wifiClose',()=>{ $('wifiFrame').src='about:blank';$('wifiFrameWrap').style.display='none'; });
