@@ -87,8 +87,10 @@ class RuminLiveVoiceService : Service() {
         liveSession?.sendToolResponse(callId, functionName, response) == true
 
     private fun stopLiveSession() {
-        // A screen-projection session must never outlive its Gemini Live connection.
-        stopService(Intent(applicationContext, RuminScreenShareService::class.java))
+        // Do not destroy the user-approved MediaProjection when Live temporarily
+        // disconnects or is restarted. RuminScreenShareService keeps the consented
+        // session alive, discards frames without a receiver, and resumes on reconnect.
+        // The user/Agent can explicitly stop screen sharing with ACTION_STOP.
         liveSession?.stop()
         liveSession = null
     }
