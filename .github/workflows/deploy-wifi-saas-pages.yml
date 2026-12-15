@@ -1,0 +1,46 @@
+name: Deploy Rumin Wi-Fi Website Preview
+
+on:
+  push:
+    branches:
+      - feature/wifi-saas-super-admin-dashboard-v1
+    paths:
+      - "wifi-saas/**"
+      - ".github/workflows/deploy-wifi-saas-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "rumin-wifi-pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Validate website entry point
+        run: |
+          test -s wifi-saas/index.html
+          grep -q "Rumin Wi-Fi Business" wifi-saas/index.html
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: wifi-saas
+
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
