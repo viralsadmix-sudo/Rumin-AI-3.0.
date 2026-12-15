@@ -36,6 +36,8 @@ begin
   insert into public.router_commands(router_id,business_id,session_id,command_type,payload,expires_at)
   select p_router_id,business_id,id,'revoke',jsonb_build_object('session_id',id,'client_mac',client_mac),'infinity'::timestamptz
   from active_sessions;
+  update public.wifi_sessions set status='expired',provision_error='Router disabled by Business Owner' where router_id=p_router_id and status='pending';
+  update public.router_commands set status='expired',updated_at=now() where router_id=p_router_id and command_type='authorize' and status in ('pending','leased');
   update public.wifi_sessions set status='expired' where router_id=p_router_id and status='active';
   insert into public.router_events(router_id,business_id,event_type,details)
   values(p_router_id,v_router.business_id,'router_disabled','{}'::jsonb);
@@ -55,6 +57,12 @@ begin
   select business_id,status into v_business_id,v_router_status
   from public.business_routers where id=p_router_id and status in ('connected','disabled');
   if v_business_id is null then raise exception 'Paired router not found'; end if;
+  if v_router_status='disabled' or not private.business_is_active(v_business_id) then
+    update public.router_commands set status='expired',updated_at=now()
+    where router_id=p_router_id and command_type='authorize' and status in ('pending','leased');
+    update public.wifi_sessions set status='expired',provision_error='Business, license or router is inactive'
+    where router_id=p_router_id and status='pending';
+  end if;
   with expired as (
     select s.id,s.router_id,s.business_id,s.client_mac
     from public.wifi_sessions s
@@ -77,7 +85,7 @@ begin
     with picked as (
       select c.id from public.router_commands c
       where c.router_id=p_router_id and c.expires_at>now()
-        and (v_router_status='connected' or c.command_type='revoke')
+        and ((v_router_status='connected' and private.business_is_active(v_business_id)) or c.command_type='revoke')
         and (c.status='pending' or (c.status='leased' and c.lease_expires_at<now()))
       order by c.created_at
       for update skip locked limit greatest(1,least(coalesce(p_limit,10),25))
