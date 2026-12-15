@@ -1,66 +1,57 @@
-# Business Onboarding — Single Link / Shared Web App
+# Business Owner Onboarding — Single Owner Link
 
-## Public entry point
-A single canonical business registration URL will be published from the Rumin AI Wi-Fi SaaS section, for example:
-- `https://wifi.example.com/business/register`
+## Owner-facing URL
+- Registration and Owner Portal: `https://viralsadmix-sudo.github.io/Rumin-AI-3.0./business-portal/`
+- This is the only link to share with a prospective Business Owner. Registration and the Owner Dashboard preview live on the same page.
+- Do not share the Customer Portal or any private platform-owner/admin route with Business Owners.
 
-The final production domain is not selected yet. Do not publish an example domain as a real working URL.
+## Customer-facing URL
+- Customer captive portal preview: `https://viralsadmix-sudo.github.io/Rumin-AI-3.0./customer-portal/`
+- This link is for customers only as a preview. In production, the router's captive-portal mechanism must redirect connected devices to a tenant-specific customer portal.
 
 ## User journey
-1. Business owner opens the registration link.
-2. Owner submits business name, owner identity/contact, location and requested plan.
-3. The server creates a **PENDING_APPLICATION** only; it does not create an active tenant session or grant dashboard access.
-4. The platform owner reviews the application inside the private Rumin AI Super Admin section.
-5. Owner approves or rejects. Approval alone is not sufficient if a commercial license has not been issued.
-6. Platform owner issues/assigns a tenant-bound license and activates the business.
-7. The same shared Business Web/PWA application provisions a tenant workspace; no per-business APK or separately built dashboard is required.
-8. Business owner signs in and can access only their own tenant records.
-9. Suspension, expiry or license revocation blocks protected dashboard APIs server-side.
+1. Business owner opens the Owner link and submits business name, owner identity/contact and location.
+2. The server creates a PENDING_APPLICATION only; it does not create an active tenant session or grant dashboard access.
+3. Platform Owner reviews the application in the private Super Admin system. Business Owners are not shown or given that route.
+4. Platform Owner approves or rejects the application and issues a tenant-bound license.
+5. Only after approval AND an active license, the owner can sign in to the shared Business Owner application.
+6. Owner creates packages (duration, speed/data allowance and price), for example 24 hours, 1, 2, 3, 7, 15, 20 or 30 days.
+7. Customer joins the Wi-Fi and the router redirects them to the Customer Captive Portal. Customer chooses a package and submits the request/payment details.
+8. The correct Business Owner receives the request and verifies payment, then accepts or rejects it.
+9. Only an accepted, valid request should cause the backend to authorize that customer's router session. Package expiry must revoke access.
 
-## Required application states
-- DRAFT (client-side only)
-- PENDING_APPLICATION
-- NEEDS_INFORMATION
-- REJECTED
-- APPROVED_AWAITING_LICENSE
-- ACTIVE
-- SUSPENDED
-- EXPIRED
-- REVOKED
+## Current UI preview
+- Owner registration and dashboard are separate tabs on the same Owner link.
+- Dashboard preview includes package creation with duration choices, a customer request list, and Accept/Reject preview actions.
+- Preview actions update only the page UI; they do not save data, notify an owner, charge a customer, or change router access.
+- Registration submission is disabled until backend identity, persistence, validation and anti-abuse controls exist.
+- The Customer Portal is a separate customer-facing page and must not expose the Owner Dashboard or Super Admin.
 
-## Phase 1 UI scope
-- Public registration screen
-- Pending/review status concept
-- Owner approval and license status concept in Super Admin
-- Business dashboard shell and locked state
-- One shared responsive web/PWA codebase
-
-The current HTML is a visual prototype. It intentionally does not submit or persist real data and the submit button is disabled until a backend exists.
-
-## Future API contract (design only)
+## Required API and security behavior (future backend)
 - `POST /api/v1/business-applications` — public, rate-limited application submission; returns application reference only.
 - `GET /api/v1/business-applications/me` — applicant's own status after verified identity.
-- `GET /api/v1/admin/business-applications` — Super Admin only.
-- `POST /api/v1/admin/business-applications/{id}/approve` — Super Admin only.
-- `POST /api/v1/admin/business-applications/{id}/reject` — Super Admin only.
-- `POST /api/v1/admin/licenses` — Super Admin only; issues tenant-bound license.
-- `GET /api/v1/business/workspace` — requires authenticated owner, ACTIVE tenant and valid license.
+- `GET /api/v1/business/workspace` — authenticated owner, ACTIVE tenant and valid license only.
+- `POST /api/v1/business/packages` — create/update packages within the authenticated tenant.
+- `GET /api/v1/customer/packages` — resolve packages for the router's tenant, not a client-supplied tenant ID.
+- `POST /api/v1/customer/access-requests` — create a pending package/access request.
+- `POST /api/v1/business/access-requests/{id}/approve` and `/reject` — only the owner authorized for that request's tenant.
+- `POST /api/v1/router/sessions/authorize` and `/revoke` — private router adapter service; never trust browser requests to directly authorize access.
+- `GET /api/v1/admin/business-applications`, approval and license endpoints — Super Admin only.
 
 ## Security constraints
-- Public registration can never select a role, tenant ID, license state or approval state.
-- Never accept `is_admin`, `super_admin`, `approved`, `active`, `tenant_id` or license grants from client-controlled request fields.
-- Super Admin creation is a controlled server bootstrap, not a public UI operation.
-- Every business API resolves tenant membership from server-verified identity.
-- Rate-limit registration and login; verify phone/email before sensitive status disclosure.
-- Audit every approval, rejection, license issuance, suspension and revocation.
-- Do not expose router credentials, payment secrets or admin tokens to browser code.
-- Do not store real personal data in the current prototype.
+- Public registration cannot choose a role, tenant ID, license state or approval state.
+- Never accept `is_admin`, `super_admin`, `approved`, `active`, `tenant_id` or license grants from client-controlled fields.
+- Super Admin identity is provisioned only by a controlled server-side bootstrap, protected by MFA and server-side RBAC.
+- Every business API resolves tenant membership from the authenticated server session; enforce tenant scope for every read and write.
+- Business Owners cannot create platform admins, approve themselves, issue licenses or see another tenant's customers.
+- Audit approval, rejection, package changes, payment decisions, license actions and router authorization/revocation.
+- Router credentials, payment secrets and admin tokens must never be stored in browser code or APK assets.
 
-## Not implemented in this phase
-- Database persistence and real identity verification.
-- Actual email/SMS notifications.
-- Payment collection or merchant onboarding.
-- Router configuration, captive portal enforcement or internet access control.
-- Production deployment/domain and PWA service-worker release pipeline.
+## Not implemented yet
+- Database persistence, real login/identity verification and account approvals.
+- Real notifications, payment verification and owner-specific tenant routing.
+- Router integration, automatic captive-portal redirect, internet authorization and expiry revocation.
+- Production-grade Super Admin authorization, MFA and audit-backed API enforcement.
+- Production custom domain and final hosting hardening.
 
-These features must be implemented and security-tested before the platform is marketed as operational.
+The current GitHub Pages site is a static UI preview, not an operational Wi-Fi service.
