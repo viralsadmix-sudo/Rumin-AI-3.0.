@@ -76,6 +76,11 @@ create index if not exists business_payment_methods_business_enabled_idx
 alter table public.business_portal_settings enable row level security;
 alter table public.business_payment_methods enable row level security;
 
+revoke all on public.business_portal_settings from public, anon;
+revoke all on public.business_payment_methods from public, anon;
+grant select, insert, update, delete on public.business_portal_settings to authenticated;
+grant select, insert, update, delete on public.business_payment_methods to authenticated;
+
 drop policy if exists business_portal_settings_owner_select on public.business_portal_settings;
 create policy business_portal_settings_owner_select on public.business_portal_settings
 for select to authenticated
