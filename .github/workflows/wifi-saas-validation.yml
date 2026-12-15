@@ -124,7 +124,7 @@ jobs:
           for token in ["Router Model Catalog Review", "admin_review_router_model", "router_model_submissions"]:
               if token not in admin:
                   raise SystemExit(f"Missing Super Admin model catalog workflow: {token}")
-          for token in ["wifi-customer-portal", "ctx", "payment_method_id", "transaction_reference"]:
+          for token in ["wifi-customer-portal", "ctx", "payment_method_id", "transaction_reference", "router_consume_portal_context", "already used", "client_mac"]:
               if token not in customer:
                   raise SystemExit(f"Missing Customer Portal workflow: {token}")
 
@@ -140,6 +140,7 @@ jobs:
               "wifi-saas/backend/migrations/20261215170000_bd_router_catalog_pilot_and_device_binding.sql",
               "wifi-saas/backend/migrations/20261215171000_publish_router_model_catalog.sql",
               "wifi-saas/backend/migrations/20261215171500_admin_router_model_review_rpc.sql",
+              "wifi-saas/backend/migrations/20261215173000_one_time_qr_context_binding.sql",
           ]
           for item in required_paths:
               if not Path(item).is_file():
