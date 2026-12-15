@@ -25,7 +25,28 @@ main{min-width:0;padding:25px clamp(14px,3vw,36px) 42px}.top{display:flex;justif
         <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
         <button class="btn wide" id="loginButton" type="submit">নিরাপদে লগইন</button>
       </form>
+      <button class="btn secondary wide" id="forgotPasswordButton" type="button" style="margin-top:10px">পাসওয়ার্ড ভুলে গেছেন?</button>
       <div id="loginMessage" class="message hidden"></div>
+    </div>
+    <div id="recoveryPanel" class="hidden">
+      <h1>পাসওয়ার্ড পুনরুদ্ধার</h1>
+      <p class="muted">অনুমোদিত Platform Owner-এর ইমেইলে নিরাপদ recovery link পাঠানো হবে। নতুন Super Admin তৈরি করা যাবে না।</p>
+      <form id="recoveryRequestForm">
+        <div class="field"><label for="recoveryEmail">Admin Email</label><input id="recoveryEmail" type="email" autocomplete="username" required value="viralsadmix@gmail.com" readonly></div>
+        <button class="btn wide" id="sendRecoveryButton" type="submit">রিকভারি লিংক পাঠান</button>
+      </form>
+      <div id="recoveryMessage" class="message hidden"></div>
+      <button class="btn secondary wide" id="backToLoginButton" type="button" style="margin-top:10px">লগইনে ফিরে যান</button>
+    </div>
+    <div id="newPasswordPanel" class="hidden">
+      <h1>নতুন পাসওয়ার্ড সেট করুন</h1>
+      <p class="muted">রিকভারি ইমেইলের নিরাপদ লিংক দিয়ে আসার পর এখানে নতুন পাসওয়ার্ড দিন।</p>
+      <form id="newPasswordForm">
+        <div class="field"><label for="newPassword">নতুন Password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="12" required></div>
+        <div class="field"><label for="confirmNewPassword">পাসওয়ার্ড নিশ্চিত করুন</label><input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="12" required></div>
+        <button class="btn wide" id="saveNewPasswordButton" type="submit">নতুন পাসওয়ার্ড সংরক্ষণ করুন</button>
+      </form>
+      <div id="newPasswordMessage" class="message hidden"></div>
     </div>
     <div id="mfaPanel" class="hidden">
       <h1 id="mfaTitle">দ্বিতীয় নিরাপত্তা যাচাই</h1><p id="mfaDescription" class="muted"></p>
@@ -116,7 +137,12 @@ function status(v){return '<span class="status '+escapeHtml(v)+'">'+escapeHtml(v
 function showToast(msg,type){const t=$('toast');t.textContent=msg;t.className='toast '+(type||'') ;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),4500);}
 function message(id,msg,type){const e=$(id);e.textContent=msg;e.className='message '+(type||'');e.classList.remove('hidden');}
 function hide(id){$(id).classList.add('hidden');}
-function showLogin(msg){$('adminView').classList.add('hidden');$('authView').classList.remove('hidden');$('loginPanel').classList.remove('hidden');$('mfaPanel').classList.add('hidden');if(msg)message('loginMessage',msg,'error');}
+function showAuthPanel(panel,msg,type){
+ $('adminView').classList.add('hidden');$('authView').classList.remove('hidden');
+ ['loginPanel','recoveryPanel','newPasswordPanel','mfaPanel'].forEach(id=>$(id).classList.toggle('hidden',id!==panel));
+ if(msg){const target=panel==='recoveryPanel'?'recoveryMessage':panel==='newPasswordPanel'?'newPasswordMessage':'loginMessage';message(target,msg,type||'error');}
+}
+function showLogin(msg){showAuthPanel('loginPanel',msg,'error');}
 function showMfa(title,desc,qr,secret){$('loginPanel').classList.add('hidden');$('mfaPanel').classList.remove('hidden');$('mfaTitle').textContent=title;$('mfaDescription').textContent=desc;$('qrArea').classList.toggle('hidden',!qr);if(qr)$('qrImage').src=qr;$('totpSecret').textContent=secret||'';$('totpCode').value='';hide('mfaMessage');}
 async function requireAdmin(session){
  if(!session||!session.user){showLogin();return;}
@@ -231,6 +257,35 @@ document.addEventListener('click',e=>{
  const actionButton=e.target.closest('[data-action]');if(actionButton){action(actionButton);return;}
  const tab=e.target.closest('[data-tab]');if(tab){const name=tab.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id==='panel-'+name));}
 });
+$('forgotPasswordButton').addEventListener('click',()=>showAuthPanel('recoveryPanel'));
+$('backToLoginButton').addEventListener('click',()=>showLogin());
+$('recoveryRequestForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!db){message('recoveryMessage','Supabase সংযোগ পাওয়া যায়নি।','error');return;}
+ const button=$('sendRecoveryButton');button.disabled=true;
+ try{
+  const email=$('recoveryEmail').value.trim().toLowerCase();
+  if(email!=='viralsadmix@gmail.com')throw new Error('অনুমোদিত Admin email ব্যবহার করুন।');
+  const redirectTo=window.location.origin+window.location.pathname;
+  const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo});
+  if(error)throw error;
+  message('recoveryMessage','রিকভারি অনুরোধ গ্রহণ করা হয়েছে। ইমেইলের Inbox ও Spam folder দেখুন। লিংক না এলে Supabase Auth URL Configuration-এ এই পেজের URL অনুমোদিত আছে কি না যাচাই করতে হবে।','ok');
+ }catch(err){message('recoveryMessage',err.message||String(err),'error');}
+ finally{button.disabled=false;}
+});
+$('newPasswordForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const password=$('newPassword').value,confirmPassword=$('confirmNewPassword').value;
+ if(password.length<12){message('newPasswordMessage','কমপক্ষে ১২ অক্ষরের পাসওয়ার্ড দিন।','error');return;}
+ if(password!==confirmPassword){message('newPasswordMessage','দুটি পাসওয়ার্ড মিলছে না।','error');return;}
+ const button=$('saveNewPasswordButton');button.disabled=true;
+ try{
+  const {error}=await db.auth.updateUser({password});if(error)throw error;
+  $('newPassword').value='';$('confirmNewPassword').value='';
+  await db.auth.signOut();
+  showLogin('নতুন পাসওয়ার্ড সংরক্ষিত হয়েছে। এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।');
+ }catch(err){message('newPasswordMessage',err.message||String(err),'error');}
+ finally{button.disabled=false;}
+});
 $('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();if(!db){message('loginMessage','Supabase client library load হয়নি। Internet/CDN connection পরীক্ষা করুন।','error');return;}
  const button=$('loginButton');button.disabled=true;
@@ -244,7 +299,11 @@ $('logoutButton').addEventListener('click',async()=>{await db.auth.signOut();pen
 $('refreshButton').addEventListener('click',loadDashboard);
 if(!db){message('loginMessage','Supabase SDK load হয়নি। Network connection চালু করে page reload করুন।','error');}
 else{
- db.auth.onAuthStateChange((event,session)=>{if((event==='INITIAL_SESSION')&&session&&!authRouting){authRouting=true;setTimeout(()=>requireAdmin(session).catch(e=>showLogin(e.message)).finally(()=>{authRouting=false;}),0);}if(event==='SIGNED_OUT')showLogin();});
+ db.auth.onAuthStateChange((event,session)=>{
+  if(event==='PASSWORD_RECOVERY'){showAuthPanel('newPasswordPanel');return;}
+  if((event==='INITIAL_SESSION'||event==='SIGNED_IN')&&session&&!authRouting){authRouting=true;setTimeout(()=>requireAdmin(session).catch(e=>showLogin(e.message)).finally(()=>{authRouting=false;}),0);}
+  if(event==='SIGNED_OUT')showLogin();
+ });
  db.auth.getSession().then(({data})=>{if(data.session&&!authRouting){authRouting=true;requireAdmin(data.session).catch(e=>showLogin(e.message)).finally(()=>{authRouting=false;});}});
 }
 })();
