@@ -1,0 +1,100 @@
+name: Rumin Wi-Fi SaaS Integration Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'app/src/main/assets/**'
+      - 'wifi-saas/**'
+      - '.github/workflows/wifi-saas-validation.yml'
+  push:
+    branches:
+      - feature/wifi-saas-super-admin-main-2026-12-15
+      - main
+    paths:
+      - 'app/src/main/assets/**'
+      - 'wifi-saas/**'
+      - '.github/workflows/wifi-saas-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android-and-ui-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Validate embedded Wi-Fi portal files
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          files = [
+              Path("app/src/main/assets/index.html"),
+              Path("app/src/main/assets/wifi-saas/business-portal/index.html"),
+              Path("app/src/main/assets/wifi-saas/customer-portal.html"),
+              Path("app/src/main/assets/wifi-saas/index.html"),
+              Path("app/src/main/assets/wifi-saas/customer-portal/index.html"),
+              Path("app/src/main/assets/wifi-saas/super-admin/index.html"),
+              Path("wifi-saas/index.html"),
+              Path("wifi-saas/customer-portal/index.html"),
+              Path("wifi-saas/super-admin/index.html"),
+          ]
+
+          class Validator(HTMLParser):
+              def error(self, message):
+                  raise RuntimeError(message)
+
+          for path in files:
+              if not path.is_file():
+                  raise SystemExit(f"Missing required UI file: {path}")
+              parser = Validator()
+              parser.feed(path.read_text(encoding="utf-8"))
+              parser.close()
+              print(f"HTML parsed: {path}")
+
+          app = files[0].read_text(encoding="utf-8")
+          required = [
+              'data-v="wifi"',
+              'id="v-wifi"',
+              'id="wifiWebsite"',
+              'wifi-saas/index.html',
+              'wifi-saas/business-portal/index.html',
+              'wifi-saas/customer-portal.html',
+          ]
+          for token in required:
+              if token not in app:
+                  raise SystemExit(f"Missing app integration marker: {token}")
+          print("Wi-Fi SaaS app entry point and local portal routes verified.")
+          PY
+      - name: Validate Super Admin JavaScript and migration assets
+        run: |
+          cmp -s wifi-saas/super-admin/index.html app/src/main/assets/wifi-saas/super-admin/index.html
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("wifi-saas/super-admin/index.html").read_text(encoding="utf-8")
+          match = re.search(r"<script>\s*(.*?)</script>", html, re.S)
+          if not match:
+              raise SystemExit("Missing Super Admin application script")
+          Path("/tmp/rumin-super-admin.js").write_text(match.group(1), encoding="utf-8")
+          migrations = sorted(Path("wifi-saas/backend/migrations").glob("*.sql"))
+          if len(migrations) < 3:
+              raise SystemExit("Expected the three Super Admin SQL migration source files")
+          print(f"Extracted JS; found {len(migrations)} SQL migration files.")
+          PY
+          node --check /tmp/rumin-super-admin.js
+      - name: Build Android debug variant
+        run: gradle --no-daemon assembleDebug
