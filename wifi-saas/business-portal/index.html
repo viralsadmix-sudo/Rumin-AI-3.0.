@@ -31,7 +31,7 @@
 <div class="stats"><div class="tile"><small>Connected Customers</small><b id="customerCount">0</b></div><div class="tile"><small>Pending Requests</small><b id="pendingCount">2</b></div><div class="tile"><small>Active Packages</small><b id="packageCount">6</b></div></div>
 <div class="nav"><button class="active" data-view="packages">ইন্টারনেট প্যাকেজ</button><button data-view="requests">কাস্টমার অনুরোধ</button><button data-view="business">আমার ব্যবসা</button><button data-view="routers">রাউটার</button></div>
 <section id="packagesView" class="panel">
-<h2>ইন্টারনেট প্যাকেজ তৈরি করুন</h2><p class="sub">কাস্টমার Wi-Fi-তে যুক্ত হলে এই প্যাকেজগুলো দেখতে পাবে। মেয়াদ ও মূল্য আপনার ব্যবসা অনুযায়ী নির্ধারণ করবেন।</p>
+<h2>ইন্টারনেট প্যাকেজ তৈরি করুন</h2><p class="sub">নির্দিষ্ট প্যাকেজের পাশাপাশি দৈনিক মূল্য নির্ধারণ করে কাস্টম মেয়াদও চালু করতে পারবেন।</p>
 <form id="packageForm"><div class="grid">
 <div class="field"><label for="packageName">প্যাকেজের নাম</label><input id="packageName" required placeholder="যেমন: Daily 2 Mbps"></div>
 <div class="field"><label for="duration">প্যাকেজের মেয়াদ</label><select id="duration"><option value="24 ঘণ্টা">২৪ ঘণ্টা</option><option value="১ দিন">১ দিন</option><option value="২ দিন">২ দিন</option><option value="৩ দিন">৩ দিন</option><option value="৭ দিন">৭ দিন</option><option value="১৫ দিন">১৫ দিন</option><option value="২০ দিন">২০ দিন</option><option value="৩০ দিন">৩০ দিন (১ মাস)</option></select></div>
@@ -39,6 +39,16 @@
 <div class="field"><label for="price">মূল্য (৳)</label><input id="price" type="number" min="0" required placeholder="যেমন: ৫০"></div>
 </div><button class="btn fullbtn" type="submit">+ প্যাকেজ যোগ করুন (Preview)</button></form>
 <div class="notice">এই তালিকা এখন শুধু এই ব্রাউজারের Preview। Backend যুক্ত হলে প্যাকেজগুলো সংরক্ষিত হবে এবং Customer Captive Portal-এ দেখানো হবে।</div>
+<section class="panel" style="margin-top:16px">
+<h2>কাস্টম মেয়াদের মূল্য নির্ধারণ</h2>
+<p class="sub">আপনি প্রতি দিনের মূল্য ঠিক করবেন। কাস্টমার ৪, ৫, ১০, ১১ বা যেকোনো অনুমোদিত দিনের সংখ্যা লিখলে সিস্টেম নিজে মোট মূল্য হিসাব করবে। কাস্টমার মূল্য পরিবর্তন করতে পারবে না।</p>
+<div class="grid">
+<div class="field"><label for="dailyRate">প্রতি দিনের মূল্য (৳)</label><input id="dailyRate" type="number" min="0.01" step="0.01" placeholder="যেমন: ১০"></div>
+<div class="field"><label for="maxDays">সর্বোচ্চ মেয়াদ (দিন)</label><input id="maxDays" type="number" min="1" max="365" value="90"></div>
+</div>
+<button class="btn fullbtn" type="button" id="saveDurationPricing">কাস্টম মেয়াদের মূল্য সংরক্ষণ (Preview)</button>
+<div class="notice" id="pricingStatus">প্রতি দিনের মূল্য নির্ধারণ না করা পর্যন্ত Customer Portal-এ কাস্টম মেয়াদের দাম দেখানো হবে না।</div>
+</section>
 <div id="packageList" class="package-list">
 <div class="item"><div><b>Daily Basic</b><small>২৪ ঘণ্টা · 2 Mbps · Unlimited</small></div><b>৳২০</b></div>
 <div class="item"><div><b>3 Days Pack</b><small>৩ দিন · 3 Mbps · Unlimited</small></div><b>৳৫০</b></div>
@@ -66,6 +76,11 @@
 const regTab=document.getElementById('registerTab'),dashTab=document.getElementById('dashboardTab'),reg=document.getElementById('registration'),dash=document.getElementById('dashboard');
 function show(which){const isReg=which==='reg';reg.classList.toggle('hidden',!isReg);dash.classList.toggle('hidden',isReg);regTab.classList.toggle('active',isReg);dashTab.classList.toggle('active',!isReg)}
 regTab.addEventListener('click',()=>show('reg'));dashTab.addEventListener('click',()=>show('dash'));document.getElementById('regForm').addEventListener('submit',e=>e.preventDefault());
+const pricingKey='rumin_wifi_owner_duration_pricing_v1';
+const dailyRateInput=document.getElementById('dailyRate'),maxDaysInput=document.getElementById('maxDays'),pricingStatus=document.getElementById('pricingStatus');
+try{const saved=JSON.parse(localStorage.getItem(pricingKey)||'null');if(saved){dailyRateInput.value=saved.dailyRate;maxDaysInput.value=saved.maxDays;pricingStatus.textContent='সংরক্ষিত Preview মূল্য: ৳'+saved.dailyRate+' / দিন · সর্বোচ্চ '+saved.maxDays+' দিন';}}catch(_){}
+document.getElementById('saveDurationPricing').addEventListener('click',()=>{const rate=Number(dailyRateInput.value),max=Math.floor(Number(maxDaysInput.value));if(!Number.isFinite(rate)||rate<=0||!Number.isInteger(max)||max<1||max>365){pricingStatus.textContent='সঠিক দৈনিক মূল্য এবং ১–৩৬৫ দিনের সীমা দিন।';return;}const cfg={dailyRate:rate,maxDays:max};try{localStorage.setItem(pricingKey,JSON.stringify(cfg));pricingStatus.textContent='সংরক্ষিত Preview মূল্য: ৳'+rate+' / দিন · সর্বোচ্চ '+max+' দিন। Customer Portal একই ব্রাউজারে এই মূল্য পড়বে।';}catch(_){pricingStatus.textContent='এই ব্রাউজারে সংরক্ষণ করা যায়নি।';}});
+
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));['packages','requests','business','routers'].forEach(v=>document.getElementById(v+'View').classList.toggle('hidden',v!==b.dataset.view));}));
 document.getElementById('packageForm').addEventListener('submit',e=>{e.preventDefault();const name=document.getElementById('packageName').value.trim(),duration=document.getElementById('duration').value,speed=document.getElementById('speed').value.trim()||'স্পিড নির্ধারিত নয়',price=document.getElementById('price').value;const row=document.createElement('div');row.className='item';const info=document.createElement('div'),title=document.createElement('b'),meta=document.createElement('small'),cost=document.createElement('b');title.textContent=name;meta.textContent=duration+' · '+speed;cost.textContent='৳'+price;info.append(title,meta);row.append(info,cost);document.getElementById('packageList').prepend(row);e.target.reset();});
 document.querySelectorAll('.request').forEach(row=>row.querySelectorAll('button').forEach(btn=>btn.addEventListener('click',()=>{const accepted=btn.classList.contains('approve');const info=row.querySelector('div');const state=document.createElement('span');state.className='status';state.textContent=accepted?'PREVIEW: ACCEPTED':'PREVIEW: REJECTED';row.replaceChildren(info,state);const p=document.getElementById('pendingCount');p.textContent=Math.max(0,Number(p.textContent)-1);if(accepted){const c=document.getElementById('customerCount');c.textContent=Number(c.textContent)+1;}})));
