@@ -53,10 +53,18 @@ Deno.serve(async (req) => {
     if (action === "issue_portal_context") {
       const mac = String(body.client_mac || "").toLowerCase();
       if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(mac)) return json({ error: "Valid client MAC is required" }, 400);
+      const nonce = crypto.randomUUID();
       const exp = Math.floor(Date.now() / 1000) + 600;
-      const { data: ctx, error: signError } = await db.rpc("router_sign_context", { p_payload: { router_id: router.id, client_mac: mac, client_ip: String(body.client_ip || "").slice(0, 64), exp, nonce: crypto.randomUUID() } });
+      const expiresAt = new Date(exp * 1000).toISOString();
+      const clientIp = String(body.client_ip || "").trim();
+      const { error: registerError } = await db.rpc("router_register_portal_context", {
+        p_nonce: nonce, p_router_id: router.id, p_client_mac: mac,
+        p_client_ip: clientIp || null, p_expires_at: expiresAt,
+      });
+      if (registerError) throw registerError;
+      const { data: ctx, error: signError } = await db.rpc("router_sign_context", { p_payload: { router_id: router.id, client_mac: mac, client_ip: clientIp.slice(0, 64), exp, nonce } });
       if (signError || !ctx) throw signError || new Error("Could not sign portal context");
-      return json({ ok: true, context: ctx, expires_at: new Date(exp * 1000).toISOString() });
+      return json({ ok: true, context: ctx, expires_at: expiresAt, binding: "single-use-client-mac" });
     }
     if (action === "poll") {
       const { data, error } = await db.rpc("router_claim_commands", { p_router_id: router.id, p_limit: Math.min(25, Math.max(1, Number(body.limit || 10))) });
