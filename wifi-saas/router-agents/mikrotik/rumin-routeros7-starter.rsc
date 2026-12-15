@@ -27,6 +27,7 @@
       }
     }
   }
+  :if ($kind="test") do={:if ([:len [/ip hotspot find where disabled=no]]=0) do={:set success false; :set err "no enabled Hotspot server"}}
   :if ($kind="revoke") do={
     :do {/ip hotspot ip-binding remove [find where comment=$comment]} on-error={:set success false; :set err "hotspot ip-binding remove failed"};
   }
