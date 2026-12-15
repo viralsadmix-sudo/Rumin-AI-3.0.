@@ -178,6 +178,23 @@ body{background:#05060f;color:#fff}
   </section>
  <section class="view" id="v-chat"><div id="log"></div></section>
  <section class="view" id="v-act"><div id="grid"></div></section>
+ <section class="view" id="v-wifi" aria-label="Wi-Fi SaaS Management">
+  <div style="max-width:980px;margin:18px auto;padding:18px;color:#eef2ff">
+   <div style="font-size:11px;letter-spacing:.14em;color:#b9a2ff">RUMIN AI / BUSINESS PLATFORM</div>
+   <h2 style="margin:8px 0;font-size:25px">Wi-Fi SaaS Management</h2>
+   <p style="color:#aab6d3;line-height:1.7">একটি প্ল্যাটফর্ম থেকে Wi-Fi ব্যবসা পরিচালনা। Business Owner আবেদন করবেন একটি shared registration page থেকে। অনুমোদন ও বৈধ লাইসেন্স ছাড়া Dashboard সক্রিয় হবে না।</p>
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:18px 0">
+    <div style="padding:14px;border:1px solid #39466d;border-radius:13px;background:#11182e"><b>🔐 Super Admin</b><p style="font-size:12px;color:#aab6d3">শুধু Platform Owner-এর জন্য। নিরাপদ server login ও MFA যুক্ত না হওয়া পর্যন্ত কোনো Admin action চালু নয়।</p><span style="font-size:11px;color:#f2c96d">Private backend pending</span></div>
+    <div style="padding:14px;border:1px solid #39466d;border-radius:13px;background:#11182e"><b>🏢 Business Registration</b><p style="font-size:12px;color:#aab6d3">সব Business Owner একই registration page ব্যবহার করবেন। আবেদন জমা মানেই account approval নয়।</p><button id="wifiRegister" style="border:0;border-radius:9px;padding:9px 12px;background:#6d45bb;color:white">Registration খুলুন</button></div>
+    <div style="padding:14px;border:1px solid #39466d;border-radius:13px;background:#11182e"><b>📶 Customer Captive Portal</b><p style="font-size:12px;color:#aab6d3">Payment submit করলেই internet চালু হবে না। Owner approval-এর পর নির্দিষ্ট সময়ের access দেওয়ার নকশা।</p><button id="wifiCustomer" style="border:0;border-radius:9px;padding:9px 12px;background:#315eaa;color:white">Portal Preview</button></div>
+   </div>
+   <div id="wifiFrameWrap" style="display:none;border:1px solid #39466d;border-radius:14px;overflow:hidden;background:#080b1b">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 13px;background:#151d38"><b id="wifiFrameTitle" style="font-size:12px">Preview</b><button id="wifiClose" style="background:#303b60;color:white;border:0;border-radius:8px;padding:6px 10px">বন্ধ করুন</button></div>
+    <iframe id="wifiFrame" title="Wi-Fi SaaS preview" src="about:blank" style="display:block;width:100%;height:780px;border:0;background:#080b1b" sandbox="allow-forms allow-scripts allow-same-origin"></iframe>
+   </div>
+   <p style="font-size:11px;color:#f0cc86;line-height:1.7">Prototype notice: Registration, Admin approval, licensing, payment verification এবং router control এখনো live backend-এর সঙ্গে যুক্ত নয়। এই preview-তে কোনো বাস্তব account, payment বা internet access তৈরি হবে না।</p>
+  </div>
+ </section>
 </main>
 <div id="bar"><input id="txt" placeholder="লিখুন বা বলুন…" autocomplete="off"><button id="send" aria-label="পাঠান">➤</button></div>
 <nav>
@@ -185,6 +202,7 @@ body{background:#05060f;color:#fff}
   <button data-v="chat"><span>💬</span>Chat</button>
   <button data-v="act"><span>▦</span>Actions</button>
   <button data-v="set"><span>⚙</span>Settings</button>
+  <button data-v="wifi"><span>📶</span>Wi-Fi</button>
 </nav>
 <div id="sheet"><div id="sheetBox"></div></div>
 <div id="set">
@@ -770,7 +788,7 @@ function handle(text){
 
 /* ---------- Views, sheets, buttons ---------- */
 const on=(id,fn)=>{const e=$(id);if(e)e.addEventListener('click',fn)};
-function go(v){document.body.dataset.v=v;['home','chat','act'].forEach(k=>$('v-'+k).classList.toggle('on',k===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='chat')$('log').scrollTop=1e9}
+function go(v){document.body.dataset.v=v;['home','chat','act','wifi'].forEach(k=>$('v-'+k).classList.toggle('on',k===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='chat')$('log').scrollTop=1e9}
 function sheet(title,build){const b=$('sheetBox');b.innerHTML='';const h=document.createElement('h3');h.textContent=title;b.appendChild(h);build(b);$('sheet').classList.add('open')}
 function closeSheet(){$('sheet').classList.remove('open')}
 function opt(b,label,fn){const o=document.createElement('button');o.className='opt';o.textContent=label;o.onclick=()=>{closeSheet();fn()};b.appendChild(o)}
@@ -813,8 +831,11 @@ on('bText',()=>{smartMode=false;promptMode=false;live=false;voiceMode=false;hist
 on('bSmart',()=>{smartMode=true;promptMode=false;go('chat');add('স্মার্ট মোড চালু। যেকোনো কাজ বলুন, ধাপে ধাপে করব। বন্ধ করতে “টেক্সট চ্যাট” চাপুন।','s')});
 on('bQuick',()=>sheet('দ্রুত কাজ',b=>QUICK.forEach(q=>opt(b,q,()=>{go('chat');handle(q)}))));
 on('bAct',()=>go('act'));on('bSet',openSettings);on('gear',openSettings);
-on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল';b.appendChild(p);opt(b,'কথোপকথন মুছুন',()=>{hist=[];$('log').innerHTML=''});opt(b,'অনুমতি চালু করুন',()=>$('perm').click());opt(b,'Agent কাজের লগ দেখুন',()=>{let rows=[];try{rows=JSON.parse(LS.get('rumin_agent_audit','[]'))}catch(e){}const recent=rows.slice(-20);const summary=recent.map((x,i)=>(i+1)+'. '+new Date(x.at).toLocaleString('bn-BD')+' — '+x.goal+' — '+x.entry).join('\\n');add(recent.length?summary:'এখনো কোনো Agent কাজের লগ নেই।','s');go('chat')})}));
+on('menu',()=>sheet('রুমিন AI 3.0',b=>{const p=document.createElement('p');p.textContent='ডেভেলপার: সাব্বির আহমেদ রুবেল';b.appendChild(p);opt(b,'কথোপকথন মুছুন',()=>{hist=[];$('log').innerHTML=''});opt(b,'অনুমতি চালু করুন',()=>$('perm').click());opt(b,'Wi-Fi SaaS Management',()=>go('wifi'));opt(b,'Agent কাজের লগ দেখুন',()=>{let rows=[];try{rows=JSON.parse(LS.get('rumin_agent_audit','[]'))}catch(e){}const recent=rows.slice(-20);const summary=recent.map((x,i)=>(i+1)+'. '+new Date(x.at).toLocaleString('bn-BD')+' — '+x.goal+' — '+x.entry).join('\\n');add(recent.length?summary:'এখনো কোনো Agent কাজের লগ নেই।','s');go('chat')})}));
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='set')openSettings();else go(b.dataset.v)}));
+ on('wifiRegister',()=>{ $('wifiFrameTitle').textContent='Business Registration & Dashboard Preview';$('wifiFrame').src='wifi-saas/business-portal/index.html';$('wifiFrameWrap').style.display='block'; });
+ on('wifiCustomer',()=>{ $('wifiFrameTitle').textContent='Customer Captive Portal Preview';$('wifiFrame').src='wifi-saas/customer-portal.html';$('wifiFrameWrap').style.display='block'; });
+ on('wifiClose',()=>{ $('wifiFrame').src='about:blank';$('wifiFrameWrap').style.display='none'; });
 
 on('send',()=>handle($('txt').value));
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')handle($('txt').value)});
