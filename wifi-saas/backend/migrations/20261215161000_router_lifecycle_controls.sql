@@ -25,6 +25,7 @@ returns jsonb language plpgsql security definer set search_path=''
 as $function$
 declare v_router public.business_routers%rowtype;
 begin
+  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
   select * into v_router from public.business_routers where id=p_router_id for update;
   if not found or not private.owns_business(v_router.business_id) or not private.business_is_active(v_router.business_id) then
     raise exception 'Router not found or owner access denied' using errcode='42501';
@@ -103,6 +104,7 @@ returns jsonb language plpgsql security definer set search_path=''
 as $function$
 declare v_router public.business_routers%rowtype; v_command public.router_commands%rowtype;
 begin
+  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
   select * into v_router from public.business_routers where id=p_router_id for update;
   if not found or not private.owns_business(v_router.business_id) or not private.business_is_active(v_router.business_id) then
     raise exception 'Router not found or owner access denied' using errcode='42501';
