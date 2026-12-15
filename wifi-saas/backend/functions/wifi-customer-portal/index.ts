@@ -37,7 +37,7 @@ async function loadSite(routerId: string) {
   const { data: settings } = await db.from("business_portal_settings").select("portal_title,welcome_text,language_code,logo_url,banner_url,background_color,accent_color,button_color,contact_phone,terms_text,ssid_name").eq("business_id", business.id).eq("published", true).maybeSingle();
   if (!settings) throw new Error("এই Wi-Fi Customer Portal এখনো প্রকাশ করা হয়নি");
   const [{ data: packages }, { data: pricing }, { data: methods }] = await Promise.all([
-    db.from("wifi_packages").select("id,name,duration_days,price_paisa").eq("business_id", business.id).eq("is_active", true).order("price_paisa"),
+    db.from("wifi_packages").select("id,name,duration_days,price_paisa,speed_label,data_allowance").eq("business_id", business.id).eq("is_active", true).order("price_paisa"),
     db.from("duration_pricing").select("daily_price_paisa,max_days").eq("business_id", business.id).eq("is_active", true).maybeSingle(),
     db.from("business_payment_methods").select("id,method_code,display_name,account_label,account_number,customer_instructions").eq("business_id", business.id).eq("enabled", true).order("sort_order"),
   ]);
@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
     const phone = String(body.customer_phone || "").replace(/[^0-9+]/g, "").slice(0, 24);
     const transaction = String(body.transaction_reference || "").trim().slice(0, 120);
     const days = Number(body.requested_days);
-    const methodId = String(body.payment_method_id || "");
+    const methodId = String(body.payment_method_id || "");\n    const packageId = String(body.package_id || "");
     if (phone.length < 8 || !transaction || !Number.isInteger(days) || days < 1) return json({ error: "মোবাইল নম্বর, Transaction ID এবং সঠিক মেয়াদ দিন" }, 400);
     const method = site.payment_methods.find((m: any) => m.id === methodId);
     if (!method) return json({ error: "পেমেন্ট পদ্ধতি পাওয়া যায়নি" }, 400);
@@ -74,7 +74,7 @@ Deno.serve(async (req) => {
     const requestCode = "RUM-" + crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase();
     const { data: request, error: requestError } = await db.from("customer_requests").insert({
       business_id: site.business.id, customer_user_id: null, customer_name: null, customer_phone: phone,
-      requested_days: days, quoted_price_paisa: amount, status: "pending", router_id: context.router_id,
+      requested_days: billedDays, quoted_price_paisa: amount, status: "pending", router_id: context.router_id,
       client_mac: context.client_mac, client_ip: context.client_ip || null, payment_method_id: method.id, request_code: requestCode,
     }).select("id,request_code,status,quoted_price_paisa").single();
     if (requestError) throw requestError;
