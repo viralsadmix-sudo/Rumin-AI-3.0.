@@ -58,3 +58,12 @@
 - Production custom domain and final hosting hardening.
 
 The current GitHub Pages site is a static UI preview, not an operational Wi-Fi service.
+
+
+## Owner-managed portal design
+- After approval and license activation, the Business Owner will manage the full customer-facing home page from the Owner Dashboard Portal Builder.
+- Owner-controlled fields include SSID display name, separate portal title, welcome text, logo/banner, colors, language, packages, payment methods/account instructions, contact information and terms.
+- If the router adapter reports the active SSID, the backend synchronizes it to the tenant portal's SSID display field. The Owner may still choose a separate welcome title.
+- The current Portal Builder is a local browser preview only. Production must persist settings in business_portal_settings and resolve them through a trusted router/site binding.
+- Payment methods are tenant-scoped records; manual methods can be configured independently and future payment gateways use provider adapters. API secrets must remain server-side.
+- Every license must show issuer attribution: **Sabbir Ahmed Rubel — Super Admin**. The database and privileged license RPCs, not client form fields, enforce that attribution.
