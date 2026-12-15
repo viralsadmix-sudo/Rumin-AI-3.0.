@@ -56,6 +56,12 @@ Deno.serve(async (req) => {
     const billedDays = selectedPackage ? Number(selectedPackage.duration_days) : days;
     const amount = selectedPackage ? Number(selectedPackage.price_paisa) : days * Number(site.pricing?.daily_price_paisa ?? 0);
     if (!Number.isSafeInteger(amount) || amount < 1) return json({ error: "প্যাকেজ মূল্য সঠিক নয়" }, 400);
+    if (!context.nonce || !/^[0-9a-f-]{36}$/i.test(String(context.nonce))) return json({ error: "QR/Portal context invalid. Wi-Fi থেকে নতুন করে সংযুক্ত হন।" }, 403);
+    const { data: consumedContext, error: consumeError } = await db.rpc("router_consume_portal_context", {
+      p_nonce: context.nonce, p_router_id: context.router_id, p_client_mac: context.client_mac,
+    });
+    if (consumeError || !consumedContext) return json({ error: "এই QR/Portal link মেয়াদোত্তীর্ণ অথবা ইতিমধ্যে ব্যবহার হয়েছে। নিজের Wi-Fi সংযোগ থেকে নতুন Portal link নিন।" }, 409);
+
     const phoneHashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(phone));
     const phoneHash = [...new Uint8Array(phoneHashBytes)].map(x => x.toString(16).padStart(2, "0")).join("");
     const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
