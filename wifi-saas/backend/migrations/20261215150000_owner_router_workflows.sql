@@ -104,7 +104,7 @@ as $function$
 declare v_body text; v_signature text; v_secret bytea; v_expected bytea; v_actual bytea; v_payload jsonb; v_encoded text;
 begin
   if coalesce(auth.jwt()->>'role','') <> 'service_role' then raise exception 'Service role required' using errcode='42501'; end if;
-  if length(coalesce(p_token,''))>4096 or array_length(string_to_array(p_token,'.'),1)<>2 then raise exception 'Invalid portal context'; end if;
+  if length(coalesce(p_token,''))>4096 or array_length(string_to_array(p_token,'.'),1) is distinct from 2 then raise exception 'Invalid portal context'; end if;
   v_body:=split_part(p_token,'.',1); v_signature:=split_part(p_token,'.',2);
   select secret into v_secret from private.router_context_secrets where singleton=true;
   v_encoded:=translate(v_body,'-_','+/')||repeat('=',(4-length(v_body)%4)%4);
