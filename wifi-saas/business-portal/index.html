@@ -29,7 +29,7 @@
 <div class="panel">
 <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><h2>Owner Dashboard</h2><p class="sub" style="margin:5px 0 0">এটি ড্যাশবোর্ডের UI Preview — বাস্তব অ্যাকাউন্ট নয়।</p></div><span class="status">PREVIEW ONLY · NOT ACTIVATED</span></div>
 <div class="stats"><div class="tile"><small>Connected Customers</small><b id="customerCount">0</b></div><div class="tile"><small>Pending Requests</small><b id="pendingCount">2</b></div><div class="tile"><small>Active Packages</small><b id="packageCount">6</b></div></div>
-<div class="nav"><button class="active" data-view="packages">ইন্টারনেট প্যাকেজ</button><button data-view="requests">কাস্টমার অনুরোধ</button><button data-view="business">আমার ব্যবসা</button><button data-view="routers">রাউটার</button></div>
+<div class="nav"><button class="active" data-view="packages">ইন্টারনেট প্যাকেজ</button><button data-view="requests">কাস্টমার অনুরোধ</button><button data-view="portal">Customer Portal সাজান</button><button data-view="business">আমার ব্যবসা</button><button data-view="routers">রাউটার</button></div>
 <section id="packagesView" class="panel">
 <h2>ইন্টারনেট প্যাকেজ তৈরি করুন</h2><p class="sub">নির্দিষ্ট প্যাকেজের পাশাপাশি দৈনিক মূল্য নির্ধারণ করে কাস্টম মেয়াদও চালু করতে পারবেন।</p>
 <form id="packageForm"><div class="grid">
@@ -67,6 +67,26 @@
 <div class="notice">Accept/Reject বাটনগুলো কেবল UI আচরণ দেখায়। বাস্তবে ইন্টারনেট চালু বা বন্ধ করে না। Backend + Router API যুক্ত হলে Owner-এর Accept-এর পর নির্দিষ্ট Customer session authorize হবে; মেয়াদ শেষ হলে access revoke হবে।</div>
 </section>
 <section id="businessView" class="panel hidden"><h2>আমার ব্যবসা</h2><p class="sub">Business profile, আবেদন অবস্থা ও লাইসেন্সের তথ্য এখানে থাকবে।</p><div class="item"><div><b>Account status</b><small>Owner approval ও license activation অপেক্ষমাণ</small></div><span class="status">PENDING</span></div></section>
+<section id="portalView" class="panel hidden">
+<h2>Customer Portal Builder</h2><p class="sub">কাস্টমার যে Wi-Fi-তে যুক্ত হবে, তার নামসহ নিজের Portal-এর হোমপেজ সাজান। নিচের সেটিংস এই ব্রাউজারে Preview হিসেবে সংরক্ষিত হবে; Backend যুক্ত হলে Tenant অনুযায়ী স্থায়ীভাবে প্রকাশ হবে।</p>
+<div class="grid">
+<div class="field"><label for="portalSsid">Wi-Fi / SSID নাম</label><input id="portalSsid" placeholder="যেমন: Welcome Momo WiFi"></div>
+<div class="field"><label for="portalTitle">Portal-এর শিরোনাম</label><input id="portalTitle" placeholder="যেমন: Welcome to Momo WiFi"></div>
+<div class="field full"><label for="portalWelcome">স্বাগতম বার্তা</label><input id="portalWelcome" placeholder="আপনার Wi-Fi-তে স্বাগতম"></div>
+<div class="field"><label for="portalLogo">Logo image URL</label><input id="portalLogo" type="url" placeholder="https://..."></div>
+<div class="field"><label for="portalBanner">Banner image URL</label><input id="portalBanner" type="url" placeholder="https://..."></div>
+<div class="field"><label for="portalBg">Background color</label><input id="portalBg" type="color" value="#080b1b"></div>
+<div class="field"><label for="portalAccent">Brand accent color</label><input id="portalAccent" type="color" value="#ff2bd6"></div>
+<div class="field"><label for="portalButton">Button color</label><input id="portalButton" type="color" value="#477eea"></div>
+<div class="field"><label for="portalLanguage">ভাষা</label><select id="portalLanguage"><option value="bn">বাংলা</option><option value="en">English</option><option value="bn-en">বাংলা + English</option></select></div>
+<div class="field"><label for="portalPhone">যোগাযোগ নম্বর</label><input id="portalPhone" inputmode="tel" placeholder="01XXXXXXXXX"></div>
+<div class="field full"><label for="portalTerms">শর্তাবলি / নির্দেশনা</label><textarea id="portalTerms" rows="3" placeholder="আপনার Wi-Fi ব্যবহারের নিয়ম লিখুন"></textarea></div>
+<div class="field full"><label for="portalPayments">একাধিক Payment Method — প্রতি লাইনে: নাম | নম্বর/অ্যাকাউন্ট | নির্দেশনা</label><textarea id="portalPayments" rows="4" placeholder="bKash Personal | 01XXXXXXXXX | Send Money করুন&#10;Nagad Personal | 01XXXXXXXXX | Transaction ID দিন&#10;Rocket | 01XXXXXXXXX | Payment সম্পন্ন করুন"></textarea></div>
+</div>
+<button class="btn fullbtn" type="button" id="savePortalSettings">Portal Design সংরক্ষণ (Preview)</button>
+<div class="notice" id="portalSaveStatus">এই Preview কেবল একই ব্রাউজারের localStorage-এ থাকবে। এটি এখনো Live Customer Portal বা Router-এ প্রকাশিত নয়।</div>
+<div class="item" style="margin-top:14px"><div><b id="portalPreviewTitle">Welcome to your Wi-Fi</b><small id="portalPreviewMeta">SSID: এখনো সেট করা হয়নি</small></div><span class="status">OWNER CONTROLLED</span></div>
+</section>
 <section id="routersView" class="panel hidden"><h2>আমার রাউটার</h2><p class="sub">সমর্থিত Router যুক্ত ও সংযোগের অবস্থা এখানে দেখা যাবে।</p><div class="empty">এখনো কোনো Router যুক্ত নেই। Router model/firmware যাচাই ও নিরাপদ backend connection পরে যুক্ত হবে।</div></section>
 </div>
 </section>
@@ -81,7 +101,14 @@ const dailyRateInput=document.getElementById('dailyRate'),maxDaysInput=document.
 try{const saved=JSON.parse(localStorage.getItem(pricingKey)||'null');if(saved){dailyRateInput.value=saved.dailyRate;maxDaysInput.value=saved.maxDays;pricingStatus.textContent='সংরক্ষিত Preview মূল্য: ৳'+saved.dailyRate+' / দিন · সর্বোচ্চ '+saved.maxDays+' দিন';}}catch(_){}
 document.getElementById('saveDurationPricing').addEventListener('click',()=>{const rate=Number(dailyRateInput.value),max=Math.floor(Number(maxDaysInput.value));if(!Number.isFinite(rate)||rate<=0||!Number.isInteger(max)||max<1||max>365){pricingStatus.textContent='সঠিক দৈনিক মূল্য এবং ১–৩৬৫ দিনের সীমা দিন।';return;}const cfg={dailyRate:rate,maxDays:max};try{localStorage.setItem(pricingKey,JSON.stringify(cfg));pricingStatus.textContent='সংরক্ষিত Preview মূল্য: ৳'+rate+' / দিন · সর্বোচ্চ '+max+' দিন। Customer Portal একই ব্রাউজারে এই মূল্য পড়বে।';}catch(_){pricingStatus.textContent='এই ব্রাউজারে সংরক্ষণ করা যায়নি।';}});
 
-document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));['packages','requests','business','routers'].forEach(v=>document.getElementById(v+'View').classList.toggle('hidden',v!==b.dataset.view));}));
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));['packages','requests','portal','business','routers'].forEach(v=>document.getElementById(v+'View').classList.toggle('hidden',v!==b.dataset.view));}));
+
+const portalSettingsKey='rumin_wifi_owner_portal_settings_preview_v1';
+const portalFields={ssid:'portalSsid',title:'portalTitle',welcome:'portalWelcome',logo:'portalLogo',banner:'portalBanner',background:'portalBg',accent:'portalAccent',button:'portalButton',language:'portalLanguage',phone:'portalPhone',terms:'portalTerms',payments:'portalPayments'};
+function readPortalSettings(){const value={};Object.entries(portalFields).forEach(([key,id])=>value[key]=document.getElementById(id).value);return value;}
+function applyPortalSettings(value){Object.entries(portalFields).forEach(([key,id])=>{if(value&&value[key]!=null)document.getElementById(id).value=value[key];});document.getElementById('portalPreviewTitle').textContent=(value&&value.title)||((value&&value.ssid)||'Welcome to your Wi-Fi');document.getElementById('portalPreviewMeta').textContent='SSID: '+((value&&value.ssid)||'এখনো সেট করা হয়নি');}
+try{const savedPortal=JSON.parse(localStorage.getItem(portalSettingsKey)||'null');if(savedPortal)applyPortalSettings(savedPortal);}catch(_){}
+document.getElementById('savePortalSettings').addEventListener('click',()=>{const value=readPortalSettings();if(value.logo&&!/^https:\/\//i.test(value.logo)){document.getElementById('portalSaveStatus').textContent='Logo URL অবশ্যই HTTPS হতে হবে।';return;}if(value.banner&&!/^https:\/\//i.test(value.banner)){document.getElementById('portalSaveStatus').textContent='Banner URL অবশ্যই HTTPS হতে হবে।';return;}try{localStorage.setItem(portalSettingsKey,JSON.stringify(value));applyPortalSettings(value);document.getElementById('portalSaveStatus').textContent='Portal design এই ব্রাউজারে Preview হিসেবে সংরক্ষিত হয়েছে। Customer Portal একই ব্রাউজারে খুললে এই ব্র্যান্ডিং দেখাবে।';}catch(_){document.getElementById('portalSaveStatus').textContent='সংরক্ষণ করা যায়নি।';}});
 document.getElementById('packageForm').addEventListener('submit',e=>{e.preventDefault();const name=document.getElementById('packageName').value.trim(),duration=document.getElementById('duration').value,speed=document.getElementById('speed').value.trim()||'স্পিড নির্ধারিত নয়',price=document.getElementById('price').value;const row=document.createElement('div');row.className='item';const info=document.createElement('div'),title=document.createElement('b'),meta=document.createElement('small'),cost=document.createElement('b');title.textContent=name;meta.textContent=duration+' · '+speed;cost.textContent='৳'+price;info.append(title,meta);row.append(info,cost);document.getElementById('packageList').prepend(row);e.target.reset();});
 document.querySelectorAll('.request').forEach(row=>row.querySelectorAll('button').forEach(btn=>btn.addEventListener('click',()=>{const accepted=btn.classList.contains('approve');const info=row.querySelector('div');const state=document.createElement('span');state.className='status';state.textContent=accepted?'PREVIEW: ACCEPTED':'PREVIEW: REJECTED';row.replaceChildren(info,state);const p=document.getElementById('pendingCount');p.textContent=Math.max(0,Number(p.textContent)-1);if(accepted){const c=document.getElementById('customerCount');c.textContent=Number(c.textContent)+1;}})));
 </script></body></html>
