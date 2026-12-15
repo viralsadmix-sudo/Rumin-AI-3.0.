@@ -70,7 +70,7 @@ assert.match(shareService, /if \(sent\) \{[\s\S]*?firstFrameSubmitted = true/);
 assert.match(shareService, /if \(RuminLiveVoiceService\.current == null\) \{[\s\S]*?reader\.acquireLatestImage\(\)\?\.close\(\)[\s\S]*?return[\s\S]*?\}/, 'screen capture must retain the consented projection and discard frames during Live reconnects');
 assert.doesNotMatch(shareService, /Gemini Live সংযোগ বন্ধ হয়েছে; নিরাপত্তার জন্য স্ক্রিন শেয়ারও বন্ধ করা হচ্ছে/);
 const processFrameStart = shareService.indexOf('private fun processFrame(reader: ImageReader) {');
-const processFrameEnd = shareService.indexOf('\\n    private fun imageToJpeg', processFrameStart);
+const processFrameEnd = shareService.indexOf('\n    private fun imageToJpeg', processFrameStart);
 assert.ok(processFrameStart >= 0 && processFrameEnd > processFrameStart, 'screen frame processing method must exist');
 const processFrame = shareService.slice(processFrameStart, processFrameEnd);
 assert.match(processFrame, /if \(RuminLiveVoiceService\.current == null\) \{[\s\S]*?reader\.acquireLatestImage\(\)\?\.close\(\)[\s\S]*?return[\s\S]*?\}/, 'temporary Live disconnect must discard frames and return without stopping projection');
