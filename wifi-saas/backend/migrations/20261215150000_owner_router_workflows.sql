@@ -346,8 +346,8 @@ begin
     where s.router_id=p_router_id and s.status='active' and (s.expires_at<=now() or not private.business_is_active(s.business_id))
     for update skip locked
   )
-  insert into public.router_commands(router_id,business_id,session_id,command_type,payload)
-  select e.router_id,e.business_id,e.id,'revoke',jsonb_build_object('session_id',e.id,'client_mac',e.client_mac)
+  insert into public.router_commands(router_id,business_id,session_id,command_type,payload,expires_at)
+  select e.router_id,e.business_id,e.id,'revoke',jsonb_build_object('session_id',e.id,'client_mac',e.client_mac),'infinity'::timestamptz
   from expired e
   where not exists(select 1 from public.router_commands c where c.session_id=e.id and c.command_type='revoke' and c.status in ('pending','leased','acknowledged'));
   update public.wifi_sessions set status='expired'
