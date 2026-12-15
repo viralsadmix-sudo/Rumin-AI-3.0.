@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - feature/wifi-saas-super-admin-main-2026-12-15
+      - feature/bd-router-priority-netis-tenda-tplink-2026-12-15
       - main
     paths:
       - 'app/src/main/assets/**'
