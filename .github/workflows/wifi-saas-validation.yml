@@ -110,7 +110,7 @@ jobs:
           migrations = sorted(migration_dir.glob("*.sql"))
           if len(migrations) < 5:
               raise SystemExit("Expected at least five Wi-Fi SaaS migration source files")
-          migration_text = "\\n".join(path.read_text(encoding="utf-8") for path in migrations)
+          migration_text = " ".join(path.read_text(encoding="utf-8") for path in migrations)
           for token in [
               "issued_by_name", "Sabbir Ahmed Rubel", "Super Admin", "issued_by_phone", "01784904304",
               "business_portal_settings", "business_payment_methods", "business_routers", "router_commands",
