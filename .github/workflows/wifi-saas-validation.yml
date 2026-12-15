@@ -115,7 +115,7 @@ jobs:
               "issued_by_name", "Sabbir Ahmed Rubel", "Super Admin", "issued_by_phone", "01784904304",
               "business_portal_settings", "business_payment_methods", "business_routers", "router_commands",
               "owner_submit_business_application", "owner_register_router", "owner_decide_access_request",
-              "owner_retry_router_session", "owner_rotate_router_pairing", "owner_disable_router", "router_claim_commands", "router_ack_command",
+              "owner_retry_router_session", "owner_rotate_router_pairing", "owner_disable_router", "owner_test_router", "router_claim_commands", "router_ack_command",
               "router_sign_context", "router_verify_context", "businesses_update_admin_only",
           ]:
               if token not in migration_text:
@@ -123,7 +123,7 @@ jobs:
 
           owner = pages["business-portal"].read_text(encoding="utf-8")
           customer = pages["customer-portal"].read_text(encoding="utf-8")
-          for token in ["owner_submit_business_application", "owner_register_router", "owner_decide_access_request", "business_routers", "startScan", "readLabel", "portalPublish"]:
+          for token in ["owner_submit_business_application", "owner_register_router", "owner_decide_access_request", "owner_test_router", "business_routers", "startScan", "readLabel", "portalPublish"]:
               if token not in owner:
                   raise SystemExit(f"Missing Owner workflow: {token}")
           for token in ["wifi-customer-portal", "ctx", "payment_method_id", "transaction_reference"]:
