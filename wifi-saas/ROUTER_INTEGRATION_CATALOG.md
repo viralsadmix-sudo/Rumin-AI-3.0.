@@ -84,7 +84,9 @@ Do not connect the consumer AP's WAN port unless that exact model's AP mode requ
 - Super Admin can later adjust `wifi_platform_settings.pilot_gateway_limit` or turn off `pilot_mode` after the first 2–3 live tests.
 
 ## One-device and tethering limitation
-- Captive-portal context is signed with the gateway-observed client MAC; copying the portal URL/QR context to another device does not change the MAC that the gateway authorizes.
+- Captive-portal context is signed with the gateway-observed client MAC, expires after 10 minutes, and has a server-side one-time nonce. The first valid customer access request consumes that nonce; a replayed/copied portal URL is rejected.
+- The gateway authorize command is created for the MAC captured by the gateway when it issued the context. Scanning or copying the QR on another phone does not change the authorized MAC, so the other phone is not granted a session by that QR.
 - A database uniqueness guard prevents more than one pending/active session for the same client MAC on one gateway.
+- This protection assumes the gateway agent correctly reports the connected client's MAC and that customer traffic is forced through the Rumin gateway. It is not a substitute for hardware acceptance testing.
 - **This does not reliably stop a customer phone from using its own Wi-Fi hotspot/tethering after that phone has been authorized.** Downstream tethered devices can be NATed behind the authorized phone, so the gateway may still see only the authorized phone's MAC. A stock Netis/Tenda/TP-Link AP cannot universally identify or block every phone's tethering mode.
 - Do not advertise tethering prevention as guaranteed. Stronger enforcement needs a gateway-level policy plus tests on the exact phone OS and AP/gateway topology; MAC binding alone is not sufficient.
