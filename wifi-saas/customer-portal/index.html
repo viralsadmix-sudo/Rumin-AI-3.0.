@@ -3,18 +3,44 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 50% 0,#20245a,transparent 65%),#080b1b;color:#eef2ff;font:15px system-ui,'Noto Sans Bengali',sans-serif}.wrap{max-width:560px;margin:25px auto;padding:16px}.card{background:#141c35;border:1px solid #344264;border-radius:18px;padding:22px;box-shadow:0 18px 55px #0005}.brand{font-weight:800;color:#e7b2ff}.muted{color:#aab6d3;font-size:12px;line-height:1.7}.notice{background:#2b2115;border:1px solid #75582f;color:#f4d7a2;border-radius:11px;padding:12px;font-size:12px;line-height:1.7;margin:14px 0}.field{display:grid;gap:7px;margin:13px 0}.field label{font-size:12px;color:#c8d3ed}.field input{width:100%;background:#0b1226;border:1px solid #354265;color:white;border-radius:9px;padding:13px;font:inherit}.field input[readonly]{background:#18213a;color:#aee8d6;font-weight:800;font-size:20px}.quick{display:flex;flex-wrap:wrap;gap:7px}.quick button{background:#202b49;border:1px solid #46577f;color:#dce5ff;border-radius:20px;padding:7px 12px}.quick button:focus,.quick button:hover{border-color:#ff2bd6}.submit{width:100%;padding:14px;border:0;border-radius:10px;background:linear-gradient(100deg,#b52eae,#477eea);color:white;font-weight:700;font-size:15px}.status{padding:10px;border:1px solid #315d78;background:#10283a;color:#b8e2fa;border-radius:10px;font-size:12px;line-height:1.7;margin-top:12px}
 </style></head><body><main class="wrap"><section class="card">
-<div class="brand">Rumin WiFi · CUSTOMER ACCESS</div><h2>Wi-Fi ইন্টারনেট প্যাকেজ</h2><p class="muted">আপনার প্রয়োজন অনুযায়ী দিনের সংখ্যা লিখুন। মূল্য ব্যবসার মালিক আগে থেকে নির্ধারণ করবেন; সিস্টেম স্বয়ংক্রিয়ভাবে মোট টাকা হিসাব করবে।</p>
+<div class="brand" id="portalBrand">Rumin WiFi · CUSTOMER ACCESS</div><h2 id="portalHeading">Wi-Fi ইন্টারনেট প্যাকেজ</h2><p class="muted" id="portalWelcome">আপনার প্রয়োজন অনুযায়ী দিনের সংখ্যা লিখুন। মূল্য ব্যবসার মালিক আগে থেকে নির্ধারণ করবেন; সিস্টেম স্বয়ংক্রিয়ভাবে মোট টাকা হিসাব করবে।</p><img id="portalBanner" alt="" hidden style="width:100%;max-height:170px;object-fit:cover;border-radius:12px;margin:10px 0"><p class="muted" id="ssidDisplay"></p>
 <div class="notice"><b>কীভাবে কাজ করবে:</b> Owner প্রতি দিনের মূল্য ও সর্বোচ্চ মেয়াদ নির্ধারণ করবেন। আপনি ৪, ৫, ১০, ১১, ১২ বা অন্য যেকোনো অনুমোদিত দিনের সংখ্যা লিখতে পারবেন। মোট মূল্য নিজে হিসাব হবে; আপনি মূল্য সম্পাদনা করতে পারবেন না।</div>
 <div class="field"><label for="days">কত দিনের ইন্টারনেট নিতে চান?</label><input id="days" type="number" inputmode="numeric" min="1" step="1" placeholder="যেমন: ৪"></div>
 <div class="quick" aria-label="দ্রুত মেয়াদ নির্বাচন"><button type="button" data-days="1">১ দিন</button><button type="button" data-days="2">২ দিন</button><button type="button" data-days="3">৩ দিন</button><button type="button" data-days="7">৭ দিন</button><button type="button" data-days="15">১৫ দিন</button><button type="button" data-days="30">৩০ দিন</button></div>
 <div class="field"><label for="price">মোট মূল্য (স্বয়ংক্রিয় হিসাব)</label><input id="price" readonly value="Owner-এর মূল্য নির্ধারণের অপেক্ষায়"></div>
 <p class="muted" id="rateInfo">দৈনিক মূল্য এখনো সেট করা হয়নি। অনুগ্রহ করে ব্যবসার মালিকের সঙ্গে যোগাযোগ করুন।</p>
+<section style="margin:16px 0"><b>পেমেন্ট পদ্ধতি</b><div id="portalPaymentMethods" class="muted" style="margin-top:8px">ব্যবসার মালিকের নির্ধারিত পেমেন্ট পদ্ধতি এখানে দেখানো হবে।</div></section>
 <div class="field"><label for="phone">আপনার মোবাইল নম্বর</label><input id="phone" type="tel" inputmode="tel" placeholder="01XXXXXXXXX"></div>
 <div class="field"><label for="transaction">Payment Transaction ID</label><input id="transaction" placeholder="পেমেন্ট করার পর Transaction ID দিন"></div>
+<p class="muted" id="portalTerms" style="margin-top:14px"></p>
 <button class="submit" id="submit" type="button" disabled>অনুমোদনের জন্য অনুরোধ পাঠান</button>
 <div class="status" id="result">এটি Preview। বাস্তব আবেদন, পেমেন্ট যাচাই বা ইন্টারনেট চালু করার জন্য Backend ও Router সংযোগ এখনো যোগ করা হয়নি। Owner-এর অনুমোদনের পরই ভবিষ্যতে ইন্টারনেট চালু হবে।</div>
 </section></main>
 <script>
+
+const portalSettingsKey='rumin_wifi_owner_portal_settings_preview_v1';
+function validColor(value,fallback){return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value:fallback;}
+function safeImageUrl(value){try{const u=new URL(value);return u.protocol==='https:'?u.href:'';}catch(_){return '';}}
+try{
+ const portal=JSON.parse(localStorage.getItem(portalSettingsKey)||'null');
+ if(portal){
+  const ssid=String(portal.ssid||'').slice(0,80),title=String(portal.title||ssid||'Rumin WiFi').slice(0,100);
+  document.getElementById('portalBrand').textContent=title;
+  document.getElementById('portalHeading').textContent=title;
+  document.getElementById('portalWelcome').textContent=String(portal.welcome||'আপনার Wi-Fi-তে স্বাগতম').slice(0,300);
+  document.getElementById('ssidDisplay').textContent=ssid?'Connected Wi-Fi: '+ssid:'';
+  document.body.style.backgroundColor=validColor(portal.background,'#080b1b');
+  document.querySelector('.card').style.backgroundColor=validColor(portal.background,'#141c35');
+  document.documentElement.style.setProperty('--owner-accent',validColor(portal.accent,'#ff2bd6'));
+  const banner=safeImageUrl(portal.banner);if(banner){const img=document.getElementById('portalBanner');img.src=banner;img.hidden=false;}
+  const logo=safeImageUrl(portal.logo);if(logo){const img=document.createElement('img');img.src=logo;img.alt='Business logo';img.style.cssText='max-width:64px;max-height:48px;object-fit:contain;vertical-align:middle;margin-right:8px';document.getElementById('portalBrand').prepend(img);}
+  document.getElementById('portalTerms').textContent=String(portal.terms||'').slice(0,1000);
+  const list=document.getElementById('portalPaymentMethods');list.replaceChildren();
+  const rows=String(portal.payments||'').split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+  if(rows.length){rows.forEach(line=>{const item=document.createElement('div');item.className='status';item.style.margin='6px 0';item.textContent=line.slice(0,240);list.append(item);});}
+  else list.textContent='পেমেন্ট পদ্ধতি এখনো কনফিগার করা হয়নি।';
+ }
+}catch(_){}
 const key='rumin_wifi_owner_duration_pricing_v1',days=document.getElementById('days'),price=document.getElementById('price'),rateInfo=document.getElementById('rateInfo'),submit=document.getElementById('submit'),result=document.getElementById('result');let cfg=null;
 try{cfg=JSON.parse(localStorage.getItem(key)||'null')}catch(_){}
 function calc(){const n=Number(days.value);if(!cfg||!Number.isFinite(Number(cfg.dailyRate))||Number(cfg.dailyRate)<=0){price.value='Owner-এর মূল্য নির্ধারণের অপেক্ষায়';submit.disabled=true;return;}if(!Number.isInteger(n)||n<1||n>Number(cfg.maxDays)){price.value='অনুমোদিত দিনের সংখ্যা লিখুন';submit.disabled=true;return;}const total=n*Number(cfg.dailyRate);price.value='৳ '+total.toLocaleString('en-BD',{maximumFractionDigits:2});submit.disabled=false;}
