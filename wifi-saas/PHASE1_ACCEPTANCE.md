@@ -45,3 +45,6 @@ These features must not be represented as operational until implemented and test
 - [ ] Add tenant-isolation negative tests and customer portal resolution tests.
 - [ ] Implement payment method management and provider adapters; verify payments server-side.
 - [ ] Implement router walled garden, access grants, expiry and revocation.
+
+- [x] Super Admin phone `01784904304` is shown under every license with tap-to-call and WhatsApp links; migration/RPC source stores the fixed issuer phone.
+- [ ] Apply migration and verify phone/name/role constraints and issued license records in Supabase.
