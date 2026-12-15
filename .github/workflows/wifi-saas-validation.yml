@@ -112,6 +112,7 @@ jobs:
               "router_sign_context", "router_verify_context", "businesses_update_admin_only",
               "wifi_platform_settings", "pilot_gateway_limit", "wifi_sessions_one_live_client_per_router_uidx",
               "router_model_submissions", "router_model_catalog", "router_model_catalog_admin_insert", "router_model_catalog_admin_update", "router_model_catalog_admin_delete", "admin_review_router_model",
+              "private.is_platform_admin_account", "businesses_insert_owner",
           ]:
               if token not in migration_text:
                   raise SystemExit(f"Missing SQL contract: {token}")
