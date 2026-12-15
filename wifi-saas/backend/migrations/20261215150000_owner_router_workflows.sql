@@ -460,6 +460,7 @@ returns jsonb language plpgsql security definer set search_path=''
 as $function$
 declare v_session public.wifi_sessions%rowtype; v_router public.business_routers%rowtype; v_command public.router_commands%rowtype;
 begin
+  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
   select * into v_session from public.wifi_sessions where id=p_session_id for update;
   if not found or not private.owns_business(v_session.business_id) or not private.business_is_active(v_session.business_id) then
     raise exception 'Session not found or owner access denied' using errcode='42501';
