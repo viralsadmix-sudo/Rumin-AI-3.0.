@@ -12,7 +12,7 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 async function verifyContext(token: string) {
   const { data, error } = await db.rpc("router_verify_context", { p_token: token });
   if (error || !data) throw new Error(error?.message || "Invalid portal context");
-  return data as { router_id: string; client_mac: string; client_ip: string; exp: number };
+  return data as { router_id: string; client_mac: string; client_ip: string; exp: number; nonce?: string };
 }
 async function loadSite(routerId: string) {
   const { data: router, error: routerError } = await db.from("business_routers").select("id,business_id,brand,model,ssid_name,status").eq("id", routerId).eq("status", "connected").gt("last_seen_at", new Date(Date.now() - 3 * 60 * 1000).toISOString()).maybeSingle();
