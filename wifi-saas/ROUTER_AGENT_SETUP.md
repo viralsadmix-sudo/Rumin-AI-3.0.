@@ -32,10 +32,10 @@
 - Confirm walled garden, captive detection, DNS, DHCP, IPv4/IPv6 and payment endpoint allow-list on the actual device.
 
 ## MikroTik RouterOS 7
-- `router-agents/mikrotik/rumin-routeros7-starter.rsc` is a starter script for pairing, polling and MAC-based Hotspot IP binding grants/revocations.
+- `router-agents/mikrotik/rumin-routeros7-pair.rsc` pairs once; `rumin-routeros7-starter.rsc` is the scheduled poller for heartbeat, command polling, MAC-based Hotspot IP binding grants/revocations and ACK.
 - It assumes Hotspot is already configured and the router can make outbound HTTPS requests to Supabase. Do not expose RouterOS API/Winbox/admin ports to the public Internet.
 - Use a dedicated least-privilege RouterOS user and HTTPS certificate validation. The script must be reviewed against the exact RouterOS 7.x build; do not paste it into a production router without a backup and safe maintenance window.
-- A full MikroTik captive-login/FAS bridge and live command acceptance must pass the exact hardware/firmware test before marking the model Supported. The starter is not a claim that every MikroTik model/Hotspot profile is compatible.
+- The MikroTik command poller is only the access-control adapter; a full MikroTik captive-login → signed portal-context bridge is still required before customer portal flow is hardware-complete. The starter is not a claim that every MikroTik model/Hotspot profile is compatible.
 
 ## Command lifecycle
 1. Owner accepts a pending payment request through `owner_decide_access_request`.
