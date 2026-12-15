@@ -15,7 +15,7 @@ async function verifyContext(token: string) {
   return data as { router_id: string; client_mac: string; client_ip: string; exp: number };
 }
 async function loadSite(routerId: string) {
-  const { data: router, error: routerError } = await db.from("business_routers").select("id,business_id,brand,model,ssid_name,status").eq("id", routerId).eq("status", "connected").maybeSingle();
+  const { data: router, error: routerError } = await db.from("business_routers").select("id,business_id,brand,model,ssid_name,status").eq("id", routerId).eq("status", "connected").gt("last_seen_at", new Date(Date.now() - 3 * 60 * 1000).toISOString()).maybeSingle();
   if (routerError || !router) throw new Error("এই Wi-Fi Gateway এখন সংযুক্ত নয়");
   const { data: business } = await db.from("businesses").select("id,name,status").eq("id", router.business_id).eq("status", "approved").maybeSingle();
   if (!business) throw new Error("এই Wi-Fi ব্যবসা বর্তমানে সক্রিয় নয়");
@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
     if (!Number.isSafeInteger(amount) || amount < 1) return json({ error: "প্যাকেজ মূল্য সঠিক নয়" }, 400);
     const phoneHashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(phone));
     const phoneHash = [...new Uint8Array(phoneHashBytes)].map(x => x.toString(16).padStart(2, "0")).join("");
-    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();\n    await db.from("portal_request_rate_limits").delete().lt("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
     const { count } = await db.from("portal_request_rate_limits").select("id", { count: "exact", head: true }).eq("router_id", context.router_id).eq("phone_hash", phoneHash).gte("created_at", since);
     if ((count || 0) >= 5) return json({ error: "অনেকগুলো অনুরোধ পাঠানো হয়েছে। ১০ মিনিট পরে আবার চেষ্টা করুন।" }, 429);
     await db.from("portal_request_rate_limits").insert({ router_id: context.router_id, phone_hash: phoneHash });
