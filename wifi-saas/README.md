@@ -1,38 +1,46 @@
 # Rumin AI — Wi-Fi SaaS
 
-This is a separate SaaS module inside the Rumin AI project. It is not a separate APK per customer.
+This is a shared SaaS module inside Rumin AI, not a separate APK per business.
 
 ## Product surfaces
-- **Rumin AI Super Admin:** private platform-owner control surface.
-- **Business Portal (Web/PWA):** one shared web application; each approved business sees only its own tenant workspace.
-- **Customer Captive Portal:** router-bound gateway page; customers initially receive gateway-only access.
+- **Super Admin:** private platform-owner console at `super-admin/index.html`.
+- **Business Portal:** shared owner workspace (registration UI remains a prototype).
+- **Customer Captive Portal:** gateway UI (router enforcement remains unimplemented).
 
-## Non-negotiable rules
-1. The platform-owner Super Admin identity is provisioned out-of-band. Public registration must never create a Super Admin.
-2. Business registration does not grant access. A business needs an owner-issued/approved license and an active account.
-3. All business data is tenant-scoped and enforced server-side, not only in the browser.
-4. On Wi-Fi association, unauthenticated customers get access only to the captive portal and explicitly allow-listed payment endpoints.
-5. Payment submission is not internet activation. A Business Owner must verify and approve before the router grants internet access.
-6. The approved device/session is granted access only for the purchased duration. Expiry revokes access automatically.
-7. Router compatibility and enforcement must be verified per exact model, hardware revision, and firmware.
+## Implemented in the current backend-connected admin branch
+- Supabase password authentication; no public Super Admin registration.
+- TOTP authenticator enrollment/challenge/verification.
+- Database RLS helper requires the JWT assurance level `aal2` and the `platform_admin` profile role.
+- Live reads for businesses, licenses, customer requests, payment records and audit history.
+- Atomic business approval + license issuance, business reject/suspend + active-license revocation, license renewal and license revocation.
+- Database audit triggers for business and license insert/update/delete actions.
+- Publishable Supabase key only in the browser; no service-role or secret key is included.
 
-## Phase 1 scope
-Build the Super Admin dashboard UI and establish its backend/security contract. Do not expose a static preview as a live admin console. Until server-side authentication and authorization exist, the dashboard is a non-production UI prototype only.
+## Product/security invariants
+1. Public registration must never create or promote a Super Admin.
+2. Business registration does not grant access. A business needs platform-owner approval and an active license.
+3. Tenant isolation must be enforced server-side, not only in the browser.
+4. Unauthenticated hotspot customers must receive gateway-only access plus explicit walled-garden endpoints.
+5. Payment submission is not internet activation. A Business Owner must verify payment before router access is granted.
+6. A device/session must be limited to the purchased duration; expiry must revoke access.
+7. Router compatibility must be verified for each exact model, hardware revision and firmware.
 
-## Planned module layout
-- `super-admin/`: platform-owner dashboard.
-- `business-portal/`: shared web/PWA workspace for licensed businesses.
-- `customer-portal/`: captive gateway UI.
-- `backend/`: authentication, licensing, tenant isolation, audit, feature flags and APIs.
-- `router-adapters/`: model-specific integrations, implemented after the platform foundation.
+## Current limitations — not production-ready yet
+- Business Owner registration/login and tenant dashboard are not connected.
+- Customer captive portal is not connected to payment submission or router gateway enforcement.
+- bKash/payment provider integration is not connected.
+- Router adapters, walled-garden enforcement, session grant/revoke and automatic expiry are not implemented.
+- Tenant-isolation negative tests, login/session hardening tests and full end-to-end tests remain required.
+- Super Admin UI has not yet passed a real browser/WebView acceptance test or a signed Android release build.
 
-## Phase 1 security gate
-No production deployment until owner-only Super Admin authentication, MFA, server-side role checks, tenant isolation, audit logs, secret handling, and automated authorization tests pass.
-
+## Database and migrations
+- Supabase project ref: `jzhrngxneitdbzqtxbdn`.
+- SQL migration source files are under `backend/migrations/`.
+- Super Admin database operations require a verified TOTP session (AAL2); do not add a service-role key to browser or Android assets.
+- The publishable key is intentionally public. RLS and MFA are the authorization boundary.
 
 ## Website + Android app relationship
-- The website entry point is `wifi-saas/index.html`.
-- The Rumin AI Android app opens the bundled copy of that same website entry point from its dedicated Wi-Fi section.
-- Both are intended to use one future HTTPS API and one tenant-aware database; do not create separate per-business APKs or independent business databases.
-- The current website and app pages are static UI previews. They are not yet deployed to a public domain and are not connected to a shared backend.
-- Before production, configure one official domain and API base URL, enforce the same server-side identity/tenant/license rules for web and app, and use secure sessions/MFA for the platform owner.
+- Website entry point: `wifi-saas/index.html`.
+- Android app uses the bundled copy under `app/src/main/assets/wifi-saas/`.
+- Both point to the same Supabase project and use the same server-side authorization.
+- Before production, configure the official HTTPS domain, allowed Auth redirect URLs, tenant-safe Business Portal APIs, router integration and automated security tests.
