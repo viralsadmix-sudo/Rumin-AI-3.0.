@@ -44,3 +44,17 @@ This is a shared SaaS module inside Rumin AI, not a separate APK per business.
 - Android app uses the bundled copy under `app/src/main/assets/wifi-saas/`.
 - Both point to the same Supabase project and use the same server-side authorization.
 - Before production, configure the official HTTPS domain, allowed Auth redirect URLs, tenant-safe Business Portal APIs, router integration and automated security tests.
+
+
+## New owner-portal and license work (source committed; not yet deployed)
+- Owner-controlled Customer Portal Builder preview: SSID label, portal title/welcome text, logo/banner URLs, brand colors, language, contact, terms and multiple payment-method instructions.
+- Customer Portal preview reads the same-origin owner branding configuration; the Android WebView copies are kept in sync.
+- New migration source adds tenant-scoped portal settings and multiple payment-method records with owner RLS policies.
+- Every license is attributed to **Sabbir Ahmed Rubel — Super Admin**. New license RPCs write the issuer identity server-side, and the Super Admin license table displays it under each license.
+- SSID is used for display/association only. A securely paired router/site binding must determine the tenant; SSID text alone is never trusted as authentication.
+- See PORTAL_AND_LICENSE_ARCHITECTURE.md for the system boundary and data model.
+
+## Newly introduced work is still preview/schema only
+- The Portal Builder currently saves to browser localStorage for same-browser preview; it is not yet persisted to Supabase or published to customer devices.
+- The new migration is committed as source only and has not been applied to the live Supabase project.
+- Router/site pairing, walled-garden rules, live customer portal tenant resolution, payment verification, provider API adapters and access expiry/revocation remain unimplemented.
