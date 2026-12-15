@@ -68,6 +68,59 @@ alter table public.wifi_packages
   add column if not exists data_allowance text not null default 'Unlimited',
   add column if not exists display_order integer not null default 0;
 
+
+-- HMAC portal context keys stay in the private schema. Only service_role can sign/verify.
+create table if not exists private.router_context_secrets (
+  singleton boolean primary key default true check(singleton),
+  secret bytea not null,
+  created_at timestamptz not null default now()
+);
+insert into private.router_context_secrets(singleton,secret)
+values(true,extensions.gen_random_bytes(32))
+on conflict(singleton) do nothing;
+revoke all on private.router_context_secrets from public,anon,authenticated,service_role;
+
+create or replace function public.router_sign_context(p_payload jsonb)
+returns text language plpgsql security definer set search_path=''
+as $function$
+declare v_body text; v_signature text; v_secret bytea;
+begin
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' then raise exception 'Service role required' using errcode='42501'; end if;
+  if p_payload is null or not (p_payload ? 'router_id') or not (p_payload ? 'client_mac') or not (p_payload ? 'exp') then
+    raise exception 'Portal context payload is incomplete';
+  end if;
+  select secret into v_secret from private.router_context_secrets where singleton=true;
+  v_body:=translate(rtrim(replace(encode(convert_to(p_payload::text,'UTF8'),'base64'),E'\\n',''),'='),'+/','-_');
+  v_signature:=translate(rtrim(replace(encode(extensions.hmac(convert_to(v_body,'UTF8'),v_secret,'sha256'),'base64'),E'\\n',''),'='),'+/','-_');
+  return v_body||'.'||v_signature;
+end;
+$function$;
+revoke all on function public.router_sign_context(jsonb) from public,anon,authenticated;
+grant execute on function public.router_sign_context(jsonb) to service_role;
+
+create or replace function public.router_verify_context(p_token text)
+returns jsonb language plpgsql security definer set search_path=''
+as $function$
+declare v_body text; v_signature text; v_secret bytea; v_expected bytea; v_actual bytea; v_payload jsonb; v_encoded text;
+begin
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' then raise exception 'Service role required' using errcode='42501'; end if;
+  if length(coalesce(p_token,''))>4096 or array_length(string_to_array(p_token,'.'),1)<>2 then raise exception 'Invalid portal context'; end if;
+  v_body:=split_part(p_token,'.',1); v_signature:=split_part(p_token,'.',2);
+  select secret into v_secret from private.router_context_secrets where singleton=true;
+  v_encoded:=translate(v_body,'-_','+/')||repeat('=',(4-length(v_body)%4)%4);
+  v_payload:=convert_from(decode(v_encoded,'base64'),'UTF8')::jsonb;
+  v_expected:=extensions.hmac(convert_to(v_body,'UTF8'),v_secret,'sha256');
+  v_encoded:=translate(v_signature,'-_','+/')||repeat('=',(4-length(v_signature)%4)%4);
+  v_actual:=decode(v_encoded,'base64');
+  if v_actual<>v_expected then raise exception 'Portal context signature is invalid'; end if;
+  if coalesce((v_payload->>'exp')::bigint,0)<extract(epoch from now())::bigint then raise exception 'Portal context expired'; end if;
+  if not (v_payload ? 'router_id') or not (v_payload ? 'client_mac') then raise exception 'Portal context is incomplete'; end if;
+  return v_payload;
+end;
+$function$;
+revoke all on function public.router_verify_context(text) from public,anon,authenticated;
+grant execute on function public.router_verify_context(text) to service_role;
+
 -- Router inventory: the credential hash is never readable by browser clients.
 create table if not exists public.business_routers (
   id uuid primary key default gen_random_uuid(),
