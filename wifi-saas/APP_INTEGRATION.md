@@ -1,28 +1,35 @@
 # Rumin AI Wi-Fi SaaS — App Integration
 
-## Delivered in this branch
-- Shared Wi-Fi SaaS landing page in website and Android asset copies.
-- Dedicated Wi-Fi navigation entry in the Android app shell.
-- Bundled Business Portal and Customer Portal previews.
-- Connected Super Admin page in both website and Android assets.
+## Delivered in source
+- Dedicated Wi-Fi SaaS navigation entry in the Android app shell.
+- Bundled landing page, Business Owner, Customer and Super Admin pages.
+- Website and Android WebView copies of the Wi-Fi SaaS pages are kept in sync and parity-checked.
 - Super Admin password login, TOTP MFA enrollment/challenge and database-backed AAL2 authorization.
-- Live Super Admin views for business applications, licenses, customer requests, payment records and audit events.
+- Live Super Admin views for business applications, licenses, customer requests, payment records, audit events and router model review.
 - Business approve/reject/suspend and license issue/renew/revoke actions backed by Supabase policies and RPCs.
+- Owner package, pricing, portal settings, manual payment methods, router registration and customer request workflows.
+- Customer portal signed context, one-time nonce/MAC binding and server-calculated request pricing.
+- Gateway command queue and ACK-gated session activation.
 
-## Security
-- The browser contains only the Supabase publishable key; no service-role key or admin password is embedded.
-- RLS requires a Platform Owner profile and a verified AAL2 session for privileged admin access.
-- Public registration cannot create or promote a Super Admin.
-- Business and license mutations are audited by database triggers.
-- Customer payment submission still does not activate internet. Router enforcement is not implemented.
+## Shared backend deployment
+The website and Android app use the same Supabase project and database policies. The connected project has the Wi-Fi SaaS migrations applied, and the Edge Functions are active:
+- `wifi-router-gateway`: version 4.
+- `wifi-customer-portal`: version 3.
+
+The browser contains only the Supabase publishable key; no service-role key or admin password is embedded. RLS requires a Platform Owner profile and a verified AAL2 session for privileged admin access. Public registration cannot create or promote a Super Admin.
+
+## Router and payment boundary
+- Netis, Tenda and TP-Link are prioritized as Access Points behind a separate Rumin Universal Enforcement Gateway running openNDS.
+- OpenWrt/openNDS FAS and polling agent sources are included. MikroTik RouterOS 7 has starter pairing/polling scripts; captive-login signed-context bridging is incomplete.
+- Customer internet remains blocked until the Owner approves the payment and the gateway acknowledges the authorize command.
+- Manual payment instructions are supported. Live payment-provider API integration is not included.
+- No physical router model has been tested or certified yet.
 
 ## Verification still required
-- CI must pass for the latest branch head.
-- Verify TOTP enrollment and login from browser and Android WebView.
+- Verify TOTP enrollment/login in browser and Android WebView.
 - Verify AAL1, non-admin and unauthenticated requests are denied.
-- Verify approve/reject/suspend/license operations and corresponding audit events with a test business.
-- Build and install the Android app; verify Wi-Fi navigation and embedded Admin page.
-- Signed release APK and real device testing are separate from this code-side work.
+- Run cross-tenant negative tests with separate Owner accounts.
+- Build/install Android app and verify Wi-Fi navigation and embedded pages on a real device.
+- Test exact router model/firmware, captive portal redirect, walled garden, payment approval, authorization ACK, expiry and revoke on physical hardware.
 
-## Shared backend
-The website and Android app use the same Supabase project and database policies. The Business Portal, Customer Portal, payment provider and router gateway remain preview-only until their server-side workflows are implemented.
+The code-side database and Edge Function deployment is complete for this phase. Real-device and router testing remain with the user.
