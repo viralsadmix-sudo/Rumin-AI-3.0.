@@ -6,7 +6,7 @@
 drop policy if exists businesses_insert_owner on public.businesses;
 create policy businesses_insert_owner on public.businesses
 for insert to authenticated
-with check (owner_user_id = (select auth.uid()) and status = 'pending');
+with check (owner_user_id = (select auth.uid()) and status = 'pending' and not private.is_platform_admin());
 drop policy if exists businesses_update_owner_admin on public.businesses;
 create policy businesses_update_admin_only on public.businesses
 for update to authenticated
