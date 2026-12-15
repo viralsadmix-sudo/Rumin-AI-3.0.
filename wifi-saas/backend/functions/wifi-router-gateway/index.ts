@@ -9,7 +9,6 @@ const cors = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: cors });
 const url = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const contextSecret = Deno.env.get("ROUTER_CONTEXT_SECRET")!;
 const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
 function b64url(bytes: Uint8Array) {
@@ -20,13 +19,6 @@ function b64url(bytes: Uint8Array) {
 async function sha256(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, "0")).join("");
-}
-async function signContext(payload: Record<string, unknown>) {
-  if (!contextSecret || contextSecret.length < 32) throw new Error("ROUTER_CONTEXT_SECRET must be configured with at least 32 characters");
-  const body = b64url(new TextEncoder().encode(JSON.stringify(payload)));
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(contextSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)));
-  return body + "." + b64url(signature);
 }
 async function authenticateRouter(req: Request) {
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
@@ -62,7 +54,8 @@ Deno.serve(async (req) => {
       const mac = String(body.client_mac || "").toLowerCase();
       if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(mac)) return json({ error: "Valid client MAC is required" }, 400);
       const exp = Math.floor(Date.now() / 1000) + 600;
-      const ctx = await signContext({ router_id: router.id, client_mac: mac, client_ip: String(body.client_ip || "").slice(0, 64), exp, nonce: crypto.randomUUID() });
+      const { data: ctx, error: signError } = await db.rpc("router_sign_context", { p_payload: { router_id: router.id, client_mac: mac, client_ip: String(body.client_ip || "").slice(0, 64), exp, nonce: crypto.randomUUID() } });
+      if (signError || !ctx) throw signError || new Error("Could not sign portal context");
       return json({ ok: true, context: ctx, expires_at: new Date(exp * 1000).toISOString() });
     }
     if (action === "poll") {
