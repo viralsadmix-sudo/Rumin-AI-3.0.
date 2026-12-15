@@ -8,24 +8,11 @@ const cors = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: cors });
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
-const contextSecret = Deno.env.get("ROUTER_CONTEXT_SECRET")!;
 
-function decodeB64url(value: string) {
-  const base = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = base + "=".repeat((4 - base.length % 4) % 4);
-  return atob(padded);
-}
 async function verifyContext(token: string) {
-  const [body, signature, extra] = token.split(".");
-  if (!body || !signature || extra || !contextSecret || contextSecret.length < 32) throw new Error("Invalid portal context");
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(contextSecret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-  const sig = Uint8Array.from(decodeB64url(signature), c => c.charCodeAt(0));
-  const valid = await crypto.subtle.verify("HMAC", key, sig, new TextEncoder().encode(body));
-  if (!valid) throw new Error("Portal context signature is invalid");
-  const payload = JSON.parse(decodeB64url(body));
-  if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000)) throw new Error("Portal context expired; reconnect to Wi-Fi");
-  if (!payload.router_id || !/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(payload.client_mac || "")) throw new Error("Portal context is incomplete");
-  return payload as { router_id: string; client_mac: string; client_ip: string; exp: number };
+  const { data, error } = await db.rpc("router_verify_context", { p_token: token });
+  if (error || !data) throw new Error(error?.message || "Invalid portal context");
+  return data as { router_id: string; client_mac: string; client_ip: string; exp: number };
 }
 async function loadSite(routerId: string) {
   const { data: router, error: routerError } = await db.from("business_routers").select("id,business_id,brand,model,ssid_name,status").eq("id", routerId).eq("status", "connected").maybeSingle();
