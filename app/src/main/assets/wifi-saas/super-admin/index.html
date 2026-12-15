@@ -129,13 +129,13 @@ async function requireAdmin(session){
 }
 async function beginMfa(){
  const {data,error}=await db.auth.mfa.listFactors();
- if(error){message('mfaMessage','MFA factor list পাওয়া যায়নি: '+error.message,'error');return;}
+ if(error){showMfa('MFA যাচাই ব্যর্থ','Authenticator factor list পাওয়া যায়নি। আবার লগইন করুন।',null,null);message('mfaMessage','MFA factor list পাওয়া যায়নি: '+error.message,'error');return;}
  const factors=(data&&data.totp)||[];
  const verified=factors.find(f=>f.status==='verified');
  if(verified){
    pendingFactorId=verified.id;
    const {data:challenge,error:challengeError}=await db.auth.mfa.challenge({factorId:pendingFactorId});
-   if(challengeError){message('mfaMessage','Authenticator challenge ব্যর্থ: '+challengeError.message,'error');return;}
+   if(challengeError){showMfa('MFA challenge ব্যর্থ','Authenticator challenge তৈরি করা যায়নি। আবার লগইন করুন।',null,null);message('mfaMessage','Authenticator challenge ব্যর্থ: '+challengeError.message,'error');return;}
    pendingChallengeId=challenge.id;
    showMfa('Authenticator Code দিন','আপনার Authenticator অ্যাপ থেকে বর্তমান ৬ সংখ্যার কোড লিখুন।',null,null);
    return;
