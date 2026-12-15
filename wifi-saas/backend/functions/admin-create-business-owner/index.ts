@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.8";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://viralsadmix-sudo.github.io",
+  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
@@ -24,10 +24,6 @@ function validText(value: unknown, min: number, max: number): value is string {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
-  if (req.headers.get("origin") !== "https://viralsadmix-sudo.github.io") {
-    return json({ error: "Origin not allowed" }, 403);
-  }
-
   let invitedUserId: string | null = null;
   try {
     const authorization = req.headers.get("authorization") || "";
