@@ -5,34 +5,18 @@
 alter table public.business_licenses
   add column if not exists issued_by_name text not null default 'Sabbir Ahmed Rubel',
   add column if not exists issued_by_role text not null default 'Super Admin',
-  add column if not exists issued_by_phone text not null default '01784904304';
+  add column if not exists issued_by_phone text;
 
 update public.business_licenses
 set issued_by_name = 'Sabbir Ahmed Rubel',
-    issued_by_role = 'Super Admin',
-    issued_by_phone = '01784904304'
+    issued_by_role = 'Super Admin'
 where issued_by_name is distinct from 'Sabbir Ahmed Rubel'
-   or issued_by_role is distinct from 'Super Admin'
-   or issued_by_phone is distinct from '01784904304';
+   or issued_by_role is distinct from 'Super Admin';
 
 alter table public.business_licenses
   alter column issued_by_name set default 'Sabbir Ahmed Rubel',
-  alter column issued_by_role set default 'Super Admin',
-  alter column issued_by_phone set default '01784904304';
+  alter column issued_by_role set default 'Super Admin';
 
-do $migration$
-begin
-  if not exists (
-    select 1 from pg_constraint
-    where conrelid = 'public.business_licenses'::regclass
-      and conname = 'business_licenses_issuer_phone_fixed'
-  ) then
-    alter table public.business_licenses
-      add constraint business_licenses_issuer_phone_fixed
-      check (issued_by_phone = '01784904304');
-  end if;
-end
-$migration$;
 
 do $migration$
 begin
@@ -211,16 +195,17 @@ using (private.is_platform_admin());
 create or replace function public.admin_approve_business(p_business_id uuid,p_duration_days integer default 30)
 returns jsonb language plpgsql security invoker set search_path to ''
 as $function$
-declare v_business public.businesses%rowtype; v_license public.business_licenses%rowtype;
+declare v_business public.businesses%rowtype; v_license public.business_licenses%rowtype; v_issuer_phone text;
 begin
   if not private.is_platform_admin() then raise exception 'Platform admin MFA session required' using errcode='42501'; end if;
+  select nullif(btrim(p.phone),'') into v_issuer_phone from public.profiles p where p.id=(select auth.uid());
   if p_duration_days is null or p_duration_days < 1 or p_duration_days > 365 then raise exception 'License duration must be between 1 and 365 days'; end if;
   select * into v_business from public.businesses where id=p_business_id for update;
   if not found then raise exception 'Business not found'; end if;
   update public.businesses set status='approved' where id=p_business_id;
   update public.business_licenses set status='revoked' where business_id=p_business_id and status='active';
   insert into public.business_licenses(business_id,license_code,status,starts_at,expires_at,issued_by_name,issued_by_role,issued_by_phone)
-  values(p_business_id,'RUM-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,16)),'active',now(),now()+make_interval(days=>p_duration_days),'Sabbir Ahmed Rubel','Super Admin','01784904304')
+  values(p_business_id,'RUM-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,16)),'active',now(),now()+make_interval(days=>p_duration_days),'Sabbir Ahmed Rubel','Super Admin',v_issuer_phone)
   returning * into v_license;
   return jsonb_build_object('business_id',v_business.id,'business_name',v_business.name,'license_id',v_license.id,'license_code',v_license.license_code,'starts_at',v_license.starts_at,'expires_at',v_license.expires_at,'duration_days',p_duration_days,'issued_by_name',v_license.issued_by_name,'issued_by_role',v_license.issued_by_role,'issued_by_phone',v_license.issued_by_phone);
 end;
@@ -229,16 +214,17 @@ $function$;
 create or replace function public.admin_issue_license(p_business_id uuid,p_duration_days integer default 30)
 returns jsonb language plpgsql security invoker set search_path to ''
 as $function$
-declare v_business public.businesses%rowtype; v_license public.business_licenses%rowtype;
+declare v_business public.businesses%rowtype; v_license public.business_licenses%rowtype; v_issuer_phone text;
 begin
   if not private.is_platform_admin() then raise exception 'Platform admin MFA session required' using errcode='42501'; end if;
+  select nullif(btrim(p.phone),'') into v_issuer_phone from public.profiles p where p.id=(select auth.uid());
   if p_duration_days is null or p_duration_days < 1 or p_duration_days > 365 then raise exception 'License duration must be between 1 and 365 days'; end if;
   select * into v_business from public.businesses where id=p_business_id for update;
   if not found then raise exception 'Business not found'; end if;
   if v_business.status <> 'approved' then raise exception 'Approve the business before issuing a license'; end if;
   update public.business_licenses set status='revoked' where business_id=p_business_id and status='active';
   insert into public.business_licenses(business_id,license_code,status,starts_at,expires_at,issued_by_name,issued_by_role,issued_by_phone)
-  values(p_business_id,'RUM-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,16)),'active',now(),now()+make_interval(days=>p_duration_days),'Sabbir Ahmed Rubel','Super Admin','01784904304')
+  values(p_business_id,'RUM-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,16)),'active',now(),now()+make_interval(days=>p_duration_days),'Sabbir Ahmed Rubel','Super Admin',v_issuer_phone)
   returning * into v_license;
   return jsonb_build_object('business_id',v_business.id,'business_name',v_business.name,'license_id',v_license.id,'license_code',v_license.license_code,'starts_at',v_license.starts_at,'expires_at',v_license.expires_at,'duration_days',p_duration_days,'issued_by_name',v_license.issued_by_name,'issued_by_role',v_license.issued_by_role,'issued_by_phone',v_license.issued_by_phone);
 end;
