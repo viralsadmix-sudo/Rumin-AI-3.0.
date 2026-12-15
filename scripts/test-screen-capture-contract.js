@@ -66,7 +66,10 @@ const shareService = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminScr
 assert.match(shareService, /getMediaProjection\(resultCode, data\)/);
 assert.match(shareService, /RuminLiveVoiceService\.current\?\.sendScreenFrame\(jpeg\) == true/);
 assert.match(shareService, /if \(sent\) \{[\s\S]*?firstFrameSubmitted = true/);
-assert.match(shareService, /if \(RuminLiveVoiceService\.current == null\)/, 'screen capture must stop when its Gemini Live receiver disconnects');
+assert.match(shareService, /if \(RuminLiveVoiceService\.current == null\) \{[\s\S]*?reader\.acquireLatestImage\(\)\?\.close\(\)[\s\S]*?return[\s\S]*?\}/, 'screen capture must retain the consented projection and discard frames during Live reconnects');
+assert.doesNotMatch(shareService, /Gemini Live সংযোগ বন্ধ হয়েছে; নিরাপত্তার জন্য স্ক্রিন শেয়ারও বন্ধ করা হচ্ছে/);
+assert.doesNotMatch(shareService, /if \(RuminLiveVoiceService\.current == null\) \{[\s\S]*?stopCapture\(\)/, 'temporary Live disconnect must not stop the MediaProjection session');
+assert.doesNotMatch(live, /stopService\(Intent\(applicationContext, RuminScreenShareService::class\.java\)\)/, 'stopping/restarting Live must not revoke the user-approved screen projection');
 
 const live = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
 assert.match(live, /fun sendScreenFrame\(jpeg: ByteArray\): Boolean/);
