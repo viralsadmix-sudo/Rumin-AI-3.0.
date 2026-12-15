@@ -104,7 +104,7 @@ jobs:
               raise SystemExit("Expected at least five Wi-Fi SaaS migration source files")
           migration_text = " ".join(path.read_text(encoding="utf-8") for path in migrations)
           for token in [
-              "issued_by_name", "Sabbir Ahmed Rubel", "Super Admin", "issued_by_phone", "01784904304",
+              "issued_by_name", "Sabbir Ahmed Rubel", "Super Admin", "issued_by_phone",
               "business_portal_settings", "business_payment_methods", "business_routers", "router_commands",
               "owner_submit_business_application", "owner_register_router", "owner_decide_access_request",
               "owner_retry_router_session", "owner_rotate_router_pairing", "owner_disable_router", "owner_test_router", "router_claim_commands", "router_ack_command",
@@ -149,6 +149,7 @@ jobs:
               "wifi-saas/backend/migrations/20261215171000_publish_router_model_catalog.sql",
               "wifi-saas/backend/migrations/20261215171500_admin_router_model_review_rpc.sql",
               "wifi-saas/backend/migrations/20261215173000_one_time_qr_context_binding.sql",
+              "wifi-saas/backend/migrations/20261215174000_dynamic_license_issuer_phone.sql",
           ]
           for item in required_paths:
               if not Path(item).is_file():
