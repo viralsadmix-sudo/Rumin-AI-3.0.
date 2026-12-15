@@ -39,7 +39,8 @@ while true; do
           if /usr/bin/ndsctl deauth "$mac" >/dev/null 2>&1; then success=true; else error_text="ndsctl deauth failed"; fi
         else error_text="invalid client MAC"; fi
         ;;
-      test) if /usr/bin/ndsctl status >/dev/null 2>&1; then success=true; else error_text="openNDS status unavailable"; fi ;;\n      sync) success=true ;;
+      test) if /usr/bin/ndsctl status >/dev/null 2>&1; then success=true; else error_text="openNDS status unavailable"; fi ;;
+      sync) success=true ;;
       *) error_text="unsupported command type" ;;
     esac
     ack="$(jq -nc --arg action ack --arg command_id "$command_id" --argjson success "$success" --arg error "$error_text" '{action:$action,command_id:$command_id,success:$success,result:{error:$error}}')"
