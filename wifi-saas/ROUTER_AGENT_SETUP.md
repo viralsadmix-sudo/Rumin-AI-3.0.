@@ -37,6 +37,16 @@
 - Use a dedicated least-privilege RouterOS user and HTTPS certificate validation. The script must be reviewed against the exact RouterOS 7.x build; do not paste it into a production router without a backup and safe maintenance window.
 - The MikroTik command poller is only the access-control adapter; a full MikroTik captive-login → signed portal-context bridge is still required before customer portal flow is hardware-complete. The starter is not a claim that every MikroTik model/Hotspot profile is compatible.
 
+## Walled-garden allow-list for the hosted Customer Portal
+Before testing captive redirect, allow DNS plus HTTPS access to these exact service hosts while all other general internet remains blocked:
+- `viralsadmix-sudo.github.io` — hosted Rumin Customer Portal page.
+- `cdn.jsdelivr.net` — Supabase JavaScript client loaded by the portal page.
+- `jzhrngxneitdbzqtxbdn.supabase.co` — signed portal context, package/payment-method lookup and request submission Edge Functions.
+- Add only the payment provider hosts actually required by the Business Owner's configured payment flow. Manual payment-reference submission does not require opening the customer's full internet.
+- If the Owner sets an external logo/banner URL, that host must also be explicitly allow-listed or the asset should be hosted on an allowed Rumin/Supabase Storage domain.
+
+Do not allow broad wildcard internet access for unauthenticated clients. Test both IPv4 and IPv6 rules; an IPv6 bypass can defeat an otherwise correct IPv4 walled garden.
+
 ## Command lifecycle
 1. Owner accepts a pending payment request through `owner_decide_access_request`.
 2. SQL atomically verifies the payment, accepts the request, creates a pending Wi-Fi session and queues an `authorize` command.
