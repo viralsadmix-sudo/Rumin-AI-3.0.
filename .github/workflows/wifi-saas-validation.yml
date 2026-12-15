@@ -95,14 +95,14 @@ jobs:
           }
           for name, path in pages.items():
               html = path.read_text(encoding="utf-8")
-              match = re.search(r"<script>\\s*(.*?)</script>", html, re.S)
+              match = re.search(r"<script>\s*(.*?)</script>", html, re.S)
               if not match:
                   raise SystemExit(f"Missing {name} application script")
               Path(f"/tmp/rumin-{name}.js").write_text(match.group(1), encoding="utf-8")
           migrations = sorted(Path("wifi-saas/backend/migrations").glob("*.sql"))
           if len(migrations) < 4:
               raise SystemExit("Expected the Super Admin and Owner Portal SQL migration source files")
-          migration_text = "\\n".join(path.read_text(encoding="utf-8") for path in migrations)
+          migration_text = "\n".join(path.read_text(encoding="utf-8") for path in migrations)
           required = [
               "issued_by_name", "Sabbir Ahmed Rubel", "Super Admin",
               "business_portal_settings", "business_payment_methods",
