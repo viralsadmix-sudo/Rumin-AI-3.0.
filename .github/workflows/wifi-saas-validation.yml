@@ -49,6 +49,7 @@ jobs:
               Path("app/src/main/assets/wifi-saas/customer-portal/index.html"),
               Path("app/src/main/assets/wifi-saas/super-admin/index.html"),
               Path("wifi-saas/index.html"),
+              Path("wifi-saas/business-portal/index.html"),
               Path("wifi-saas/customer-portal/index.html"),
               Path("wifi-saas/super-admin/index.html"),
           ]
@@ -82,20 +83,47 @@ jobs:
       - name: Validate Super Admin JavaScript and migration assets
         run: |
           cmp -s wifi-saas/super-admin/index.html app/src/main/assets/wifi-saas/super-admin/index.html
+          cmp -s wifi-saas/business-portal/index.html app/src/main/assets/wifi-saas/business-portal/index.html
+          cmp -s wifi-saas/customer-portal/index.html app/src/main/assets/wifi-saas/customer-portal/index.html
           python3 - <<'PY'
           import re
           from pathlib import Path
-          html = Path("wifi-saas/super-admin/index.html").read_text(encoding="utf-8")
-          match = re.search(r"<script>\s*(.*?)</script>", html, re.S)
-          if not match:
-              raise SystemExit("Missing Super Admin application script")
-          Path("/tmp/rumin-super-admin.js").write_text(match.group(1), encoding="utf-8")
+          pages = {
+              "super-admin": Path("wifi-saas/super-admin/index.html"),
+              "business-portal": Path("wifi-saas/business-portal/index.html"),
+              "customer-portal": Path("wifi-saas/customer-portal/index.html"),
+          }
+          for name, path in pages.items():
+              html = path.read_text(encoding="utf-8")
+              match = re.search(r"<script>\\s*(.*?)</script>", html, re.S)
+              if not match:
+                  raise SystemExit(f"Missing {name} application script")
+              Path(f"/tmp/rumin-{name}.js").write_text(match.group(1), encoding="utf-8")
           migrations = sorted(Path("wifi-saas/backend/migrations").glob("*.sql"))
-          if len(migrations) < 3:
-              raise SystemExit("Expected the three Super Admin SQL migration source files")
-          print(f"Extracted JS; found {len(migrations)} SQL migration files.")
+          if len(migrations) < 4:
+              raise SystemExit("Expected the Super Admin and Owner Portal SQL migration source files")
+          migration_text = "\\n".join(path.read_text(encoding="utf-8") for path in migrations)
+          required = [
+              "issued_by_name", "Sabbir Ahmed Rubel", "Super Admin",
+              "business_portal_settings", "business_payment_methods",
+              "business_portal_settings_owner_update", "business_payment_methods_owner_update",
+          ]
+          for token in required:
+              if token not in migration_text:
+                  raise SystemExit(f"Missing portal/license migration contract: {token}")
+          owner_html = pages["business-portal"].read_text(encoding="utf-8")
+          customer_html = pages["customer-portal"].read_text(encoding="utf-8")
+          for token in ['data-view="portal"', 'id="portalSsid"', 'id="portalPayments"', 'portalSettingsKey']:
+              if token not in owner_html:
+                  raise SystemExit(f"Missing Owner Portal Builder feature: {token}")
+          for token in ['id="portalHeading"', 'portalSettingsKey', 'portalPaymentMethods']:
+              if token not in customer_html:
+                  raise SystemExit(f"Missing Customer Portal branding feature: {token}")
+          print(f"Extracted 3 portal scripts; found {len(migrations)} SQL migration files.")
           PY
           node --check /tmp/rumin-super-admin.js
+          node --check /tmp/rumin-business-portal.js
+          node --check /tmp/rumin-customer-portal.js
       - name: Download and verify official sherpa-onnx Android AAR
         shell: bash
         run: |
