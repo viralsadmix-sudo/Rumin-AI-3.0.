@@ -43,7 +43,7 @@ Do not claim direct router API support or mark a model certified based on brand 
 - Customer access is not activated by payment submission or browser code. The gateway must apply the command and ACK before the session becomes active.
 
 ## Security review status
-- Public application cannot create or promote a Super Admin; admin database actions require the Platform Owner profile and AAL2.
+- Public application cannot create or promote a Super Admin; the Super Admin is also blocked from self-registering as a Business Owner at both the application RPC and RLS policy. Admin database actions require the Platform Owner profile and AAL2.
 - Tenant RLS policies restrict Owners to their own business; catalog reads are shared, catalog writes are Super Admin-only.
 - Router context nonce storage is in the private schema with no direct API grants; only service-role database functions can register or consume it.
 - Owner SECURITY DEFINER RPCs are intentional: they perform atomic writes that are not granted directly to browser roles and enforce authentication, tenant ownership and active-license checks inside the function. Supabase Advisor reports these as intentional SECURITY DEFINER warnings.
