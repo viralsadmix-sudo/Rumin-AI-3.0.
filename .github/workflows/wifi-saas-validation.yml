@@ -88,7 +88,7 @@ jobs:
                   raise SystemExit(f"Missing app integration marker: {token}")
 
           owner_html = Path("wifi-saas/business-portal/index.html").read_text(encoding="utf-8")
-          for token in ["forgotPasswordBtn", "resetPasswordForEmail", "PASSWORD_RECOVERY", "updateUser({password})", "recoveryForm", "redirectTo"]:
+          for token in ["forgotPasswordBtn", "Super Admin", "resetRequestForm", "PASSWORD_RECOVERY", "updateUser({password})", "recoveryForm"]:
               if token not in owner_html:
                   raise SystemExit(f"Missing Business Owner password recovery feature: {token}")
 
@@ -131,7 +131,7 @@ jobs:
               if token in owner:
                   raise SystemExit(f"Owner self-registration must stay disabled: {token}")
           admin = pages["super-admin"].read_text(encoding="utf-8")
-          for token in ["Router Model Catalog Review", "admin_review_router_model", "router_model_submissions", "createOwnerForm", "admin-create-business-owner"]:
+          for token in ["Router Model Catalog Review", "admin_review_router_model", "router_model_submissions", "createOwnerForm", "admin-create-business-owner", "reset-password", "admin-reset-business-owner-password"]:
               if token not in admin:
                   raise SystemExit(f"Missing Super Admin model catalog workflow: {token}")
           for token in ["wifi-customer-portal", "ctx", "payment_method_id", "transaction_reference"]:
@@ -150,6 +150,7 @@ jobs:
               "wifi-saas/backend/functions/wifi-router-gateway/index.ts",
               "wifi-saas/backend/functions/wifi-customer-portal/index.ts",
               "wifi-saas/backend/functions/admin-create-business-owner/index.ts",
+              "wifi-saas/backend/functions/admin-reset-business-owner-password/index.ts",
               "wifi-saas/router-agents/openwrt/rumin-openwrt-agent.sh",
               "wifi-saas/router-agents/openwrt/rumin-opennds-fas.php",
               "wifi-saas/router-agents/openwrt/rumin-agent.init",
@@ -180,3 +181,4 @@ jobs:
           deno check wifi-saas/backend/functions/wifi-router-gateway/index.ts
           deno check wifi-saas/backend/functions/wifi-customer-portal/index.ts
           deno check wifi-saas/backend/functions/admin-create-business-owner/index.ts
+          deno check wifi-saas/backend/functions/admin-reset-business-owner-password/index.ts
