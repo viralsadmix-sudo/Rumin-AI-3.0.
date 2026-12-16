@@ -1,77 +1,67 @@
 # Rumin Wi-Fi SaaS — Legacy Router Mode
 
-## Goal
-Support older consumer Wi-Fi routers without requiring a firmware replacement, router-admin scraping, or collection of customer identity data. Legacy mode treats the old router as a Wi-Fi Access Point and moves captive-portal enforcement to one small site gateway.
+## Primary legacy path: Rumin App Device Control
 
-## Router onboarding modes
-The router onboarding flow must select a mode from verified capabilities, not from brand/model name alone:
+For an existing consumer router that already terminates PPPoE (including the reported Netis WF2409E), the first legacy mode is **owner-managed local device access control**.
 
-1. **Direct hotspot integration** — use only when the exact model + firmware exposes a supported captive-portal or authenticated client authorization API. Store the adapter ID and capability-test result.
-2. **Legacy AP + Rumin Gateway** — for stock firmware without a supported captive portal/API. The router only provides Wi-Fi; the gateway is the default IP gateway, DHCP/DNS authority, firewall and openNDS enforcement point.
-3. **Unsupported / detection only** — if traffic cannot be routed through an enforcement gateway and there is no supported router API, show the limitation. Never label it connected or portal-ready.
+- Keep the router's current PPPoE, WAN, LAN, DHCP, SSID, Wi-Fi security and routing settings unchanged.
+- Do not force AP/bridge mode, move PPPoE to another device, or require a Universal Gateway for local management.
+- Do not show a customer captive portal or payment flow in this mode.
+- The Business Owner registers the router inventory record under their own approved business account.
+- The Rumin Android app may discover and manage clients only while the Owner's phone is connected to the same LAN, and only through a verified adapter for the exact router model and firmware.
+- The UI must distinguish **Registered** from **Locally reachable**, **Control supported**, and **Block/Unblock verified**. These are separate states.
+- If no verified adapter exists, show the router as registered with **Local control not configured / Not controllable yet**. Do not create fake client rows or optimistic Block/Unblock states.
 
-A router being online, paired by MAC, or visible on the LAN is not proof that Rumin can intercept traffic or grant/revoke Internet access.
+Basic legacy device control must not require customer name, phone number, email, contacts, location, advertising ID, or customer account. Optional device labels belong to the Business Owner and stay tenant-private.
 
-## Legacy topology
-```
-ISP / ONT
-   |
-Rumin Site Gateway (WAN: PPPoE or DHCP; LAN: DHCP + DNS + firewall + openNDS)
-   |
-Old router in AP/bridge mode (DHCP off; Wi-Fi radios bridge to gateway LAN)
-   |
-Customer phones/laptops
-```
+## Local adapter safety requirements
 
-The gateway can be a compact supported OpenWrt appliance or a supported Linux appliance. It is shared by all APs at one site; it is not one PC per router. A dual-band AP is supported when both bands bridge to the same client LAN. Existing PPPoE credentials stay on the WAN device that actually dials PPPoE; do not request credentials in Rumin chat or store them in portal analytics.
+A brand, model, SSID, LAN IP, MAC address or visible web page does not prove that an app-safe management API exists.
 
-**Important limitation:** if the old router is currently the PPPoE router and has no supported captive-portal/API capability, software in the cloud cannot independently block individual clients behind it. For Legacy AP + Gateway mode, PPPoE must be terminated on the site gateway (or an upstream modem/ONT must provide routed Internet), and the old router must bridge client traffic behind that gateway. No remote-only setting can bypass this network requirement.
+Before implementing writes for a model/firmware:
+1. Identify the exact firmware and the local admin authentication/session mechanism.
+2. Inspect the browser's actual requests for connected-client inventory and MAC filter read/write operations.
+3. Document CSRF/session handling, accepted payload format, and error responses.
+4. Implement read-before-write, owner confirmation, write, then fresh read-back verification.
+5. Preserve the prior filter state and provide a recovery path. Never enable an allowlist without warning that the Owner's own phone/PC could be disconnected.
+6. Store any locally entered router credential only in Android Keystore-backed encrypted storage. Never send it to Supabase, analytics, or logs.
+7. If the phone is away from the LAN, report **Local only / Not reachable remotely**.
 
-## Privacy by default
-- No customer name, phone number, email, contacts, location, or device advertising ID is required for basic Wi-Fi access.
-- Use the client MAC only transiently for the local network authorization operation. For SaaS diagnostics/audit, use a rotating keyed pseudonymous identifier; do not expose raw MAC in the business dashboard by default.
-- Keep only the minimum session record: site/router ID, pseudonymous client/session ID, package, start/end, authorization state, and payment transaction reference entered by the customer.
-- Do not collect payment PIN, OTP, wallet password, card number, or bank login. Payment is verified by the business owner using the transaction reference and supported payment provider evidence.
-- Define a short retention period and delete/aggregate expired client-level records. Publish a clear privacy notice and provide business-owner deletion/export controls where legally required.
-- Gateway pairing secrets are device credentials, stored root-only on the gateway and hashed/rotated server-side; never put them in the customer portal or frontend.
+MAC filtering is not strong identity: clients may randomize or spoof MAC addresses, and wired clients may not be affected. The app must explain these limits. Never report a device as blocked/unblocked until the router's applied rule is read back and verified.
 
-## Automated capability detection
-During onboarding, the gateway reports only technical facts: gateway agent version, openNDS availability/version, WAN mode (PPPoE/DHCP/static; never the password), LAN interface status, DHCP authority, IPv4/IPv6 enforcement readiness, AP reachability, and supported adapter capabilities. The backend returns one of:
-- `direct_ready`
-- `legacy_gateway_ready`
-- `needs_gateway`
-- `unsupported`
+## Netis WF2409E V3.3.42541 status
 
-Do not infer `legacy_gateway_ready` from router MAC, SSID, ping, or WAN-connected status alone.
+Reported configuration: PPPoE WAN connected, LAN DHCP enabled, SSID Atowar Tea Store, and router menus expose IP Filtering and MAC Filtering. These menu entries do not establish the existence of a stable API or a connected-client endpoint.
 
-## Customer flow
-1. Device joins the business SSID.
-2. openNDS detects captive state and redirects to the tenant-resolved Rumin Customer Portal (OS captive sign-in window where supported; browser fallback always shown).
-3. Customer selects a package and submits only the payment transaction reference / required provider proof.
-4. Business owner verifies payment.
-5. Backend queues a single-client authorize command; gateway applies it and ACKs.
-6. Session timer starts only after successful ACK. Expiry/revoke blocks that client again.
+**Current implementation status:** Business Owner registration for `legacy_local_app` is implemented in the PR branch. The Android local discovery, credential flow, connected-client reader, Netis MAC-filter adapter, Block/Unblock operations, read-back verification, and physical router validation are not implemented/verified yet. Until that work is complete, the WF2409E must remain registered-only and must not be presented as controllable.
 
-## Fail-closed rules
-- No gateway heartbeat or no enforcement test: portal status is **not ready**.
-- No successful authorize ACK: do not tell the customer Internet is enabled.
-- Expiry/revoke failure: raise an owner alert and retry; do not silently mark the session closed.
-- IPv6 must be blocked/controlled consistently or explicitly disabled on the captive LAN to prevent bypass.
-- Walled garden allows only portal, required API and explicitly approved payment endpoints before authorization.
+Do not ask for or transmit the ISP PPPoE password. Do not reset or modify the router's working network settings during discovery.
 
-## Acceptance tests
-- Legacy stock AP remains on its vendor firmware and provides 2.4 GHz and/or 5 GHz SSID.
-- Gateway becomes the only default gateway/DHCP authority for customer devices.
-- Fresh Android/iOS/Windows client is redirected; browser fallback works if OS popup is suppressed.
-- Unauthenticated device cannot reach arbitrary Internet destinations.
-- Portal and payment submission work in walled garden.
-- Owner approval enables only the matching client; expiry/revoke blocks it.
-- Reboot, reconnect, duplicate MAC randomization, IPv4 and IPv6 cases are tested.
-- No unnecessary customer identity fields are requested or persisted.
+## Optional remote management and captive portal path
 
-## Current Netis WF2409E assessment
-The reported firmware V3.3.42541 exposes PPPoE WAN, LAN DHCP, AP wireless mode, and IP/MAC/domain filtering. Those filtering controls are not a captive portal and do not provide proof of per-client Internet authorization after payment. Treat this exact stock firmware as **Legacy AP + Rumin Gateway candidate**, not direct-ready, pending the gateway hardware/network test. Preserve its current settings until the gateway topology is prepared.
-## Product decision update — legacy mode without a portal
-For older routers that already run PPPoE (including the reported Netis WF2409E), the first legacy product mode is **Rumin App Device Control**: leave PPPoE, DHCP, SSID and current routing unchanged; no customer portal and no mandatory separate gateway for local management. The Android app may control only through a verified model/firmware-specific local adapter while the Owner's phone is connected to the same LAN. See [`LEGACY_ROUTER_ACCESS_CONTROL.md`](./LEGACY_ROUTER_ACCESS_CONTROL.md).
+Local app control works only while the Owner's phone is on the router LAN. Remote control requires either a vendor-supported cloud API or an always-on site gateway/agent. Never expose the router's admin page to the public Internet.
 
-Remote control while the Owner is away still requires a supported vendor cloud API or an always-on site gateway/agent. Never expose router admin to the public Internet. MAC allow/deny is a basic access-control layer, not strong identity; spoofing/randomized MACs and wired clients need explicit caveats. The separate AP + Gateway design remains an optional path for models that cannot be controlled locally or when captive portal is required.
+The separate **AP + Rumin Universal Gateway** topology remains an optional solution when a router has no safe local management adapter, or when the business explicitly needs customer captive portal/payment enforcement. In that topology the gateway becomes the enforcement point and network design may require PPPoE to terminate upstream/on the gateway and the old router to bridge traffic. This is a separate mode and must never be silently imposed on an existing PPPoE router.
+
+## New-router captive portal flow
+
+For a supported hotspot/controller integration or an explicitly configured gateway:
+1. Customer joins the business SSID.
+2. The captive system redirects to the tenant's Rumin Customer Portal (with browser fallback if the OS popup does not appear).
+3. Customer selects a package and submits only the required payment transaction reference/proof.
+4. Business Owner verifies payment.
+5. Router/gateway acknowledges the single-client authorization.
+6. Session duration starts only after successful ACK; expiry/revoke blocks that client again.
+
+Fail closed when the gateway is absent, the authorization ACK fails, or IPv6 enforcement is not controlled. Do not imply that a stock router becomes captive-portal capable merely because it was registered in the dashboard.
+
+## Acceptance tests — legacy local mode
+
+- Register a router under the authenticated active Business Owner; another tenant cannot see or control it.
+- Registration does not require a Gateway pairing secret and does not change router settings.
+- On the same LAN, the app identifies the router and exact firmware before offering controls.
+- Connected client inventory is accurate and does not require customer identity data.
+- A test device can be blocked/unblocked only after explicit confirmation and router read-back.
+- The Owner's own device remains recoverable; previous filter state can be restored.
+- Leaving the LAN changes the UI to local-unavailable and never implies remote control.
+- Unsupported firmware stays read-only / not controllable.
