@@ -23,7 +23,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const authorization = req.headers.get("authorization") || "";
-    const token = authorization.replace(/^Bearer\\s+/i, "").trim();
+    const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
     if (!token || token === authorization) {
       return json({ error: "Authenticated Super Admin session required" }, 401);
     }
