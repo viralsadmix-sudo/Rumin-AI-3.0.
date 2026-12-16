@@ -119,14 +119,14 @@ jobs:
               "router_sign_context", "router_verify_context", "businesses_update_admin_only",
               "wifi_platform_settings", "pilot_gateway_limit", "wifi_sessions_one_live_client_per_router_uidx",
               "router_model_submissions", "router_model_catalog", "router_model_catalog_admin_insert", "router_model_catalog_admin_update", "router_model_catalog_admin_delete", "admin_review_router_model",
-              "private.is_platform_admin_account", "businesses_insert_owner", "legacy_local_app", "gateway_required", "local_control_verified",
+              "private.is_platform_admin_account", "businesses_insert_owner", "legacy_local_app", "gateway_required", "local_control_verified", "p_method <> 'legacy_local_app'", "gen_random_uuid()::text",
           ]:
               if token not in migration_text:
                   raise SystemExit(f"Missing SQL contract: {token}")
 
           owner = pages["business-portal"].read_text(encoding="utf-8")
           customer = pages["customer-portal"].read_text(encoding="utf-8")
-          for token in ["loginForm", "signInWithPassword", "owner_register_router", "owner_decide_access_request", "owner_test_router", "business_routers", "startScan", "readLabel", "portalPublish", "modelSubmissionForm", "router_model_catalog", "legacy_local_app", "Local App setup pending", "Gateway not required"]:
+          for token in ["loginForm", "signInWithPassword", "owner_register_router", "owner_decide_access_request", "owner_test_router", "business_routers", "startScan", "readLabel", "portalPublish", "modelSubmissionForm", "router_model_catalog", "legacy_local_app", "Local App setup pending", "Gateway not required", "routerMethod", "legacy_local_app"]:
               if token not in owner:
                   raise SystemExit(f"Missing Owner workflow: {token}")
           for token in ["regForm", "signUp", "owner_submit_business_application"]:
@@ -171,6 +171,7 @@ jobs:
               "wifi-saas/backend/migrations/20261215174000_dynamic_license_issuer_phone.sql",
               "wifi-saas/backend/migrations/20261215175000_router_catalog_policy_and_owner_rpc_hardening.sql",
               "wifi-saas/backend/migrations/20261215175500_block_admin_business_self_registration.sql",
+              "wifi-saas/backend/migrations/20261216100000_legacy_router_local_registration.sql",
           ]
           for item in required_paths:
               if not Path(item).is_file():
