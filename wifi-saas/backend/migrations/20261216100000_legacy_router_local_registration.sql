@@ -20,7 +20,7 @@ begin
   if auth.uid() is null or not private.owns_business(p_business_id) or not private.business_is_active(p_business_id) then
     raise exception 'Active Business Owner access required' using errcode='42501';
   end if;
-  if length(coalesce(p_pairing_secret,'')) < 32 then raise exception 'Registration token generation failed'; end if;
+  if p_method <> 'legacy_local_app' and length(coalesce(p_pairing_secret,'')) < 32 then raise exception 'Registration token generation failed'; end if;
   if p_method not in ('mikrotik_routeros7','openwrt_opennds','tp_link_omada','universal_gateway','manual_pending','legacy_local_app') then
     raise exception 'Unsupported connection method';
   end if;
@@ -36,7 +36,7 @@ begin
     p_business_id,left(btrim(coalesce(p_label,'')),80),btrim(p_brand),btrim(p_model),
     left(coalesce(p_firmware,''),80),btrim(p_ssid),
     nullif(lower(btrim(coalesce(p_mac,''))),''),nullif(btrim(coalesce(p_serial,'')),''),
-    p_method,encode(extensions.digest(convert_to(p_pairing_secret,'UTF8'),'sha256'),'hex')
+    p_method,case when p_method='legacy_local_app' then encode(extensions.digest(convert_to(gen_random_uuid()::text,'UTF8'),'sha256'),'hex') else encode(extensions.digest(convert_to(p_pairing_secret,'UTF8'),'sha256'),'hex') end
   ) returning * into v_router;
   insert into public.router_events(router_id,business_id,event_type,details)
   values(v_router.id,p_business_id,'router_registered',
