@@ -121,4 +121,5 @@ $('businessForm').addEventListener('submit',async e=>{e.preventDefault();try{con
 if(!db){msg('authMessage','Supabase SDK load হয়নি। Internet/CDN connection পরীক্ষা করুন।','error');}
 else{db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT')loadOwner();});loadOwner().catch(e=>msg('authMessage','Dashboard load হয়নি: '+e.message,'error'));}
 })();
-</script></body></html>
+</script><!-- Business Owner accounts are provisioned only by Super Admin. -->
+</body></html>
