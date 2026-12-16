@@ -1,13 +1,13 @@
 # Rumin Wi-Fi SaaS — Bangladesh-first Universal Gateway Setup
 
 ## Supported first deployment
-The first customer Wi-Fi brands to prioritize are **Netis, Tenda and TP-Link**. Most stock firmware versions do not expose one consistent API for captive portal, per-client authorization and expiry. Rumin therefore uses these routers as Access Points behind a separate enforcement gateway.
+The first customer Wi-Fi brands to prioritize are **Netis, Tenda and TP-Link**. Stock firmware is not a uniform captive-portal/control API. Rumin therefore uses these routers as Access Points behind a separate enforcement gateway.
 
 ```
 ISP modem → Rumin Universal Gateway → Netis / Tenda / TP-Link (AP mode) → customers
 ```
 
-The gateway is the device that runs captive portal and enforces internet access. It may be a compatible OpenWrt/openNDS gateway or a supported Linux appliance with two Ethernet interfaces and openNDS. The customer Wi-Fi router remains the AP.
+The gateway is the device that runs captive portal and enforces internet access. It may be a compatible OpenWrt/openNDS gateway or a supported Linux appliance with two Ethernet interfaces and openNDS. The customer Wi-Fi router remains the AP. A dual-band AP can still be used; 2.4/5 GHz is not itself a blocker, provided both radios bridge client traffic through the same enforcement gateway.
 
 ## Configure the customer Wi-Fi router
 For the exact model, use the vendor's AP/bridge mode if available:
@@ -24,28 +24,39 @@ For the exact model, use the vendor's AP/bridge mode if available:
 1. In Business Owner → Router Management, select Netis, Tenda or TP-Link and enter exact model, firmware and SSID.
 2. Keep Connection Adapter set to **Rumin Universal Gateway**.
 3. Register the site/router. The one-time pairing secret belongs in the gateway's root-only configuration file, not the Wi-Fi AP.
-4. Configure the gateway agent with the existing Supabase Edge Function URL and pairing secret.
+4. Configure the gateway agent with the Supabase Edge Function URL and pairing secret.
 5. The gateway calls `action=pair`, then sends heartbeat and polls commands over outbound HTTPS.
 6. Do not publish the customer portal until the gateway reports connected and captive-portal tests pass.
 
 ## Gateway agent (OpenWrt + openNDS)
-For an OpenWrt enforcement gateway, follow the existing OpenWrt agent instructions in this document below. The AP can be Netis, Tenda or TP-Link; it does not need to run OpenWrt.
+For an OpenWrt enforcement gateway, use the OpenWrt agent and FAS bridge under `router-agents/openwrt/`. The AP can be Netis, Tenda or TP-Link; it does not need to run OpenWrt.
 
-## Gateway agent (Linux appliance)
-A Linux appliance must have two Ethernet interfaces, route all AP client traffic, run DHCP/DNS as configured for the site, and run openNDS. Install `curl`, `jq`, and openNDS; configure openNDS to manage the client-facing LAN interface. Install:
+## Gateway agent (Linux appliance + automatic portal redirect)
+A Linux appliance must have two Ethernet interfaces, route all AP client traffic, run DHCP/DNS as configured for the site, and run openNDS. Install `curl`, `jq`, `php-cli`, PHP cURL and openNDS; configure openNDS to manage the client-facing LAN interface.
+
+Install:
 - `router-agents/universal-gateway/rumin-universal-gateway-agent.sh` as `/usr/local/sbin/rumin-universal-gateway-agent`
 - `router-agents/universal-gateway/rumin-universal-gateway-agent.service` as `/etc/systemd/system/rumin-universal-gateway-agent.service`
+- `router-agents/universal-gateway/rumin-opennds-fas.php` into the PHP web root as `/rumin-fas.php`
 - Create `/etc/rumin/router.env` owned by root with mode 600:
   ```
   RUMIN_GATEWAY_URL=https://jzhrngxneitdbzqtxbdn.supabase.co/functions/v1/wifi-router-gateway
   RUMIN_ROUTER_TOKEN=PASTE_OWNER_PAIRING_SECRET
+  RUMIN_CUSTOMER_PORTAL_URL=https://viralsadmix-sudo.github.io/Rumin-AI-3.0./customer-portal/
   RUMIN_PAIR_ON_START=1
   RUMIN_POLL_SECONDS=15
   ```
+- Configure the FAS web endpoint with a valid HTTPS certificate and configure openNDS to use the FAS URL with `fas_secure_enabled=4` and a unique pre-shared `faskey`. Never use FAS security level 0. The FAS service must be reachable by unauthenticated clients through the gateway's walled garden.
+- Configure openNDS to redirect new unauthenticated clients to `/rumin-fas.php`. The FAS bridge obtains a short-lived, single-use, MAC-bound context from the Rumin gateway API and redirects the device to the hosted Customer Portal.
 - Run `systemctl daemon-reload && systemctl enable --now rumin-universal-gateway-agent`.
 - After successful first pairing, set `RUMIN_PAIR_ON_START=0` and restart the service.
 
-The Linux agent uses `ndsctl auth MAC` and `ndsctl deauth MAC`; it does not modify the AP's firmware or administer the AP itself. Configure openNDS and the Linux gateway firewall correctly before testing.
+The Linux agent uses `ndsctl auth MAC` and `ndsctl deauth MAC`; the FAS bridge only redirects to the customer portal. It does not modify AP firmware or administer the AP itself. Configure DHCP, DNS, openNDS, HTTPS, firewall and walled-garden rules for the actual site before testing.
+
+## Customer auto-open behaviour
+When a phone joins the SSID, openNDS intercepts the phone's captive-portal detection request and redirects it through FAS to the Customer Portal. Android/iOS normally show their captive-network sign-in window when their OS detects the redirect. Some phones, private-DNS/VPN settings, or captive-detection settings may suppress the pop-up; the same portal must remain reachable by opening a browser while connected to the Wi-Fi. Do not promise a pop-up on every device until tested on that device/firmware.
+
+For Android 11+ networks, DHCP option 114 (Captive Portal API URL) can improve portal discovery, but it requires a correctly implemented HTTPS captive-portal API and per-client portal URL. It is not enabled by this agent yet; do not advertise RFC 8910/8908 support until that API is deployed and tested.
 
 ## Existing API and lifecycle
 - `wifi-router-gateway`: authenticated gateway pairing, heartbeat, command polling, signed portal context and command ACK.
