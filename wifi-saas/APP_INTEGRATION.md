@@ -33,3 +33,5 @@ The browser contains only the Supabase publishable key; no service-role key or a
 - Test exact router model/firmware, captive portal redirect, walled garden, payment approval, authorization ACK, expiry and revoke on physical hardware.
 
 The code-side database and Edge Function deployment is complete for this phase. Real-device and router testing remain with the user.
+## Legacy PPPoE router access control
+The legacy product path is now app-managed device access control without customer portal. The existing PPPoE router remains unchanged. Android local adapter work is model/firmware-specific and only operates on the same LAN unless a supported cloud API or site gateway exists. WF2409E V3.3.42541 has not yet been proven to expose a safe API; do not claim its controls work until the adapter is implemented and physically tested. See `LEGACY_ROUTER_ACCESS_CONTROL.md`.
