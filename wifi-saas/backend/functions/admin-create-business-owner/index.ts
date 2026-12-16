@@ -50,6 +50,7 @@ Deno.serve(async (req: Request) => {
     const businessName = String(body.business_name || "").trim();
     const phone = String(body.contact_phone || "").trim();
     const address = String(body.address || "").trim();
+    const ownerPassword = typeof body.owner_password === "string" ? body.owner_password : "";
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       return json({ error: "একটি সঠিক Owner email address দিন।" }, 400);
@@ -58,20 +59,25 @@ Deno.serve(async (req: Request) => {
     if (!validText(businessName, 2, 120)) return json({ error: "Business name ২–১২০ অক্ষরের মধ্যে দিন।" }, 400);
     if (!validText(phone, 8, 24)) return json({ error: "সঠিক Mobile Number দিন।" }, 400);
     if (!validText(address, 3, 240)) return json({ error: "Business Location দিন।" }, 400);
+    if (ownerPassword.length < 12 || ownerPassword.length > 128) return json({ error: "Owner Password কমপক্ষে ১২ এবং সর্বোচ্চ ১২৮ অক্ষরের হতে হবে।" }, 400);
 
-    const redirectTo = "https://viralsadmix-sudo.github.io/Rumin-AI-3.0./business-portal/index.html";
-    const { data: inviteData, error: inviteError } = await adminDb.auth.admin.inviteUserByEmail(email, {
-      data: { full_name: ownerName, phone },
-      redirectTo,
+    // Create a confirmed account with the initial password set by Super Admin.
+    // Never request or send the Owner's Gmail password.
+    const { data: createData, error: createError } = await adminDb.auth.admin.createUser({
+      email,
+      password: ownerPassword,
+      email_confirm: true,
+      user_metadata: { full_name: ownerName, phone },
     });
-    if (inviteError) {
-      const msg = inviteError.message || "Invitation could not be sent.";
+    if (createError) {
+      const msg = createError.message || "Business Owner account could not be created.";
       if (/already registered|already exists|already been registered/i.test(msg)) {
-        return json({ error: "এই email-এ আগে থেকেই Auth account আছে। অন্য email ব্যবহার করুন অথবা ওই Owner-কে তার account দিয়ে আবেদন করতে বলুন।" }, 409);
+        return json({ error: "এই email-এ আগে থেকেই Auth account আছে। অন্য email ব্যবহার করুন।" }, 409);
       }
-      return json({ error: "Owner invitation পাঠানো যায়নি: " + msg }, 400);
+      return json({ error: "Business Owner account তৈরি করা যায়নি: " + msg }, 400);
     }
-    const invitedUser = inviteData.user;
+    const invitedUser = createData.user;
+
     if (!invitedUser?.id) throw new Error("Auth invitation succeeded but no user ID was returned.");
     invitedUserId = invitedUser.id;
 
@@ -95,12 +101,12 @@ Deno.serve(async (req: Request) => {
     invitedUserId = null;
     return json({
       ok: true,
-      invite_sent: true,
+      account_created: true,
       owner_user_id: invitedUser.id,
       business_id: business.id,
       business_name: business.name,
       status: business.status,
-      message: "Business Owner invitation sent. The application is pending Super Admin approval and license issuance.",
+      message: "Business Owner account created with the password set by Super Admin. The business is pending approval and license issuance.",
     });
   } catch (error) {
     if (invitedUserId) {
