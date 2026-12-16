@@ -2,6 +2,20 @@
 
 ## Primary legacy path: Rumin App Device Control
 
+## Netis WF2409E adapter gate
+
+The current reported router firmware is `V3.3.42541`. Do not infer the hardware revision from the model name or firmware string. Netis publishes separate WF2409E firmware families for H/W V6, V4 (FW 4.0.0.xxxx and later), and MTK H/W V8/V8.1; the vendor explicitly warns that MTK and RTL firmware are not interchangeable. The published V6 notes mention MAC filtering and a device blacklist, but that does not establish that the reported router exposes the same API.
+
+Until the owner confirms the bottom-label `H/W Ver.` and the exact admin interface is verified:
+
+- Rumin may show the phone's current Wi-Fi gateway and local IP addresses.
+- Router identity, authentication/session handling, connected-client enumeration, and MAC-filter mutations remain unsupported.
+- Do not send guessed login/API requests, enable broad cleartext traffic, alter filter defaults, upgrade firmware, or reset the router.
+- The UI must explicitly say that router control is not verified; never display fabricated clients or claim a device was blocked.
+
+Hardware revision reference: Netis WF2409E official download page and Netis FAQ on reading the H/W version from the bottom label.
+
+
 For an existing consumer router that already terminates PPPoE (including the reported Netis WF2409E), the first legacy mode is **owner-managed local device access control**.
 
 - Keep the router's current PPPoE, WAN, LAN, DHCP, SSID, Wi-Fi security and routing settings unchanged.
