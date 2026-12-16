@@ -90,6 +90,9 @@ jobs:
                   raise SystemExit(f"Missing app integration marker: {token}")
 
           owner_html = Path("wifi-saas/business-portal/index.html").read_text(encoding="utf-8")
+          native_main = Path("app/src/main/java/com/ruminai/app/MainActivity.kt").read_text(encoding="utf-8")
+          if "getLegacyRouterLocalNetwork" not in native_main or "router_control_verified\", false" not in native_main:
+              raise SystemExit("Missing read-only Android Wi-Fi route discovery or explicit unverified-control state")
           for token in ["forgotPasswordBtn", "Super Admin", "resetRequestForm", "PASSWORD_RECOVERY", "updateUser({password})", "recoveryForm"]:
               if token not in owner_html:
                   raise SystemExit(f"Missing Business Owner password recovery feature: {token}")
@@ -126,7 +129,7 @@ jobs:
 
           owner = pages["business-portal"].read_text(encoding="utf-8")
           customer = pages["customer-portal"].read_text(encoding="utf-8")
-          for token in ["loginForm", "signInWithPassword", "owner_register_router", "owner_decide_access_request", "owner_test_router", "business_routers", "startScan", "readLabel", "portalPublish", "modelSubmissionForm", "router_model_catalog", "legacy_local_app", "Local App setup pending", "Gateway not required", "routerMethod", "legacy_local_app"]:
+          for token in ["loginForm", "signInWithPassword", "owner_register_router", "owner_decide_access_request", "owner_test_router", "business_routers", "startScan", "readLabel", "portalPublish", "modelSubmissionForm", "router_model_catalog", "legacy_local_app", "Local App setup pending", "Gateway not required", "routerMethod", "legacy_local_app", "discoverLocalRouter", "getLegacyRouterLocalNetwork"]:
               if token not in owner:
                   raise SystemExit(f"Missing Owner workflow: {token}")
           for token in ["regForm", "signUp", "owner_submit_business_application"]:
