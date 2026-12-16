@@ -39,6 +39,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
+          extensions: curl
       - name: Validate portal HTML, parity, scripts and migration contract
         run: |
           set -euo pipefail
@@ -135,7 +136,7 @@ jobs:
           reset_function = Path("wifi-saas/backend/functions/admin-reset-business-owner-password/index.ts").read_text(encoding="utf-8")
           if "authorization.startsWith" not in reset_function:
               raise SystemExit("Missing secure authorization header parsing in password reset function")
-          for token in ["Router Model Catalog Review", "admin_review_router_model", "router_model_submissions", "createOwnerForm", "admin-create-business-owner", "reset-password", "admin-reset-business-owner-password", "data-action=\"reactivate\"", "admin_approve_business"]:
+          for token in ["Router Model Catalog Review", "admin_review_router_model", "router_model_submissions", "createOwnerForm", "admin-create-business-owner", "reset-password", "admin-reset-business-owner-password", 'data-action="reactivate"', "admin_approve_business"]:
               if token not in admin:
                   raise SystemExit(f"Missing Super Admin model catalog workflow: {token}")
           for token in ["wifi-customer-portal", "ctx", "payment_method_id", "transaction_reference"]:
@@ -160,6 +161,8 @@ jobs:
               "wifi-saas/router-agents/openwrt/rumin-agent.init",
               "wifi-saas/router-agents/mikrotik/rumin-routeros7-starter.rsc",
               "wifi-saas/router-agents/mikrotik/rumin-routeros7-pair.rsc",
+              "wifi-saas/router-agents/universal-gateway/rumin-universal-gateway-agent.sh",
+              "wifi-saas/router-agents/universal-gateway/rumin-opennds-fas.php",
               "wifi-saas/ROUTER_AGENT_SETUP.md",
               "wifi-saas/backend/migrations/20261215170000_bd_router_catalog_pilot_and_device_binding.sql",
               "wifi-saas/backend/migrations/20261215171000_publish_router_model_catalog.sql",
@@ -180,6 +183,7 @@ jobs:
           sh -n wifi-saas/router-agents/openwrt/rumin-openwrt-agent.sh
           sh -n wifi-saas/router-agents/universal-gateway/rumin-universal-gateway-agent.sh
           php -l wifi-saas/router-agents/openwrt/rumin-opennds-fas.php
+          php -l wifi-saas/router-agents/universal-gateway/rumin-opennds-fas.php
       - name: Type-check Supabase Edge Functions
         run: |
           deno check wifi-saas/backend/functions/wifi-router-gateway/index.ts
