@@ -1,5 +1,37 @@
 # Rumin AI Wi-Fi SaaS — App Integration
 
+## Two independent router operating modes (both are required)
+
+Rumin must offer both modes side by side. They solve different hardware situations; neither replaces the other.
+
+### Mode A — Legacy Router / Local App Control
+- For existing or older routers whose stock firmware does not provide the required captive-portal/gateway integration.
+- Keep the router's current PPPoE, WAN, LAN, DHCP, SSID, security and routing configuration intact.
+- No customer captive portal, package purchase or payment workflow in this mode.
+- The Rumin Android app manages connected-device access locally on the same LAN, but only after an exact model + firmware adapter is verified.
+- When the phone is away from that LAN, show local-only / unreachable; never imply cloud control.
+- A router may be registered before its local control adapter is supported. Registration is not proof of control.
+
+### Mode B — Smart Gateway / Captive Portal
+- For newer/compatible router deployments where an enforcement gateway can sit in the traffic path, or where a supported router/controller integration exists.
+- Customer selects a package, submits payment evidence, and waits for Business Owner approval.
+- Internet stays blocked until the enforcement gateway acknowledges the MAC-bound authorize command; expiry/revoke must also be acknowledged.
+- The Wi-Fi router may operate as an AP behind the enforcement gateway. The gateway—not a QR code or the AP's SSID alone—enforces the walled garden and internet access.
+- Keep this mode independent from Legacy Local App Control; do not force old PPPoE owners into a gateway migration.
+
+### Mode selection and compatibility
+- Business Owner explicitly selects the operating mode during router registration.
+- Netis, Tenda and TP-Link brand names alone do not certify a model. Validate exact hardware revision, firmware, topology and enforcement capability.
+- Unsupported devices remain visible as registered / pending, never as connected or controllable.
+- Keep tenant ownership and access controls common to both modes, while keeping their device-control execution paths separate.
+
+### Offline acceptance test boundary
+- Legacy local discovery and a verified local block/unblock adapter must work with WAN/Internet disconnected while the phone remains on the router's LAN.
+- Smart Gateway local enforcement must continue to enforce already-installed policy when WAN is unavailable, but cloud login, payment verification, new approvals and cloud command polling require connectivity unless a separately designed local fallback exists.
+- Gemini Live, cloud AI planning, remote administration and cloud sync are online features; do not promise they work offline.
+- Record each offline test separately: local reachability, client enumeration, block command, router read-back, internet isolation, and recovery after WAN returns.
+
+
 ## Delivered in source
 - Dedicated Wi-Fi SaaS navigation entry in the Android app shell.
 - Bundled landing page, Business Owner, Customer and Super Admin pages.
