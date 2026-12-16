@@ -1,4 +1,5 @@
 name: Deploy Rumin Wi-Fi Website Preview
+# Refresh the preview so the latest Business Owner password-reset controls are published.
 
 on:
   push:
