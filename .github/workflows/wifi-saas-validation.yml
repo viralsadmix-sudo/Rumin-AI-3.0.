@@ -131,10 +131,10 @@ jobs:
               if token in owner:
                   raise SystemExit(f"Owner self-registration must stay disabled: {token}")
           admin = pages["super-admin"].read_text(encoding="utf-8")
-          for token in ["Router Model Catalog Review", "admin_review_router_model", "router_model_submissions", "createOwnerForm", "admin-create-business-owner", "reset-password", "admin-reset-business-owner-password"]:
           reset_function = Path("wifi-saas/backend/functions/admin-reset-business-owner-password/index.ts").read_text(encoding="utf-8")
           if "authorization.startsWith" not in reset_function:
               raise SystemExit("Missing secure authorization header parsing in password reset function")
+          for token in ["Router Model Catalog Review", "admin_review_router_model", "router_model_submissions", "createOwnerForm", "admin-create-business-owner", "reset-password", "admin-reset-business-owner-password"]:
               if token not in admin:
                   raise SystemExit(f"Missing Super Admin model catalog workflow: {token}")
           for token in ["wifi-customer-portal", "ctx", "payment_method_id", "transaction_reference"]:
