@@ -78,3 +78,7 @@ Pairing/heartbeat is not proof of captive portal or Internet enforcement. For ea
 - reboot/reconnect and IPv4/IPv6 behavior remain correct.
 
 No physical router test is claimed by this guide.
+## Legacy Router Mode (privacy-first)
+For older stock routers without a supported captive-portal/API, use the shared site-gateway design in [`LEGACY_ROUTER_MODE.md`](./LEGACY_ROUTER_MODE.md). One site gateway can serve multiple APs; do not deploy one PC per router. The old router remains on vendor firmware in AP/bridge mode. The gateway must become the default gateway and DHCP/firewall/openNDS enforcement point. If the old router currently terminates PPPoE, PPPoE must move to the site gateway or an upstream routed modem/ONT before client isolation can work. A cloud pairing record, SSID, MAC address, WAN-connected status, or IP-filtering menu alone cannot enforce a captive portal.
+
+For privacy, basic access must not require customer name, phone, email, contacts or location. Use only a short-lived local client identifier for authorization and a rotating pseudonymous ID for SaaS session records. Never collect wallet PINs, OTPs or passwords.
