@@ -35,3 +35,13 @@ The browser contains only the Supabase publishable key; no service-role key or a
 The code-side database and Edge Function deployment is complete for this phase. Real-device and router testing remain with the user.
 ## Legacy PPPoE router access control
 The legacy product path is now app-managed device access control without customer portal. The existing PPPoE router remains unchanged. Android local adapter work is model/firmware-specific and only operates on the same LAN unless a supported cloud API or site gateway exists. WF2409E V3.3.42541 has not yet been proven to expose a safe API; do not claim its controls work until the adapter is implemented and physically tested. See `LEGACY_ROUTER_ACCESS_CONTROL.md`.
+
+
+## Legacy PPPoE router — current code boundary (2026-12-16)
+
+- `legacy_local_app` registration records the router under the authenticated active Business Owner without requiring a Gateway pairing secret. A random server-side credential hash is retained only because the existing inventory schema requires a non-null credential hash; no pairing token is displayed or used for this mode.
+- The Business Owner portal explicitly labels this as registration only. It does not count the legacy router as Gateway-connected, does not expose Gateway pairing/disable controls for it, and does not claim local device control is ready.
+- The Android embedded Business Owner portal is kept byte-for-byte in sync with the website portal.
+- Android native LAN discovery, secure local router credential entry, connected-client inventory, the Netis WF2409E V3.3.42541 MAC-filter adapter, Block/Unblock writes, and router read-back verification are still **not implemented**.
+- The WF2409E's MAC Filtering menu is not evidence of a documented API. Until exact firmware requests and authentication/CSRF behaviour are inspected, this model remains **registered only / not controllable yet**.
+- No APK build, physical router test, or new live deployment is claimed by these source changes.
