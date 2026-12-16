@@ -71,3 +71,7 @@ Do not infer `legacy_gateway_ready` from router MAC, SSID, ping, or WAN-connecte
 
 ## Current Netis WF2409E assessment
 The reported firmware V3.3.42541 exposes PPPoE WAN, LAN DHCP, AP wireless mode, and IP/MAC/domain filtering. Those filtering controls are not a captive portal and do not provide proof of per-client Internet authorization after payment. Treat this exact stock firmware as **Legacy AP + Rumin Gateway candidate**, not direct-ready, pending the gateway hardware/network test. Preserve its current settings until the gateway topology is prepared.
+## Product decision update — legacy mode without a portal
+For older routers that already run PPPoE (including the reported Netis WF2409E), the first legacy product mode is **Rumin App Device Control**: leave PPPoE, DHCP, SSID and current routing unchanged; no customer portal and no mandatory separate gateway for local management. The Android app may control only through a verified model/firmware-specific local adapter while the Owner's phone is connected to the same LAN. See [`LEGACY_ROUTER_ACCESS_CONTROL.md`](./LEGACY_ROUTER_ACCESS_CONTROL.md).
+
+Remote control while the Owner is away still requires a supported vendor cloud API or an always-on site gateway/agent. Never expose router admin to the public Internet. MAC allow/deny is a basic access-control layer, not strong identity; spoofing/randomized MACs and wired clients need explicit caveats. The separate AP + Gateway design remains an optional path for models that cannot be controlled locally or when captive portal is required.
