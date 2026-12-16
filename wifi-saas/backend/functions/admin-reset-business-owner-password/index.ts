@@ -28,7 +28,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Authenticated Super Admin session required" }, 401);
     }
 
-    // Verify the real Supabase user and require the Super Admin's completed TOTP step-up; reject non-Bearer credentials.
+    // Verify the real Supabase user and require the Super Admin's completed TOTP step-up; reject requests without a valid Bearer token.
     const caller = createClient(projectUrl, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
