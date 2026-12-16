@@ -1,7 +1,10 @@
 name: Build Rumin AI 3.0 APK
 
 on:
-  # Release APK builds are intentionally manual until the website/Wi-Fi SaaS milestone is accepted.
+  # Build the signed owner-test APK whenever the router integration branch is updated.
+  push:
+    branches:
+      - feature/bd-router-priority-netis-tenda-tplink-2026-12-15
   workflow_dispatch:
 
 concurrency:
