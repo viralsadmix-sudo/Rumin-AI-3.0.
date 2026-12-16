@@ -119,9 +119,12 @@ jobs:
 
           owner = pages["business-portal"].read_text(encoding="utf-8")
           customer = pages["customer-portal"].read_text(encoding="utf-8")
-          for token in ["owner_submit_business_application", "owner_register_router", "owner_decide_access_request", "owner_test_router", "business_routers", "startScan", "readLabel", "portalPublish", "modelSubmissionForm", "router_model_catalog"]:
+          for token in ["loginForm", "signInWithPassword", "owner_register_router", "owner_decide_access_request", "owner_test_router", "business_routers", "startScan", "readLabel", "portalPublish", "modelSubmissionForm", "router_model_catalog"]:
               if token not in owner:
                   raise SystemExit(f"Missing Owner workflow: {token}")
+          for token in ["regForm", "signUp", "owner_submit_business_application"]:
+              if token in owner:
+                  raise SystemExit(f"Owner self-registration must stay disabled: {token}")
           admin = pages["super-admin"].read_text(encoding="utf-8")
           for token in ["Router Model Catalog Review", "admin_review_router_model", "router_model_submissions", "createOwnerForm", "admin-create-business-owner"]:
               if token not in admin:
