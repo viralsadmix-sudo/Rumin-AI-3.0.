@@ -134,7 +134,7 @@ jobs:
           reset_function = Path("wifi-saas/backend/functions/admin-reset-business-owner-password/index.ts").read_text(encoding="utf-8")
           if "authorization.startsWith" not in reset_function:
               raise SystemExit("Missing secure authorization header parsing in password reset function")
-          for token in ["Router Model Catalog Review", "admin_review_router_model", "router_model_submissions", "createOwnerForm", "admin-create-business-owner", "reset-password", "admin-reset-business-owner-password"]:
+          for token in ["Router Model Catalog Review", "admin_review_router_model", "router_model_submissions", "createOwnerForm", "admin-create-business-owner", "reset-password", "admin-reset-business-owner-password", "data-action=\"reactivate\"", "admin_approve_business"]:
               if token not in admin:
                   raise SystemExit(f"Missing Super Admin model catalog workflow: {token}")
           for token in ["wifi-customer-portal", "ctx", "payment_method_id", "transaction_reference"]:
