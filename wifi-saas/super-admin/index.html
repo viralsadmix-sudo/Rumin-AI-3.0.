@@ -12,7 +12,7 @@
 .layout{min-height:100vh;display:grid;grid-template-columns:245px 1fr}aside{background:#0b1023;border-right:1px solid var(--line);padding:20px 15px;display:flex;flex-direction:column;gap:20px}.owner{padding:12px;border:1px solid #4e3b80;background:#17152f;border-radius:13px}.owner b{display:block;font-size:12px}.owner span{font-size:11px;color:#c4a9ff}.nav-label{font-size:10px;letter-spacing:.14em;color:#7180a6;padding:0 10px;margin:8px 0}nav{display:grid;gap:5px}nav a{color:#aeb9d6;text-decoration:none;padding:10px 12px;border-radius:10px;font-size:12px}nav a.active,nav a:hover{background:#1d2544;color:white}nav a.active{box-shadow:inset 3px 0 var(--pink)}.aside-foot{margin-top:auto;color:#7180a6;font-size:10px;line-height:1.7}
 main{min-width:0;padding:25px clamp(14px,3vw,36px) 42px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}.eyebrow{color:#9ca9cc;font-size:10px;letter-spacing:.14em;text-transform:uppercase}.top h1{font-size:clamp(22px,3vw,31px);margin:5px 0 0}.owner-chip{border:1px solid #3b4770;background:#111a32;padding:9px 12px;border-radius:12px;font-size:11px;white-space:nowrap}.toolbar{display:flex;gap:8px;align-items:center}.notice{border:1px solid #245c4a;background:#102b25;color:#b5f1d6;padding:11px 14px;border-radius:11px;font-size:11px;line-height:1.6;margin-bottom:18px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.card{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:15px;min-width:0}.metric-label{font-size:11px;color:var(--muted)}.metric{font-size:28px;font-weight:750;margin:8px 0 3px}.metric-note{font-size:10px;color:#7f8daf}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:25px 0 11px}.section-head h2{font-size:16px;margin:0}.section-head span{font-size:10px;color:var(--muted)}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:700px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #27304b;font-size:11px;vertical-align:middle}th{color:#8e9cbe;font-weight:650;white-space:nowrap}td{color:#dce3fa}.status{display:inline-block;padding:4px 8px;border-radius:30px;font-size:10px;background:#342817;color:#f4c66d}.status.active,.status.approved,.status.verified{background:#123629;color:#69e4b1}.status.pending{background:#342817;color:#f4c66d}.status.rejected,.status.suspended,.status.revoked{background:#40202b;color:#ff9bad}.status.review{background:#202c4d;color:#9fc0ff}.row-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.row-actions select{background:#0b1226;border:1px solid #354267;color:#eaf0ff;border-radius:8px;padding:6px;font-size:10px}.subtle{color:#8492b4;font-size:10px}.tabs{display:flex;gap:6px;flex-wrap:wrap}.tab{border:1px solid #354267;background:#10172d;border-radius:9px;padding:8px 11px;font-size:11px}.tab.active{background:#29365b;border-color:#6577ad}.panel{display:none}.panel.active{display:block}.empty{text-align:center;color:#8290b3;padding:26px!important}.toast{position:fixed;right:16px;bottom:16px;z-index:50;max-width:min(420px,calc(100vw - 32px));background:#18233d;border:1px solid #46577f;padding:12px 15px;border-radius:11px;font-size:12px;box-shadow:0 10px 35px #0008}.toast.error{background:#3b1e2b;border-color:#8c425a}.toast.ok{background:#12382e;border-color:#267457}
 @media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:13px}.owner,.aside-foot,.nav-label{display:none}nav{display:flex;overflow:auto}nav a{white-space:nowrap;padding:9px}.brand{margin-bottom:2px}main{padding:18px 12px 30px}.top{align-items:flex-start;flex-direction:column}.owner-chip{white-space:normal}.grid{gap:8px}.card{padding:12px}.metric{font-size:24px}.section-head{align-items:flex-start;flex-direction:column}}
-</style>
+\n.password-modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:18px;background:#050817d9}.password-modal-card{width:min(100%,440px);background:#151d38;border:1px solid #46577f;border-radius:16px;padding:20px;box-shadow:0 20px 70px #000b}.password-modal-card h2{margin:0 0 8px;font-size:19px}.password-modal-card p{color:#aab7d6;font-size:12px;line-height:1.6}.password-modal-card input{width:100%;padding:12px;border:1px solid #3a476b;background:#0b1226;color:white;border-radius:10px}.password-modal-actions{display:flex;gap:8px;margin-top:14px}.password-modal-actions button{flex:1}\n</style>
 </head>
 <body>
 <section id="authView" class="auth-wrap">
@@ -142,7 +142,7 @@ main{min-width:0;padding:25px clamp(14px,3vw,36px) 42px}.top{display:flex;justif
   </section>
 </main>
 </section>
-<div id="toast" class="toast hidden"></div>
+<div id="toast" class="toast hidden"></div>\n<div id="ownerPasswordModal" class="password-modal hidden" role="dialog" aria-modal="true" aria-labelledby="ownerPasswordTitle"><form id="ownerPasswordForm" class="password-modal-card"><h2 id="ownerPasswordTitle">Owner Password Reset</h2><p id="ownerPasswordBusiness">Business Owner-এর নতুন পাসওয়ার্ড দিন। কমপক্ষে ১২ অক্ষর।</p><div class="field"><label for="ownerNewPassword">নতুন পাসওয়ার্ড</label><input id="ownerNewPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></div><div class="field"><label for="ownerConfirmPassword">পাসওয়ার্ড আবার লিখুন</label><input id="ownerConfirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></div><div id="ownerPasswordError" class="message hidden"></div><div class="password-modal-actions"><button type="button" class="btn secondary" id="cancelOwnerPassword">বাতিল</button><button type="submit" class="btn" id="submitOwnerPassword">পাসওয়ার্ড পরিবর্তন</button></div></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
@@ -271,17 +271,12 @@ async function action(button){
  const id=button.dataset.id,act=button.dataset.action;button.disabled=true;
  try{
   if(act==='reset-password'){
-   const password=window.prompt('Business Owner-এর জন্য নতুন পাসওয়ার্ড দিন (কমপক্ষে ১২ অক্ষর):');
-   if(password===null)return;
-   if(password.length<12||password.length>128)throw new Error('পাসওয়ার্ড ১২–১২৮ অক্ষরের মধ্যে হতে হবে।');
-   const confirmPassword=window.prompt('নতুন পাসওয়ার্ডটি আবার লিখুন:');
-   if(confirmPassword===null)return;
-   if(password!==confirmPassword)throw new Error('দুইবার লেখা পাসওয়ার্ড মিলছে না।');
-   if(!window.confirm('এই Business Owner-এর বর্তমান পাসওয়ার্ড বদলে নতুন পাসওয়ার্ড সেট করবেন?'))return;
-   const {data,error}=await db.functions.invoke('admin-reset-business-owner-password',{body:{business_id:id,new_password:password}});
-   if(error)throw error;
-   if(!data?.ok)throw new Error(data?.error||'Password reset failed');
-   showToast('Business Owner-এর পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে। নতুন পাসওয়ার্ড Owner-কে নিরাপদে দিন।','ok');
+   const business=cache.businesses.find(x=>x.id===id);
+   $('ownerPasswordBusiness').textContent='Business: '+(business?.name||'নির্বাচিত Owner')+' · নতুন পাসওয়ার্ড কমপক্ষে ১২ অক্ষর।';
+   $('ownerNewPassword').value='';$('ownerConfirmPassword').value='';hide('ownerPasswordError');
+   $('ownerPasswordModal').classList.remove('hidden');
+   $('ownerNewPassword').focus();
+   return;
   }else if(act==='license'){
    const row=button.closest('tr'),days=Number(row.querySelector('.license-days')?.value||30);
    const {data,error}=await db.rpc('admin_issue_license',{p_business_id:id,p_duration_days:days});if(error)throw error;
@@ -378,6 +373,25 @@ $('createOwnerForm').addEventListener('submit',async e=>{
   await loadDashboard();
  }catch(err){showToast(err.message||String(err),'error');}
  finally{button.disabled=false;}
+});
+$('cancelOwnerPassword').addEventListener('click',()=>{$('ownerPasswordModal').classList.add('hidden');$('ownerPasswordForm').reset();});
+$('ownerPasswordModal').addEventListener('click',e=>{if(e.target===$('ownerPasswordModal'))$('cancelOwnerPassword').click();});
+$('ownerPasswordForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const password=$('ownerNewPassword').value,confirmPassword=$('ownerConfirmPassword').value;
+ if(password.length<12||password.length>128){message('ownerPasswordError','পাসওয়ার্ড ১২–১২৮ অক্ষরের মধ্যে হতে হবে।','error');return;}
+ if(password!==confirmPassword){message('ownerPasswordError','দুইবার লেখা পাসওয়ার্ড মিলছে না।','error');return;}
+ const button=$('submitOwnerPassword'),businessId=window.pendingOwnerPasswordBusinessId;
+ if(!businessId){message('ownerPasswordError','Business নির্বাচন পাওয়া যায়নি। আবার চেষ্টা করুন।','error');return;}
+ button.disabled=true;button.textContent='পরিবর্তন হচ্ছে…';
+ try{
+  const {data,error}=await db.functions.invoke('admin-reset-business-owner-password',{body:{business_id:businessId,new_password:password}});
+  if(error)throw error;
+  if(!data?.ok)throw new Error(data?.error||'Password reset failed');
+  $('ownerPasswordModal').classList.add('hidden');$('ownerPasswordForm').reset();
+  showToast('পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে। নতুন পাসওয়ার্ডটি Owner-কে নিরাপদে দিন।','ok');
+ }catch(err){message('ownerPasswordError',err.message||String(err),'error');}
+ finally{button.disabled=false;button.textContent='পাসওয়ার্ড পরিবর্তন';}
 });
 $('refreshButton').addEventListener('click',loadDashboard);
 if(!db){message('loginMessage','Supabase SDK load হয়নি। Network connection চালু করে page reload করুন।','error');}
