@@ -87,6 +87,11 @@ jobs:
               if token not in app:
                   raise SystemExit(f"Missing app integration marker: {token}")
 
+          owner_html = Path("wifi-saas/business-portal/index.html").read_text(encoding="utf-8")
+          for token in ["forgotPasswordBtn", "resetPasswordForEmail", "PASSWORD_RECOVERY", "updateUser({password})", "recoveryForm", "redirectTo"]:
+              if token not in owner_html:
+                  raise SystemExit(f"Missing Business Owner password recovery feature: {token}")
+
           pages = {
               "super-admin": Path("wifi-saas/super-admin/index.html"),
               "business-portal": Path("wifi-saas/business-portal/index.html"),
