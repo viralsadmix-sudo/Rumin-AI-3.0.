@@ -8,6 +8,8 @@ import android.content.Intent
 import android.media.MediaPlayer
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.provider.ContactsContract
 import android.os.Bundle
 import android.os.Looper
@@ -841,6 +843,39 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun isPhoneAwarenessAutoRead(): Boolean =
             RuminPhoneEventStore.autoRead(this@MainActivity)
+
+        /** Read-only current Wi-Fi route discovery; it does not authenticate to or modify a router. */
+        @JavascriptInterface fun getLegacyRouterLocalNetwork(): String {
+            val result = JSONObject()
+            try {
+                val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+                val network = manager.activeNetwork
+                val caps = network?.let { manager.getNetworkCapabilities(it) }
+                val isWifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+                result.put("wifi_connected", isWifi)
+                if (!isWifi || network == null) {
+                    result.put("status", "not_on_wifi")
+                    result.put("message", "ফোনটি Wi-Fi নেটওয়ার্কে যুক্ত নেই।")
+                    return result.toString()
+                }
+                val props = manager.getLinkProperties(network)
+                val gateway = props?.routes?.firstOrNull { it.isDefaultRoute }?.gateway?.hostAddress
+                val addresses = JSONArray()
+                props?.linkAddresses?.forEach { link ->
+                    addresses.put(JSONObject().put("address", link.address.hostAddress).put("prefix_length", link.prefixLength))
+                }
+                result.put("status", "wifi_route_read")
+                result.put("default_gateway_ip", gateway ?: JSONObject.NULL)
+                result.put("local_addresses", addresses)
+                result.put("router_control_verified", false)
+                result.put("message", "এটি ফোনের বর্তমান Wi-Fi route-এর তথ্য; Router identity বা control API এখনো যাচাই হয়নি।")
+            } catch (e: Exception) {
+                result.put("status", "read_failed")
+                result.put("message", e.message ?: "Wi-Fi route পড়া যায়নি।")
+                result.put("router_control_verified", false)
+            }
+            return result.toString()
+        }
 
         /** API keys are encrypted with an Android Keystore key and never returned to localStorage. */
         @JavascriptInterface fun getSecureApiKey(name: String): String =
