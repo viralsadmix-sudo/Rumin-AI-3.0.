@@ -78,7 +78,7 @@ function activeLicense(rows){const now=Date.now();return (rows||[]).find(x=>x.st
 function showAuth(){$('authPanel').classList.remove('hidden');$('pendingPanel').classList.add('hidden');$('ownerPanel').classList.add('hidden');$('loginForm').classList.remove('hidden');$('adminAccountNotice').classList.add('hidden');}
 async function loadOwner(){
  const {data:{session}}=await db.auth.getSession();if(!session){user=null;$('accountLabel').textContent='Not signed in';$('logout').classList.add('hidden');showAuth();return;}
- user=session.user;$('accountLabel').textContent=user.email||'Business Owner';$('logout').classList.remove('hidden');$('applicationForm').classList.add('hidden');
+ user=session.user;$('accountLabel').textContent=user.email||'Business Owner';$('logout').classList.remove('hidden');
  const {data:rows,error}=await db.from('businesses').select('id,owner_user_id,name,contact_phone,address,status,created_at').eq('owner_user_id',user.id).order('created_at',{ascending:false}).limit(1);
  if(error)throw error;
  business=rows?.[0]||null;
