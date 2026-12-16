@@ -143,4 +143,4 @@ if(!db){msg('authMessage','Supabase SDK load হয়নি। Internet/CDN connec
 else{db.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){showRecoveryForm();}else if(event==='SIGNED_OUT'){if(!recoveryMode)loadOwner();}});if(!recoveryRedirectPending)loadOwner().catch(e=>msg('authMessage','Dashboard load হয়নি: '+e.message,'error'));}
 })();
 </script><!-- Business Owner accounts are provisioned only by Super Admin. -->
-</body></html>
+</body></html>\n<!-- Dashboard setup and payment/router UX validation trigger -->\n
