@@ -151,7 +151,7 @@ const PROJECT_URL='https://jzhrngxneitdbzqtxbdn.supabase.co';
 const PUBLISHABLE_KEY='sb_publishable_GP3dDb7FxN9we15tRGTvvg_O3bYH_Vx';
 const $=id=>document.getElementById(id);
 const db=window.supabase&&window.supabase.createClient?window.supabase.createClient(PROJECT_URL,PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
-let pendingFactorId=null,pendingChallengeId=null,authRouting=false,passwordRecoveryFlow=window.location.hash.includes('type=recovery'),toastTimer=null,cache={businesses:[],licenses:[],requests:[],payments:[],audit:[],models:[]};
+let pendingFactorId=null,pendingChallengeId=null,authRouting=false,passwordRecoveryFlow=window.location.hash.includes('type=recovery'),toastTimer=null,selectedOwnerPasswordBusinessId=null,cache={businesses:[],licenses:[],requests:[],payments:[],audit:[],models:[]};
 function escapeHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function date(v){if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});}
 function money(paisa){return new Intl.NumberFormat('en-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(Number(paisa||0)/100);}
@@ -272,6 +272,7 @@ async function action(button){
  try{
   if(act==='reset-password'){
    const business=cache.businesses.find(x=>x.id===id);
+   selectedOwnerPasswordBusinessId=id;
    $('ownerPasswordBusiness').textContent='Business: '+(business?.name||'নির্বাচিত Owner')+' · নতুন পাসওয়ার্ড কমপক্ষে ১২ অক্ষর।';
    $('ownerNewPassword').value='';$('ownerConfirmPassword').value='';hide('ownerPasswordError');
    $('ownerPasswordModal').classList.remove('hidden');
@@ -381,7 +382,7 @@ $('ownerPasswordForm').addEventListener('submit',async e=>{
  const password=$('ownerNewPassword').value,confirmPassword=$('ownerConfirmPassword').value;
  if(password.length<12||password.length>128){message('ownerPasswordError','পাসওয়ার্ড ১২–১২৮ অক্ষরের মধ্যে হতে হবে।','error');return;}
  if(password!==confirmPassword){message('ownerPasswordError','দুইবার লেখা পাসওয়ার্ড মিলছে না।','error');return;}
- const button=$('submitOwnerPassword'),businessId=window.pendingOwnerPasswordBusinessId;
+ const button=$('submitOwnerPassword'),businessId=selectedOwnerPasswordBusinessId;
  if(!businessId){message('ownerPasswordError','Business নির্বাচন পাওয়া যায়নি। আবার চেষ্টা করুন।','error');return;}
  button.disabled=true;button.textContent='পরিবর্তন হচ্ছে…';
  try{
