@@ -57,3 +57,7 @@ Do not claim direct router API support or mark a model certified based on brand 
 - No live bKash/Nagad payment-provider API is included; manual account instructions and Owner verification are supported.
 - Android WebView MFA, real Owner account isolation, and physical router acceptance still need real-device/account tests.
 - APK release is not being claimed or delivered as part of this Wi-Fi backend task.
+## Owner portal simplification
+- The Customer Portal takes its displayed Wi-Fi/SSID name from the router record bound to the signed, one-time gateway context. Owners do not type a second, potentially mismatched SSID into portal branding.
+- The Owner portal can configure one mobile number for both bKash and Nagad when that same number is registered for both services; the Customer sees the two payment methods separately. This is manual payment instruction + Owner verification, not a live provider API integration.
+- The Customer greeting falls back to a welcome line containing the actual connected router SSID; an Owner-customized welcome message remains supported.
