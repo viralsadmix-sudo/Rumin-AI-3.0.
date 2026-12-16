@@ -1,4 +1,5 @@
 name: Rumin Wi-Fi SaaS Integration Validation
+# Revalidate Business Owner payment selection, router setup and web/Android asset parity.
 
 on:
   pull_request:
