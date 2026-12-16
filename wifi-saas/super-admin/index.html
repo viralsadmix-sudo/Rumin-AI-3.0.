@@ -233,7 +233,7 @@ function setMetric(id,value){$(id).textContent=String(value==null?0:value);}
 function renderBusinessRows(rows,target){
  const html=rows.length?rows.map(b=>{
   const approved=b.status==='approved';
-  return '<tr><td><b>'+escapeHtml(b.name)+'</b><div class="subtle">'+escapeHtml(b.address||'')+'</div></td><td><span class="subtle">'+escapeHtml((b.owner_user_id||'').slice(0,8))+'…</span></td><td>'+escapeHtml(b.contact_phone||'—')+'</td><td>'+date(b.created_at)+'</td><td>'+status(b.status)+'</td><td><div class="row-actions">'+(approved?'<select class="license-days" aria-label="License duration"><option value="30">30 days</option><option value="60">60 days</option><option value="365">365 days</option></select><button class="btn secondary small" data-action="license" data-id="'+escapeHtml(b.id)+'">Renew</button>':'')+(b.status!=='rejected'?'<button class="btn danger small" data-action="reject" data-id="'+escapeHtml(b.id)+'">Reject</button>':'')+(b.status!=='suspended'?'<button class="btn danger small" data-action="suspend" data-id="'+escapeHtml(b.id)+'">Suspend</button>':'')+(b.owner_user_id?'<button class="btn secondary small" data-action="reset-password" data-id="'+escapeHtml(b.id)+'">Reset Owner Password</button>':'')+'</div></td></tr>';
+  return '<tr><td><b>'+escapeHtml(b.name)+'</b><div class="subtle">'+escapeHtml(b.address||'')+'</div></td><td><span class="subtle">'+escapeHtml((b.owner_user_id||'').slice(0,8))+'…</span></td><td>'+escapeHtml(b.contact_phone||'—')+'</td><td>'+date(b.created_at)+'</td><td>'+status(b.status)+'</td><td><div class="row-actions">'+(approved?'<select class="license-days" aria-label="License duration"><option value="30">30 days</option><option value="60">60 days</option><option value="365">365 days</option></select><button class="btn secondary small" data-action="license" data-id="'+escapeHtml(b.id)+'">Renew</button>':b.status==='rejected'?'<select class="license-days" aria-label="Reactivation license duration"><option value="30">30 days</option><option value="60">60 days</option><option value="365">365 days</option></select><button class="btn secondary small" data-action="reactivate" data-id="'+escapeHtml(b.id)+'">Reactivate</button>':'')+(b.status!=='rejected'?'<button class="btn danger small" data-action="reject" data-id="'+escapeHtml(b.id)+'">Reject</button>':'')+(b.status!=='suspended'?'<button class="btn danger small" data-action="suspend" data-id="'+escapeHtml(b.id)+'">Suspend</button>':'')+(b.owner_user_id?'<button class="btn secondary small" data-action="reset-password" data-id="'+escapeHtml(b.id)+'">Reset Owner Password</button>':'')+'</div></td></tr>';
  }).join(''):'<tr><td colspan="6" class="empty">এখনো কোনো ব্যবসার আবেদন নেই।</td></tr>';
  $(target).innerHTML=html;
 }
@@ -286,6 +286,12 @@ async function action(button){
    const row=button.closest('tr'),days=Number(row.querySelector('.license-days')?.value||30);
    const {data,error}=await db.rpc('admin_issue_license',{p_business_id:id,p_duration_days:days});if(error)throw error;
    showToast('নতুন License তৈরি: '+data.license_code,'ok');
+  }else if(act==='reactivate'){
+   const row=button.closest('tr'),days=Number(row.querySelector('.license-days')?.value||30);
+   if(![30,60,365].includes(days))throw new Error('সঠিক License duration নির্বাচন করুন।');
+   if(!confirm('Rejected Business Owner-কে আবার Active/Approved করবেন এবং নতুন '+days+' দিনের License দেবেন?'))return;
+   const {data,error}=await db.rpc('admin_approve_business',{p_business_id:id,p_duration_days:days});if(error)throw error;
+   showToast('Business পুনরায় Active হয়েছে। নতুন License: '+data.license_code,'ok');
   }else if(act==='reject'||act==='suspend'){
    const next=act==='reject'?'rejected':'suspended';
    if(!confirm('এই Business-এর status '+next+' করতে চান? Active license revoke হবে।'))return;
