@@ -118,7 +118,7 @@ jobs:
               "issued_by_name", "Sabbir Ahmed Rubel", "Super Admin", "issued_by_phone",
               "business_portal_settings", "business_payment_methods", "business_routers", "router_commands",
               "owner_submit_business_application", "owner_register_router", "owner_decide_access_request",
-              "owner_retry_router_session", "owner_rotate_router_pairing", "owner_disable_router", "owner_test_router", "router_claim_commands", "router_ack_command",
+              "owner_retry_router_session", "owner_revoke_wifi_session", "owner_rotate_router_pairing", "owner_disable_router", "owner_test_router", "router_claim_commands", "router_ack_command",
               "router_sign_context", "router_verify_context", "businesses_update_admin_only",
               "wifi_platform_settings", "pilot_gateway_limit", "wifi_sessions_one_live_client_per_router_uidx",
               "router_model_submissions", "router_model_catalog", "router_model_catalog_admin_insert", "router_model_catalog_admin_update", "router_model_catalog_admin_delete", "admin_review_router_model",
@@ -129,7 +129,7 @@ jobs:
 
           owner = pages["business-portal"].read_text(encoding="utf-8")
           customer = pages["customer-portal"].read_text(encoding="utf-8")
-          for token in ["loginForm", "signInWithPassword", "owner_register_router", "owner_decide_access_request", "owner_test_router", "business_routers", "startScan", "readLabel", "portalPublish", "modelSubmissionForm", "router_model_catalog", "legacy_local_app", "Local App setup pending", "Gateway not required", "routerMethod", "legacy_local_app", "discoverLocalRouter", "getLegacyRouterLocalNetwork"]:
+          for token in ["loginForm", "signInWithPassword", "owner_register_router", "owner_decide_access_request", "owner_test_router", "business_routers", "startScan", "readLabel", "portalPublish", "modelSubmissionForm", "router_model_catalog", "legacy_local_app", "Local App setup pending", "Gateway not required", "routerMethod", "legacy_local_app", "discoverLocalRouter", "getLegacyRouterLocalNetwork", "data-session-revoke", "Block Device"]:
               if token not in owner:
                   raise SystemExit(f"Missing Owner workflow: {token}")
           for token in ["regForm", "signUp", "owner_submit_business_application"]:
@@ -175,6 +175,7 @@ jobs:
               "wifi-saas/backend/migrations/20261215175000_router_catalog_policy_and_owner_rpc_hardening.sql",
               "wifi-saas/backend/migrations/20261215175500_block_admin_business_self_registration.sql",
               "wifi-saas/backend/migrations/20261216100000_legacy_router_local_registration.sql",
+              "wifi-saas/backend/migrations/20261217100000_owner_device_block_control.sql",
           ]
           for item in required_paths:
               if not Path(item).is_file():
