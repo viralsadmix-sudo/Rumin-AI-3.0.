@@ -2506,6 +2506,9 @@ on('wifiLocalRouterScan',()=>{
       const probe=JSON.parse(N.probeLegacyRouterAdmin()||'{}');
       const ports=(probe.open_admin_ports||[]).join(', ')||'সাধারণ পোর্টে পাওয়া যায়নি';
       out.textContent+='\\nAdmin port probe: '+ports+'\\n'+(probe.message||'');
+      const neighbors=probe.observed_neighbors||[];
+      out.textContent+='\\nARP-তে দেখা ডিভাইস: '+neighbors.length+' (এটি সম্পূর্ণ তালিকা নয়)';
+      neighbors.forEach(device=>{out.textContent+='\\n• '+device.ip+' — '+device.mac;});
       out.textContent+='\\nDevice list / Block-Unblock: এখনো চালু নয় (Netis API যাচাই বাকি)';
     }
   }catch(e){
