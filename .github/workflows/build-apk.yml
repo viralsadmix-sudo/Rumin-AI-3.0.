@@ -16,6 +16,9 @@ permissions:
 
 jobs:
   build:
+    # Router integration work is not yet accepted on hardware. Keep release APK
+    # creation manual-only so ordinary code pushes cannot publish an installable APK.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     env:
       RUMIN_KEYSTORE_FILE: ${{ github.workspace }}/rumin-release.jks
