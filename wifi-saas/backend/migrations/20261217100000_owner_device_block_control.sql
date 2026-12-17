@@ -23,8 +23,8 @@ begin
     raise exception 'Session not found or owner access denied' using errcode='42501';
   end if;
 
-  if v_session.status not in ('active','pending') then
-    raise exception 'Only active or pending device sessions can be blocked';
+  if v_session.status <> 'active' then
+    raise exception 'Only active device sessions can be blocked; pending devices have no internet access yet';
   end if;
 
   select * into v_router
