@@ -2501,7 +2501,13 @@ on('wifiLocalRouterScan',()=>{
       return;
     }
     const ips=(data.local_addresses||[]).map(x=>x.address+'/'+x.prefix_length).join(', ')||'পাওয়া যায়নি';
-    out.textContent='Wi-Fi সংযোগ: পাওয়া গেছে\\nDefault Gateway: '+(data.default_gateway_ip||'পাওয়া যায়নি')+'\\nPhone IP: '+ips+'\\nRouter identity: এখনো যাচাই হয়নি\\nDevice control: এখনো সমর্থিত নয়';
+    out.textContent='Wi-Fi সংযোগ: পাওয়া গেছে\\nDefault Gateway: '+(data.default_gateway_ip||'পাওয়া যায়নি')+'\\nPhone IP: '+ips+'\\nRouter identity: যাচাই চলছে…';
+    if(typeof N.probeLegacyRouterAdmin==='function'){
+      const probe=JSON.parse(N.probeLegacyRouterAdmin()||'{}');
+      const ports=(probe.open_admin_ports||[]).join(', ')||'সাধারণ পোর্টে পাওয়া যায়নি';
+      out.textContent+='\\nAdmin port probe: '+ports+'\\n'+(probe.message||'');
+      out.textContent+='\\nDevice list / Block-Unblock: এখনো চালু নয় (Netis API যাচাই বাকি)';
+    }
   }catch(e){
     out.textContent='Local router scan ব্যর্থ: '+(e&&e.message?e.message:'অজানা সমস্যা');
   }
