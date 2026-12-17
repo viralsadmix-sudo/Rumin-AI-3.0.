@@ -899,6 +899,27 @@ class MainActivity : ComponentActivity() {
                         .put("message", "IPv4 default gateway পাওয়া যায়নি।").toString()
                 }
                 result.put("gateway_ip", gatewayIp)
+
+                // Android's neighbor cache is observational only: it may omit idle
+                // clients and must never be presented as the router's full client list.
+                val observedNeighbors = JSONArray()
+                try {
+                    java.io.File("/proc/net/arp").takeIf { it.canRead() }?.readLines()
+                        ?.drop(1)?.forEach { line ->
+                            val columns = line.trim().split(Regex("\\s+"))
+                            if (columns.size >= 6 && columns[2] == "0x2" &&
+                                columns[3].matches(Regex("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")) &&
+                                columns[3] != "00:00:00:00:00:00") {
+                                observedNeighbors.put(JSONObject()
+                                    .put("ip", columns[0])
+                                    .put("mac", columns[3].lowercase())
+                                    .put("interface", columns[5]))
+                            }
+                        }
+                } catch (_: Exception) { }
+                result.put("observed_neighbors", observedNeighbors)
+                result.put("neighbor_list_is_complete", false)
+
                 val ports = JSONArray()
                 val socketFactory = network.socketFactory
                 listOf(80, 443, 8080, 8443).forEach { port ->
