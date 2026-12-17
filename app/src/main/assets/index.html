@@ -256,7 +256,10 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
    <section id="legacyRouterLocalPanel" style="margin:14px 0;padding:14px;border:1px solid #52608a;border-radius:14px;background:#101a35">
     <h3 style="margin:0 0 8px;color:#d9c5ff">📡 পুরোনো Router — Local App Control</h3>
     <p style="font-size:12px;color:#b8c5e3;line-height:1.65">ফোন একই Wi-Fi/LAN-এ থাকলে Rumin প্রথমে router-এর local network route শনাক্ত করবে। এই ধাপে কোনো PPPoE, Wi-Fi বা router setting পরিবর্তন হবে না।</p>
-    <button id="wifiLocalRouterScan" type="button" style="margin-top:10px;border-radius:10px;padding:10px 14px;background:#315eaa;color:white;font-weight:700">🔎 Local Router শনাক্ত করুন</button>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+     <button id="wifiLocalRouterScan" type="button" style="border-radius:10px;padding:10px 14px;background:#315eaa;color:white;font-weight:700">🔎 Local Router শনাক্ত করুন</button>
+     <button id="wifiOpenRouterAdmin" type="button" style="border-radius:10px;padding:10px 14px;background:#5b438d;color:white;font-weight:700">⚙️ Router Admin খুলুন</button>
+    </div>
     <div id="wifiLocalRouterStatus" role="status" aria-live="polite" style="margin-top:10px;font-size:12px;line-height:1.7;color:#dbe5ff">এখনো পরীক্ষা করা হয়নি।</div>
     <p style="font-size:11px;color:#f0cc86;line-height:1.6;margin-top:8px">Router identity/API যাচাই না হওয়া পর্যন্ত Connected Device List বা Block/Unblock চালু দেখানো হবে না।</p>
    </section>
@@ -2514,6 +2517,15 @@ on('wifiLocalRouterScan',()=>{
   }catch(e){
     out.textContent='Local router scan ব্যর্থ: '+(e&&e.message?e.message:'অজানা সমস্যা');
   }
+});
+on('wifiOpenRouterAdmin',()=>{
+  try{
+    if(!N||typeof N.openLegacyRouterAdmin!=='function'||!N.openLegacyRouterAdmin()){
+      status('Router Admin খোলা যায়নি। ফোনটি রাউটারের Wi-Fi-তে যুক্ত আছে কি না পরীক্ষা করুন।');
+      return;
+    }
+    status('Router Admin পেজ ব্রাউজারে খোলা হয়েছে। Login ও পরিবর্তন আপনার নিয়ন্ত্রণে থাকবে।');
+  }catch(e){status('Router Admin খোলা যায়নি: '+(e&&e.message?e.message:'অজানা সমস্যা'));}
 });
 on('wifiWebsite',()=>{ $('wifiFrameTitle').textContent='Rumin Wi-Fi Website';$('wifiFrame').src='wifi-saas/index.html';$('wifiFrameWrap').style.display='block';});
 on('wifiAdmin',()=>{ $('wifiFrameTitle').textContent='Super Admin Login';$('wifiFrame').src='wifi-saas/super-admin/index.html';$('wifiFrameWrap').style.display='block';});
