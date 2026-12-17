@@ -877,6 +877,55 @@ class MainActivity : ComponentActivity() {
             return result.toString()
         }
 
+        /**
+         * Read-only probe of common local router administration ports.
+         * No login attempt, configuration write, or credential handling occurs here.
+         */
+        @JavascriptInterface fun probeLegacyRouterAdmin(): String {
+            val result = JSONObject()
+            try {
+                val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+                val network = manager.activeNetwork
+                val caps = network?.let { manager.getNetworkCapabilities(it) }
+                if (network == null || caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) {
+                    return JSONObject().put("status", "not_on_wifi")
+                        .put("message", "রাউটার পরীক্ষা করতে ফোনটিকে একই Wi-Fi-তে যুক্ত করুন।").toString()
+                }
+                val props = manager.getLinkProperties(network)
+                val gateway = props?.routes?.firstOrNull { it.isDefaultRoute }?.gateway
+                val gatewayIp = gateway?.hostAddress?.substringBefore('%')
+                if (gatewayIp.isNullOrBlank() || gateway !is java.net.Inet4Address) {
+                    return JSONObject().put("status", "unsupported_gateway")
+                        .put("message", "IPv4 default gateway পাওয়া যায়নি।").toString()
+                }
+                result.put("gateway_ip", gatewayIp)
+                val ports = JSONArray()
+                val socketFactory = network.socketFactory
+                listOf(80, 443, 8080, 8443).forEach { port ->
+                    var open = false
+                    try {
+                        socketFactory.createSocket().use { socket ->
+                            socket.connect(java.net.InetSocketAddress(gatewayIp, port), 350)
+                            open = true
+                        }
+                    } catch (_: Exception) { }
+                    if (open) ports.put(port)
+                }
+                result.put("status", "probe_complete")
+                result.put("open_admin_ports", ports)
+                result.put("router_control_verified", false)
+                result.put("configuration_changed", false)
+                result.put("message", if (ports.length() > 0)
+                    "রাউটারের কিছু প্রশাসনিক পোর্টে সংযোগ পাওয়া গেছে; সঠিক Netis API ও login flow এখনো যাচাই হয়নি।"
+                    else "সাধারণ প্রশাসনিক পোর্টগুলোতে সংযোগ পাওয়া যায়নি; রাউটার অন্য পোর্ট ব্যবহার করতে পারে।")
+            } catch (e: Exception) {
+                result.put("status", "probe_failed")
+                result.put("message", e.message ?: "রাউটার পোর্ট পরীক্ষা ব্যর্থ হয়েছে।")
+                result.put("router_control_verified", false)
+            }
+            return result.toString()
+        }
+
         /** API keys are encrypted with an Android Keystore key and never returned to localStorage. */
         @JavascriptInterface fun getSecureApiKey(name: String): String =
             SecureApiKeyStore.get(this@MainActivity, name)
