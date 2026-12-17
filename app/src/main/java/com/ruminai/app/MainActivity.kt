@@ -947,6 +947,28 @@ class MainActivity : ComponentActivity() {
             return result.toString()
         }
 
+        /**
+         * Opens the current private IPv4 gateway in the user's browser.
+         * This is a user-initiated navigation only; Rumin does not log in or change settings.
+         */
+        @JavascriptInterface fun openLegacyRouterAdmin(): Boolean {
+            return try {
+                val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+                val network = manager.activeNetwork ?: return false
+                val caps = manager.getNetworkCapabilities(network)
+                if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) return false
+                val gateway = manager.getLinkProperties(network)?.routes
+                    ?.firstOrNull { it.isDefaultRoute }?.gateway as? java.net.Inet4Address
+                    ?: return false
+                if (!gateway.isSiteLocalAddress || gateway.isLoopbackAddress || gateway.isLinkLocalAddress) return false
+                val uri = Uri.parse("http://" + gateway.hostAddress)
+                val intent = Intent(Intent.ACTION_VIEW, uri)
+                if (intent.resolveActivity(packageManager) == null) return false
+                runOnUiThread { try { startActivity(intent) } catch (_: Exception) {} }
+                true
+            } catch (_: Exception) { false }
+        }
+
         /** API keys are encrypted with an Android Keystore key and never returned to localStorage. */
         @JavascriptInterface fun getSecureApiKey(name: String): String =
             SecureApiKeyStore.get(this@MainActivity, name)
