@@ -22,6 +22,7 @@ internal object SecureApiKeyStore {
         "rumin_openai_key",
         "rumin_muse_key",
         "rumin_groqcloud_key",
+        "rumin_elevenlabs_key",
         "rumin_phone_pending_events"
     )
 
