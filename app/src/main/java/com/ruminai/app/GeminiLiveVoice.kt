@@ -40,6 +40,7 @@ class GeminiLiveVoice(
     private val stopMarker = ByteArray(0)
     private val inputTranscript = StringBuilder()
     private val outputTranscript = StringBuilder()
+    private val modelTextTranscript = StringBuilder()
     @Volatile private var setupDone = false
     @Volatile private var canonicalAgentReply: String? = null
     @Volatile private var canonicalAgentReplyPending = false
@@ -138,7 +139,7 @@ class GeminiLiveVoice(
                                 .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject())))
                     )))
                         .put("generationConfig", JSONObject()
-                            .put("responseModalities", JSONArray().put("AUDIO"))
+                            .put("responseModalities", JSONArray().put(if (SecureApiKeyStore.get(appContext, "rumin_elevenlabs_key").isNotBlank()) "TEXT" else "AUDIO"))
                             .put("speechConfig", JSONObject().put("voiceConfig",
                                 JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", appContext.getSharedPreferences("rumin_voice_preferences", Context.MODE_PRIVATE).getString("live_voice_name", RuminLiveVoiceProfile.VOICE_NAME) ?: RuminLiveVoiceProfile.VOICE_NAME)))))
                         .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
@@ -238,6 +239,8 @@ class GeminiLiveVoice(
                         val parts = content.optJSONObject("modelTurn")?.optJSONArray("parts")
                         if (parts != null) for (i in 0 until parts.length()) {
                             val part = parts.optJSONObject(i) ?: continue
+                            val partText = part.optString("text")
+                            if (partText.isNotBlank()) modelTextTranscript.append(partText)
                             val inline = part.optJSONObject("inlineData") ?: part.optJSONObject("inline_data") ?: continue
                             val encoded = inline.optString("data")
                             if (encoded.isNotBlank() && !canonicalAgentReplyPending && SecureApiKeyStore.get(appContext, "rumin_elevenlabs_key").isBlank()) {
@@ -254,9 +257,10 @@ class GeminiLiveVoice(
                             if (elevenLabsKey.isBlank()) playbackQueue.offer(stopMarker)
                             val userText = inputTranscript.toString().trim()
                             val authoritativeReply = canonicalAgentReply
-                            val assistantText = authoritativeReply ?: outputTranscript.toString().trim()
+                            val assistantText = authoritativeReply ?: outputTranscript.toString().trim().ifBlank { modelTextTranscript.toString().trim() }
                             inputTranscript.setLength(0)
                             outputTranscript.setLength(0)
+                            modelTextTranscript.setLength(0)
                             val audioReceived = turnHadAudio && authoritativeReply == null
                             turnHadAudio = false
                             if (authoritativeReply != null) {
