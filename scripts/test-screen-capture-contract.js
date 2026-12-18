@@ -69,9 +69,8 @@ assert.match(shareService, /if \(sent\) \{[\s\S]*?firstFrameSubmitted = true/);
 assert.match(shareService, /if \(RuminLiveVoiceService\.current == null\) \{[\s\S]*?reader\.acquireLatestImage\(\)\?\.close\(\)[\s\S]*?return[\s\S]*?\}/, 'screen capture must retain the consented projection and discard frames during Live reconnects');
 assert.doesNotMatch(shareService, /Gemini Live সংযোগ বন্ধ হয়েছে; নিরাপত্তার জন্য স্ক্রিন শেয়ারও বন্ধ করা হচ্ছে/);
 assert.doesNotMatch(shareService, /if \(RuminLiveVoiceService\.current == null\) \{[^}]*stopCapture\(\)/, 'temporary Live disconnect must not stop the MediaProjection session');
-assert.doesNotMatch(live, /stopService\(Intent\(applicationContext, RuminScreenShareService::class\.java\)\)/, 'stopping/restarting Live must not revoke the user-approved screen projection');
-
 const live = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
+assert.doesNotMatch(live, /stopService\(Intent\(applicationContext, RuminScreenShareService::class\.java\)\)/, 'stopping/restarting Live must not revoke the user-approved screen projection');
 assert.match(live, /fun sendScreenFrame\(jpeg: ByteArray\): Boolean/);
 assert.match(live, /authoritativeTaskTools = setOf\([\s\S]*?"start_screen_share",[\s\S]*?"stop_screen_share"/);
 assert.match(live, /if \(functionName in authoritativeTaskTools\)/, 'Gemini Live must use the Rumin Agent result as canonical status');
