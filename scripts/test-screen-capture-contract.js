@@ -68,7 +68,7 @@ assert.match(shareService, /RuminLiveVoiceService\.current\?\.sendScreenFrame\(j
 assert.match(shareService, /if \(sent\) \{[\s\S]*?firstFrameSubmitted = true/);
 assert.match(shareService, /if \(RuminLiveVoiceService\.current == null\) \{[\s\S]*?reader\.acquireLatestImage\(\)\?\.close\(\)[\s\S]*?return[\s\S]*?\}/, 'screen capture must retain the consented projection and discard frames during Live reconnects');
 assert.doesNotMatch(shareService, /Gemini Live সংযোগ বন্ধ হয়েছে; নিরাপত্তার জন্য স্ক্রিন শেয়ারও বন্ধ করা হচ্ছে/);
-assert.doesNotMatch(shareService, /if \(RuminLiveVoiceService\.current == null\) \{[\s\S]*?stopCapture\(\)/, 'temporary Live disconnect must not stop the MediaProjection session');
+assert.doesNotMatch(shareService, /if \(RuminLiveVoiceService\.current == null\) \{[^}]*stopCapture\(\)/, 'temporary Live disconnect must not stop the MediaProjection session');
 assert.doesNotMatch(live, /stopService\(Intent\(applicationContext, RuminScreenShareService::class\.java\)\)/, 'stopping/restarting Live must not revoke the user-approved screen projection');
 
 const live = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
