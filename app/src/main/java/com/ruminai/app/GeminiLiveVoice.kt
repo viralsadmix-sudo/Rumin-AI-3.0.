@@ -237,8 +237,14 @@ class GeminiLiveVoice(
                             onStatus("আপনার কথা শুনেছি, উত্তর তৈরি হচ্ছে…", "thinking")
                         }
                         if (content.optBoolean("interrupted", false)) {
+                            // Invalidate any in-flight ElevenLabs request and discard the
+                            // interrupted assistant turn so it cannot leak into the next reply.
                             speechGeneration++
                             playbackQueue.clear()
+                            assistantSpeaking = false
+                            outputTranscript.setLength(0)
+                            modelTextTranscript.setLength(0)
+                            turnHadAudio = false
                             player?.let { try { it.pause(); it.flush(); it.play() } catch (_: Exception) {} }
                             onStatus("বস, বলুন—আমি শুনছি", "listening")
                         }
