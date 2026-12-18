@@ -52,6 +52,7 @@ class GeminiLiveVoice(
     @Volatile private var lastServerEvent = "সার্ভার থেকে কোনো বার্তা আসেনি"
     @Volatile private var turnHadAudio = false
     @Volatile private var assistantSpeaking = false
+    @Volatile private var speechGeneration = 0
     @Volatile private var ownerMonitor: LiveVoiceOwnerMonitor? = null
 
     /** Send a single screen frame into the active Gemini Live multimodal session. */
@@ -225,6 +226,7 @@ class GeminiLiveVoice(
                             onStatus("আপনার কথা শুনেছি, উত্তর তৈরি হচ্ছে…", "thinking")
                         }
                         if (content.optBoolean("interrupted", false)) {
+                            speechGeneration++
                             playbackQueue.clear()
                             player?.let { try { it.pause(); it.flush(); it.play() } catch (_: Exception) {} }
                             onStatus("বস, বলুন—আমি শুনছি", "listening")
@@ -238,7 +240,7 @@ class GeminiLiveVoice(
                             val part = parts.optJSONObject(i) ?: continue
                             val inline = part.optJSONObject("inlineData") ?: part.optJSONObject("inline_data") ?: continue
                             val encoded = inline.optString("data")
-                            if (encoded.isNotBlank() && !canonicalAgentReplyPending) {
+                            if (encoded.isNotBlank() && !canonicalAgentReplyPending && SecureApiKeyStore.get(appContext, "rumin_elevenlabs_key").isBlank()) {
                                 try {
                                     assistantSpeaking = true
                                     playbackQueue.put(Base64.decode(encoded, Base64.DEFAULT))
@@ -248,7 +250,8 @@ class GeminiLiveVoice(
                             }
                         }
                         if (content.optBoolean("turnComplete", false)) {
-                            playbackQueue.offer(stopMarker)
+                            val elevenLabsKey = SecureApiKeyStore.get(appContext, "rumin_elevenlabs_key")
+                            if (elevenLabsKey.isBlank()) playbackQueue.offer(stopMarker)
                             val userText = inputTranscript.toString().trim()
                             val authoritativeReply = canonicalAgentReply
                             val assistantText = authoritativeReply ?: outputTranscript.toString().trim()
@@ -273,7 +276,30 @@ class GeminiLiveVoice(
                                 player?.let { try { it.pause(); it.flush(); it.play() } catch (_: Exception) {} }
                                 onTurn(userText, "", false)
                                 onStatus("বর্তমান স্ক্রিনের লেখা পড়ছি…", "thinking")
+                            } else if (elevenLabsKey.isNotBlank() && assistantText.isNotBlank()) {
+                                playbackQueue.clear()
+                                assistantSpeaking = true
+                                onStatus("নির্বাচিত কণ্ঠে উত্তর তৈরি হচ্ছে…", "speaking")
+                                val generation = speechGeneration
+                                Thread({
+                                    try {
+                                        val pcm = ElevenLabsSpeechClient.synthesize(elevenLabsKey, assistantText, ElevenLabsSpeechClient.DEFAULT_VOICE_ID)
+                                        if (active.get() && generation == speechGeneration) {
+                                            playbackQueue.offer(pcm)
+                                            playbackQueue.offer(stopMarker)
+                                            onTurn(userText, assistantText, true)
+                                            onStatus("রুমিন নির্বাচিত ElevenLabs কণ্ঠে উত্তর দিচ্ছে…", "speaking")
+                                        }
+                                    } catch (error: Exception) {
+                                        if (active.get() && generation == speechGeneration) {
+                                            playbackQueue.offer(stopMarker)
+                                            onTurn(userText, assistantText, false)
+                                            onStatus("ElevenLabs কণ্ঠ চালু হয়নি; ফোনের বিকল্প কণ্ঠ ব্যবহার হবে: " + (error.message ?: "অজানা ত্রুটি"), "speaking")
+                                        }
+                                    }
+                                }, "Rumin-ElevenLabs-TTS").start()
                             } else {
+                                if (elevenLabsKey.isNotBlank()) playbackQueue.offer(stopMarker)
                                 if (userText.isNotBlank() || assistantText.isNotBlank()) onTurn(userText, assistantText, audioReceived)
                                 if (assistantText.isBlank() && !audioReceived && userText.isNotBlank()) onStatus("আপনার কথা শনাক্ত হয়েছে, কিন্তু Gemini উত্তর পাঠায়নি। আবার একটু স্পষ্ট করে বলুন বা API Key/মডেল অ্যাক্সেস পরীক্ষা করুন।", "listening")
                                 else if (assistantText.isNotBlank() && !audioReceived) onStatus("উত্তরের লেখা এসেছে; কণ্ঠের অডিও আসেনি—ফোনের কণ্ঠে বলছি…", "speaking")
