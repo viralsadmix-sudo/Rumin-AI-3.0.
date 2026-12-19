@@ -136,44 +136,6 @@ class MainActivity : ComponentActivity() {
         deliverSpeechRecognition(text)
     }
 
-    @Volatile private var screenShareConsentPending = false
-
-    private val screenShareConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        screenShareConsentPending = false
-        val data = result.data
-        if (result.resultCode == RESULT_OK && data != null) {
-            try {
-                val intent = Intent(this, RuminScreenShareService::class.java).apply {
-                    action = RuminScreenShareService.ACTION_START
-                    putExtra(RuminScreenShareService.EXTRA_RESULT_CODE, result.resultCode)
-                    putExtra(RuminScreenShareService.EXTRA_RESULT_DATA, data)
-                }
-                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
-                reportLiveVoice("স্ক্রিন শেয়ারের অনুমতি পাওয়া গেছে; লাইভ ক্যাপচার শুরু হচ্ছে…", "connecting")
-            } catch (e: Exception) {
-                reportLiveVoice("স্ক্রিন শেয়ার সার্ভিস চালু হয়নি: ${e.message ?: "অজানা সমস্যা"}", "stopped")
-            }
-        } else {
-            reportLiveVoice("স্ক্রিন শেয়ারের অনুমতি বাতিল হয়েছে; কোনো স্ক্রিন ফ্রেম পাঠানো হয়নি।", "listening")
-        }
-    }
-
-    private fun requestScreenShareConsent() {
-        if (RuminLiveVoiceService.current == null) {
-            reportLiveVoice("আগে Gemini Live Voice চালু করুন, তারপর স্ক্রিন শেয়ার শুরু করুন।", "stopped")
-            return
-        }
-        if (RuminScreenShareService.active || screenShareConsentPending) return
-        screenShareConsentPending = true
-        try {
-            val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
-            screenShareConsent.launch(manager.createScreenCaptureIntent())
-        } catch (e: Exception) {
-            screenShareConsentPending = false
-            reportLiveVoice("Android স্ক্রিন শেয়ারের অনুমতি চাওয়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", "stopped")
-        }
-    }
-
     private var pendingSocialMediaPlatform: String = ""
     private var pendingSocialMediaType: String = ""
     private var selectedSocialMediaPlatform: String = ""
@@ -697,35 +659,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        @JavascriptInterface fun startScreenShare(): Boolean {
-            // Reuse the existing MediaProjection session. Android consent is required only
-            // when creating a new projection; never reopen the system prompt for each command.
-            if (RuminLiveVoiceService.current == null) return false
-            if (RuminScreenShareService.active) return true
-            runOnUiThread {
-                // Re-check on the UI thread to avoid two concurrent commands launching
-                // duplicate consent activities.
-                if (!RuminScreenShareService.active) requestScreenShareConsent()
-            }
-            return true
-        }
-
-        @JavascriptInterface fun stopScreenShare(): Boolean {
-            return try {
-                val stop = Intent(this@MainActivity, RuminScreenShareService::class.java).apply {
-                    action = RuminScreenShareService.ACTION_STOP
-                }
-                startService(stop)
-                true
-            } catch (_: Exception) { false }
-        }
-
-        @JavascriptInterface fun isScreenShareActive(): Boolean = RuminScreenShareService.active
-
-        @JavascriptInterface fun isScreenShareConsentPending(): Boolean = screenShareConsentPending
-
-        @JavascriptInterface fun hasScreenShareFrameBeenSent(): Boolean = RuminScreenShareService.firstFrameSubmitted
-
         @JavascriptInterface fun shareActionReportScreenshot(contentUri: String): Boolean {
             if (contentUri.isBlank()) return false
             return try {
@@ -1105,25 +1038,13 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 val intent = Intent(this@MainActivity, RuminLiveVoiceService::class.java).apply { action = RuminLiveVoiceService.ACTION_STOP }
                 startService(intent)
-                val screenStop = Intent(this@MainActivity, RuminScreenShareService::class.java).apply {
-                    action = RuminScreenShareService.ACTION_STOP
-                }
-                try { startService(screenStop) } catch (_: Exception) {}
-                reportLiveVoice("লাইভ ভয়েস ও স্ক্রিন শেয়ার বন্ধ করা হয়েছে", "stopped")
+                reportLiveVoice("লাইভ ভয়েস বন্ধ করা হয়েছে", "stopped")
             }
         }
 
+        // Compatibility alias for older WebView assets. Screen Share is disabled.
         @JavascriptInterface fun stopLiveVoicePreservingScreenShare() {
-            // A microphone toggle ends only the current Live connection. Keep the
-            // user's approved MediaProjection alive so the next voice session can
-            // resume screen frames without requesting Android consent again.
-            runOnUiThread {
-                val intent = Intent(this@MainActivity, RuminLiveVoiceService::class.java).apply {
-                    action = RuminLiveVoiceService.ACTION_STOP
-                }
-                startService(intent)
-                reportLiveVoice("লাইভ ভয়েস সাময়িকভাবে বন্ধ; অনুমোদিত Screen Share সেশন রাখা হয়েছে।", "stopped")
-            }
+            stopLiveVoice()
         }
 
         @JavascriptInterface fun sendLiveToolResponse(callId: String, functionName: String, responseJson: String): Boolean {
@@ -2474,8 +2395,6 @@ class MainActivity : ComponentActivity() {
 
     private val liveUiListener = object : RuminLiveVoiceService.Listener {
         override fun onStatus(message: String, state: String) {
-            // Live Voice status is informational only. Screen capture starts only after the
-            // user's explicit spoken/tapped start_screen_share command reaches the JS bridge.
             reportLiveVoice(message, state)
         }
         override fun onTurn(userText: String, assistantText: String, audioReceived: Boolean) {
