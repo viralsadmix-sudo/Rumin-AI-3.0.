@@ -92,6 +92,9 @@ assert.match(html, /Screen Share is opt-in: ordinary phone commands use the exis
 assert.match(html, /if\(x\.tool==='start_screen_share'&&r\.permission_prompt_requested&&!r\.screen_share_active\)/, 'an explicit screen-share request must still wait for Android consent');
 const activity = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
 assert.match(activity, /@JavascriptInterface fun startScreenShare\(\): Boolean[\s\S]*?requestScreenShareConsent\(\)/, 'Rumin screen-share tool must open the Android consent flow without a separate in-app button');
+assert.match(activity, /fun stopLiveVoicePreservingScreenShare\(\)[\s\S]*?ACTION_STOP[\s\S]*?লাইভ ভয়েস সাময়িকভাবে বন্ধ/, 'mic toggle must stop Live Voice without stopping the approved screen-share projection');
+assert.match(html, /N\.stopLiveVoicePreservingScreenShare\(\)/, 'mic toggle must preserve the approved screen-share session');
+assert.match(html, /on\('homeStop',[\s\S]*?N\.stopLiveVoice\(\)/, 'explicit STOP AI must still stop screen sharing for privacy');
 assert.match(activity, /screenShareConsent\.launch\(manager\.createScreenCaptureIntent\(\)\)/, 'Android MediaProjection consent must remain explicit');
 
 console.log('Screen capture contract passed.');
