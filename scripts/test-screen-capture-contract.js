@@ -82,4 +82,14 @@ assert.match(html, /if\(x\.tool==='start_screen_share'&&r\.permission_prompt_req
 assert.match(html, /awaitingPermission:'screen_share'/);
 assert.match(html, /if\(!visualState\.screen_share_active\|\|!visualState\.screen_share_first_frame_submitted\)/);
 
+
+assert.match(live, /\.put\("responseModalities", JSONArray\(\)\.put\("AUDIO"\)\)/, 'Gemini 3.8 Live must request AUDIO; TEXT is not a supported response modality');
+assert.doesNotMatch(live, /responseModalities"\), JSONArray\(\)\.put\(if \(useElevenLabs\) "TEXT"/, 'ElevenLabs must not switch Gemini Live to unsupported TEXT output');
+assert.match(live, /\.put\("outputAudioTranscription", JSONObject\(\)\)/, 'Gemini audio output transcription must always be enabled for ElevenLabs TTS');
+assert.match(html, /if\(live&&!resume\?\.awaitingPermission&&!explicitlyStoppingScreenShare\)\{[\s\S]*?callTool\('start_screen_share'\)/, 'each Live phone command must trigger Rumin-owned screen sharing automatically');
+assert.match(html, /for\(let consentWait=0;consentWait<240;consentWait\+\+\)[\s\S]*?screen_share_first_frame_submitted/, 'the same command must wait for Android consent and first real frame before continuing');
+const activity = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
+assert.match(activity, /@JavascriptInterface fun startScreenShare\(\): Boolean[\s\S]*?requestScreenShareConsent\(\)/, 'Rumin screen-share tool must open the Android consent flow without a separate in-app button');
+assert.match(activity, /screenShareConsent\.launch\(manager\.createScreenCaptureIntent\(\)\)/, 'Android MediaProjection consent must remain explicit');
+
 console.log('Screen capture contract passed.');
