@@ -86,6 +86,7 @@ assert.match(html, /if\(!visualState\.screen_share_active\|\|!visualState\.scree
 assert.match(live, /\.put\("responseModalities", JSONArray\(\)\.put\("AUDIO"\)\)/, 'Gemini 3.8 Live must request AUDIO; TEXT is not a supported response modality');
 assert.doesNotMatch(live, /responseModalities"\), JSONArray\(\)\.put\(if \(useElevenLabs\) "TEXT"/, 'ElevenLabs must not switch Gemini Live to unsupported TEXT output');
 assert.match(live, /\.put\("outputAudioTranscription", JSONObject\(\)\)/, 'Gemini audio output transcription must always be enabled for ElevenLabs TTS');
+assert.doesNotMatch(live, /প্রতিটি Live phone command-এর আগে/, 'Live system guidance must not tell Gemini to request Screen Share for ordinary phone commands');
 assert.doesNotMatch(html, /Every phone command issued in Gemini Live automatically requests Rumin-owned/, 'ordinary Live phone commands must not force MediaProjection screen sharing');
 assert.match(html, /Screen Share is opt-in: ordinary phone commands use the existing Accessibility\/OCR/, 'ordinary commands must retain Accessibility/OCR without starting screen recording');
 assert.match(html, /if\(x\.tool==='start_screen_share'&&r\.permission_prompt_requested&&!r\.screen_share_active\)/, 'an explicit screen-share request must still wait for Android consent');
