@@ -289,8 +289,10 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <option value="Aoede">Aoede (Breezy)</option>
   </select>
   <p>কণ্ঠ পরিবর্তন Live Voice-এর পরবর্তী সংযোগ থেকে কার্যকর হবে।</p>
+  <label>ElevenLabs API Key (Rumin-এর নির্বাচিত বাংলা কণ্ঠ)</label><input id="ke" type="password" autocomplete="off" placeholder="ElevenLabs API Key">
+  <p>নির্বাচিত Voice ID: zUJLnjPDsuwAOkLFqZLP — API Key Android Keystore-এ এনক্রিপ্ট করে রাখা হবে। Live Voice-এর জন্য ব্যবহৃত হবে।</p>
   <label>Groq API Key (শুধু Gemini Backup)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
-  <div class="row"><button class="g" id="verifyGemini">Gemini Key যাচাই</button></div>
+  <div class="row"><button class="g" id="verifyGemini">Gemini Key যাচাই</button><button class="g" id="verifyElevenLabs">ElevenLabs Key যাচাই</button></div>
   <p>Provider ক্রম: Gemini 3.8 Flash → Groq Backup।</p>
   <p>নোট: API Key Android Keystore দিয়ে এই ডিভাইসে এনক্রিপ্ট করে রাখা হয়; সার্ভারে পাঠিয়ে রাখা হয় না। API ব্যবহারে খরচ হতে পারে।</p>
   <div class="row"><button class="g" id="clr">কথোপকথন মুছুন</button><button id="save">সেভ করুন</button></div>
@@ -308,7 +310,7 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
 
 <script>
 const $=id=>document.getElementById(id), N=window.RuminNative||null;
-const SECURE_API_KEYS=new Set(['rumin_gemini_key','rumin_grok_key','rumin_openai_key','rumin_muse_key','rumin_groqcloud_key']);
+const SECURE_API_KEYS=new Set(['rumin_gemini_key','rumin_grok_key','rumin_openai_key','rumin_muse_key','rumin_groqcloud_key','rumin_elevenlabs_key']);
 const LS={
  get:(k,d='')=>{
   if(SECURE_API_KEYS.has(k)&&N&&typeof N.getSecureApiKey==='function'){
@@ -2244,6 +2246,7 @@ function updatePhoneAwarenessSettings(){
 }
 function openSettings(){
   $('kg').value=LS.get('rumin_gemini_key');
+  $('ke').value=LS.get('rumin_elevenlabs_key');
   $('kq').value=LS.get('rumin_groqcloud_key');
   updatePhoneAwarenessSettings();
   updateVoiceFingerprintSettings();
@@ -2481,12 +2484,25 @@ $('liveVoiceName').addEventListener('change',()=>{try{const ok=N&&typeof N.setLi
 on('save',()=>{
   const saved=[
     LS.set('rumin_gemini_key',$('kg').value.trim()),
-    LS.set('rumin_groqcloud_key',$('kq').value.trim())
+    LS.set('rumin_groqcloud_key',$('kq').value.trim()),
+    LS.set('rumin_elevenlabs_key',$('ke').value.trim())
   ].every(Boolean);
   if(!saved){status('Android Keystore-এ API Key নিরাপদে সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।');return}
   LS.set('rumin_provider','gemini');LS.set('rumin_gemini_model','gemini-3.8-flash');
   $('set').classList.remove('open');add('AI Provider Key এনক্রিপ্ট করে সেভ হয়েছে। যেগুলোর Key আছে সেগুলোই ব্যবহার হবে।','s');status('নিরাপদ Multi-AI Key সেটিংস সেভ হয়েছে')
 });
+async function verifyElevenLabsKey(){
+  const key=$('ke').value.trim();
+  if(!key){status('আগে ElevenLabs API Key লিখুন');return}
+  status('ElevenLabs API Key যাচাই হচ্ছে…');
+  try{
+    const response=await fetch('https://api.elevenlabs.io/v1/user',{headers:{'xi-api-key':key}});
+    if(!response.ok){let detail='HTTP '+response.status;try{const j=await response.json();detail=j.detail?.message||j.detail?.status||detail}catch(e){}throw new Error(detail)}
+    const saved=LS.set('rumin_elevenlabs_key',key);if(!saved)throw new Error('Android Keystore-এ Key নিরাপদে রাখা যায়নি');
+    status('ElevenLabs Key যাচাই সফল ✓ এবং Android Keystore-এ নিরাপদে সেভ হয়েছে');
+  }catch(e){status('ElevenLabs Key যাচাই হয়নি: '+(e.message||'নেটওয়ার্ক সমস্যা'))}
+}
+on('verifyElevenLabs',verifyElevenLabsKey);
 async function verifyGeminiKey(){
   const key=$('kg').value.trim();
   if(!key){status('আগে Gemini API Key লিখুন');return}
@@ -2502,7 +2518,7 @@ on('voiceFingerprintPin',openVoiceFingerprintPinSetup);
 on('voiceFingerprintEnroll',()=>requestVoiceFingerprintPin('enroll'));
 on('voiceFingerprintTest',()=>requestVoiceFingerprintPin('verify'));
 on('verifyGemini',verifyGeminiKey);
-on('clearKeys',()=>{const ok=['rumin_gemini_key','rumin_grok_key','rumin_openai_key','rumin_muse_key','rumin_groqcloud_key'].map(k=>LS.set(k,'')).every(Boolean);['kg','kq'].forEach(k=>$(k).value='');status(ok?'সব সংরক্ষিত AI API Key নিরাপদে মুছে ফেলা হয়েছে':'কিছু API Key Android Keystore থেকে মুছতে সমস্যা হয়েছে')});
+on('clearKeys',()=>{const ok=['rumin_gemini_key','rumin_grok_key','rumin_openai_key','rumin_muse_key','rumin_groqcloud_key','rumin_elevenlabs_key'].map(k=>LS.set(k,'')).every(Boolean);['kg','kq','ke'].forEach(k=>$(k).value='');status(ok?'সব সংরক্ষিত AI API Key নিরাপদে মুছে ফেলা হয়েছে':'কিছু API Key Android Keystore থেকে মুছতে সমস্যা হয়েছে')});
 on('clr',()=>{const ok=N&&typeof N.clearChatHistory==='function'&&N.clearChatHistory();if(!ok){status('সংরক্ষিত ইতিহাস মুছতে সমস্যা হয়েছে');return}hist=[];LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');$('log').innerHTML='';$('set').classList.remove('open');status('সংরক্ষিত কথোপকথন মুছে ফেলা হয়েছে')});
 on('perm',()=>{$('set').classList.remove('open');if(!N||typeof N.performCommand!=='function'){status('Native permission bridge পাওয়া যায়নি।');return}try{N.performCommand('requestpermissions','','','');setTimeout(()=>{try{if(N&&typeof N.performCommand==='function')N.performCommand('accessibility','','','')}catch(e){status('Accessibility Settings খোলা যায়নি। ফোনের Settings থেকে RUMIN AI চালু করুন।')}},7000)}catch(e){status('অনুমতির অনুরোধ পাঠানো যায়নি: '+(e.message||'অজানা সমস্যা'))}});
 function net(){const o=navigator.onLine;$('netT').textContent=o?'Online':'Offline';$('dot').style.background=o?'#12b886':'#868e96'}
