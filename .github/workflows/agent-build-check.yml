@@ -75,6 +75,7 @@ jobs:
           node scripts/test-whatsapp-business-contract.js
           node scripts/test-update-contract.js
           node scripts/test-screen-agent-contract.js
+          node scripts/test-screen-capture-contract.js
           node scripts/test-background-reminders.js
           node scripts/test-today-tasks-contract.js
 
