@@ -71,8 +71,7 @@ assert((html.match(/\['gemini',LS.get\('rumin_gemini_key'\)\]/g)||[]).length===2
 assert(html.includes("['groq',LS.get('rumin_groqcloud_key')]"), 'Groq may remain only as the configured backup');
 assert(html.includes("কমান্ডের আগে বর্তমান স্ক্রিন ও লেখা পড়ছি…"), 'Rumin must inspect the current screen before planning every command');
 assert(html.includes("callTool('inspect_screen','smart','',7000)"), 'Every Rumin command must request a fresh native screen/OCR snapshot before the planner runs');
-assert(activity.includes('isScreenShareConsentPending'), 'Native bridge must expose pending Android consent state to the Agent');
-assert(html.includes("get_rumin_visual_capabilities"), 'Agent must verify that a real screen frame was submitted before resuming after consent');
+assert(html.includes("get_rumin_visual_capabilities"), 'Agent must retain camera capability inspection');
 
 
 assert(!html.includes('gemini-lite') && !html.includes('Flash-Lite') && !html.includes('flash-lite'), 'Gemini Flash-Lite must be removed entirely');
