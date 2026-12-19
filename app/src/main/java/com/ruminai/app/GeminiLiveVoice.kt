@@ -56,7 +56,7 @@ class GeminiLiveVoice(
     @Volatile private var ownerMonitor: LiveVoiceOwnerMonitor? = null
 
     /** Send a single screen frame into the active Gemini Live multimodal session. */
-    fun sendScreenFrame(jpeg: ByteArray): Boolean {
+    fun sendVisualFrame(jpeg: ByteArray): Boolean {
         if (!active.get() || !setupDone || jpeg.isEmpty() || jpeg.size > 1_500_000) return false
         val video = JSONObject()
             .put("mimeType", "image/jpeg")
