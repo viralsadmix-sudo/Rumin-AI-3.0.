@@ -1603,54 +1603,9 @@ async function agent(goal,firstAction=null,resume=null){
     firstAction={tool:'inspect_screen'};
   }
   persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:!!resume?.inFlight,screen,log,recipe,memoryTaskId});
-  // Every phone command issued in Gemini Live automatically requests Rumin-owned
-  // visual screen access once per Live session. Android's consent dialog is mandatory;
-  // after approval the share remains active across commands until stopped or Live ends.
-  const explicitlyStoppingScreenShare=/(স্ক্রিন\s*শেয়ার.*(বন্ধ|থামাও)|(?:বন্ধ|থামাও).*স্ক্রিন\s*শেয়ার|stop\s+(?:the\s+)?screen\s*share)/i.test(goal);
-  if(live&&!resume?.awaitingPermission&&!explicitlyStoppingScreenShare){
-    let visualState=await callTool('get_rumin_visual_capabilities');
-    if(!visualState.screen_share_active){
-      status('কমান্ডের আগে স্ক্রিন শেয়ার চালু করার অনুমতি চাইছি…');
-      const shareRequest=await callTool('start_screen_share');
-      if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-      if(shareRequest&&shareRequest.permission_prompt_requested&&!shareRequest.screen_share_active){
-        log.push('স্বয়ংক্রিয় Screen Share → Android consent prompt requested; waiting for user approval');
-        persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:false,screen,log,recipe,memoryTaskId,status:'paused',awaitingPermission:'screen_share'});
-        status('Android-এর স্ক্রিন অনুমতির অপেক্ষায় আছি… অনুমতি পেলেই আগের কমান্ড চালিয়ে যাব।');
-        let ready=false,visualState=await callTool('get_rumin_visual_capabilities');
-        // Keep the same Agent task alive while the user responds to Android's one-time
-        // MediaProjection prompt. Do not require a second spoken "continue" command.
-        for(let consentWait=0;consentWait<240;consentWait++){
-          if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
-          if(visualState.screen_share_active&&visualState.screen_share_first_frame_submitted){ready=true;break;}
-          await sleep(500);
-          visualState=await callTool('get_rumin_visual_capabilities');
-          if(visualState.screen_share_active&&visualState.screen_share_first_frame_submitted){ready=true;break;}
-          const consentPending=!!(N&&typeof N.isScreenShareConsentPending==='function'&&N.isScreenShareConsentPending());
-          // Once the Android dialog closes, allow the foreground projection service
-          // up to ten seconds to initialize and submit its first real frame.
-          if(!consentPending&&consentWait>=20)break;
-        }
-        if(!ready){
-          persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:false,screen,log,recipe,memoryTaskId,status:'paused',awaitingPermission:'screen_share'});
-          busy=false;agentRun=false;
-          try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
-          activePersistentTaskId='';
-          const consentPending=!!(N&&typeof N.isScreenShareConsentPending==='function'&&N.isScreenShareConsentPending());
-          const message=consentPending
-            ?'বস, Android-এর স্ক্রিন অনুমতির অপেক্ষা শেষ হয়নি। অনুমতি দিলে রুমিন আগের কমান্ডটি চালিয়ে যাবে; প্রয়োজনে “চালিয়ে যাও” বলুন।'
-            :'বস, Android-এর স্ক্রিন অনুমতি পাওয়া যায়নি বা ক্যাপচার শুরু হয়নি। অনুমতি আবার দিলে “চালিয়ে যাও” বললেই রুমিন আগের কমান্ডটি চালাবে।';
-          reply(message,'calm');idle();
-          return {ok:false,pending:true,pending_user_consent:!visualState.screen_share_active,verified:false,message,screen_share_active:!!visualState.screen_share_active,screen_share_first_frame_submitted:!!visualState.screen_share_first_frame_submitted,awaitingPermission:'screen_share'};
-        }
-        log.push('Screen Share verified after Android consent; Agent resumed automatically without another spoken command.');
-        persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:false,screen,log,recipe,memoryTaskId});
-      }
-      if(!shareRequest||!shareRequest.ok){
-        log.push('স্বয়ংক্রিয় Screen Share চালু করা যায়নি; OCR-only fallback: '+String(shareRequest?.message||'Live screen capture unavailable'));
-      }
-    }
-  }
+  // Screen Share is opt-in: ordinary phone commands use the existing Accessibility/OCR
+  // screen inspection below. MediaProjection is started only for an explicit screen-share
+  // request or a checkpoint already waiting for the user's Android consent.
   // A screen-share checkpoint resumes only after Android consent and a real first
   // JPEG frame has been submitted to the active Gemini Live WebSocket.
   if(resume?.awaitingPermission==='screen_share'){
