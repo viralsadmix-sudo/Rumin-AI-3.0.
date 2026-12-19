@@ -1113,6 +1113,19 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        @JavascriptInterface fun stopLiveVoicePreservingScreenShare() {
+            // A microphone toggle ends only the current Live connection. Keep the
+            // user's approved MediaProjection alive so the next voice session can
+            // resume screen frames without requesting Android consent again.
+            runOnUiThread {
+                val intent = Intent(this@MainActivity, RuminLiveVoiceService::class.java).apply {
+                    action = RuminLiveVoiceService.ACTION_STOP
+                }
+                startService(intent)
+                reportLiveVoice("লাইভ ভয়েস সাময়িকভাবে বন্ধ; অনুমোদিত Screen Share সেশন রাখা হয়েছে।", "stopped")
+            }
+        }
+
         @JavascriptInterface fun sendLiveToolResponse(callId: String, functionName: String, responseJson: String): Boolean {
             return try {
                 val response = JSONObject(responseJson)
