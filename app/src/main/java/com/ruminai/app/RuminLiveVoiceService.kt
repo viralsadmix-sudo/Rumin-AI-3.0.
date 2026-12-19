@@ -77,20 +77,14 @@ class RuminLiveVoiceService : Service() {
         session.start(key)
     }
 
-    fun sendScreenFrame(jpeg: ByteArray): Boolean =
-        liveSession?.sendScreenFrame(jpeg) == true
-
     fun sendCameraFrame(jpeg: ByteArray): Boolean =
-        liveSession?.sendScreenFrame(jpeg) == true
+        liveSession?.sendVisualFrame(jpeg) == true
 
     fun sendToolResponse(callId: String, functionName: String, response: JSONObject): Boolean =
         liveSession?.sendToolResponse(callId, functionName, response) == true
 
     private fun stopLiveSession() {
-        // Do not destroy the user-approved MediaProjection when Live temporarily
-        // disconnects or is restarted. RuminScreenShareService keeps the consented
-        // session alive, discards frames without a receiver, and resumes on reconnect.
-        // The user/Agent can explicitly stop screen sharing with ACTION_STOP.
+        // Stop only the Live Voice session and release its microphone/audio resources.
         liveSession?.stop()
         liveSession = null
     }

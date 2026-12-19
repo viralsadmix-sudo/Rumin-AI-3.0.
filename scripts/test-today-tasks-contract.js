@@ -52,22 +52,17 @@ assert(html.includes('N.analyzeScreenshot(window.__lastRuminScreenshotUri'), 'Co
 assert(html.includes('window.onGeminiImageAnalysis='), 'Gemini image analysis result callback must be handled');
 
 
-const screenShareService = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminScreenShareService.kt', 'utf8');
 const liveVoice = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
 const manifest = fs.readFileSync('app/src/main/AndroidManifest.xml', 'utf8');
-assert(activity.includes('createScreenCaptureIntent()'), 'Screen Share must request Android MediaProjection consent');
-assert(activity.includes('fun startScreenShare(): Boolean') && activity.includes('fun stopScreenShare(): Boolean'), 'Native bridge must expose explicit screen share start/stop');
-assert(manifest.includes('FOREGROUND_SERVICE_MEDIA_PROJECTION'), 'MediaProjection foreground-service permission must be declared');
-assert(manifest.includes('.RuminScreenShareService') && manifest.includes('foregroundServiceType="mediaProjection"'), 'Screen capture must run in a declared mediaProjection foreground service');
-assert(screenShareService.includes('createVirtualDisplay(') && screenShareService.includes('ImageReader.newInstance'), 'Screen Share service must capture actual display frames');
-assert(screenShareService.includes('RuminLiveVoiceService.current?.sendScreenFrame(jpeg)'), 'Captured screen frames must be forwarded to Gemini Live');
-assert(screenShareService.includes('projection?.stop()') && screenShareService.includes('virtualDisplay?.release()'), 'Screen Share must release projection and virtual display on stop');
-assert(liveVoice.includes('put("realtimeInput", JSONObject().put("video", video))'), 'Gemini Live must receive screen frames as realtime video input');
-assert(!liveVoice.includes('.put("name", "start_screen_share")') && !liveVoice.includes('.put("name", "stop_screen_share")'), 'Gemini Live must not own Screen Share lifecycle function declarations; Rumin Agent owns them');
+assert(!activity.includes('createScreenCaptureIntent()'), 'Screen Share consent flow must be removed');
+assert(!activity.includes('fun startScreenShare(): Boolean') && !activity.includes('fun stopScreenShare(): Boolean'), 'Native Screen Share bridge must be removed');
+assert(!manifest.includes('FOREGROUND_SERVICE_MEDIA_PROJECTION'), 'MediaProjection foreground-service permission must be removed');
+assert(!manifest.includes('.RuminScreenShareService'), 'Screen Share foreground service must be unregistered');
+assert(!html.includes("'start_screen_share'") && !html.includes("'stop_screen_share'"), 'Rumin Agent must not expose Screen Share lifecycle tools');
+assert(!html.includes('MediaProjection') && !html.includes('screen_share_active'), 'Screen Share consent and state must be absent from UI and planner');
+assert(liveVoice.includes('modelName = "models/gemini-4-live"'), 'Gemini Live Voice must use Gemini 4 Live');
+assert(!liveVoice.includes('gemini-live-2.5-flash-native-audio'), 'Retired Gemini 2.5 Live fallback must be removed');
 
-assert(!html.includes('rumin-screen-share-controls'), 'Floating Screen Share controls must be removed from the UI');
-assert(!html.includes('function startRuminScreenShare()') && !html.includes('function stopRuminScreenShare()'), 'Direct Screen Share UI handlers must be removed; Agent owns the tools');
-assert(html.includes("'start_screen_share'") && html.includes("'stop_screen_share'"), 'Rumin Agent must retain Screen Share lifecycle tools');
 assert(html.includes('প্রধান AI Provider: Gemini 3.8 Flash'), 'Gemini must be the fixed primary Provider');
 assert(!html.includes('id="ruminPrimaryProvider"'), 'Manual Provider selector must be removed');
 assert(!html.includes("['grok',LS.get('rumin_grok_key')]") && !html.includes("['openai',LS.get('rumin_openai_key')]") && !html.includes("['muse',LS.get('rumin_muse_key')]"), 'Grok, ChatGPT/OpenAI and Muse must be removed from provider routing');
@@ -76,15 +71,7 @@ assert((html.match(/\['gemini',LS.get\('rumin_gemini_key'\)\]/g)||[]).length===2
 assert(html.includes("['groq',LS.get('rumin_groqcloud_key')]"), 'Groq may remain only as the configured backup');
 assert(html.includes("কমান্ডের আগে বর্তমান স্ক্রিন ও লেখা পড়ছি…"), 'Rumin must inspect the current screen before planning every command');
 assert(html.includes("callTool('inspect_screen','smart','',7000)"), 'Every Rumin command must request a fresh native screen/OCR snapshot before the planner runs');
-assert(html.includes('pixel-level live video sharing still requires the Android consent prompt'), 'Screen reading must not bypass Android MediaProjection consent');
-assert(!html.includes("if(live&&!resume?.awaitingPermission&&!explicitlyStoppingScreenShare)"), 'ordinary Live phone commands must not trigger automatic screen-share startup');
-assert(!html.includes("const shareRequest=await callTool('start_screen_share')"), 'ordinary phone command preflight must not start MediaProjection');
-assert(html.includes("if(x.tool==='start_screen_share'&&r.permission_prompt_requested&&!r.screen_share_active)"), 'explicit screen-share requests must still resume after Android consent');
-assert(html.includes("awaitingPermission:'screen_share'"), 'Agent must preserve a recoverable checkpoint while Android MediaProjection consent is pending');
-assert(activity.includes('isScreenShareConsentPending'), 'Native bridge must expose pending Android consent state to the Agent');
-assert(html.includes("awaitingPermission:'screen_share'"), 'Explicit Screen Share must save a recoverable checkpoint while Android consent is pending');
-assert(html.includes('Android-এর Screen Share অনুমতি এখনো সক্রিয় হয়নি। অনুমতি দিন; তারপর “চালিয়ে যাও” বলুন।'), 'Explicit Screen Share must clearly explain how to resume after Android consent');
-assert(html.includes("get_rumin_visual_capabilities"), 'Agent must verify that a real screen frame was submitted before resuming after consent');
+assert(html.includes("get_rumin_visual_capabilities"), 'Agent must retain camera capability inspection');
 
 
 assert(!html.includes('gemini-lite') && !html.includes('Flash-Lite') && !html.includes('flash-lite'), 'Gemini Flash-Lite must be removed entirely');
