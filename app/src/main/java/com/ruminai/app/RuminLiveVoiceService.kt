@@ -87,10 +87,7 @@ class RuminLiveVoiceService : Service() {
         liveSession?.sendToolResponse(callId, functionName, response) == true
 
     private fun stopLiveSession() {
-        // Do not destroy the user-approved MediaProjection when Live temporarily
-        // disconnects or is restarted. RuminScreenShareService keeps the consented
-        // session alive, discards frames without a receiver, and resumes on reconnect.
-        // The user/Agent can explicitly stop screen sharing with ACTION_STOP.
+        // Stop only the Live Voice session and release its microphone/audio resources.
         liveSession?.stop()
         liveSession = null
     }
