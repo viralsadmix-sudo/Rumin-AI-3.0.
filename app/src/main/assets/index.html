@@ -479,7 +479,7 @@ window.onNativeAgentCheckpoint=raw=>{
       banner.style.cssText='position:fixed;left:12px;right:12px;bottom:76px;z-index:30;padding:12px;border:1px solid #ff2bd6;border-radius:14px;background:#151331;box-shadow:0 0 18px #ff2bd655;color:#fff;display:flex;align-items:center;gap:10px;font:13px/1.45 system-ui,sans-serif';
       const text=document.createElement('div');
       text.style.cssText='flex:1;min-width:0';
-      text.textContent=cp.awaitingPermission==='screen_share'?'Screen Share-এর Android অনুমতি অপেক্ষমাণ। system prompt-এ অনুমতি দেওয়ার পর চালিয়ে যান।':(cp.inFlight?'আগের কাজ মাঝপথে থেমেছে। চালালে আগে স্ক্রিন যাচাই হবে; অনিশ্চিত SMS/কল আবার পাঠানো হবে না।':'আগের একটি কাজ অসমাপ্ত আছে। চাইলে এখান থেকে চালিয়ে যেতে পারেন।');
+      text.textContent=cp.inFlight?'আগের কাজ মাঝপথে থেমেছে। চালালে আগে স্ক্রিন যাচাই হবে; অনিশ্চিত SMS/কল আবার পাঠানো হবে না.':'আগের একটি কাজ অসমাপ্ত আছে। চাইলে এখান থেকে চালিয়ে যেতে পারেন।';
       const resume=document.createElement('button');
       resume.type='button';resume.textContent='চালিয়ে যান';
       resume.style.cssText='background:#7c3aed;color:white;border-radius:10px;padding:9px 11px;font-weight:700;white-space:nowrap';
@@ -624,7 +624,7 @@ function getRuminVisualCapabilities(){
 window.onLiveToolCall=async(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
   const visualIntents={
-    get_rumin_visual_capabilities:'ক্যামেরা ও স্ক্রিন শেয়ারের বর্তমান অবস্থা যাচাই করো।',
+    get_rumin_visual_capabilities:'ক্যামেরার বর্তমান অবস্থা যাচাই করো।',
     start_live_camera:'আমার অনুরোধ অনুযায়ী Rumin-এর লাইভ ক্যামেরা চালু করো।',
     capture_camera_photo:'চালু থাকা Rumin ক্যামেরা দিয়ে একটি ছবি তোলো।',
     analyze_camera_photo:'সর্বশেষ ক্যামেরার ছবিটি বিশ্লেষণ করো।',
