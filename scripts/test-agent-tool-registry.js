@@ -54,6 +54,16 @@ assert.ok(!fs.existsSync('app/src/main/java/com/ruminai/app/RuminScreenShareServ
   'Screen Share implementation, permission bridge, and planner tools must be fully disabled');
 assert.ok(liveVoice.includes('কথার ভঙ্গি হবে নরম, যত্নশীল, স্বাভাবিক ও সংক্ষিপ্ত'),
   'Gemini Live must use a warm and gentle Bengali response style');
+assert.ok(html.includes("function system(extra='',role='intent')"),
+  'AI system prompt must distinguish Intent Router and Agent Planner modes');
+assert.ok(html.includes('Agent Planner mode: এই অনুরোধে শুধু Agent Planner schema অনুসরণ করবে'),
+  'Planner requests must not receive the conflicting Intent Router JSON schema');
+assert.ok(html.includes('nativeAiRequest(provider,key,msgs,extra,plannerTimeout,role)'),
+  'The planner role must be preserved through provider requests');
+assert.ok(html.includes('value.verified===true'),
+  'A completed Agent plan must include explicit verification evidence');
+assert.ok(html.includes('if(normalized.done===undefined)'),
+  'A single explicit legacy action must be normalized without inventing an action');
 assert.ok(html.includes('function callRuminVisualTool('),
   'Visual lifecycle tools must have a dedicated local dispatcher');
 assert.ok(html.includes('id="visualRuntimeDom" style="display:none!important"') &&
