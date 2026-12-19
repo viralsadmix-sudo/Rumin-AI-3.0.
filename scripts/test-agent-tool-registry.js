@@ -7,7 +7,6 @@ const safety = fs.readFileSync('app/src/main/java/com/ruminai/app/NativeSafetyPo
 const activity = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
 const accessibility = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt', 'utf8');
 const liveVoice = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
-const screenShare = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminScreenShareService.kt', 'utf8');
 
 function quotedSet(source, declaration) {
   const start = source.indexOf(declaration);
@@ -37,24 +36,22 @@ assert.equal(new Set(accessibilityTools).size, accessibilityTools.length, 'Nativ
 // compare only the remaining tools against the native registry.
 const visualTools = [
   'get_rumin_visual_capabilities', 'start_live_camera', 'capture_camera_photo',
-  'analyze_camera_photo', 'stop_live_camera', 'start_screen_share', 'stop_screen_share'
+  'analyze_camera_photo', 'stop_live_camera'
 ];
 assert.deepEqual(jsTools.filter(tool => visualTools.includes(tool)).sort(), [...visualTools].sort(),
   'All visual lifecycle tools must be exposed in the WebView planner');
 assert.match(html, /if\(agentRun\)\{pendingUserCommands\.push\(String\(goal\|\|''\)\);return \{ok:false,queued:true,verified:false/,
   'A queued task must never be reported as successful before it starts');
-assert.ok(liveVoice.includes('start_screen_share') && liveVoice.includes('authoritativeTaskTools'),
-  'Gemini Live screen-share tool results must be handled as authoritative task results');
+assert.ok(liveVoice.includes('modelName = "models/gemini-4-live"'),
+  'Gemini Live Voice must use the current Gemini 4 Live model');
+assert.ok(!liveVoice.includes('start_screen_share') && !liveVoice.includes('stop_screen_share'),
+  'Gemini Live must not expose disabled Screen Share tools');
 assert.ok(liveVoice.includes('realtimeInput').valueOf() && liveVoice.includes('put("video", video)'),
   'Gemini Live must receive actual JPEG video frames, not only OCR summaries');
-assert.ok(screenShare.includes('sendScreenFrame(jpeg)') && screenShare.includes('ImageReader'),
-  'Android MediaProjection frames must be captured and forwarded into Gemini Live');
-assert.ok(screenShare.includes('firstFrameSubmitted = true') && activity.includes('hasScreenShareFrameBeenSent'),
-  'Screen Share must verify that at least one frame was submitted to the Gemini Live WebSocket');
-assert.ok(html.includes("if(resume?.awaitingPermission==='screen_share')") && html.includes('JPEG frame has been submitted') && html.includes('screen_share_first_frame_submitted'),
-  'Screen-share resume must wait for Android consent and the first Gemini frame submission');
-assert.ok(html.includes('screen_share_first_frame_submitted') && html.includes('screen_share_ready:screenShareActive&&screenShareFrameSubmitted'),
-  'The planner must distinguish active capture from a Gemini-ready screen stream');
+assert.ok(!fs.existsSync('app/src/main/java/com/ruminai/app/RuminScreenShareService.kt') &&
+  !activity.includes('MediaProjectionManager') &&
+  !html.includes('start_screen_share') && !html.includes('stop_screen_share'),
+  'Screen Share implementation, permission bridge, and planner tools must be fully disabled');
 assert.ok(liveVoice.includes('কথার ভঙ্গি হবে নরম, যত্নশীল, স্বাভাবিক ও সংক্ষিপ্ত'),
   'Gemini Live must use a warm and gentle Bengali response style');
 assert.ok(html.includes('function callRuminVisualTool('),
@@ -65,7 +62,7 @@ assert.ok(html.includes('id="visualRuntimeDom" style="display:none!important"') 
   'Camera controls must not be exposed as Home-screen buttons; runtime nodes stay hidden');
 assert.match(html, /if\(Object\.prototype\.hasOwnProperty\.call\(visualIntents,functionName\)\)[\s\S]*?const result=await agent\(goal\)[\s\S]*?sendLiveToolResult\(callId,functionName,result/,
   'Gemini Live visual intents must be executed by Rumin Agent before Live speaks the result');
-assert.match(html, /if\(\['get_rumin_visual_capabilities'[\s\S]*?'stop_screen_share'\]\.includes\(tool\)\)return callRuminVisualTool\(tool,a,b\)/,
+assert.match(html, /if\(\['get_rumin_visual_capabilities'[\s\S]*?'stop_live_camera'\]\.includes\(tool\)\)return callRuminVisualTool\(tool,a,b\)/,
   'Visual lifecycle tools must route through the dedicated dispatcher');
 const nativeTools = new Set([...commandTools, ...accessibilityTools]);
 const nativePlannerTools = jsTools.filter(tool => !visualTools.includes(tool));
