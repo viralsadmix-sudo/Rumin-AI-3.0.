@@ -77,8 +77,9 @@ assert(html.includes("['groq',LS.get('rumin_groqcloud_key')]"), 'Groq may remain
 assert(html.includes("কমান্ডের আগে বর্তমান স্ক্রিন ও লেখা পড়ছি…"), 'Rumin must inspect the current screen before planning every command');
 assert(html.includes("callTool('inspect_screen','smart','',7000)"), 'Every Rumin command must request a fresh native screen/OCR snapshot before the planner runs');
 assert(html.includes('pixel-level live video sharing still requires the Android consent prompt'), 'Screen reading must not bypass Android MediaProjection consent');
-assert(html.includes("if(live&&!resume?.awaitingPermission&&!explicitlyStoppingScreenShare)"), 'Every Live phone command must request screen access, while explicit stop-share commands remain able to stop it');
-assert(html.includes("const shareRequest=await callTool('start_screen_share')"), 'Rumin Agent must own automatic Live screen-share startup');
+assert(!html.includes("if(live&&!resume?.awaitingPermission&&!explicitlyStoppingScreenShare)"), 'ordinary Live phone commands must not trigger automatic screen-share startup');
+assert(!html.includes("const shareRequest=await callTool('start_screen_share')"), 'ordinary phone command preflight must not start MediaProjection');
+assert(html.includes("if(x.tool==='start_screen_share'&&r.permission_prompt_requested&&!r.screen_share_active)"), 'explicit screen-share requests must still resume after Android consent');
 assert(html.includes("awaitingPermission:'screen_share'"), 'Agent must preserve a recoverable checkpoint while Android MediaProjection consent is pending');
 assert(activity.includes('isScreenShareConsentPending'), 'Native bridge must expose pending Android consent state to the Agent');
 assert(html.includes('for(let consentWait=0;consentWait<240;consentWait++)'), 'Agent must wait for the one-time Android consent instead of requiring a second spoken command');
