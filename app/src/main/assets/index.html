@@ -2419,7 +2419,7 @@ on('send',()=>handle($('txt').value));
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')handle($('txt').value)});
 on('homeStop',()=>{live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();stopRuminCameraFrameStream();stopRuminCamera();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('STOP AI — বন্ধ করা হয়েছে');mood('calm',false);$('mic').classList.remove('on')});
 on('mic',()=>{
-  if(agentRun||live||voiceMode||$('mic').classList.contains('on')){live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();stopRuminCameraFrameStream();stopRuminCamera();try{if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('বন্ধ করা হয়েছে');return}
+  if(agentRun||live||voiceMode||$('mic').classList.contains('on')){live=false;voiceMode=false;agentRun=false;stopSpeaking();stopListening();stopRuminCameraFrameStream();stopRuminCamera();try{if(N&&typeof N.stopLiveVoicePreservingScreenShare==='function')N.stopLiveVoicePreservingScreenShare();else if(N&&typeof N.stopLiveVoice==='function')N.stopLiveVoice()}catch(e){}status('বন্ধ করা হয়েছে');return}
   startVoice()
 });
 on('close',()=>$('set').classList.remove('open'));
