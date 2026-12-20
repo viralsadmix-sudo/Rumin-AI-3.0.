@@ -1915,7 +1915,7 @@ function handle(text){
     return;
   }
   if(cancelText){pendingConfirm=null;cancelAgentTask();reply('ঠিক আছে বস, আগের কাজটি বাতিল করেছি। এখন নতুন নির্দেশ দিতে পারেন।','calm');return}
-  if(/^(হ্যালো|হ্যালো রুমিন|হাই|নমস্কার|hello|hi|hey)( রুমিন)?[।,.!? ]*$/i.test(text.trim())){reply('হ্যালো বস! আমি শুনছি। বলুন, কীভাবে সাহায্য করব?','calm');if(live)setTimeout(()=>{if(!busy)startListening()},500);return}
+  if(/^(হ্যালো|হ্যালো রুমিন|হাই|নমস্কার|hello|hi|hey)( রুমিন)?[।,.!? ]*$/i.test(text.trim())){reply('হ্যালো বস, শুনছি।','calm');if(live)setTimeout(()=>{if(!busy)startListening()},500);return}
   const smsMatch=text.match(/^(.+?)কে\\s+(?:একটা\\s+)?(?:এসএমএস|sms|মেসেজ)\\s+(?:পাঠাও|দাও|করো)\\s*(?:যে\\s*)?(.+)$/i);
   if(smsMatch){
     if(!N||typeof N.sendSmsToRecipient!=='function'){reply('এই সংস্করণে সরাসরি SMS পাঠানোর Native সেবা নেই।','sad');return}
@@ -2504,7 +2504,7 @@ function stars(){
 }
 try{stars()}catch(e){}
 hist=JSON.parse(LS.get('rumin_text_history','[]'));
-add('আসসালামু আলাইকুম বস! আমি রুমিন AI। মাইক চেপে বলুন, যেমন: “ইউটিউব খোলো”, “ভলিউম বাড়াও”, “আমার মন খারাপ”।','b');
+// No automatic greeting on WebView/app restart. Rumin waits for the user's first turn.
 setTimeout(()=>refreshImprovementBacklog(true),1200);
 if(!LS.get('rumin_gemini_key'))add('শুরু করতে ⚙ সেটিংসে Gemini API Key দিন।','s');
 </script>
