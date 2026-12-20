@@ -1373,9 +1373,10 @@ function isCrossAppTextEntryRequest(raw){
 // the newly visible message; a composer opening alone is never completion.
 function isVerifiedDirectMessageRequest(raw){
  const text=String(raw||'').trim();
- const platform=/(মেসেঞ্জার|messenger|ইমো|imo)/i.test(text);
- const asksSend=/(পাঠাও|পাঠিয়ে\s*দাও|পাঠিয়ে\s*দাও|মেসেজ\s*করো|বার্তা\s*দাও|send\s*(?:a\s*)?message|message\s*(?:to|send))/i.test(text);
- return platform&&asksSend;
+ const directPlatform=/(মেসেঞ্জার|messenger|ইমো|imo)/i.test(text);
+ const facebookInbox=/(ফেসবুক|facebook)/i.test(text)&&/(মেসেজ|message|ইনবক্স|inbox|চ্যাট|chat)/i.test(text);
+ const asksSend=/(পাঠাও|পাঠিয়ে\s*দাও|পাঠিয়ে\s*দাও|মেসেজ\s*করো|বার্তা\s*দাও|লিখে\s*(?:দাও|দে|পাঠাও)|send\s*(?:a\s*)?message|message\s*(?:to|send))/i.test(text);
+ return (directPlatform||facebookInbox)&&asksSend;
 }
 function buildVerifiedDirectMessageGoal(raw){
  return 'নিরাপদ direct message কাজ: '+String(raw||'').trim()+'। এটি Messenger অথবা IMO-তে ব্যক্তিগত বার্তা পাঠানোর অনুরোধ। বাধ্যতামূলক নিরাপত্তা: (১) প্রথমে inspect_screen করে বর্তমান app/package যাচাই করো। (২) লক্ষ্য platform অনুযায়ী official Messenger (com.facebook.orca) অথবা IMO app খুলবে; Facebook feed-এ পোস্ট করবে না। (৩) ব্যবহারকারীর নির্দেশ থেকে প্রাপকের পরিচয় এবং সম্পূর্ণ বার্তা স্পষ্টভাবে বের করো; কোনোটি অস্পষ্ট/অনুপস্থিত হলে প্রশ্ন করো, অনুমান কোরো না। (৪) app-এর search-এ প্রাপক খুঁজে exact নাম/ফোন নম্বর মিলিয়ে chat header যাচাই করো; একাধিক match হলে ব্যবহারকারীকে নির্বাচন করতে বলো। শুধু contact search result দেখে chat সঠিক ধরে নিও না। (৫) সঠিক chat-এ composer-এ সম্পূর্ণ বার্তা বসিয়ে পাঠানোর আগে screen পুনরায় inspect করো: package, chat header এবং composer text তিনটিই মিলতে হবে। (৬) Send/পাঠান বোতাম click_text করার সময় second argument-এ বাধ্যতামূলক JSON approval envelope দাও: {"platform":"messenger অথবা imo","account":"স্ক্রিনে দৃশ্যমান logged-in account পরিচয়","target":"যাচাইকৃত chat header-এর exact নাম","content":"সম্পূর্ণ exact message"}। Native confirmation dialog-এ বসকে platform/account/recipient/message দেখিয়ে অনুমতি না পাওয়া পর্যন্ত Send বোতামে চাপবে না। (৭) Send একবারের বেশি চেষ্টা করবে না। (৮) Send-এর পর fresh inspect_screen করে একই app, একই chat, exact newly visible outgoing message এবং sent/message-sent status marker একসঙ্গে না পেলে সফল বলবে না; uncertainty হলে থামবে, পুনরায় পাঠাবে না। (৯) কোনো private chat, recipient, account বা message অনুমান করবে না; কোনো like/comment/post বা অন্য side effect করবে না।';
