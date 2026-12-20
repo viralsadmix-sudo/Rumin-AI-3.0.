@@ -278,19 +278,15 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
   <p><strong>প্রধান AI Provider: Gemini 3.8 Flash</strong> — Rumin-এর উত্তর ও সব Task Execution প্রথমে Gemini করবে। Gemini সাময়িকভাবে অনুপলভ্য হলে শুধু Groq Backup হিসেবে চেষ্টা হবে। Gemini Live Voice একই Gemini সংযোগ ব্যবহার করবে।</p>
   <label for="liveVoiceName">Live Voice — কণ্ঠ নির্বাচন</label>
   <select id="liveVoiceName" style="width:100%;padding:11px;border-radius:10px;background:#111a35;color:#fff;border:1px solid #53618a">
-    <option value="Sulafat">নারী — Sulafat (Warm)</option>
-    <option value="Zephyr">নারী — Zephyr (Bright)</option>
-    <option value="Achernar">নারী — Achernar (Soft)</option>
-    <option value="Vindemiatrix">নারী — Vindemiatrix (Gentle)</option>
-    <option value="Pulcherrima">নারী — Pulcherrima (Forward)</option>
-    <option value="Puck">পুরুষ — Puck (Upbeat)</option>
-    <option value="Charon">পুরুষ — Charon (Informative)</option>
-    <option value="Kore">Kore (Firm)</option>
-    <option value="Aoede">Aoede (Breezy)</option>
+    <option value="Sulafat">নারী — Sulafat (উষ্ণ ও স্বাভাবিক)</option>
+    <option value="Zephyr">নারী — Zephyr (প্রাণবন্ত)</option>
+    <option value="Achernar">নারী — Achernar (কোমল)</option>
+    <option value="Vindemiatrix">নারী — Vindemiatrix (মৃদু)</option>
+    <option value="Pulcherrima">নারী — Pulcherrima (প্রাণবন্ত ও স্পষ্ট)</option>
   </select>
   <p>কণ্ঠ পরিবর্তন Live Voice-এর পরবর্তী সংযোগ থেকে কার্যকর হবে।</p>
-  <label>ElevenLabs API Key (Rumin-এর নির্বাচিত বাংলা কণ্ঠ)</label><input id="ke" type="password" autocomplete="off" placeholder="ElevenLabs API Key">
-  <p>নির্বাচিত Voice ID: zUJLnjPDsuwAOkLFqZLP — API Key Android Keystore-এ এনক্রিপ্ট করে রাখা হবে। Live Voice-এর জন্য ব্যবহৃত হবে।</p>
+  <label>ElevenLabs API Key (অন্যান্য TTS ব্যবহারের জন্য)</label><input id="ke" type="password" autocomplete="off" placeholder="ElevenLabs API Key">
+  <p>Live Voice দ্রুত উত্তর দেওয়ার জন্য Gemini-এর নির্বাচিত নারী কণ্ঠ সরাসরি stream করবে। তাই ElevenLabs-এর অতিরিক্ত network অপেক্ষা Live Voice-এ ব্যবহার হবে না।
   <label>Groq API Key (শুধু Gemini Backup)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
   <div class="row"><button class="g" id="verifyGemini">Gemini Key যাচাই</button><button class="g" id="verifyElevenLabs">ElevenLabs Key যাচাই</button></div>
   <p>Provider ক্রম: Gemini 3.8 Flash → Groq Backup।</p>
