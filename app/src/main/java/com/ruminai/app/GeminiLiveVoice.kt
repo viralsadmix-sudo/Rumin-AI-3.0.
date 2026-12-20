@@ -223,6 +223,16 @@ class GeminiLiveVoice(
                                         player?.let { try { it.pause(); it.flush(); it.play() } catch (_: Exception) {} }
                                         onStatus("রুমিন ফোনের কাজ পরিকল্পনা করছে…", "thinking")
                                         onToolCall(callId, functionName, args)
+                                        // Ask Gemini Live to acknowledge the long-running task while
+                                        // the Agent works in the background; never imply completion.
+                                        val progressPrompt = JSONObject().put("clientContent",
+                                            JSONObject().put("turns", JSONArray().put(
+                                                JSONObject().put("role", "user").put("parts", JSONArray().put(
+                                                    JSONObject().put("text", "বসকে শুধু সংক্ষেপে বলো: “ঠিক আছে বস, কাজটা শুরু করেছি—শেষ হলে জানাব।” কাজ সম্পন্ন হয়েছে বা সফল হয়েছে বলবে না; কাজ চলার সময় তাঁর কথা শুনে সাধারণ প্রশ্নের উত্তর দেবে।")
+                                                ))
+                                            )).put("turnComplete", true)
+                                        )
+                                        webSocket.send(progressPrompt.toString())
                                     }
                                 } else if (callId.isNotBlank() && functionName == "get_owner_voice_status") {
                                     val status = ownerMonitor?.statusSnapshot() ?: JSONObject()
