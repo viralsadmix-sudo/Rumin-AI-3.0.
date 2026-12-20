@@ -53,6 +53,11 @@ assert.equal(taskContext.detect('ইনস্টাগ্রাম খুলে 
 assert.equal(taskContext.detect('আমাকে একটা মেসেজ লিখে দাও'), false);
 assert.equal(taskContext.detect('আজকে আবহাওয়া কেমন'), false);
  
+// A direct Android Home navigation request must bypass the AI planner.
+assert.ok(html.includes("const asksDirectHomeNavigation="), 'direct Home navigation intent must be recognized before the AI planner');
+assert.ok(html.includes("if(asksDirectHomeNavigation){") && html.includes("const result=await callTool('home','','',9000);"), 'Home navigation must execute through the native Android Home action');
+assert.ok(html.indexOf("if(asksDirectHomeNavigation){") < html.indexOf("const directApp=appLaunchTarget"), 'direct Home navigation must run before any AI planner/classifier route');
+
 // App-targeted writing requests must bypass the conversational classifier
 // and start the screen-aware Agent, including ChatGPT and generic app composers.
 const entryStart = html.indexOf('function isCrossAppTextEntryRequest(raw)');
