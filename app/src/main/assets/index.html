@@ -1087,7 +1087,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   if(!providers.length)throw new Error('সব সংরক্ষিত AI Provider cooldown-এ আছে। '+providerCooldownSummary(configuredProviders)+'. অ্যাপ খোলা ও সমর্থিত Native Action চলবে; জটিল AI পরিকল্পনা আপাতত অপেক্ষা করবে।');
   let last='';
   const failures=[];
-  const plannerDeadline=Date.now()+32000;
+  const plannerDeadline=Date.now()+45000;
   const rejectedCredentialKeys=new Set();
   for(const [provider,key] of providers){
     const remainingBudget=plannerDeadline-Date.now();
@@ -1095,9 +1095,9 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     // Never reuse a credential already rejected by an earlier provider attempt.
     if(rejectedCredentialKeys.has(key))continue;
     status('Task Agent: '+({gemini:'Gemini 3.8',groq:'Groq'}[provider]||'AI')+' পরিকল্পনা করছে…');
-    // Each provider gets one bounded 10-second planner attempt. Invalid JSON gets one
-    // bounded 6-second repair pass; failures then move to the next configured provider.
-    const plannerTimeout=Math.min(10000,Math.max(1500,remainingBudget));
+    // Allow slower free-tier planner responses while keeping a bounded overall deadline.
+    // Invalid JSON receives one schema-only repair attempt before provider failover.
+    const plannerTimeout=Math.min(16000,Math.max(1500,remainingBudget));
     try{
       // Never repeat a slow full planning request; reserve time for one schema repair and failover.
       const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout,role);
@@ -1129,8 +1129,32 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   throw new Error('এই মুহূর্তে কোনো সক্রিয় AI Provider থেকে কাজের পরিকল্পনা পাওয়া যায়নি। '+(failures.join(' | ')||last||'সময়সীমা শেষ হয়েছে।'));
 }
 function parse(s){
-  s=String(s).replace(/```json|```/g,'').trim();
-  try{return JSON.parse(s)}catch(e){const m=s.match(/\{[\s\S]*\}/);if(m){try{return JSON.parse(m[0])}catch(_){}}return{reply:s,emotion:'calm',actions:[],_parseFailed:true}}
+  const source=String(s??'').replace(/\uFEFF/g,'').replace(/```(?:json)?/gi,'').trim();
+  try{return JSON.parse(source)}catch(_){}
+  // Extract balanced JSON objects without a greedy regex (which can swallow
+  // multiple objects or braces embedded in quoted Bengali/user text).
+  for(let start=0;start<source.length;start++){
+    if(source[start]!=='{')continue;
+    let depth=0,inString=false,escaped=false;
+    for(let i=start;i<source.length;i++){
+      const ch=source[i];
+      if(inString){
+        if(escaped)escaped=false;
+        else if(ch==='\\\\')escaped=true;
+        else if(ch==='"')inString=false;
+        continue;
+      }
+      if(ch==='"'){inString=true;continue;}
+      if(ch==='{')depth++;
+      else if(ch==='}'){
+        depth--;
+        if(depth===0){
+          try{return JSON.parse(source.slice(start,i+1))}catch(_){break;}
+        }
+      }
+    }
+  }
+  return{reply:source,emotion:'calm',actions:[],_parseFailed:true};
 }
 
 function normalizeAgentPlan(value){
