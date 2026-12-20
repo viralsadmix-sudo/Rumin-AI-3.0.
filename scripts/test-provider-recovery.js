@@ -32,14 +32,14 @@ if (context.remaining('gemini') !== 8789000) throw new Error('Human-readable hou
 // Exercise the production planner parser against provider formatting variations.
 const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
 const parseStart = html.indexOf('function parse(s){');
-const parseEnd = html.indexOf('\\n\\nfunction normalizeAgentPlan', parseStart);
+const parseEnd = html.indexOf('\n\nfunction normalizeAgentPlan', parseStart);
 if (parseStart < 0 || parseEnd < 0) throw new Error('Planner JSON parser not found');
 const parseContext = {};
-vm.runInNewContext(html.slice(parseStart, parseEnd) + '\\nthis.parsePlanner = parse;', parseContext);
+vm.runInNewContext(html.slice(parseStart, parseEnd) + '\nthis.parsePlanner = parse;', parseContext);
 const valid = '{"done":false,"action":{"tool":"inspect_screen","a":"","b":""}}';
 for (const sample of [
   valid,
-  '```json\\n' + valid + '\\n```',
+  '```json\n' + valid + '\n```',
   'Here is the plan: ' + valid,
   'Result: {"reply":"text containing } and \\\\"quote\\\\"","done":false,"action":{"tool":"inspect_screen"}}'
 ]) {
