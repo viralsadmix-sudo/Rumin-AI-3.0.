@@ -478,7 +478,7 @@ assert.match(live, /Live Voice session-এ আলাদা saved-facts তাল
   const fallbackReplies = [
     JSON.stringify({ done: false, action: { tool: 'unknown_tool' } }),
     JSON.stringify({ done: false, action: { tool: 'still_unknown' } }),
-    JSON.stringify({ done: true, reply: 'Fallback provider returned a valid response.' })
+    JSON.stringify({ done: true, verified: true, reply: 'Fallback provider returned a valid response.' })
   ];
   const fallbackContext = {
     LS: { get: key => key === 'rumin_gemini_key' ? 'gemini-key' : key === 'rumin_groqcloud_key' ? 'groq-key' : '' },
