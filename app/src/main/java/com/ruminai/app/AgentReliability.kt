@@ -229,6 +229,40 @@ internal object AgentTaskStore {
         prefs.edit().putString("audit_log", next.toString()).commit()
     } catch (_: Exception) { false }
 
+    /** Restore a checkpoint only on a fresh device and merge bounded audit events. */
+    fun restoreIfEmpty(context: Context, checkpointRaw: String, auditRaw: String): Boolean = try {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val edit = prefs.edit()
+        var changed = false
+        if (prefs.getString(CHECKPOINT, "").isNullOrBlank() && checkpointRaw.isNotBlank()) {
+            val checkpoint = JSONObject(checkpointRaw)
+            if (checkpoint.optString("goal").isNotBlank()) {
+                edit.putString(CHECKPOINT, checkpoint.toString())
+                changed = true
+            }
+        }
+        if (auditRaw.isNotBlank()) {
+            val incoming = JSONArray(auditRaw)
+            val current = try { JSONArray(prefs.getString("audit_log", "[]").orEmpty()) } catch (_: Exception) { JSONArray() }
+            val merged = LinkedHashMap<String, JSONObject>()
+            for (i in 0 until incoming.length()) {
+                val item = incoming.optJSONObject(i) ?: continue
+                merged[item.toString()] = item
+            }
+            for (i in 0 until current.length()) {
+                val item = current.optJSONObject(i) ?: continue
+                merged[item.toString()] = item
+            }
+            val next = JSONArray()
+            merged.values.toList().takeLast(100).forEach { next.put(it) }
+            if (next.toString() != current.toString()) {
+                edit.putString("audit_log", next.toString())
+                changed = true
+            }
+        }
+        !changed || edit.commit()
+    } catch (_: Exception) { false }
+
     fun auditLog(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("audit_log", "[]").orEmpty()
 }
