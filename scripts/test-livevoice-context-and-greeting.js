@@ -7,6 +7,7 @@ const activity = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity
 const service = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminLiveVoiceService.kt', 'utf8');
 
 assert(!html.includes("add('আসসালামু আলাইকুম বস! আমি রুমিন AI।"), 'WebView must not emit an automatic startup greeting');
+assert(!html.includes('রুমিন: আসসালামু আলাইকুম বস! আমি প্রস্তুত।'), 'Home transcript must not show a repeated startup greeting');
 assert(html.includes("reply('হ্যালো বস, শুনছি।'"), 'Explicit greeting response should be brief and must not ask how to help');
 assert(!html.includes('বলুন, কীভাবে সাহায্য করব?'), 'Generic help prompt must not be repeated');
 assert(html.includes('“বাবু”') && html.includes('“সোনা”') && html.includes('“জান”'), 'Intent Router should include the requested affectionate Bengali style');
