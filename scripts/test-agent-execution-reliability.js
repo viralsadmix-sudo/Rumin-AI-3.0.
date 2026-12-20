@@ -3,6 +3,12 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
 const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
+assert.ok(html.includes("function nativeAiRequest(provider,key,msgs,extra,timeoutMs=35000,role='answer')"),
+  'native AI requests must declare the role used to construct the provider system prompt');
+assert.ok(html.includes("conversation.unshift({role:'user',content:system(extra,role)})"),
+  'the provider request must receive its explicitly scoped role instead of an undefined identifier');
+assert.ok(html.includes("async function requestProviderWithRecovery(provider,key,msgs,extra,label,timeoutMs=35000,role='answer')") && html.includes("nativeAiRequest(provider,key,msgs,extra,timeoutMs,role)"),
+  'provider retry wrapper must preserve the request role');
 const native = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
 const guard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuard.kt', 'utf8');
 const store = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.kt', 'utf8');
