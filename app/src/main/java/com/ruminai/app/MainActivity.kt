@@ -23,6 +23,10 @@ import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.Button
+import android.view.Gravity
+import androidx.camera.view.PreviewView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -38,6 +42,9 @@ class MainActivity : ComponentActivity() {
     private val updateExecutor = Executors.newSingleThreadExecutor()
     private val agentCore = AgentCore()
     private lateinit var webView: WebView
+    private lateinit var rootFrameLayout: FrameLayout
+    private lateinit var proactiveCompanion: ProactiveCompanion
+    private lateinit var proactiveToggle: Button
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private var pendingPermissionRequest: PermissionRequest? = null
@@ -86,6 +93,15 @@ class MainActivity : ComponentActivity() {
         if (::webView.isInitialized) webView.evaluateJavascript(
             "window.onRuminCameraPermission && window.onRuminCameraPermission($granted)", null
         )
+    }
+
+    private val proactiveCameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && ::proactiveCompanion.isInitialized) {
+            proactiveCompanion.start()
+            if (::proactiveToggle.isInitialized) proactiveToggle.text = "সঙ্গী মোড বন্ধ"
+        } else if (::proactiveToggle.isInitialized) {
+            proactiveToggle.text = "সঙ্গী মোড চালু"
+        }
     }
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -240,7 +256,67 @@ class MainActivity : ComponentActivity() {
         webView = WebView(this)
         AgentWebViewRuntime.webView = webView
         AgentWebViewRuntime.pageReady = false
-        setContentView(webView)
+
+        // Keep WebView as the full-screen app surface and layer a small,
+        // explicitly user-enabled camera preview/control above it.
+        rootFrameLayout = FrameLayout(this)
+        rootFrameLayout.addView(webView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        val density = resources.displayMetrics.density
+        val preview = PreviewView(this)
+        val previewParams = FrameLayout.LayoutParams(
+            (120 * density).toInt(), (160 * density).toInt(),
+            Gravity.BOTTOM or Gravity.START
+        ).apply { setMargins((12 * density).toInt(), 0, 0, (96 * density).toInt()) }
+        preview.visibility = android.view.View.GONE
+        rootFrameLayout.addView(preview, previewParams)
+
+        proactiveCompanion = ProactiveCompanion(
+            activity = this,
+            previewView = preview,
+            apiKeyProvider = { SecureApiKeyStore.get(this, "rumin_gemini_key").takeIf { it.isNotBlank() } },
+            isBusy = { textToSpeech?.isSpeaking == true || RuminLiveVoiceService.current != null },
+            speak = { message ->
+                runOnUiThread {
+                    if (ttsReady) textToSpeech?.speak(message, TextToSpeech.QUEUE_ADD, null, "rumin_proactive_companion")
+                }
+            }
+        )
+        proactiveToggle = Button(this).apply {
+            text = "সঙ্গী মোড চালু"
+            isAllCaps = false
+            setOnClickListener {
+                if (proactiveCompanion.enabled) {
+                    proactiveCompanion.stop()
+                    text = "সঙ্গী মোড চালু"
+                } else {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Rumin Visual Companion")
+                        .setMessage("সঙ্গী মোড চালু থাকলে, অ্যাপ সামনে থাকা অবস্থায় ৯০ সেকেন্ড নিষ্ক্রিয় থাকলে সামনের ক্যামেরায় একটি ছবি তোলা হবে এবং আপনার Gemini API-তে বিশ্লেষণের জন্য পাঠানো হবে। ছবি সাময়িকভাবে বিশ্লেষণ করে মুছে ফেলা হবে। Live Voice চালু থাকলে এই স্বয়ংক্রিয় ক্যামেরা Check-in স্থগিত থাকবে। চালু করবেন?")
+                        .setNegativeButton("এখন নয়", null)
+                        .setPositiveButton("চালু করুন") { _, _ ->
+                            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                                proactiveCompanion.start()
+                                proactiveToggle.text = "সঙ্গী মোড বন্ধ"
+                            } else {
+                                proactiveCameraPermission.launch(Manifest.permission.CAMERA)
+                            }
+                        }
+                        .show()
+                }
+            }
+        }
+        val toggleParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.END
+        ).apply { setMargins(0, 0, (12 * density).toInt(), (96 * density).toInt()) }
+        rootFrameLayout.addView(proactiveToggle, toggleParams)
+        webView.setOnTouchListener { _, event ->
+            if (event.action == android.view.MotionEvent.ACTION_DOWN && ::proactiveCompanion.isInitialized) proactiveCompanion.onActivity()
+            false
+        }
+        setContentView(rootFrameLayout)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
@@ -599,6 +675,24 @@ class MainActivity : ComponentActivity() {
                 captured.put("auditPersisted", saved)
                 runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript("window.onNativeActionReportSaved && window.onNativeActionReportSaved(" + JSONObject.quote(captured.toString()) + ")", null) }
             }
+            return true
+        }
+
+        @JavascriptInterface fun describeCurrentScreen(): Boolean {
+            ScreenReader.describeCurrentScreen { description ->
+                runOnUiThread {
+                    if (ttsReady) textToSpeech?.speak(description, TextToSpeech.QUEUE_ADD, null, "rumin_screen_reader")
+                    if (::webView.isInitialized) webView.evaluateJavascript(
+                        "window.onRuminScreenRead && window.onRuminScreenRead(${JSONObject.quote(description)})", null
+                    )
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface fun checkInNow(): Boolean {
+            if (!::proactiveCompanion.isInitialized || !proactiveCompanion.enabled) return false
+            proactiveCompanion.checkInNow()
             return true
         }
 
@@ -2404,6 +2498,7 @@ class MainActivity : ComponentActivity() {
             reportLiveVoice(message, state)
         }
         override fun onTurn(userText: String, assistantText: String, audioReceived: Boolean) {
+            if (::proactiveCompanion.isInitialized) proactiveCompanion.onActivity()
             runOnUiThread {
                 if (RuminSpeechGuard.isLikelyWrongLanguageTranscript(userText)) {
                     reportLiveVoice(RuminSpeechGuard.rejectionMessage(), "listening")
@@ -2464,6 +2559,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (::proactiveCompanion.isInitialized) proactiveCompanion.shutdown()
         if (RuminLiveVoiceService.listener === liveUiListener) RuminLiveVoiceService.listener = null
         textToSpeech?.stop()
         continuousListening = false
