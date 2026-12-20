@@ -386,6 +386,12 @@ assert.doesNotMatch(live, /rumin_elevenlabs_key/, 'ElevenLabs must not override 
 
 // A transient WebSocket close must request a fresh Live session, while explicit stop
 // cancels retries and automatic recovery remains bounded with exponential backoff.
+assert.match(live, /\.put\("behavior", "NON_BLOCKING"\)/, 'long-running phone Agent calls must not silence the Live conversation');
+assert.match(live, /\.put\("scheduling", if \(functionName == "cancel_agent_task"\) "SILENT" else "WHEN_IDLE"\)/, 'Agent results must be delivered when the conversation is idle; cancellation acknowledgement stays silent');
+assert.match(live, /"name", "cancel_agent_task"/, 'Live Voice must expose an explicit task cancellation tool');
+assert.match(html, /if\(functionName==='cancel_agent_task'\)/, 'Live Voice cancellation tool must invoke the Agent cancellation path');
+assert.match(html, /cancelAgentTask\('বসের নির্দেশে চলমান কাজ বাতিল করা হয়েছে'\)/, 'explicit Live cancellation must cancel active native and planner work');
+assert.match(live, /start_agent_task NON_BLOCKING/, 'Live Voice instructions must require a brief in-progress acknowledgement without claiming completion');
 assert.match(live, /onRecoverableDisconnect: \(\) -> Unit = \{\}/, 'Live session must expose a recoverable-disconnect callback');
 assert.match(live, /onRecoverableDisconnect\(\)/, 'unexpected WebSocket failure/close must notify the foreground service');
 assert.match(liveService, /Handler\(Looper\.getMainLooper\(\)\)/, 'reconnect scheduling must be serialized on the service main thread');
