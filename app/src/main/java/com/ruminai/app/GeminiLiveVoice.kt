@@ -84,9 +84,11 @@ class GeminiLiveVoice(
                                 ?: response.header("x-request-id")
                                 ?: "পাওয়া যায়নি"
                             onStatus(
-                                "Live setup-এর উত্তর ১২ সেকেন্ডেও আসেনি। WebSocket HTTP ${response.code}; setup পাঠানো হয়েছে; server=$serverName; requestId=$requestId; শেষ বার্তা: $lastServerEvent। সংযোগটি ডায়াগনস্টিকের জন্য খোলা রাখা হয়েছে।",
+                                "Live setup-এর উত্তর ১২ সেকেন্ডেও আসেনি। WebSocket HTTP ${response.code}; setup পাঠানো হয়েছে; server=$serverName; requestId=$requestId; শেষ বার্তা: $lastServerEvent। নতুন সংযোগের চেষ্টা করা হচ্ছে…",
                                 "connecting"
                             )
+                            onRecoverableDisconnect()
+                            stop()
                         }
                     }.start()
                     val setup = JSONObject()
