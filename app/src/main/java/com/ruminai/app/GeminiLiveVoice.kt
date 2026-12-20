@@ -46,7 +46,7 @@ class GeminiLiveVoice(
     @Volatile private var canonicalAgentReply: String? = null
     @Volatile private var canonicalAgentReplyPending = false
     private val authoritativeTaskTools = setOf(
-        "start_agent_task", "cancel_agent_task", "get_rumin_visual_capabilities", "start_live_camera", "capture_camera_photo",
+        "start_agent_task", "get_rumin_visual_capabilities", "start_live_camera", "capture_camera_photo",
         "analyze_camera_photo", "stop_live_camera"
     )
     @Volatile private var modelName = "models/gemini-4-live"
@@ -357,7 +357,7 @@ class GeminiLiveVoice(
             .put("id", callId)
             .put("name", functionName)
             .put("response", response)
-            .put("scheduling", "WHEN_IDLE")
+            .put("scheduling", if (functionName == "cancel_agent_task") "SILENT" else "WHEN_IDLE")
         val payload = JSONObject().put("toolResponse",
             JSONObject().put("functionResponses", JSONArray().put(functionResponse)))
         val sent = socket?.send(payload.toString()) == true
