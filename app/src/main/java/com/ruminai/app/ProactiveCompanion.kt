@@ -12,7 +12,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.ComponentActivity
+import androidx.activity.ComponentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import java.io.File
@@ -53,6 +53,8 @@ internal class ProactiveCompanion(
     private var stopped = false
     private val delayedCapture = Runnable { captureRequestedFrame() }
     @Volatile private var pendingCapture: ImageCapture? = null
+    @Volatile private var pendingApiKey: String? = null
+    @Volatile private var pendingIdleSeconds: Long = 0L
 
     init {
         activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -138,6 +140,8 @@ internal class ProactiveCompanion(
 
     private fun captureOneFrame(apiKey: String, idleSeconds: Long) {
         if (!active.compareAndSet(false, true)) return
+        pendingApiKey = apiKey
+        pendingIdleSeconds = idleSeconds
         previewView.visibility = View.VISIBLE
         onCameraStateChanged?.invoke(true)
         val future = ProcessCameraProvider.getInstance(activity)
@@ -171,7 +175,9 @@ internal class ProactiveCompanion(
 
     private fun captureRequestedFrame() {
         val capture = pendingCapture
-        if (!active.get() || stopped || !enabled || capture == null) {
+        val apiKey = pendingApiKey
+        val idleSeconds = pendingIdleSeconds
+        if (!active.get() || stopped || !enabled || capture == null || apiKey.isNullOrBlank()) {
             stopCamera()
             return
         }
@@ -213,6 +219,8 @@ internal class ProactiveCompanion(
     private fun stopCamera() {
         main.removeCallbacks(delayedCapture)
         pendingCapture = null
+        pendingApiKey = null
+        pendingIdleSeconds = 0L
         try { provider?.unbindAll() } catch (_: Exception) {}
         provider = null
         previewView.visibility = View.GONE
