@@ -275,7 +275,7 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <p id="ruminUpdateNotes" style="font-size:11px;opacity:.75;white-space:pre-wrap"></p>
   </section>
   <label>Gemini API Key (Live Voice + দ্রুত উত্তর)</label><input id="kg" type="password" autocomplete="off" placeholder="Gemini API Key">
-  <p><strong>প্রধান AI Provider: Gemini 3.8 Flash</strong> — Rumin-এর উত্তর ও সব Task Execution প্রথমে Gemini করবে। Gemini সাময়িকভাবে অনুপলভ্য হলে শুধু Groq Backup হিসেবে চেষ্টা হবে। Gemini Live Voice একই Gemini সংযোগ ব্যবহার করবে।</p>
+  <p><strong>AI কাজের পরিকল্পনা: Groq → Gemini Backup</strong> — ফোনের Task Planner প্রথমে Groq ব্যবহার করবে; Groq অনুপলভ্য, ব্যস্ত বা Key-তে সমস্যা হলে Gemini চেষ্টা করবে। সাধারণ উত্তর Gemini দিয়ে শুরু হতে পারে। Gemini Live Voice আলাদা Gemini সংযোগ ব্যবহার করবে। Native Android কাজ AI Provider-এর ওপর নির্ভর করবে না।</p>
   <label for="liveVoiceName">Live Voice — কণ্ঠ নির্বাচন</label>
   <select id="liveVoiceName" style="width:100%;padding:11px;border-radius:10px;background:#111a35;color:#fff;border:1px solid #53618a">
     <option value="Sulafat">নারী — Sulafat (উষ্ণ ও স্বাভাবিক)</option>
@@ -287,9 +287,9 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
   <p>কণ্ঠ পরিবর্তন Live Voice-এর পরবর্তী সংযোগ থেকে কার্যকর হবে।</p>
   <label>ElevenLabs API Key (অন্যান্য TTS ব্যবহারের জন্য)</label><input id="ke" type="password" autocomplete="off" placeholder="ElevenLabs API Key">
   <p>Live Voice দ্রুত উত্তর দেওয়ার জন্য Gemini-এর নির্বাচিত নারী কণ্ঠ সরাসরি stream করবে। তাই ElevenLabs-এর অতিরিক্ত network অপেক্ষা Live Voice-এ ব্যবহার হবে না।
-  <label>Groq API Key (শুধু Gemini Backup)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
+  <label>Groq API Key (Task Planner-এর প্রথম Provider)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
   <div class="row"><button class="g" id="verifyGemini">Gemini Key যাচাই</button><button class="g" id="verifyElevenLabs">ElevenLabs Key যাচাই</button></div>
-  <p>Provider ক্রম: Gemini 3.8 Flash → Groq Backup।</p>
+  <p>Task Planner ক্রম: Groq → Gemini Backup। সাধারণ উত্তর ও Live Voice-এর Gemini সংযোগ আলাদা।</p>
   <p>নোট: API Key Android Keystore দিয়ে এই ডিভাইসে এনক্রিপ্ট করে রাখা হয়; সার্ভারে পাঠিয়ে রাখা হয় না। API ব্যবহারে খরচ হতে পারে।</p>
   <div class="row"><button class="g" id="clr">কথোপকথন মুছুন</button><button id="save">সেভ করুন</button></div>
   <p>ফোন কন্ট্রোলের জন্য: Accessibility সেবা চালু রাখুন। Android 13+ এ সাইডলোড করা অ্যাপে App info → ⋮ → “Allow restricted settings” দিতে হতে পারে।</p>
@@ -1074,12 +1074,12 @@ async function askAI(msgs=hist,extra='',role='answer'){
   throw new Error('কোনো AI Provider-এ সংযোগ করা যায়নি। '+failures.join(' | '));
 }
 async function askAgentAI(msgs=hist,extra='',role='planner'){
-  // Gemini is the fixed primary Rumin execution planner; Groq is the only external backup.
-  // Gemini Live remains the voice transport and receives the verified execution result.
+  // The execution planner is provider-neutral: prefer Groq for task planning, then fail over to Gemini.
+  // Gemini Live Voice remains a separate transport; native Android actions do not depend on either provider.
   const providerEntries=[
-    ['gemini',LS.get('rumin_gemini_key')],
+    ['groq',LS.get('rumin_groqcloud_key')],
 
-    ['groq',LS.get('rumin_groqcloud_key')]
+    ['gemini',LS.get('rumin_gemini_key')]
   ];
   const configuredProviders=providerEntries.filter(x=>x[1]);
   if(!configuredProviders.length)throw new Error('কোনো AI Provider Key সেভ করা নেই। Settings-এ অন্তত একটি Provider Key দিন।');
