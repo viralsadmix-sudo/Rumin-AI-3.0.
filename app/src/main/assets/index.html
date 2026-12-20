@@ -1140,6 +1140,14 @@ function normalizeAgentPlan(value){
   // Execute only the first proposed action; the Agent loop must inspect the
   // resulting screen and re-plan before any subsequent action.
   if(typeof normalized.say==='string'&&!normalized.reply)normalized.reply=normalized.say;
+  // The supplied RuminPlanner envelope uses agent + first_action rather than
+  // the native done + action pair. Treat agent:true as an unfinished task and
+  // pass only its first explicitly proposed native tool through validation.
+  if(normalized.agent===true&&!normalized.action&&normalized.first_action&&
+      typeof normalized.first_action==='object'&&!Array.isArray(normalized.first_action)){
+    normalized.done=false;
+    normalized.action=normalized.first_action;
+  }
   if(!normalized.action&&Array.isArray(normalized.actions)&&normalized.actions.length){
     const candidate=normalized.actions[0];
     if(candidate&&typeof candidate==='object'&&!Array.isArray(candidate)){
