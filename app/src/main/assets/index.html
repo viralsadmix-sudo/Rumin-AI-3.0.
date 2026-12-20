@@ -1136,6 +1136,39 @@ function parse(s){
 function normalizeAgentPlan(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return value;
   const normalized={...value};
+  // Compatibility adapter for the compact RuminPlanner JSON contract.
+  // Execute only the first proposed action; the Agent loop must inspect the
+  // resulting screen and re-plan before any subsequent action.
+  if(typeof normalized.say==='string'&&!normalized.reply)normalized.reply=normalized.say;
+  if(!normalized.action&&Array.isArray(normalized.actions)&&normalized.actions.length){
+    const candidate=normalized.actions[0];
+    if(candidate&&typeof candidate==='object'&&!Array.isArray(candidate)){
+      const kind=String(candidate.action||'').trim().toLowerCase();
+      const target=String(candidate.target??'').trim();
+      const textValue=String(candidate.text??'');
+      const app=String(candidate.app??'').trim();
+      const dir=String(candidate.dir??'').toLowerCase();
+      const mappedTool={
+        tap:'click_text',
+        type:'type_text',
+        scroll:dir==='up'?'scroll_up':'scroll_down',
+        back:'back',
+        home:'home',
+        open_app:'open_app',
+        screenshot:'screenshot',
+        read_screen:'inspect_screen'
+      }[kind];
+      if(mappedTool){
+        const mapped={tool:mappedTool};
+        if(kind==='open_app')mapped.a=app||target;
+        else if(kind==='type'){mapped.a=target;mapped.b=textValue;}
+        else if(kind==='tap')mapped.a=target;
+        else if(kind==='scroll')mapped.a=String(candidate.ms??'');
+        else if(kind==='screenshot'||kind==='read_screen')mapped.a='';
+        normalized.action=mapped;
+      }
+    }
+  }
   // Some providers follow the older Intent Router envelope even when called as
   // the Agent Planner. Accept only a single explicit action; never guess a tool.
   if(normalized.done===undefined){
