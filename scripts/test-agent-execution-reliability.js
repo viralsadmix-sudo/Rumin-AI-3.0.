@@ -366,6 +366,13 @@ assert.match(guard, /por si por si/, 'native speech guard must reject the observ
 assert.match(live, /কঠোর ভাষা-লক/, 'Gemini Live must keep Bengali as the default response language');
 assert.match(live, /ক্যামেরা-সত্যতা/, 'Live Voice must not claim camera success without real tool evidence');
 assert.match(live, /স্থায়ীভাবে সংরক্ষিত কাজের তালিকা/, 'Live Voice must distinguish conversation context from durable memory');
+assert.match(live, /silenceDurationMs", 500/, 'Live Voice should reduce end-of-speech silence wait to 500ms');
+assert.match(live, /put\("speechConfig"/, 'Gemini Live must use its configured streaming voice');
+assert.match(live, /getString\("live_voice_name", RuminLiveVoiceProfile\.VOICE_NAME\)/, 'Live Voice must honor the saved selected voice');
+assert.doesNotMatch(live, /ElevenLabsSpeechClient\.synthesize/, 'Live Voice must not wait for a second post-turn TTS network request');
+assert.doesNotMatch(live, /rumin_elevenlabs_key/, 'ElevenLabs must not override the selected streaming Live Voice');
+assert.match(native, /allowedFemaleVoices = setOf\("Sulafat", "Zephyr", "Achernar", "Vindemiatrix", "Pulcherrima"\)/, 'Live Voice selection must be restricted to the female voice choices');
+
 
 assert.match(html, /async function startRuminCamera\(facingMode='environment'\)/, 'camera start must accept an explicit front/rear facing choice');
 assert.match(html, /requestedFacing==='user'\?\{exact:'user'\}/, 'front camera selection must request the user-facing camera explicitly');
