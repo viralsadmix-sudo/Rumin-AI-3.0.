@@ -110,11 +110,13 @@ assert.ok(live.includes('Screen Share সম্পূর্ণ বন্ধ; ক
 // Planner responses must be normalized and validated; malformed schemas get one bounded
 // same-provider repair attempt, then fail over rather than being accepted as completion.
 assert.ok(html.includes("let normalizedPlan=normalizeAgentPlan(parse(raw));") && html.includes("if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);"), "only a normalized schema-valid plan may be accepted");
-assert.ok(html.includes("const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(4000,repairBudget),role);"), "invalid planner output must receive one bounded same-provider repair attempt within the remaining planner deadline");
+assert.ok(html.includes("const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(6000,repairBudget),role);"), "invalid planner output must receive one bounded same-provider repair attempt within the remaining planner deadline");
 assert.ok(html.includes("আগের উত্তর: '+String(raw||'').slice(0,3500)"), "repair must include the malformed response as context");
 assert.ok(html.includes("throw new Error('Planner-এর JSON-এ বৈধ done/action structure নেই')"), "unrepairable schema must fail over, never imply task completion");
 assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat an unbounded full provider request');
-assert.ok(html.includes("const plannerTimeout=Math.min(6500,Math.max(1200,remainingBudget));"), 'Gemini and Groq planner requests must share a bounded 6.5-second per-provider budget');
+assert.ok(html.includes("const plannerDeadline=Date.now()+32000;"), 'planner must allow a bounded total 32-second budget for primary, repair, and fallback');
+assert.ok(html.includes("const plannerTimeout=Math.min(10000,Math.max(1500,remainingBudget));"), 'Gemini and Groq planner requests must have up to 10 seconds each instead of failing at 7 seconds');
+assert.ok(html.includes("Math.min(6000,repairBudget)"), 'invalid JSON must receive a bounded 6-second schema repair before provider failover');
 assert.ok(html.includes("for(let attempt=0;attempt<4;attempt++)"), 'fast app launch verification must use a bounded short polling loop');
 assert.ok(html.includes("callTool('inspect_screen','','',1500)"), 'fast app launch verification must not wait 2.5 seconds per poll');
 assert.ok(html.includes("const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout,role)"), 'planner must fail over instead of retrying the same slow provider');
