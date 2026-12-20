@@ -1,9 +1,7 @@
 package com.ruminai.app
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -15,6 +13,8 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ComponentActivity
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -53,6 +53,17 @@ internal class ProactiveCompanion(
     private var stopped = false
     private val delayedCapture = Runnable { captureRequestedFrame() }
     @Volatile private var pendingCapture: ImageCapture? = null
+
+    init {
+        activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                stopCamera()
+            }
+            override fun onDestroy(owner: LifecycleOwner) {
+                shutdown()
+            }
+        })
+    }
 
     private val tick = object : Runnable {
         override fun run() {
