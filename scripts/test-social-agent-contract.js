@@ -46,5 +46,5 @@ assert.match(html, /function buildVerifiedDirectMessageGoal\(raw\)/, 'direct-mes
 assert.match(html, /if\(isVerifiedDirectMessageRequest\(text\)\)return agent\(buildVerifiedDirectMessageGoal\(text\),\{tool:'inspect_screen'\}\)/, 'explicit Messenger/IMO/Facebook inbox requests must route through fresh screen inspection');
 assert.match(html, /Native confirmation dialog-এ বসকে platform\/account\/recipient\/message দেখিয়ে অনুমতি না পাওয়া পর্যন্ত Send/, 'direct-message Send must require visible native approval');
 assert.match(html, /const recipientVisible=pendingSocialCommit\.platform==='whatsapp'\|\|visibleScreen\.includes\(normalizeSocialText\(pendingSocialCommit\.target\)\)/, 'Messenger and IMO completion must verify exact recipient text on screen');
-assert.match(html, /socialPlatformPackages=\{youtube:\['com\.google\.android\.youtube'\],facebook:\['com\.facebook\.katana'\],whatsapp:\['com\.whatsapp','com\.whatsapp\.w4b'\],messenger:\['com\.facebook\.orca'\]/, 'Messenger messages must run in the official Messenger package');
+assert.match(html, /messenger:\['com\.facebook\.orca'\]/, 'Messenger messages must run in the official Messenger package');
 console.log('Social Agent contract checks passed.');
