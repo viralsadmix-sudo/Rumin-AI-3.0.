@@ -57,6 +57,7 @@ class GeminiLiveVoice(
     @Volatile private var speechGeneration = 0
     @Volatile private var ownerMonitor: LiveVoiceOwnerMonitor? = null
 
+    // Keep resumed voice sessions grounded in a bounded, chronological local chat archive.
     private fun recentConversationContext(): String {
         val rows = try { JSONArray(initialConversationHistory) } catch (_: Exception) { JSONArray() }
         val lines = mutableListOf<String>()
