@@ -30,7 +30,6 @@ if (context.cooling('gemini')) throw new Error('Expired provider cooldown must b
 context.mark('gemini', new Error('HTTP 429 quota exceeded: limit 20 requests per day. Please retry in 2h26m29s'));
 if (context.remaining('gemini') !== 8789000) throw new Error('Human-readable hour/minute/second retry window must be preserved exactly');
 // Exercise the production planner parser against provider formatting variations.
-const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
 const parseStart = html.indexOf('function parse(s){');
 const parseEnd = html.indexOf('\n\nfunction normalizeAgentPlan', parseStart);
 if (parseStart < 0 || parseEnd < 0) throw new Error('Planner JSON parser not found');
