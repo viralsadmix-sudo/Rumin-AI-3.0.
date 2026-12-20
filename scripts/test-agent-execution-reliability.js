@@ -99,7 +99,7 @@ assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttemp
 assert.ok(html.includes("const plannerTimeout=Math.min(6500,Math.max(1200,remainingBudget));"), 'Gemini and Groq planner requests must share a bounded 6.5-second per-provider budget');
 assert.ok(html.includes("for(let attempt=0;attempt<4;attempt++)"), 'fast app launch verification must use a bounded short polling loop');
 assert.ok(html.includes("callTool('inspect_screen','','',1500)"), 'fast app launch verification must not wait 2.5 seconds per poll');
-assert.ok(html.includes("const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout)"), 'planner must fail over instead of retrying the same slow provider');
+assert.ok(html.includes("const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout,role)"), 'planner must fail over instead of retrying the same slow provider');
 assert.ok(html.includes("const maxCooldown=dailyQuota?24*60*60*1000:60*60*1000"), 'daily quota cooldown must honor retry windows longer than six hours');
 const speechGuardStart=html.indexOf('function likelyWrongSpeechLanguage(t)');
 const speechGuardEnd=html.indexOf('\nfunction ',speechGuardStart+20);
@@ -431,7 +431,7 @@ assert.match(live, /Live Voice session-এ আলাদা saved-facts তাল
   assert.equal(accepted.action.a, 'YouTube');
   assert.equal(calls.length, 2, 'exactly one repair request must follow malformed JSON');
   assert.equal(calls[0].provider, 'gemini');
-  assert.equal(calls[1].provider, 'gemini', 'repair must stay on the original provider');
+  assert.equal(calls[1].provider, 'gemini', 'repair must stay on the original provider');\n  assert.equal(calls[0].role, 'planner');\n  assert.equal(calls[1].role, 'planner', 'schema repair must preserve the planner role');
   assert.ok(calls[1].timeout <= 7000, 'repair request must have a hard 7-second timeout');
   assert.ok(calls[1].messages.at(-1).t.includes('not-json-from-provider'), 'repair prompt must retain the malformed output');
 
