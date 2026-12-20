@@ -15,6 +15,8 @@ assert(live.includes('“বাবু”') && live.includes('“সোনা”'
 assert(live.includes('কীভাবে সাহায্য করতে পারি') && live.includes('নিজে থেকে কথা শুরু করবে না'), 'Live Voice must not initiate repetitive greetings');
 assert(live.includes('recentConversationContext()'), 'Live Voice system instruction must include archived conversation context');
 assert(live.includes('initialConversationHistory'), 'Live Voice must accept archived conversation history');
+assert(live.includes('recentConversationContext()') && live.includes('lines.joinToString'), 'Live Voice must build a readable recent-turn context');
+assert(html.includes('N.appendChatHistory') && html.includes('N.loadChatHistory'), 'WebView must continue persisting and restoring chat turns');
 assert(activity.includes('RuminChatHistoryStore.loadRecent(this@MainActivity, 30)'), 'MainActivity must pass archived turns to Live Voice');
 assert(service.includes('EXTRA_CONVERSATION_HISTORY') && service.includes('conversationHistory'), 'Live Voice service must preserve history on session startup');
 assert(service.includes('conversationHistory\n        )') || service.includes('conversationHistory\r\n        )'), 'Live Voice service must pass history to GeminiLiveVoice');
