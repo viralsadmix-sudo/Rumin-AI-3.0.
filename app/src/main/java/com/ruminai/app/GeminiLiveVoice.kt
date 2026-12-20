@@ -60,7 +60,7 @@ class GeminiLiveVoice(
     private fun recentConversationContext(): String {
         val rows = try { JSONArray(initialConversationHistory) } catch (_: Exception) { JSONArray() }
         val lines = mutableListOf<String>()
-        val start = (rows.length() - 12).coerceAtLeast(0)
+        val start = (rows.length() - 20).coerceAtLeast(0)
         for (i in start until rows.length()) {
             val item = rows.optJSONObject(i) ?: continue
             val content = item.optString("t").trim().takeLast(700)
