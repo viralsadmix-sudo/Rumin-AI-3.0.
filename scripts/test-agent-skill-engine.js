@@ -17,6 +17,16 @@ const context = {
 vm.runInNewContext(html.slice(start, end) + "\nthis.vault = SkillVault;", context);
 const vault = context.vault;
 
+if (!Array.isArray(vault.catalog) || vault.catalog.length !== 7) throw new Error("Built-in Bengali skill catalog must contain seven intents");
+const byId = Object.fromEntries(vault.catalog.map(skill => [skill.id, skill]));
+for (const id of ["open_app", "youtube_search", "call", "whatsapp_send", "scroll_down", "go_back", "read_screen"]) {
+  if (!byId[id] || !byId[id].tool) throw new Error("Missing tool mapping for " + id);
+}
+if (byId.call.confirm !== true || byId.whatsapp_send.confirm !== true) throw new Error("Side-effect skills must require confirmation");
+if (byId.youtube_search.tool !== "youtube" || byId.read_screen.tool !== "inspect_screen" || byId.go_back.tool !== "back") {
+  throw new Error("Built-in intents must map to supported runtime tools");
+}
+
 if (!vault.save("Daily setup", "Open the daily workspace", [
   { tool: "open_app", a: "Calendar", b: "" },
   { tool: "inspect_screen", a: "", b: "" },

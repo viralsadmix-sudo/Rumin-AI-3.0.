@@ -304,8 +304,11 @@ class MainActivity : ComponentActivity() {
             return
         }
         try {
-            val result = RuminMessaging.sendSms(this, phone, message)
-            smsResult(true, "$result নম্বর: $phone", taskId)
+            RuminMessaging.sendSmsAsync(this, phone, message) { sentToNetwork, result ->
+                runOnUiThread {
+                    smsResult(sentToNetwork, "${result} নম্বর: ${phone}", taskId)
+                }
+            }
         } catch (e: Exception) {
             smsResult(false, "SMS পাঠানো যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
         }
