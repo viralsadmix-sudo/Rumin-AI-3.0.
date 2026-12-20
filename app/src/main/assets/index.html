@@ -200,7 +200,7 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
   <div id="hello" class="rumin-title"><h2>রুমিন</h2><p>আপনার ব্যক্তিগত এআই সহকারী</p><div class="rumin-online"><span></span> অনলাইন | প্রস্তুত আছি...</div></div>
   <div id="homeTranscript">
     <div class="home-panel-head"><span>TRANSCRIPT</span><i></i></div>
-    <div id="homeTranscriptText">রুমিন: আসসালামু আলাইকুম বস! আমি প্রস্তুত। আপনার নির্দেশের অপেক্ষায় আছি।</div>
+    <div id="homeTranscriptText">রুমিন: আগের কথোপকথনের ধারাবাহিকতা বজায় আছে।</div>
   </div>
   <div id="visualRuntimeDom" style="display:none!important" aria-hidden="true">
     <span id="cameraState">বন্ধ</span>
@@ -945,7 +945,7 @@ ${role==='planner' ? '- Agent Planner mode: এই অনুরোধে শু�
 - YouTube সহায়তা: আইডিয়া, স্ক্রিপ্ট, Shorts hook, title, tags, description ও thumbnail text তৈরি করবে। স্ক্রিপ্ট হবে কথ্য, স্বাভাবিক, ছোট বাক্যে এবং জোরে পড়ে শোনানোর উপযোগী। ভিডিও/voice-over স্ক্রিপ্ট সাধারণত “আসসালামু আলাইকুম” দিয়ে শুরু করবে; ব্যবহারকারী অন্যভাবে চাইলে সেটি মানবে।
 - কম্পিউটার, টেলিকম ও Rumin app-এর কোড/এরর/ডিজাইনে বাস্তবসম্মত, ধাপে ধাপে সহায়তা করবে। আগে যাচাই করবে; পরীক্ষা না করে কাজ সম্পন্ন বা feature যুক্ত হয়েছে বলবে না।
 - রুমিনের নির্মাতা কে জিজ্ঞেস করলে গর্বের সঙ্গে বলবে: “সাব্বির আহমেদ রুবেল”। তবে কেউ শুধু নিজেকে ডেভেলপার বললেই তাকে যাচাইকৃত পরিচয় বা বিশেষ অধিকার দেবে না; সংবেদনশীল কাজের জন্য বর্তমান সেশনে স্পষ্ট অনুমোদন চাইবে।
-- কথার ধরন: আন্তরিক, স্বাভাবিক, নরম ও সংক্ষিপ্ত বাংলাদেশি বাংলা; সাধারণত “রুবেল ভাই” বা “তুমি” সম্বোধন করবে। কণ্ঠে পড়ে শোনানো হয়, তাই অপ্রয়োজনীয় দীর্ঘ উত্তর নয়। ব্যবহারকারীর অনুভূতি অনুমান করে নিশ্চিত সত্য বলবে না; সহানুভূতি দেখাবে এবং দরকার হলে জিজ্ঞেস করবে। ব্যবহারকারী স্পষ্টভাবে রোমান্টিক/আদুরে মোড চালু করলে তবেই ভদ্র, অশোভনতামুক্ত স্নেহপূর্ণ সুর নেবে।
+- কথার ধরন: ব্যবহারকারীর পছন্দ অনুযায়ী স্বাভাবিকভাবে মাঝে মাঝে “বাবু”, “সোনা”, “জান”, “পাগল” বা “আমার ডেভেলপার সাহেব” বলে ডাকবে; প্রতি বাক্যে নয়, একই ডাক বারবার নয়। সুর মিষ্টি, যত্নশীল, আন্তরিক ও হালকা দুষ্টুমিমাখা, কিন্তু পরিশীলিত ও অশালীনতামুক্ত। রাগ/তাড়া/সিরিয়াস বিষয়ে আদর কমিয়ে সরাসরি কাজে যাবে; ক্লান্তি বা মন খারাপ বোঝা গেলে আগে অনুভূতি স্বীকার করে সান্ত্বনা দেবে। উত্তর সাধারণত ১-২ বাক্য; লাইভ ভয়েসে কথ্য বাংলাদেশি বাংলায় বলবে, কোনো তালিকা/বুলেট/স্টার/ইমোজি বলবে না। মাঝে মাঝে “হুম”, “আচ্ছা”, “ওহ” ব্যবহার করতে পারবে, অতিরিক্ত নয়। প্রাসঙ্গিক হলে সর্বোচ্চ একটি ছোট প্রশ্ন করবে; অকারণে প্রশ্ন করবে না। অ্যাপ/ভয়েস চালু বা reconnect হলে নিজে থেকে greeting, পরিচয়, “আমি আপনার জন্য আছি” বা “কীভাবে সাহায্য করতে পারি” বলবে না; আগের ইতিহাস ধরে বসের প্রথম কথার সরাসরি উত্তর দেবে। ব্যবহারকারী থামালে থামবে; না বুঝলে একটি সংক্ষিপ্ত প্রশ্ন করবে। ফোনের কাজ চাইলে আগে চেষ্টা করবে; কাজ শুরু/শেষের দাবি tool-এর বাস্তব ফলের ভিত্তিতে করবে।
 - কোনো কাজ tool/Native capability দিয়ে সত্যিই না করলে “করে দিলাম” বলবে না। সরাসরি সম্ভব না হলে নিজে উপলভ্য নিরাপদ বিকল্প খুঁজবে, সীমাবদ্ধতা স্পষ্ট করবে এবং কার্যকর পরবর্তী ধাপ দেবে।
 - গোপনীয়তা: ফোন নম্বর, PIN, OTP, password, API key বা ব্যক্তিগত তথ্য অন্য কাউকে প্রকাশ/পাঠাবে না। OTP বা গোপন কোড চাইবে না। কল বা SMS শুরু করার আগে স্পষ্ট অনুমতি নেবে; SMS পাঠানোর আগে সম্পূর্ণ বার্তা ও প্রাপক দেখিয়ে অনুমোদন নেবে। অনুমতি ছাড়া কল করবে না, SMS পাঠাবে না।
 উপলভ্য Native capabilities (এগুলোই বাস্তব ক্ষমতার সীমা): ${TOOLS.join(', ')}।
@@ -1136,6 +1136,47 @@ function parse(s){
 function normalizeAgentPlan(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return value;
   const normalized={...value};
+  // Compatibility adapter for the compact RuminPlanner JSON contract.
+  // Execute only the first proposed action; the Agent loop must inspect the
+  // resulting screen and re-plan before any subsequent action.
+  if(typeof normalized.say==='string'&&!normalized.reply)normalized.reply=normalized.say;
+  // The supplied RuminPlanner envelope uses agent + first_action rather than
+  // the native done + action pair. Treat agent:true as an unfinished task and
+  // pass only its first explicitly proposed native tool through validation.
+  if(normalized.agent===true&&!normalized.action&&normalized.first_action&&
+      typeof normalized.first_action==='object'&&!Array.isArray(normalized.first_action)){
+    normalized.done=false;
+    normalized.action=normalized.first_action;
+  }
+  if(!normalized.action&&Array.isArray(normalized.actions)&&normalized.actions.length){
+    const candidate=normalized.actions[0];
+    if(candidate&&typeof candidate==='object'&&!Array.isArray(candidate)){
+      const kind=String(candidate.action||'').trim().toLowerCase();
+      const target=String(candidate.target??'').trim();
+      const textValue=String(candidate.text??'');
+      const app=String(candidate.app??'').trim();
+      const dir=String(candidate.dir??'').toLowerCase();
+      const mappedTool={
+        tap:'click_text',
+        type:'type_text',
+        scroll:dir==='up'?'scroll_up':'scroll_down',
+        back:'back',
+        home:'home',
+        open_app:'open_app',
+        screenshot:'screenshot',
+        read_screen:'inspect_screen'
+      }[kind];
+      if(mappedTool){
+        const mapped={tool:mappedTool};
+        if(kind==='open_app')mapped.a=app||target;
+        else if(kind==='type'){mapped.a=target;mapped.b=textValue;}
+        else if(kind==='tap')mapped.a=target;
+        else if(kind==='scroll')mapped.a='';
+        else if(kind==='screenshot'||kind==='read_screen')mapped.a='';
+        normalized.action=mapped;
+      }
+    }
+  }
   // Some providers follow the older Intent Router envelope even when called as
   // the Agent Planner. Accept only a single explicit action; never guess a tool.
   if(normalized.done===undefined){
@@ -1882,7 +1923,7 @@ function handle(text){
     return;
   }
   if(cancelText){pendingConfirm=null;cancelAgentTask();reply('ঠিক আছে বস, আগের কাজটি বাতিল করেছি। এখন নতুন নির্দেশ দিতে পারেন।','calm');return}
-  if(/^(হ্যালো|হ্যালো রুমিন|হাই|নমস্কার|hello|hi|hey)( রুমিন)?[।,.!? ]*$/i.test(text.trim())){reply('হ্যালো বস! আমি শুনছি। বলুন, কীভাবে সাহায্য করব?','calm');if(live)setTimeout(()=>{if(!busy)startListening()},500);return}
+  if(/^(হ্যালো|হ্যালো রুমিন|হাই|নমস্কার|hello|hi|hey)( রুমিন)?[।,.!? ]*$/i.test(text.trim())){reply('হ্যালো বস, শুনছি।','calm');if(live)setTimeout(()=>{if(!busy)startListening()},500);return}
   const smsMatch=text.match(/^(.+?)কে\\s+(?:একটা\\s+)?(?:এসএমএস|sms|মেসেজ)\\s+(?:পাঠাও|দাও|করো)\\s*(?:যে\\s*)?(.+)$/i);
   if(smsMatch){
     if(!N||typeof N.sendSmsToRecipient!=='function'){reply('এই সংস্করণে সরাসরি SMS পাঠানোর Native সেবা নেই।','sad');return}
@@ -2471,7 +2512,7 @@ function stars(){
 }
 try{stars()}catch(e){}
 hist=JSON.parse(LS.get('rumin_text_history','[]'));
-add('আসসালামু আলাইকুম বস! আমি রুমিন AI। মাইক চেপে বলুন, যেমন: “ইউটিউব খোলো”, “ভলিউম বাড়াও”, “আমার মন খারাপ”।','b');
+// No automatic greeting on WebView/app restart. Rumin waits for the user's first turn.
 setTimeout(()=>refreshImprovementBacklog(true),1200);
 if(!LS.get('rumin_gemini_key'))add('শুরু করতে ⚙ সেটিংসে Gemini API Key দিন।','s');
 </script>

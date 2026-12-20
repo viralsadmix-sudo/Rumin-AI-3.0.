@@ -2463,6 +2463,8 @@ class MainActivity : ComponentActivity() {
             val intent = Intent(this, RuminLiveVoiceService::class.java).apply {
                 action = RuminLiveVoiceService.ACTION_START
                 putExtra(RuminLiveVoiceService.EXTRA_API_KEY, key)
+                // Restore recent turns from the durable on-device archive whenever a Live session starts.
+                putExtra(RuminLiveVoiceService.EXTRA_CONVERSATION_HISTORY, RuminChatHistoryStore.loadRecent(this@MainActivity, 30))
             }
             androidx.core.content.ContextCompat.startForegroundService(this, intent)
             reportLiveVoice("ব্যাকগ্রাউন্ড Live Voice Service চালু হচ্ছে…", "connecting")

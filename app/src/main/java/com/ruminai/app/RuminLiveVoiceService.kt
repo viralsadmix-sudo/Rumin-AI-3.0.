@@ -24,6 +24,7 @@ class RuminLiveVoiceService : Service() {
         const val ACTION_START = "com.ruminai.app.action.START_LIVE"
         const val ACTION_STOP = "com.ruminai.app.action.STOP_LIVE"
         const val EXTRA_API_KEY = "gemini_api_key"
+        const val EXTRA_CONVERSATION_HISTORY = "conversation_history"
         private const val CHANNEL_ID = "rumin_live_voice"
         private const val NOTIFICATION_ID = 7301
 
@@ -38,6 +39,7 @@ class RuminLiveVoiceService : Service() {
     @Volatile private var reconnectAttempt = 0
     @Volatile private var requestedStop = false
     @Volatile private var activeApiKey = ""
+    @Volatile private var conversationHistory = "[]"
 
     override fun onCreate() {
         super.onCreate()
@@ -71,6 +73,7 @@ class RuminLiveVoiceService : Service() {
                 }
                 requestedStop = false
                 activeApiKey = key
+                conversationHistory = intent.getStringExtra(EXTRA_CONVERSATION_HISTORY).orEmpty().ifBlank { "[]" }
                 reconnectAttempt = 0
                 reconnectHandler.removeCallbacksAndMessages(null)
                 startLiveSession(key)
@@ -95,7 +98,8 @@ class RuminLiveVoiceService : Service() {
             },
             { userText, assistantText, audioReceived -> listener?.onTurn(userText, assistantText, audioReceived) },
             { callId, functionName, args -> listener?.onToolCall(callId, functionName, args) },
-            { scheduleReconnect(key, generation) }
+            { scheduleReconnect(key, generation) },
+            conversationHistory
         )
         liveSession = session
         session.start(key)
