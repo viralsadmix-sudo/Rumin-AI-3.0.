@@ -24,7 +24,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
-import android.widget.Button
 import android.view.Gravity
 import androidx.camera.view.PreviewView
 import androidx.activity.ComponentActivity
@@ -44,7 +43,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var rootFrameLayout: FrameLayout
     private lateinit var proactiveCompanion: ProactiveCompanion
-    private lateinit var proactiveToggle: Button
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private var pendingPermissionRequest: PermissionRequest? = null
@@ -98,9 +96,11 @@ class MainActivity : ComponentActivity() {
     private val proactiveCameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted && ::proactiveCompanion.isInitialized) {
             proactiveCompanion.start()
-            if (::proactiveToggle.isInitialized) proactiveToggle.text = "সঙ্গী মোড বন্ধ"
-        } else if (::proactiveToggle.isInitialized) {
-            proactiveToggle.text = "সঙ্গী মোড চালু"
+        } else if (!granted && ::webView.isInitialized) {
+            webView.evaluateJavascript(
+                "window.onNativeCommandResult && window.onNativeCommandResult(false, 'স্বয়ংক্রিয় Visual Companion চালু হয়নি: Camera permission দেওয়া হয়নি।')",
+                null
+            )
         }
     }
 
@@ -283,40 +283,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         )
-        proactiveToggle = Button(this).apply {
-            text = "সঙ্গী মোড চালু"
-            isAllCaps = false
-            setOnClickListener {
-                if (proactiveCompanion.enabled) {
-                    proactiveCompanion.stop()
-                    text = "সঙ্গী মোড চালু"
-                } else {
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Rumin Visual Companion")
-                        .setMessage("সঙ্গী মোড চালু থাকলে, অ্যাপ সামনে থাকা অবস্থায় ৯০ সেকেন্ড নিষ্ক্রিয় থাকলে সামনের ক্যামেরায় একটি ছবি তোলা হবে এবং আপনার Gemini API-তে বিশ্লেষণের জন্য পাঠানো হবে। ছবি সাময়িকভাবে বিশ্লেষণ করে মুছে ফেলা হবে। Live Voice চালু থাকলে এই স্বয়ংক্রিয় ক্যামেরা Check-in স্থগিত থাকবে। চালু করবেন?")
-                        .setNegativeButton("এখন নয়", null)
-                        .setPositiveButton("চালু করুন") { _, _ ->
-                            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                                proactiveCompanion.start()
-                                proactiveToggle.text = "সঙ্গী মোড বন্ধ"
-                            } else {
-                                proactiveCameraPermission.launch(Manifest.permission.CAMERA)
-                            }
-                        }
-                        .show()
-                }
-            }
-        }
-        val toggleParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM or Gravity.END
-        ).apply { setMargins(0, 0, (12 * density).toInt(), (96 * density).toInt()) }
-        rootFrameLayout.addView(proactiveToggle, toggleParams)
         webView.setOnTouchListener { _, event ->
             if (event.action == android.view.MotionEvent.ACTION_DOWN && ::proactiveCompanion.isInitialized) proactiveCompanion.onActivity()
             false
         }
         setContentView(rootFrameLayout)
+        // Automatically start the companion; Android still requires its runtime
+        // camera permission. No in-app toggle or extra user click is needed.
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            proactiveCompanion.start()
+        } else {
+            proactiveCameraPermission.launch(Manifest.permission.CAMERA)
+        }
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
