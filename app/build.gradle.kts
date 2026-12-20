@@ -20,7 +20,8 @@ android {
 
     defaultConfig {
         applicationId = "com.ruminai.app"
-        minSdk = 23
+        // Google Identity authorization support requires Android 7.0 (API 24) or newer.
+        minSdk = 24
         targetSdk = 35
         versionCode = System.getenv("RUMIN_VERSION_CODE")?.toIntOrNull() ?: 34
         versionName = System.getenv("RUMIN_VERSION_NAME") ?: "3.0.34"
@@ -92,6 +93,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.camera:camera-view:1.4.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Official sherpa-onnx Android AAR is downloaded and SHA-256 verified in CI.
