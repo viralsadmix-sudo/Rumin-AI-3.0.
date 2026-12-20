@@ -51,6 +51,8 @@ internal class ProactiveCompanion(
     private var lastCheckin = 0L
     private var checkins = 0
     private var stopped = false
+    private val delayedCapture = Runnable { captureRequestedFrame() }
+    @Volatile private var pendingCapture: ImageCapture? = null
 
     private val tick = object : Runnable {
         override fun run() {
@@ -147,15 +149,25 @@ internal class ProactiveCompanion(
                     else CameraSelector.DEFAULT_BACK_CAMERA
                 cameraProvider.unbindAll()
                 cameraProvider.bindToLifecycle(activity, selector, preview, capture)
-                main.postDelayed({
-                    if (!active.get() || stopped || !enabled) {
-                        stopCamera()
-                        return@postDelayed
-                    }
-                    val file = File(activity.cacheDir, "rumin-companion-${System.currentTimeMillis()}.jpg")
-                    val options = ImageCapture.OutputFileOptions.Builder(file).build()
-                    capture.takePicture(options, ContextCompat.getMainExecutor(activity),
-                        object : ImageCapture.OnImageSavedCallback {
+                pendingCapture = capture
+                main.removeCallbacks(delayedCapture)
+                main.postDelayed(delayedCapture, 1_500L)
+            } catch (_: Exception) {
+                stopCamera()
+            }
+        }, ContextCompat.getMainExecutor(activity))
+    }
+
+    private fun captureRequestedFrame() {
+        val capture = pendingCapture
+        if (!active.get() || stopped || !enabled || capture == null) {
+            stopCamera()
+            return
+        }
+        val file = File(activity.cacheDir, "rumin-companion-${System.currentTimeMillis()}.jpg")
+        val options = ImageCapture.OutputFileOptions.Builder(file).build()
+        capture.takePicture(options, ContextCompat.getMainExecutor(activity),
+            object : ImageCapture.OnImageSavedCallback {
                             override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                                 stopCamera()
                                 executor.execute {
@@ -184,16 +196,12 @@ internal class ProactiveCompanion(
                                 stopCamera()
                                 try { file.delete() } catch (_: Exception) {}
                             }
-                        })
-                }, 1_500L)
-            } catch (_: Exception) {
-                stopCamera()
-            }
-        }, ContextCompat.getMainExecutor(activity))
+            })
     }
 
     private fun stopCamera() {
-        main.removeCallbacksAndMessages(null)
+        main.removeCallbacks(delayedCapture)
+        pendingCapture = null
         try { provider?.unbindAll() } catch (_: Exception) {}
         provider = null
         previewView.visibility = View.GONE
