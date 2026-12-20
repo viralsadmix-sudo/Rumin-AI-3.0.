@@ -278,19 +278,15 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
   <p><strong>প্রধান AI Provider: Gemini 3.8 Flash</strong> — Rumin-এর উত্তর ও সব Task Execution প্রথমে Gemini করবে। Gemini সাময়িকভাবে অনুপলভ্য হলে শুধু Groq Backup হিসেবে চেষ্টা হবে। Gemini Live Voice একই Gemini সংযোগ ব্যবহার করবে।</p>
   <label for="liveVoiceName">Live Voice — কণ্ঠ নির্বাচন</label>
   <select id="liveVoiceName" style="width:100%;padding:11px;border-radius:10px;background:#111a35;color:#fff;border:1px solid #53618a">
-    <option value="Sulafat">নারী — Sulafat (Warm)</option>
-    <option value="Zephyr">নারী — Zephyr (Bright)</option>
-    <option value="Achernar">নারী — Achernar (Soft)</option>
-    <option value="Vindemiatrix">নারী — Vindemiatrix (Gentle)</option>
-    <option value="Pulcherrima">নারী — Pulcherrima (Forward)</option>
-    <option value="Puck">পুরুষ — Puck (Upbeat)</option>
-    <option value="Charon">পুরুষ — Charon (Informative)</option>
-    <option value="Kore">Kore (Firm)</option>
-    <option value="Aoede">Aoede (Breezy)</option>
+    <option value="Sulafat">নারী — Sulafat (উষ্ণ ও স্বাভাবিক)</option>
+    <option value="Zephyr">নারী — Zephyr (প্রাণবন্ত)</option>
+    <option value="Achernar">নারী — Achernar (কোমল)</option>
+    <option value="Vindemiatrix">নারী — Vindemiatrix (মৃদু)</option>
+    <option value="Pulcherrima">নারী — Pulcherrima (প্রাণবন্ত ও স্পষ্ট)</option>
   </select>
   <p>কণ্ঠ পরিবর্তন Live Voice-এর পরবর্তী সংযোগ থেকে কার্যকর হবে।</p>
-  <label>ElevenLabs API Key (Rumin-এর নির্বাচিত বাংলা কণ্ঠ)</label><input id="ke" type="password" autocomplete="off" placeholder="ElevenLabs API Key">
-  <p>নির্বাচিত Voice ID: zUJLnjPDsuwAOkLFqZLP — API Key Android Keystore-এ এনক্রিপ্ট করে রাখা হবে। Live Voice-এর জন্য ব্যবহৃত হবে।</p>
+  <label>ElevenLabs API Key (অন্যান্য TTS ব্যবহারের জন্য)</label><input id="ke" type="password" autocomplete="off" placeholder="ElevenLabs API Key">
+  <p>Live Voice দ্রুত উত্তর দেওয়ার জন্য Gemini-এর নির্বাচিত নারী কণ্ঠ সরাসরি stream করবে। তাই ElevenLabs-এর অতিরিক্ত network অপেক্ষা Live Voice-এ ব্যবহার হবে না।
   <label>Groq API Key (শুধু Gemini Backup)</label><input id="kq" type="password" autocomplete="off" placeholder="Groq API Key">
   <div class="row"><button class="g" id="verifyGemini">Gemini Key যাচাই</button><button class="g" id="verifyElevenLabs">ElevenLabs Key যাচাই</button></div>
   <p>Provider ক্রম: Gemini 3.8 Flash → Groq Backup।</p>
@@ -623,6 +619,11 @@ function getRuminVisualCapabilities(){
 }
 window.onLiveToolCall=async(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
+  if(functionName==='cancel_agent_task'){
+    const cancelled=cancelAgentTask('বসের নির্দেশে চলমান কাজ বাতিল করা হয়েছে');
+    await sendLiveToolResult(callId,functionName,{ok:cancelled,verified:cancelled,message:cancelled?'বসের নির্দেশে চলমান কাজ বাতিলের অনুরোধ গ্রহণ করা হয়েছে।':'বাতিল করার মতো কোনো চলমান কাজ নেই।'});
+    return;
+  }
   const visualIntents={
     get_rumin_visual_capabilities:'ক্যামেরার বর্তমান অবস্থা যাচাই করো।',
     start_live_camera:'আমার অনুরোধ অনুযায়ী Rumin-এর লাইভ ক্যামেরা চালু করো।',
@@ -903,7 +904,7 @@ async function runVerifiedFastApp(tool,expectedPackage,label){
 function act(tool){runTool(tool);mood('happy',false);status('কাজটি করছি…');return true}
 
 /* ---------- AI ---------- */
-function system(extra=''){
+function system(extra='',role='intent'){
   const facts=JSON.parse(LS.get('rumin_saved_facts','[]')).slice(-20);
   const learnedSkills=SkillVault.context(window.__ruminSelectedSkillName);
   const pendingCheckpoint=window.__ruminPendingCheckpoint;
@@ -916,7 +917,7 @@ function system(extra=''){
 - স্পষ্ট, এক-ধাপের, নিরাপদ ও reversible ফোন-কাজ থাকলে আগে Native fast lane ব্যবহার করবে; এতে AI Planner-এর অতিরিক্ত round-trip লাগবে না। স্ক্রিন বোঝা, একাধিক ধাপ, অস্পষ্ট target, cross-app লেখা/সার্চ বা ঝুঁকিপূর্ণ কাজ হলে agent:true দেবে এবং goal-এ ব্যবহারকারীর আসল উদ্দেশ্য রাখবে। কোনো third-party app-এ লেখা/টাইপ/পেস্ট করতে বললে সেটিও অবশ্যই ফোনের কাজ: “আমি ওই অ্যাপে লিখতে পারি না” বলে প্রত্যাখ্যান করবে না; inspect_screen → নির্দিষ্ট composer নির্বাচন → type_text → আবার inspect_screen দিয়ে exact text যাচাই করবে। Text লেখা ও Send করা আলাদা কাজ; শুধু লেখার নির্দেশে Send করবে না।
 - ব্যবহারকারী শুধু প্রশ্ন করলে বা গল্প করতে চাইলে agent:false রাখবে এবং স্বাভাবিক বাংলায় উত্তর দেবে।
 - স্মৃতি ও ইতিহাসের সত্যতা: কথোপকথনের আর্কাইভ, ব্যবহারকারীর স্পষ্টভাবে “মনে রেখো” বলে সংরক্ষিত facts এবং স্থায়ী Task Memory—তিনটি আলাদা। “ব্যবহারকারীর সংরক্ষিত তথ্য” অংশে যে facts দেওয়া আছে শুধু সেগুলোকেই সংরক্ষিত ব্যক্তিগত তথ্য বলবে। “Rumin-এর স্থায়ী অসমাপ্ত কাজের তালিকা” শুধু কাজের তালিকা, ব্যক্তিগত স্মৃতি নয়। পুরো কথোপকথন বা সব পুরোনো চ্যাট অর্থসহ মনে আছে দাবি করবে না; কোনো তথ্য context/store-এ না থাকলে “আমি জানি না/এখন এই তথ্যটি সংরক্ষিত নেই” বলবে। এই সংস্করণে Chat History ফোনে স্থানীয়ভাবে সংরক্ষিত; Google Drive/Cloud semantic memory যুক্ত আছে দাবি করবে না।
-- শুধু JSON দেবে: {"reply":"সংক্ষিপ্ত বাংলা প্রতিক্রিয়া","emotion":"calm|happy|sad|angry|thinking","actions":[],"agent":true,"goal":"ব্যবহারকারীর কাজের উদ্দেশ্য","first_action":{"tool":"inspect_screen","a":"","b":""}}। ফোনের কাজের ক্ষেত্রে first_action অবশ্যই inspect_screen হবে; এতে প্রথম AI উত্তরেই ফোনের কাজ শনাক্ত করে Agent-কে স্ক্রিন পড়তে বলা হবে। এরপর Agent Planner স্ক্রিনের বাস্তব তথ্য দেখে পরবর্তী সব পদক্ষেপ ঠিক করবে। সাধারণ প্রশ্নে agent:false এবং first_action বাদ দেবে।
+${role==='planner' ? '- Agent Planner mode: এই অনুরোধে শুধু Agent Planner schema অনুসরণ করবে; Intent Router-এর actions/agent/goal/first_action schema ব্যবহার করবে না। নিচের AGENT_RULES-এ নির্দিষ্ট done/action/reply/verified schema-ই একমাত্র output contract।' : '- শুধু JSON দেবে: {"reply":"সংক্ষিপ্ত বাংলা প্রতিক্রিয়া","emotion":"calm|happy|sad|angry|thinking","actions":[],"agent":true,"goal":"ব্যবহারকারীর কাজের উদ্দেশ্য","first_action":{"tool":"inspect_screen","a":"","b":""}}। ফোনের কাজের ক্ষেত্রে first_action অবশ্যই inspect_screen হবে; এতে প্রথম AI উত্তরেই ফোনের কাজ শনাক্ত করে Agent-কে স্ক্রিন পড়তে বলা হবে। এরপর Agent Planner স্ক্রিনের বাস্তব তথ্য দেখে পরবর্তী সব পদক্ষেপ ঠিক করবে। সাধারণ প্রশ্নে agent:false এবং first_action বাদ দেবে।'}
 - Agent-কে কোনো নির্দিষ্ট phrase বা অ্যাপের তালিকা মুখস্থ করিয়ে দেবে না। ব্যবহারকারীর উদ্দেশ্য থেকে নিজে পরবর্তী পদক্ষেপ তৈরি করবে।
 - অনুমোদিত Native tool ছাড়া কোনো কাজ হয়েছে বলে দাবি করবে না। স্ক্রিনের তথ্য না দেখে UI-তে থাকা বোতাম/লেখা কল্পনা করবে না।
 - কল করা, SMS/মেসেজ পাঠানো, কেনাকাটা/পেমেন্ট, পোস্ট/শেয়ার, ফাইল মুছে ফেলা বা নিরাপত্তা/গোপনীয়তা বদলানোর আগে স্পষ্ট অনুমতি নেবে। OTP, পাসওয়ার্ড বা গোপন কোড চাইবে না।
@@ -957,7 +958,7 @@ function nativeAiRequest(provider,key,msgs,extra,timeoutMs=35000){
     if(!N||typeof N.requestAi!=='function'){reject(new Error('Native Gemini সংযোগ পাওয়া যায়নি'));return}
     const id='ai-'+Date.now()+'-'+(++counter);
     const conversation=msgs.slice(0,-1).map(m=>({role:m.r==='b'?'assistant':'user',content:m.t}));
-    conversation.unshift({role:'user',content:system(extra)});
+    conversation.unshift({role:'user',content:system(extra,role)});
     const current=msgs.length?msgs[msgs.length-1].t:'';
     const timeout=setTimeout(()=>{delete aiWaiters[id];try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}reject(new Error('AI '+Math.round(timeoutMs/1000)+' সেকেন্ডে উত্তর দেয়নি; অনুরোধ বাতিল করে পরের Provider চেষ্টা করছি'))},timeoutMs);
     aiWaiters[id]={resolve:value=>{clearTimeout(timeout);resolve(value)},reject:error=>{clearTimeout(timeout);reject(error)}};
@@ -1089,7 +1090,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
     const plannerTimeout=Math.min(6500,Math.max(1200,remainingBudget));
     try{
       // One bounded attempt per provider; move to the next healthy provider instead of retrying the same slow model.
-      const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout);
+      const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout,role);
       let normalizedPlan=normalizeAgentPlan(parse(raw));
       if(!isValidAgentPlan(normalizedPlan)){
         // One bounded schema-repair pass on the same provider before failing over.
@@ -1097,11 +1098,11 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
         status('Planner JSON ঠিক করছি…');
         const repairMessages=(Array.isArray(msgs)?msgs:[]).concat([{
           r:'u',
-          t:'তোমার আগের উত্তরটি বৈধ Agent Plan JSON ছিল না। একই নির্দেশ ও একই তথ্য বজায় রেখে শুধু নিচের Schema অনুযায়ী একটিমাত্র JSON object ফেরত দাও। কাজ সত্যিই শেষ না হলে done:false এবং action:{tool,a,b} দেবে। কাজ সত্যিই শেষ হলে done:true এবং reply দেবে। কোনো Markdown fence, ব্যাখ্যা বা অতিরিক্ত লেখা দেবে না। আগের উত্তর: '+String(raw||'').slice(0,3500)
+          t:'তোমার আগের উত্তরটি বৈধ Agent Plan JSON ছিল না। একই নির্দেশ ও একই তথ্য বজায় রেখে শুধু নিচের Schema অনুযায়ী একটিমাত্র JSON object ফেরত দাও। কাজ সত্যিই শেষ না হলে done:false এবং action:{tool,a,b} দেবে। কাজ সত্যিই শেষ হলে done:true, verified:true এবং reply দেবে। কোনো Markdown fence, ব্যাখ্যা বা অতিরিক্ত লেখা দেবে না। আগের উত্তর: '+String(raw||'').slice(0,3500)
         }]);
         const repairBudget=plannerDeadline-Date.now();
         if(repairBudget<1500)throw new Error('Planner JSON ঠিক করার সময়সীমা শেষ হয়েছে');
-        const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(4000,repairBudget));
+        const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(4000,repairBudget),role);
         normalizedPlan=normalizeAgentPlan(parse(repairedRaw));
       }
       if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);
@@ -1125,12 +1126,21 @@ function parse(s){
 function normalizeAgentPlan(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return value;
   const normalized={...value};
+  // Some providers follow the older Intent Router envelope even when called as
+  // the Agent Planner. Accept only a single explicit action; never guess a tool.
+  if(normalized.done===undefined){
+    if(normalized.action&&typeof normalized.action==='object')normalized.done=false;
+    else if(Array.isArray(normalized.actions)&&normalized.actions.length===1)normalized.done=false;
+    else if(normalized.tool)normalized.done=false;
+  }
   if(normalized.done===false){
     let action=normalized.action;
     if(!action&&Array.isArray(normalized.actions)&&normalized.actions.length===1)action=normalized.actions[0];
+    if(!action&&normalized.tool)action=normalized;
     if(action&&typeof action==='object'&&!Array.isArray(action)){
-      const args=action.args&&typeof action.args==='object'&&!Array.isArray(action.args)?action.args:{};
-      const mapped={tool:String(action.tool||action.name||'').trim()};
+      const args=action.args&&typeof action.args==='object'&&!Array.isArray(action.args)?action.args:
+        action.arguments&&typeof action.arguments==='object'&&!Array.isArray(action.arguments)?action.arguments:{};
+      const mapped={tool:String(action.tool||action.name||action.function||action.function_name||'').trim()};
       const a=action.a??args.a??args.app??args.target??args.query??args.text;
       const b=action.b??args.b??args.message??args.content;
       if(a!==undefined&&a!==null)mapped.a=a;
@@ -1143,7 +1153,7 @@ function normalizeAgentPlan(value){
 }
 function isValidAgentPlan(value){
   if(!value||typeof value!=='object'||Array.isArray(value)||value._parseFailed)return false;
-  if(value.done===true)return typeof value.reply==='string'&&value.reply.trim().length>0;
+  if(value.done===true)return value.verified===true&&typeof value.reply==='string'&&value.reply.trim().length>0;
   if(value.done!==false)return false;
   const action=value.action;
   if(!action||typeof action!=='object'||Array.isArray(action)||!TOOLS.includes(String(action.tool||'')))return false;

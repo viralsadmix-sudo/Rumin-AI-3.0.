@@ -8,6 +8,8 @@ import androidx.core.app.NotificationCompat
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import org.json.JSONObject
 
@@ -31,6 +33,11 @@ class RuminLiveVoiceService : Service() {
     }
 
     @Volatile private var liveSession: GeminiLiveVoice? = null
+    private val reconnectHandler = Handler(Looper.getMainLooper())
+    @Volatile private var sessionGeneration = 0
+    @Volatile private var reconnectAttempt = 0
+    @Volatile private var requestedStop = false
+    @Volatile private var activeApiKey = ""
 
     override fun onCreate() {
         super.onCreate()
@@ -41,6 +48,9 @@ class RuminLiveVoiceService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                requestedStop = true
+                reconnectHandler.removeCallbacksAndMessages(null)
+                sessionGeneration++
                 stopLiveSession()
                 stopForeground(true)
                 stopSelf()
@@ -59,6 +69,10 @@ class RuminLiveVoiceService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
+                requestedStop = false
+                activeApiKey = key
+                reconnectAttempt = 0
+                reconnectHandler.removeCallbacksAndMessages(null)
                 startLiveSession(key)
             }
         }
@@ -67,14 +81,43 @@ class RuminLiveVoiceService : Service() {
 
     private fun startLiveSession(key: String) {
         stopLiveSession()
+        val generation = ++sessionGeneration
         val session = GeminiLiveVoice(
             applicationContext,
-            { message, state -> listener?.onStatus(message, state) },
+            { message, state ->
+                listener?.onStatus(message, state)
+                if (state == "listening" && message.startsWith("লাইভ ভয়েস চালু")) {
+                    // Reset the retry budget only after the new session has remained stable.
+                    reconnectHandler.postDelayed({
+                        if (generation == sessionGeneration && !requestedStop) reconnectAttempt = 0
+                    }, 30_000L)
+                }
+            },
             { userText, assistantText, audioReceived -> listener?.onTurn(userText, assistantText, audioReceived) },
-            { callId, functionName, args -> listener?.onToolCall(callId, functionName, args) }
+            { callId, functionName, args -> listener?.onToolCall(callId, functionName, args) },
+            { scheduleReconnect(key, generation) }
         )
         liveSession = session
         session.start(key)
+    }
+
+    private fun scheduleReconnect(key: String, failedGeneration: Int) {
+        reconnectHandler.post {
+            if (requestedStop || failedGeneration != sessionGeneration || key != activeApiKey) return@post
+            if (reconnectAttempt >= 3) {
+                listener?.onStatus("Live Voice সংযোগ তিনবার চেষ্টা করেও ফেরেনি। নেটওয়ার্ক/API পরীক্ষা করে আবার চালু করুন।", "stopped")
+                return@post
+            }
+            val delays = longArrayOf(1_000L, 3_000L, 6_000L)
+            val delay = delays[reconnectAttempt.coerceIn(0, delays.lastIndex)]
+            reconnectAttempt++
+            listener?.onStatus("Live Voice সংযোগ বিচ্ছিন্ন হয়েছে; ${delay / 1000} সেকেন্ড পর স্বয়ংক্রিয়ভাবে আবার যুক্ত হওয়ার চেষ্টা হবে…", "connecting")
+            reconnectHandler.postDelayed({
+                if (!requestedStop && failedGeneration == sessionGeneration && key == activeApiKey) {
+                    startLiveSession(key)
+                }
+            }, delay)
+        }
     }
 
     fun sendCameraFrame(jpeg: ByteArray): Boolean =
@@ -126,6 +169,9 @@ class RuminLiveVoiceService : Service() {
     }
 
     override fun onDestroy() {
+        requestedStop = true
+        reconnectHandler.removeCallbacksAndMessages(null)
+        sessionGeneration++
         stopLiveSession()
         if (current === this) current = null
         super.onDestroy()

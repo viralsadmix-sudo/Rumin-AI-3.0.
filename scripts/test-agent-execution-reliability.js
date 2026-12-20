@@ -7,6 +7,7 @@ const native = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.k
 const guard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuard.kt', 'utf8');
 const store = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.kt', 'utf8');
 const live = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
+const liveService = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminLiveVoiceService.kt', 'utf8');
 
 // Exercise the real validator used before a planner response is accepted.
 const start = html.indexOf('function isValidAgentPlan(');
@@ -16,7 +17,8 @@ const validator = html.slice(start, end) + '\nthis.validate = isValidAgentPlan;'
 const context = { TOOLS: ['open_app', 'inspect_screen', 'click_text'], String, Array };
 vm.runInNewContext(validator, context);
 assert.equal(context.validate({ done: false, action: { tool: 'open_app', a: 'YouTube' } }), true);
-assert.equal(context.validate({ done: true, reply: 'অ্যাপ খোলা হয়েছে' }), true);
+assert.equal(context.validate({ done: true, reply: 'অ্যাপ খোলা হয়েছে' }), false, 'completion without explicit verification must be rejected');
+assert.equal(context.validate({ done: true, verified: true, reply: 'অ্যাপ খোলা হয়েছে' }), true, 'verified completion must be accepted');
 assert.equal(context.validate({ done: false, action: { tool: 'not_a_real_tool' } }), false);
 assert.equal(context.validate({ done: false, action: 'open_app' }), false);
 assert.equal(context.validate({ reply: 'not JSON', _parseFailed: true }), false);
@@ -88,17 +90,28 @@ assert.equal(screenContext.detect('current screen batao'), true);
 assert.equal(screenContext.detect('WhatsApp kholo'), false);
 
 
+// Live Voice persona and turn responsiveness must remain explicit and regression-tested.
+assert.match(live, /রুমিন—সাব্বির আহমেদ রুবেলের তৈরি ব্যক্তিগত বাংলা ভয়েস অ্যাসিস্ট্যান্ট/);
+for (const address of ['“বাবু”', '“সোনা”', '“জান”', '“পাগল”', '“ডেভেলপার সাহেব”']) {
+  assert.ok(live.includes(address), 'Live Voice must retain the requested affectionate address: ' + address);
+}
+assert.match(live, /সাধারণত এক বা দুইটি ছোট বাক্যে উত্তর দেবে/);
+assert.match(live, /অপ্রয়োজনীয় ভূমিকা, পুনরাবৃত্তি, তালিকা, বুলেট, নম্বর, তারকা বা ইমোজি মুখে বলবে না/);
+assert.ok(live.includes('.put("silenceDurationMs", 500)'), 'Live Voice end-of-turn silence should stay responsive');
+assert.ok(live.includes('.put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")'), 'Live Voice should detect end of speech promptly');
+assert.ok(live.includes('Screen Share সম্পূর্ণ বন্ধ; কোনো screen frame পাঠানো হয় না।'), 'Live Voice prompt must not describe Screen Share as available');
+
 // Planner responses must be normalized and validated; malformed schemas get one bounded
 // same-provider repair attempt, then fail over rather than being accepted as completion.
 assert.ok(html.includes("let normalizedPlan=normalizeAgentPlan(parse(raw));") && html.includes("if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);"), "only a normalized schema-valid plan may be accepted");
-assert.ok(html.includes("const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(4000,repairBudget));"), "invalid planner output must receive one bounded same-provider repair attempt within the remaining planner deadline");
+assert.ok(html.includes("const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(4000,repairBudget),role);"), "invalid planner output must receive one bounded same-provider repair attempt within the remaining planner deadline");
 assert.ok(html.includes("আগের উত্তর: '+String(raw||'').slice(0,3500)"), "repair must include the malformed response as context");
 assert.ok(html.includes("throw new Error('Planner-এর JSON-এ বৈধ done/action structure নেই')"), "unrepairable schema must fail over, never imply task completion");
 assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat an unbounded full provider request');
 assert.ok(html.includes("const plannerTimeout=Math.min(6500,Math.max(1200,remainingBudget));"), 'Gemini and Groq planner requests must share a bounded 6.5-second per-provider budget');
 assert.ok(html.includes("for(let attempt=0;attempt<4;attempt++)"), 'fast app launch verification must use a bounded short polling loop');
 assert.ok(html.includes("callTool('inspect_screen','','',1500)"), 'fast app launch verification must not wait 2.5 seconds per poll');
-assert.ok(html.includes("const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout)"), 'planner must fail over instead of retrying the same slow provider');
+assert.ok(html.includes("const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout,role)"), 'planner must fail over instead of retrying the same slow provider');
 assert.ok(html.includes("const maxCooldown=dailyQuota?24*60*60*1000:60*60*1000"), 'daily quota cooldown must honor retry windows longer than six hours');
 const speechGuardStart=html.indexOf('function likelyWrongSpeechLanguage(t)');
 const speechGuardEnd=html.indexOf('\nfunction ',speechGuardStart+20);
@@ -365,6 +378,38 @@ assert.match(guard, /por si por si/, 'native speech guard must reject the observ
 assert.match(live, /কঠোর ভাষা-লক/, 'Gemini Live must keep Bengali as the default response language');
 assert.match(live, /ক্যামেরা-সত্যতা/, 'Live Voice must not claim camera success without real tool evidence');
 assert.match(live, /স্থায়ীভাবে সংরক্ষিত কাজের তালিকা/, 'Live Voice must distinguish conversation context from durable memory');
+assert.match(live, /silenceDurationMs", 500/, 'Live Voice should reduce end-of-speech silence wait to 500ms');
+assert.match(live, /put\("speechConfig"/, 'Gemini Live must use its configured streaming voice');
+assert.match(live, /getString\("live_voice_name", RuminLiveVoiceProfile\.VOICE_NAME\)/, 'Live Voice must honor the saved selected voice');
+assert.doesNotMatch(live, /ElevenLabsSpeechClient\.synthesize/, 'Live Voice must not wait for a second post-turn TTS network request');
+assert.doesNotMatch(live, /rumin_elevenlabs_key/, 'ElevenLabs must not override the selected streaming Live Voice');
+
+// A transient WebSocket close must request a fresh Live session, while explicit stop
+// cancels retries and automatic recovery remains bounded with exponential backoff.
+assert.match(live, /\.put\("behavior", "NON_BLOCKING"\)/, 'long-running phone Agent calls must not silence the Live conversation');
+assert.match(live, /\.put\("scheduling", if \(functionName == "cancel_agent_task"\) "SILENT" else "WHEN_IDLE"\)/, 'Agent results must be delivered when the conversation is idle; cancellation acknowledgement stays silent');
+assert.match(live, /"name", "cancel_agent_task"/, 'Live Voice must expose an explicit task cancellation tool');
+assert.match(html, /if\(functionName==='cancel_agent_task'\)/, 'Live Voice cancellation tool must invoke the Agent cancellation path');
+assert.match(html, /cancelAgentTask\('বসের নির্দেশে চলমান কাজ বাতিল করা হয়েছে'\)/, 'explicit Live cancellation must cancel active native and planner work');
+assert.match(live, /start_agent_task NON_BLOCKING/, 'Live Voice instructions must require a brief in-progress acknowledgement without claiming completion');
+assert.match(live, /\.put\("clientContent"/, 'Live Voice must explicitly prompt one spoken progress acknowledgement while Agent work runs asynchronously');
+assert.match(live, /কাজটা শুরু করেছি—শেষ হলে জানাব।/, 'progress acknowledgement must not claim task completion');
+
+assert.match(live, /নেটওয়ার্ক\/API সংযোগ ত্রুটি"\), "connecting"\)/, 'recoverable WebSocket failures must not mark the voice UI stopped before retries');
+assert.match(live, /সার্ভার কারণ দেয়নি" \}, "connecting"\)/, 'server-initiated close must preserve the reconnecting UI state');
+assert.doesNotMatch(live, /private val authoritativeTaskTools = setOf\([\s\S]{0,100}"start_agent_task"/, 'asynchronous Agent results must not overwrite an unrelated conversation turn');
+assert.match(live, /onRecoverableDisconnect: \(\) -> Unit = \{\}/, 'Live session must expose a recoverable-disconnect callback');
+assert.match(live, /onRecoverableDisconnect\(\)/, 'unexpected WebSocket failure/close must notify the foreground service');
+assert.match(live, /Live setup-এর উত্তর ১২ সেকেন্ডেও আসেনি[\s\S]*?onRecoverableDisconnect\(\)[\s\S]*?stop\(\)/, 'a stalled Live setup must enter the same bounded reconnect path');
+
+assert.match(liveService, /Handler\(Looper\.getMainLooper\(\)\)/, 'reconnect scheduling must be serialized on the service main thread');
+assert.match(liveService, /longArrayOf\(1_000L, 3_000L, 6_000L\)/, 'reconnect must use bounded increasing delays');
+assert.match(liveService, /reconnectAttempt >= 3/, 'reconnect must stop after three consecutive attempts');
+assert.match(liveService, /reconnectHandler\.removeCallbacksAndMessages\(null\)/, 'manual stop/service destroy must cancel pending reconnects');
+assert.match(liveService, /failedGeneration == sessionGeneration/, 'stale socket callbacks must not restart an obsolete session');
+assert.match(liveService, /30_000L/, 'retry budget must reset only after a stable connected period');
+assert.match(native, /allowedFemaleVoices = setOf\("Sulafat", "Zephyr", "Achernar", "Vindemiatrix", "Pulcherrima"\)/, 'Live Voice selection must be restricted to the female voice choices');
+
 
 assert.match(html, /async function startRuminCamera\(facingMode='environment'\)/, 'camera start must accept an explicit front/rear facing choice');
 assert.match(html, /requestedFacing==='user'\?\{exact:'user'\}/, 'front camera selection must request the user-facing camera explicitly');
@@ -406,8 +451,8 @@ assert.match(live, /Live Voice session-এ আলাদা saved-facts তাল
     LS: { get: key => key === 'rumin_gemini_key' ? 'test-gemini-key' : '' },
     providerCoolingDown: () => false,
     status: () => {},
-    nativeAiRequest: async (provider, key, messages, extra, timeout) => {
-      calls.push({ provider, key, messages, timeout });
+    nativeAiRequest: async (provider, key, messages, extra, timeout, role) => {
+      calls.push({ provider, key, messages, timeout, role });
       return replies.shift();
     },
     markProviderCooldown: () => {},
@@ -424,6 +469,8 @@ assert.match(live, /Live Voice session-এ আলাদা saved-facts তাল
   assert.equal(calls.length, 2, 'exactly one repair request must follow malformed JSON');
   assert.equal(calls[0].provider, 'gemini');
   assert.equal(calls[1].provider, 'gemini', 'repair must stay on the original provider');
+  assert.equal(calls[0].role, 'planner');
+  assert.equal(calls[1].role, 'planner', 'schema repair must preserve the planner role');
   assert.ok(calls[1].timeout <= 7000, 'repair request must have a hard 7-second timeout');
   assert.ok(calls[1].messages.at(-1).t.includes('not-json-from-provider'), 'repair prompt must retain the malformed output');
 
@@ -431,14 +478,14 @@ assert.match(live, /Live Voice session-এ আলাদা saved-facts তাল
   const fallbackReplies = [
     JSON.stringify({ done: false, action: { tool: 'unknown_tool' } }),
     JSON.stringify({ done: false, action: { tool: 'still_unknown' } }),
-    JSON.stringify({ done: true, reply: 'Fallback provider returned a valid response.' })
+    JSON.stringify({ done: true, verified: true, reply: 'Fallback provider returned a valid response.' })
   ];
   const fallbackContext = {
     LS: { get: key => key === 'rumin_gemini_key' ? 'gemini-key' : key === 'rumin_groqcloud_key' ? 'groq-key' : '' },
     providerCoolingDown: () => false,
     status: () => {},
-    nativeAiRequest: async (provider, key, messages, extra, timeout) => {
-      fallbackCalls.push({ provider, timeout });
+    nativeAiRequest: async (provider, key, messages, extra, timeout, role) => {
+      fallbackCalls.push({ provider, timeout, role });
       return fallbackReplies.shift();
     },
     markProviderCooldown: () => {},
