@@ -460,11 +460,16 @@ window.onRuminTaskMemoryLoaded=raw=>{
   try{
     if(N&&typeof N.loadMemory==='function'&&typeof N.saveMemory==='function'){
       const nativeFacts=JSON.parse(N.loadMemory('facts')||'[]');
-      if(!Array.isArray(nativeFacts)||nativeFacts.length===0){
+      let migrationSafe=Array.isArray(nativeFacts)&&nativeFacts.length>0;
+      if(!migrationSafe){
         const legacyFacts=JSON.parse(LS.get('rumin_saved_facts','[]'));
-        if(Array.isArray(legacyFacts)&&legacyFacts.length)N.saveMemory('facts',JSON.stringify(legacyFacts.slice(-40)));
+        if(Array.isArray(legacyFacts)&&legacyFacts.length){
+          migrationSafe=!!N.saveMemory('facts',JSON.stringify(legacyFacts.slice(-40)));
+        }else{
+          migrationSafe=Array.isArray(legacyFacts);
+        }
       }
-      localStorage.removeItem('rumin_saved_facts');
+      if(migrationSafe)localStorage.removeItem('rumin_saved_facts');
     }
   }catch(e){status('সংরক্ষিত তথ্য Native Memory-তে স্থানান্তর করা যায়নি');}
   try{
