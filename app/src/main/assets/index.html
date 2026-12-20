@@ -456,6 +456,22 @@ function persistAgentCheckpoint(data){
 window.onRuminTaskMemoryLoaded=raw=>{
   try{window.__ruminPersistentTasks=JSON.parse(raw||'[]');}
   catch(e){window.__ruminPersistentTasks=[]}
+  // One-time migration: move explicit saved facts out of WebView localStorage into app-private native storage.
+  try{
+    if(N&&typeof N.loadMemory==='function'&&typeof N.saveMemory==='function'){
+      const nativeFacts=JSON.parse(N.loadMemory('facts')||'[]');
+      let migrationSafe=Array.isArray(nativeFacts)&&nativeFacts.length>0;
+      if(!migrationSafe){
+        const legacyFacts=JSON.parse(LS.get('rumin_saved_facts','[]'));
+        if(Array.isArray(legacyFacts)&&legacyFacts.length){
+          migrationSafe=!!N.saveMemory('facts',JSON.stringify(legacyFacts.slice(-40)));
+        }else{
+          migrationSafe=Array.isArray(legacyFacts);
+        }
+      }
+      if(migrationSafe)localStorage.removeItem('rumin_saved_facts');
+    }
+  }catch(e){status('সংরক্ষিত তথ্য Native Memory-তে স্থানান্তর করা যায়নি');}
   try{
     if(N&&typeof N.importLegacyChatHistory==='function'){
       const legacyText=JSON.parse(LS.get('rumin_text_history','[]'));
@@ -753,7 +769,16 @@ function local(raw){
   const runSkill=raw.trim().match(/^(?:স্কিল|skill)\s+(.+?)\s+(?:চালাও|ব্যবহার করো|run|use)$/i);
   if(runSkill){const skill=SkillVault.find(runSkill[1]);if(!skill){reply('বস, “'+runSkill[1]+'” নামে কোনো সংরক্ষিত Skill পেলাম না। “আমার স্কিলগুলো দেখাও” বললে তালিকা দেখাব।','sad');return true;}window.__ruminSelectedSkillName=skill.name;go('chat');agent('সংরক্ষিত Skill “'+skill.name+'” ব্যবহার করে কাজটি করো। Skill-এর ধাপগুলো কেবল অভিযোজিত নির্দেশনা: বর্তমান স্ক্রিন নতুন করে পড়ে প্রতিটি ধাপ যাচাই ও প্রয়োজনে বদলাবে; পুরোনো coordinates বা side-effect অন্ধভাবে পুনরাবৃত্তি করবে না। Skill-এর লক্ষ্য: '+skill.description,{tool:'inspect_screen'});return true;}
   const mem=raw.trim().match(/^(মনে রেখো|মনে রাখো|এটা মনে রেখো|remember)\s+(.+)/i);
-  if(mem){const f=JSON.parse(LS.get('rumin_saved_facts','[]'));f.push(mem[2]);LS.set('rumin_saved_facts',JSON.stringify(f.slice(-40)));reply('ঠিক আছে বস, মনে রাখলাম: '+mem[2],'happy');return true}
+  if(mem){
+    const f=(()=>{try{return JSON.parse(N&&N.loadMemory?N.loadMemory('facts'):'[]')}catch(e){return []}})();
+    if(!Array.isArray(f)){reply('বস, সংরক্ষিত তথ্য পড়া যায়নি।','sad');return true;}
+    f.push(mem[2].trim());
+    const payload=JSON.stringify(f.slice(-40));
+    const saved=!!(N&&typeof N.saveMemory==='function'&&N.saveMemory('facts',payload));
+    if(saved)reply('ঠিক আছে বস, ফোনের স্থায়ী Memory-তে মনে রাখলাম: '+mem[2],'happy');
+    else reply('বস, তথ্যটি স্থায়ী Memory-তে সংরক্ষণ করা যায়নি।','sad');
+    return true;
+  }
   // Native fast lane: reversible, one-step phone controls never spend an AI request.
   // Android may require the user to tap a Quick Settings tile; never claim a toggle changed
   // unless Android reports that state (these intents only open the relevant system surface).
@@ -915,7 +940,9 @@ function act(tool){runTool(tool);mood('happy',false);status('কাজটি ক
 
 /* ---------- AI ---------- */
 function system(extra='',role='intent'){
-  const facts=JSON.parse(LS.get('rumin_saved_facts','[]')).slice(-20);
+  let facts=[];
+  try{facts=JSON.parse(N&&typeof N.loadMemory==='function'?N.loadMemory('facts'):'[]');if(!Array.isArray(facts))facts=[];}catch(e){facts=[];}
+  facts=facts.slice(-20);
   const learnedSkills=SkillVault.context(window.__ruminSelectedSkillName);
   const pendingCheckpoint=window.__ruminPendingCheckpoint;
   const memoryTasks=(window.__ruminPersistentTasks||[]).filter(t=>t&&t.status!=='completed'&&t.status!=='cancelled').slice(-12);

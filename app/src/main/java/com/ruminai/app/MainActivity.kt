@@ -757,6 +757,13 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun appendChatHistory(role: String, content: String): Boolean =
             RuminChatHistoryStore.append(this@MainActivity, role, content)
 
+        /** Saved facts/summary use private app storage; chat archive remains in SQLite. */
+        @JavascriptInterface fun saveMemory(key: String, data: String): Boolean =
+            RuminSavedMemoryStore.save(this@MainActivity, key, data)
+
+        @JavascriptInterface fun loadMemory(key: String): String =
+            RuminSavedMemoryStore.load(this@MainActivity, key)
+
         @JavascriptInterface fun importLegacyChatHistory(raw: String): Boolean =
             RuminChatHistoryStore.importLegacy(this@MainActivity, raw)
 
