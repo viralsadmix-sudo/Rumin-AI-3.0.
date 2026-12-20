@@ -63,12 +63,15 @@ assert(!html.includes('MediaProjection') && !html.includes('screen_share_active'
 assert(liveVoice.includes('modelName = "models/gemini-4-live"'), 'Gemini Live Voice must use Gemini 4 Live');
 assert(!liveVoice.includes('gemini-live-2.5-flash-native-audio'), 'Retired Gemini 2.5 Live fallback must be removed');
 
-assert(html.includes('প্রধান AI Provider: Gemini 3.8 Flash'), 'Gemini must be the fixed primary Provider');
+assert(html.includes('AI কাজের পরিকল্পনা: Groq → Gemini Backup'), 'Settings must explain Groq-first task planning with Gemini backup');
 assert(!html.includes('id="ruminPrimaryProvider"'), 'Manual Provider selector must be removed');
 assert(!html.includes("['grok',LS.get('rumin_grok_key')]") && !html.includes("['openai',LS.get('rumin_openai_key')]") && !html.includes("['muse',LS.get('rumin_muse_key')]"), 'Grok, ChatGPT/OpenAI and Muse must be removed from provider routing');
-assert((html.match(/const providerEntries=\[/g)||[]).length===2, 'Answer and task-planner lanes must both use the same Gemini-first provider list');
-assert((html.match(/\['gemini',LS.get\('rumin_gemini_key'\)\]/g)||[]).length===2, 'Gemini must lead both answer and task-planner lanes');
-assert(html.includes("['groq',LS.get('rumin_groqcloud_key')]"), 'Groq may remain only as the configured backup');
+const answerLane=html.match(/async function askAI\([\s\S]*?const providerEntries=\[([\s\S]*?)\];/);
+const plannerLane=html.match(/async function askAgentAI\([\s\S]*?const providerEntries=\[([\s\S]*?)\];/);
+assert(answerLane && plannerLane, 'Answer and task-planner provider lanes must both be defined');
+assert(answerLane[1].indexOf("['gemini',LS.get('rumin_gemini_key')]") < answerLane[1].indexOf("['groq',LS.get('rumin_groqcloud_key')]"), 'General answer lane must keep Gemini first with Groq backup');
+assert(plannerLane[1].indexOf("['groq',LS.get('rumin_groqcloud_key')]") < plannerLane[1].indexOf("['gemini',LS.get('rumin_gemini_key')]"), 'Task Planner must prefer Groq and fail over to Gemini');
+assert(html.includes("Task Planner ক্রম: Groq → Gemini Backup"), 'Settings must show the actual Task Planner provider order');
 assert(html.includes("কমান্ডের আগে বর্তমান স্ক্রিন ও লেখা পড়ছি…"), 'Rumin must inspect the current screen before planning every command');
 assert(html.includes("callTool('inspect_screen','smart','',7000)"), 'Every Rumin command must request a fresh native screen/OCR snapshot before the planner runs');
 assert(html.includes("get_rumin_visual_capabilities"), 'Agent must retain camera capability inspection');
