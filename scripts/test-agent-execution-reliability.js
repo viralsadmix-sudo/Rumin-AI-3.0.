@@ -120,7 +120,7 @@ assert.ok(html.includes("আগের উত্তর: '+String(raw||'').slice(0
 assert.ok(html.includes("throw new Error('Planner-এর JSON-এ বৈধ done/action structure নেই')"), "unrepairable schema must fail over, never imply task completion");
 assert.doesNotMatch(html, /for\(let schemaAttempt=0;schemaAttempt<2;schemaAttempt\+\+\)/, 'planner must not repeat an unbounded full provider request');
 assert.ok(html.includes("const plannerDeadline=Date.now()+45000;"), 'planner must allow a bounded total 45-second budget for primary, repair, and fallback');
-assert.ok(html.includes("const plannerTimeout=Math.min(10000,Math.max(1500,remainingBudget));"), 'Gemini and Groq planner requests must have up to 10 seconds each instead of failing at 7 seconds');
+assert.ok(html.includes("const plannerTimeout=Math.min(16000,Math.max(1500,remainingBudget));"), 'Gemini and Groq planner requests must allow up to 16 seconds within the total planner deadline');
 assert.ok(html.includes("Math.min(6000,repairBudget)"), 'invalid JSON must receive a bounded 6-second schema repair before provider failover');
 assert.ok(html.includes("for(let attempt=0;attempt<4;attempt++)"), 'fast app launch verification must use a bounded short polling loop');
 assert.ok(html.includes("callTool('inspect_screen','','',1500)"), 'fast app launch verification must not wait 2.5 seconds per poll');
