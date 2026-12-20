@@ -1163,7 +1163,7 @@ function normalizeAgentPlan(value){
         if(kind==='open_app')mapped.a=app||target;
         else if(kind==='type'){mapped.a=target;mapped.b=textValue;}
         else if(kind==='tap')mapped.a=target;
-        else if(kind==='scroll')mapped.a=String(candidate.ms??'');
+        else if(kind==='scroll')mapped.a='';
         else if(kind==='screenshot'||kind==='read_screen')mapped.a='';
         normalized.action=mapped;
       }
