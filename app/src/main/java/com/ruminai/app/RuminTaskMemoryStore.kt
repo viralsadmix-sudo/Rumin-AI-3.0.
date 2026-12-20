@@ -80,6 +80,40 @@ internal object RuminTaskMemoryStore {
         result
     }
 
+    /**
+     * Merge a validated Drive archive without replacing existing local task state.
+     * Existing device records win on ID collisions; completion still requires evidence.
+     */
+    fun restoreMerge(context: Context, raw: String): Boolean = synchronized(lock) {
+        try {
+            val incoming = JSONArray(raw)
+            val current = read(context)
+            val merged = LinkedHashMap<String, JSONObject>()
+            for (i in 0 until incoming.length()) {
+                val item = incoming.optJSONObject(i) ?: continue
+                val id = item.optString("id").trim()
+                val description = item.optString("description").trim()
+                val status = item.optString("status").trim().lowercase()
+                val evidence = item.optString("evidence")
+                if (id.isBlank() || description.isBlank() || status !in ALL_STATUSES ||
+                    !RuminTaskMemoryPolicy.canApplyStatus(status, evidence)) continue
+                merged[id] = JSONObject(item.toString())
+                    .put("description", description.take(4000))
+                    .put("origin", item.optString("origin", "drive_restore").take(80))
+                    .put("progress", item.optString("progress").take(2000))
+                    .put("evidence", evidence.take(4000))
+            }
+            for (i in 0 until current.length()) {
+                val item = current.optJSONObject(i) ?: continue
+                val id = item.optString("id")
+                if (id.isNotBlank()) merged[id] = JSONObject(item.toString())
+            }
+            val result = JSONArray()
+            merged.values.toList().takeLast(MAX_TASKS).forEach { result.put(it) }
+            persist(context, result)
+        } catch (_: Exception) { false }
+    }
+
     private fun read(context: Context): JSONArray {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TASKS, "[]")
         return try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
