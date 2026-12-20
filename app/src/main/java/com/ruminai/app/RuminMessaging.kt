@@ -109,7 +109,7 @@ object RuminMessaging {
         val parts = manager.divideMessage(message)
         val partCount = parts.size.coerceAtLeast(1)
         val operation = nextSmsRequestCode.getAndIncrement()
-        val action = "\${appContext.packageName}.SMS_SENT.\${operation}"
+        val action = "${appContext.packageName}.SMS_SENT.${operation}"
         val filter = IntentFilter(action)
         val handler = Handler(Looper.getMainLooper())
         var remaining = partCount
@@ -141,9 +141,9 @@ object RuminMessaging {
                             SmsManager.RESULT_ERROR_NO_SERVICE -> "মোবাইল নেটওয়ার্ক সেবা পাওয়া যাচ্ছে না।"
                             SmsManager.RESULT_ERROR_NULL_PDU -> "SMS ডেটা তৈরি করা যায়নি।"
                             SmsManager.RESULT_ERROR_LIMIT_EXCEEDED -> "SMS পাঠানোর সীমা অতিক্রম হয়েছে।"
-                            else -> "অপারেটর/মডেম SMS পাঠানো গ্রহণ করেনি (কোড \${errorCode})।"
+                            else -> "অপারেটর/মডেম SMS পাঠানো গ্রহণ করেনি (কোড ${errorCode})।"
                         }
-                        finish(false, "SMS পাঠানো ব্যর্থ: \${reason}")
+                        finish(false, "SMS পাঠানো ব্যর্থ: ${reason}")
                     }
                 }
             }
@@ -178,7 +178,7 @@ object RuminMessaging {
                 manager.sendMultipartTextMessage(phone, null, parts, sentIntents, null)
             }
         } catch (error: Exception) {
-            finish(false, "SMS পাঠানোর অনুরোধ ব্যর্থ: \${error.message ?: "অজানা সমস্যা"}")
+            finish(false, "SMS পাঠানোর অনুরোধ ব্যর্থ: ${error.message ?: "অজানা সমস্যা"}")
         }
     }
 
