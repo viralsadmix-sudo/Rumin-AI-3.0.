@@ -306,11 +306,11 @@ class MainActivity : ComponentActivity() {
         try {
             RuminMessaging.sendSmsAsync(this, phone, message) { sentToNetwork, result ->
                 runOnUiThread {
-                    smsResult(sentToNetwork, "$" + "result নম্বর: $" + "phone", taskId)
+                    smsResult(sentToNetwork, "${result} নম্বর: ${phone}", taskId)
                 }
             }
         } catch (e: Exception) {
-            smsResult(false, "SMS পাঠানো যায়নি: $" + "{e.message ?: "অজানা সমস্যা"}", taskId)
+            smsResult(false, "SMS পাঠানো যায়নি: ${e.message ?: "অজানা সমস্যা"}", taskId)
         }
     }
 
