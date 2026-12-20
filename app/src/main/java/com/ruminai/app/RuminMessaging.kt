@@ -116,11 +116,12 @@ object RuminMessaging {
         var failedPart: Int? = null
         var finished = false
         lateinit var receiver: BroadcastReceiver
+        lateinit var timeoutRunnable: Runnable
 
         fun finish(ok: Boolean, result: String) {
             if (finished) return
             finished = true
-            handler.removeCallbacksAndMessages(action)
+            handler.removeCallbacks(timeoutRunnable)
             try { appContext.unregisterReceiver(receiver) } catch (_: IllegalArgumentException) {}
             onResult(ok, result)
         }
@@ -155,9 +156,10 @@ object RuminMessaging {
             appContext.registerReceiver(receiver, filter)
         }
 
-        handler.postDelayed({
+        timeoutRunnable = Runnable {
             if (!finished) finish(false, "SMS পাঠানোর ফলাফল ১২০ সেকেন্ডে পাওয়া যায়নি; পাঠানো নিশ্চিত নয়।")
-        }, 120_000L)
+        }
+        handler.postDelayed(timeoutRunnable, 120_000L)
 
         try {
             val sentIntents = ArrayList<PendingIntent>(partCount)
