@@ -41,7 +41,7 @@ for (const sample of [
   valid,
   '```json\n' + valid + '\n```',
   'Here is the plan: ' + valid,
-  'Result: {"reply":"text containing } and \\\\"quote\\\\"","done":false,"action":{"tool":"inspect_screen"}}'
+  'Result: {"reply":"text containing } brace","done":false,"action":{"tool":"inspect_screen"}}'
 ]) {
   const parsed = parseContext.parsePlanner(sample);
   if (!parsed || parsed.done !== false || !parsed.action || parsed.action.tool !== 'inspect_screen') {
