@@ -16,7 +16,8 @@ const validator = html.slice(start, end) + '\nthis.validate = isValidAgentPlan;'
 const context = { TOOLS: ['open_app', 'inspect_screen', 'click_text'], String, Array };
 vm.runInNewContext(validator, context);
 assert.equal(context.validate({ done: false, action: { tool: 'open_app', a: 'YouTube' } }), true);
-assert.equal(context.validate({ done: true, reply: 'অ্যাপ খোলা হয়েছে' }), true);
+assert.equal(context.validate({ done: true, reply: 'অ্যাপ খোলা হয়েছে' }), false, 'completion without explicit verification must be rejected');
+assert.equal(context.validate({ done: true, verified: true, reply: 'অ্যাপ খোলা হয়েছে' }), true, 'verified completion must be accepted');
 assert.equal(context.validate({ done: false, action: { tool: 'not_a_real_tool' } }), false);
 assert.equal(context.validate({ done: false, action: 'open_app' }), false);
 assert.equal(context.validate({ reply: 'not JSON', _parseFailed: true }), false);
