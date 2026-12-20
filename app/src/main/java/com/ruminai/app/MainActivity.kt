@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                 notifyCloudMemory(false, "Google অনুমতি সম্পন্ন হয়নি: ${error.message ?: "অজানা সমস্যা"}")
             }
         } else {
+            clearPendingGoogleMemory()
             notifyCloudMemory(false, "Google Account অনুমতি বাতিল করা হয়েছে।")
         }
     }
@@ -747,7 +748,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun clearPendingGoogleMemory() {
+        pendingCloudMode = ""
+        pendingCloudSnapshot = ""
+        pendingCloudPassword = ""
+        pendingGmailQuery = ""
+    }
+
     private fun notifyCloudMemory(ok: Boolean, message: String) {
+        if (!ok) clearPendingGoogleMemory()
         val script = "window.onRuminCloudMemoryStatus && window.onRuminCloudMemoryStatus($ok, ${JSONObject.quote(message)})"
         runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(script, null) }
     }
@@ -2727,6 +2736,7 @@ class MainActivity : ComponentActivity() {
         if (::proactiveCompanion.isInitialized) proactiveCompanion.shutdown()
         if (RuminLiveVoiceService.listener === liveUiListener) RuminLiveVoiceService.listener = null
         textToSpeech?.stop()
+        cloudMemoryExecutor.shutdown()
         continuousListening = false
         continuousRecognizer?.destroy()
         continuousRecognizer = null
