@@ -29,4 +29,23 @@ now += 12001;
 if (context.cooling('gemini')) throw new Error('Expired provider cooldown must become available again');
 context.mark('gemini', new Error('HTTP 429 quota exceeded: limit 20 requests per day. Please retry in 2h26m29s'));
 if (context.remaining('gemini') !== 8789000) throw new Error('Human-readable hour/minute/second retry window must be preserved exactly');
-console.log('Provider cooldown isolation, Retry-After, provider-specific recovery and expiry tests passed.');
+// Exercise the production planner parser against provider formatting variations.
+const parseStart = html.indexOf('function parse(s){');
+const parseEnd = html.indexOf('\n\nfunction normalizeAgentPlan', parseStart);
+if (parseStart < 0 || parseEnd < 0) throw new Error('Planner JSON parser not found');
+const parseContext = {};
+vm.runInNewContext(html.slice(parseStart, parseEnd) + '\nthis.parsePlanner = parse;', parseContext);
+const valid = '{"done":false,"action":{"tool":"inspect_screen","a":"","b":""}}';
+for (const sample of [
+  valid,
+  '```json\n' + valid + '\n```',
+  'Here is the plan: ' + valid,
+  'Result: {"reply":"text containing } brace","done":false,"action":{"tool":"inspect_screen"}}'
+]) {
+  const parsed = parseContext.parsePlanner(sample);
+  if (!parsed || parsed.done !== false || !parsed.action || parsed.action.tool !== 'inspect_screen') {
+    throw new Error('Planner parser failed a valid provider JSON formatting variation: ' + sample);
+  }
+}
+if (!parseContext.parsePlanner('not JSON')._parseFailed) throw new Error('Invalid provider text must remain rejected');
+console.log('Provider cooldown, Retry-After, expiry and planner JSON parsing regressions passed.');
