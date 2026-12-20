@@ -1087,19 +1087,19 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   if(!providers.length)throw new Error('সব সংরক্ষিত AI Provider cooldown-এ আছে। '+providerCooldownSummary(configuredProviders)+'. অ্যাপ খোলা ও সমর্থিত Native Action চলবে; জটিল AI পরিকল্পনা আপাতত অপেক্ষা করবে।');
   let last='';
   const failures=[];
-  const plannerDeadline=Date.now()+18000;
+  const plannerDeadline=Date.now()+32000;
   const rejectedCredentialKeys=new Set();
   for(const [provider,key] of providers){
     const remainingBudget=plannerDeadline-Date.now();
-    if(remainingBudget<1200){last='১৮ সেকেন্ডের দ্রুত Planner সময়সীমা শেষ হয়েছে';break;}
+    if(remainingBudget<1500){last='৩২ সেকেন্ডের Planner সময়সীমা শেষ হয়েছে';break;}
     // Never reuse a credential already rejected by an earlier provider attempt.
     if(rejectedCredentialKeys.has(key))continue;
     status('Task Agent: '+({gemini:'Gemini 3.8',groq:'Groq'}[provider]||'AI')+' পরিকল্পনা করছে…');
-    // Each provider gets one bounded planner attempt. 503/timeout/schema failures
-    // move directly to the next configured provider instead of repeating a slow pass.
-    const plannerTimeout=Math.min(6500,Math.max(1200,remainingBudget));
+    // Each provider gets one bounded 10-second planner attempt. Invalid JSON gets one
+    // bounded 6-second repair pass; failures then move to the next configured provider.
+    const plannerTimeout=Math.min(10000,Math.max(1500,remainingBudget));
     try{
-      // One bounded attempt per provider; move to the next healthy provider instead of retrying the same slow model.
+      // Never repeat a slow full planning request; reserve time for one schema repair and failover.
       const raw=await nativeAiRequest(provider,key,msgs,extra,plannerTimeout,role);
       let normalizedPlan=normalizeAgentPlan(parse(raw));
       if(!isValidAgentPlan(normalizedPlan)){
@@ -1111,8 +1111,8 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
           t:'তোমার আগের উত্তরটি বৈধ Agent Plan JSON ছিল না। একই নির্দেশ ও একই তথ্য বজায় রেখে শুধু নিচের Schema অনুযায়ী একটিমাত্র JSON object ফেরত দাও। কাজ সত্যিই শেষ না হলে done:false এবং action:{tool,a,b} দেবে। কাজ সত্যিই শেষ হলে done:true, verified:true এবং reply দেবে। কোনো Markdown fence, ব্যাখ্যা বা অতিরিক্ত লেখা দেবে না। আগের উত্তর: '+String(raw||'').slice(0,3500)
         }]);
         const repairBudget=plannerDeadline-Date.now();
-        if(repairBudget<1500)throw new Error('Planner JSON ঠিক করার সময়সীমা শেষ হয়েছে');
-        const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(4000,repairBudget),role);
+        if(repairBudget<2000)throw new Error('Planner JSON ঠিক করার সময়সীমা শেষ হয়েছে');
+        const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(6000,repairBudget),role);
         normalizedPlan=normalizeAgentPlan(parse(repairedRaw));
       }
       if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);
