@@ -1097,7 +1097,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
         }]);
         const repairBudget=plannerDeadline-Date.now();
         if(repairBudget<1500)throw new Error('Planner JSON ঠিক করার সময়সীমা শেষ হয়েছে');
-        const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(4000,repairBudget));
+        const repairedRaw=await nativeAiRequest(provider,key,repairMessages,extra,Math.min(4000,repairBudget),role);
         normalizedPlan=normalizeAgentPlan(parse(repairedRaw));
       }
       if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);
