@@ -315,7 +315,7 @@ class GeminiLiveVoice(
                     if (active.get()) {
                         val code = response?.code
                         val http = code?.let { " (HTTP $it)" }.orEmpty()
-                        onStatus("লাইভ WebSocket সংযোগ ব্যর্থ$http: " + (t.message ?: "নেটওয়ার্ক/API সংযোগ ত্রুটি"), "stopped")
+                        onStatus("লাইভ WebSocket সংযোগ ব্যর্থ$http: " + (t.message ?: "নেটওয়ার্ক/API সংযোগ ত্রুটি"), "connecting")
                         onRecoverableDisconnect()
                         stop()
                     }
@@ -325,7 +325,7 @@ class GeminiLiveVoice(
                 }
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                     if (active.get()) {
-                        onStatus("লাইভ সংযোগ বন্ধ হয়েছে (code $code): " + reason.ifBlank { "সার্ভার কারণ দেয়নি" }, "stopped")
+                        onStatus("লাইভ সংযোগ বন্ধ হয়েছে (code $code): " + reason.ifBlank { "সার্ভার কারণ দেয়নি" }, "connecting")
                         // Let the foreground service create a fresh session after a bounded delay.
                         onRecoverableDisconnect()
                         // Release microphone/audio resources immediately; a closed socket must
