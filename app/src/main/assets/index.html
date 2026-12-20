@@ -953,7 +953,7 @@ window.onNativeAiResponse=(id,ok,message)=>{
   const done=aiWaiters[id];if(!done)return;delete aiWaiters[id];
   if(ok)done.resolve(message);else done.reject(new Error(message||'Native AI অনুরোধ ব্যর্থ হয়েছে'));
 };
-function nativeAiRequest(provider,key,msgs,extra,timeoutMs=35000){
+function nativeAiRequest(provider,key,msgs,extra,timeoutMs=35000,role='answer'){
   return new Promise((resolve,reject)=>{
     if(!N||typeof N.requestAi!=='function'){reject(new Error('Native Gemini সংযোগ পাওয়া যায়নি'));return}
     const id='ai-'+Date.now()+'-'+(++counter);
@@ -1017,10 +1017,10 @@ function isProviderCredentialError(error){
   const detail=String(error&&error.message||error||'');
   return /HTTP (401|403)\b|unauthorized|invalid api key|api key not valid|authentication failed|permission denied/i.test(detail);
 }
-async function requestProviderWithRecovery(provider,key,msgs,extra,label,timeoutMs=35000){
+async function requestProviderWithRecovery(provider,key,msgs,extra,label,timeoutMs=35000,role='answer'){
   let lastError;
   for(let attempt=0;attempt<2;attempt++){
-    try{return await nativeAiRequest(provider,key,msgs,extra,timeoutMs)}
+    try{return await nativeAiRequest(provider,key,msgs,extra,timeoutMs,role)}
     catch(error){
       lastError=error;
       if(!isTransientProviderError(error)||attempt===1)throw error;
@@ -1049,7 +1049,7 @@ async function askAI(msgs=hist,extra='',role='answer'){
     if(rejectedCredentialKeys.has(key)||providerCoolingDown(provider))continue;
     try{
       status('AI সংযোগ: '+({gemini:'Gemini 3.8', groq:'Groq Backup'}[provider])+'…');
-      return await requestProviderWithRecovery(provider,key,msgs,extra,'AI Provider '+({gemini:'Gemini 3.8', groq:'Groq Backup'}[provider]));
+      return await requestProviderWithRecovery(provider,key,msgs,extra,'AI Provider '+({gemini:'Gemini 3.8', groq:'Groq Backup'}[provider]),35000,role);
     }catch(e){
       if(e&&e.cancelled)throw e;
       // Persist quota/server cooldown immediately so the next user command does not
