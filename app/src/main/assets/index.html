@@ -619,6 +619,11 @@ function getRuminVisualCapabilities(){
 }
 window.onLiveToolCall=async(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
+  if(functionName==='cancel_agent_task'){
+    const cancelled=cancelAgentTask('বসের নির্দেশে চলমান কাজ বাতিল করা হয়েছে');
+    await sendLiveToolResult(callId,functionName,{ok:cancelled,verified:cancelled,message:cancelled?'বসের নির্দেশে চলমান কাজ বাতিলের অনুরোধ গ্রহণ করা হয়েছে।':'বাতিল করার মতো কোনো চলমান কাজ নেই।'});
+    return;
+  }
   const visualIntents={
     get_rumin_visual_capabilities:'ক্যামেরার বর্তমান অবস্থা যাচাই করো।',
     start_live_camera:'আমার অনুরোধ অনুযায়ী Rumin-এর লাইভ ক্যামেরা চালু করো।',
