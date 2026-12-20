@@ -397,6 +397,8 @@ assert.match(live, /সার্ভার কারণ দেয়নি" \}, "
 assert.doesNotMatch(live, /private val authoritativeTaskTools = setOf\([\s\S]{0,100}"start_agent_task"/, 'asynchronous Agent results must not overwrite an unrelated conversation turn');
 assert.match(live, /onRecoverableDisconnect: \(\) -> Unit = \{\}/, 'Live session must expose a recoverable-disconnect callback');
 assert.match(live, /onRecoverableDisconnect\(\)/, 'unexpected WebSocket failure/close must notify the foreground service');
+assert.match(live, /Live setup-এর উত্তর ১২ সেকেন্ডেও আসেনি[\s\S]*?onRecoverableDisconnect\(\)[\s\S]*?stop\(\)/, 'a stalled Live setup must enter the same bounded reconnect path');
+
 assert.match(liveService, /Handler\(Looper\.getMainLooper\(\)\)/, 'reconnect scheduling must be serialized on the service main thread');
 assert.match(liveService, /longArrayOf\(1_000L, 3_000L, 6_000L\)/, 'reconnect must use bounded increasing delays');
 assert.match(liveService, /reconnectAttempt >= 3/, 'reconnect must stop after three consecutive attempts');
