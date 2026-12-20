@@ -89,6 +89,17 @@ assert.equal(screenContext.detect('current screen batao'), true);
 assert.equal(screenContext.detect('WhatsApp kholo'), false);
 
 
+// Live Voice persona and turn responsiveness must remain explicit and regression-tested.
+assert.match(live, /রুমিন—সাব্বির আহমেদ রুবেলের তৈরি ব্যক্তিগত বাংলা ভয়েস অ্যাসিস্ট্যান্ট/);
+for (const address of ['“বাবু”', '“সোনা”', '“জান”', '“পাগল”', '“ডেভেলপার সাহেব”']) {
+  assert.ok(live.includes(address), 'Live Voice must retain the requested affectionate address: ' + address);
+}
+assert.match(live, /সাধারণত এক বা দুইটি ছোট বাক্যে উত্তর দেবে/);
+assert.match(live, /অপ্রয়োজনীয় ভূমিকা, পুনরাবৃত্তি, তালিকা, বুলেট, নম্বর, তারকা বা ইমোজি মুখে বলবে না/);
+assert.ok(live.includes('.put("silenceDurationMs", 500)'), 'Live Voice end-of-turn silence should stay responsive');
+assert.ok(live.includes('.put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")'), 'Live Voice should detect end of speech promptly');
+assert.ok(live.includes('Screen Share সম্পূর্ণ বন্ধ; কোনো screen frame পাঠানো হয় না.'), 'Live Voice prompt must not describe Screen Share as available');
+
 // Planner responses must be normalized and validated; malformed schemas get one bounded
 // same-provider repair attempt, then fail over rather than being accepted as completion.
 assert.ok(html.includes("let normalizedPlan=normalizeAgentPlan(parse(raw));") && html.includes("if(isValidAgentPlan(normalizedPlan))return JSON.stringify(normalizedPlan);"), "only a normalized schema-valid plan may be accepted");
@@ -431,7 +442,9 @@ assert.match(live, /Live Voice session-এ আলাদা saved-facts তাল
   assert.equal(accepted.action.a, 'YouTube');
   assert.equal(calls.length, 2, 'exactly one repair request must follow malformed JSON');
   assert.equal(calls[0].provider, 'gemini');
-  assert.equal(calls[1].provider, 'gemini', 'repair must stay on the original provider');\n  assert.equal(calls[0].role, 'planner');\n  assert.equal(calls[1].role, 'planner', 'schema repair must preserve the planner role');
+  assert.equal(calls[1].provider, 'gemini', 'repair must stay on the original provider');
+  assert.equal(calls[0].role, 'planner');
+  assert.equal(calls[1].role, 'planner', 'schema repair must preserve the planner role');
   assert.ok(calls[1].timeout <= 7000, 'repair request must have a hard 7-second timeout');
   assert.ok(calls[1].messages.at(-1).t.includes('not-json-from-provider'), 'repair prompt must retain the malformed output');
 
