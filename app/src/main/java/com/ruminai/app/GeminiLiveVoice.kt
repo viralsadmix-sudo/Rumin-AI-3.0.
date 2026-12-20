@@ -26,7 +26,8 @@ class GeminiLiveVoice(
     context: Context,
     private val onStatus: (String, String) -> Unit,
     private val onTurn: (String, String, Boolean) -> Unit,
-    private val onToolCall: (String, String, JSONObject) -> Unit
+    private val onToolCall: (String, String, JSONObject) -> Unit,
+    private val onRecoverableDisconnect: () -> Unit = {}
 ) {
     private val appContext = context.applicationContext
     private val active = AtomicBoolean(true)
@@ -308,6 +309,7 @@ class GeminiLiveVoice(
                         val code = response?.code
                         val http = code?.let { " (HTTP $it)" }.orEmpty()
                         onStatus("লাইভ WebSocket সংযোগ ব্যর্থ$http: " + (t.message ?: "নেটওয়ার্ক/API সংযোগ ত্রুটি"), "stopped")
+                        onRecoverableDisconnect()
                         stop()
                     }
                 }
@@ -317,6 +319,8 @@ class GeminiLiveVoice(
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                     if (active.get()) {
                         onStatus("লাইভ সংযোগ বন্ধ হয়েছে (code $code): " + reason.ifBlank { "সার্ভার কারণ দেয়নি" }, "stopped")
+                        // Let the foreground service create a fresh session after a bounded delay.
+                        onRecoverableDisconnect()
                         // Release microphone/audio resources immediately; a closed socket must
                         // never leave Rumin appearing to listen or keep a dead recorder alive.
                         stop()
