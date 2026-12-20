@@ -503,8 +503,10 @@ assert.match(live, /Live Voice session-এ আলাদা saved-facts তাল
   const fallback = JSON.parse(await fallbackContext.ask([{ r: 'u', t: 'Open app' }], 'rules', 'planner'));
   assert.equal(fallback.done, true);
   assert.equal(fallback.reply, 'Fallback provider returned a valid response.');
-  assert.deepEqual(fallbackCalls.map(call => call.provider), ['gemini', 'gemini', 'groq'],
-    'invalid schema must receive one same-provider repair before moving directly to the only configured backup, Groq');
+  assert.deepEqual(fallbackCalls.map(call => call.provider), ['groq', 'groq', 'gemini'],
+    'task planning must prefer Groq, repair invalid JSON once on Groq, then fail over to Gemini');
+  assert.ok(html.includes("const providerEntries=[\n    ['groq',LS.get('rumin_groqcloud_key')],\n\n    ['gemini',LS.get('rumin_gemini_key')]\n  ];"),
+    'task planner provider order must not make Gemini the fixed primary planner');
   console.log('Planner runtime regression passed: same-provider schema repair, bounded timeout, strict validation and provider failover.');
 })().catch(error => {
   console.error(error);
