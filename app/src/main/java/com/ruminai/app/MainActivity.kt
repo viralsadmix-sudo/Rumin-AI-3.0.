@@ -1023,13 +1023,16 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        @JavascriptInterface fun getLiveVoiceName(): String =
-            getSharedPreferences("rumin_voice_preferences", MODE_PRIVATE)
+        @JavascriptInterface fun getLiveVoiceName(): String {
+            val allowedFemaleVoices = setOf("Sulafat", "Zephyr", "Achernar", "Vindemiatrix", "Pulcherrima")
+            val saved = getSharedPreferences("rumin_voice_preferences", MODE_PRIVATE)
                 .getString("live_voice_name", "Sulafat") ?: "Sulafat"
+            return saved.takeIf { it in allowedFemaleVoices } ?: "Sulafat"
+        }
 
         @JavascriptInterface fun setLiveVoiceName(name: String): Boolean {
-            val allowed = setOf("Sulafat", "Zephyr", "Achernar", "Vindemiatrix", "Pulcherrima", "Puck", "Charon", "Kore", "Aoede")
-            if (name !in allowed) return false
+            val allowedFemaleVoices = setOf("Sulafat", "Zephyr", "Achernar", "Vindemiatrix", "Pulcherrima")
+            if (name !in allowedFemaleVoices) return false
             return getSharedPreferences("rumin_voice_preferences", MODE_PRIVATE)
                 .edit().putString("live_voice_name", name).commit()
         }
