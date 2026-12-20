@@ -40,4 +40,11 @@ assert.match(html, /Facebook ব্যক্তিগত Profile/, 'scope must r
 assert.match(html, /এই নির্দিষ্ট/, 'every mutating action must carry explicit per-item approval');
 assert.match(html, /কোনো Reply, Like, Delete বা পরিবর্তন করবে না/, 'comment discovery action must remain read-only');
 assert.match(html, /কোনো মেসেজ পাঠাবে না/, 'inbox discovery action must remain read-only');
+// Direct Messenger/Facebook inbox and IMO messages must enter the verified agent path.
+assert.match(html, /function isVerifiedDirectMessageRequest\(raw\)/, 'Messenger/IMO direct-message intent detector must exist');
+assert.match(html, /function buildVerifiedDirectMessageGoal\(raw\)/, 'direct-message workflow must define recipient and message verification');
+assert.match(html, /if\(isVerifiedDirectMessageRequest\(text\)\)return agent\(buildVerifiedDirectMessageGoal\(text\),\{tool:'inspect_screen'\}\)/, 'explicit Messenger/IMO/Facebook inbox requests must route through fresh screen inspection');
+assert.match(html, /Native confirmation dialog-এ বসকে platform\/account\/recipient\/message দেখিয়ে অনুমতি না পাওয়া পর্যন্ত Send/, 'direct-message Send must require visible native approval');
+assert.match(html, /const recipientVisible=pendingSocialCommit\.platform==='whatsapp'\|\|visibleScreen\.includes\(normalizeSocialText\(pendingSocialCommit\.target\)\)/, 'Messenger and IMO completion must verify exact recipient text on screen');
+assert.match(html, /socialPlatformPackages=\{youtube:\['com\.google\.android\.youtube'\],facebook:\['com\.facebook\.katana'\],whatsapp:\['com\.whatsapp','com\.whatsapp\.w4b'\],messenger:\['com\.facebook\.orca'\]/, 'Messenger messages must run in the official Messenger package');
 console.log('Social Agent contract checks passed.');
