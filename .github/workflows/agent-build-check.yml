@@ -78,6 +78,7 @@ jobs:
           node scripts/test-screen-capture-contract.js
           node scripts/test-background-reminders.js
           node scripts/test-today-tasks-contract.js
+          node scripts/test-livevoice-context-and-greeting.js
 
       - name: Configure Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
