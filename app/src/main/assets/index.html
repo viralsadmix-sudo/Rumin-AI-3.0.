@@ -1091,7 +1091,7 @@ async function askAgentAI(msgs=hist,extra='',role='planner'){
   const rejectedCredentialKeys=new Set();
   for(const [provider,key] of providers){
     const remainingBudget=plannerDeadline-Date.now();
-    if(remainingBudget<1500){last='৩২ সেকেন্ডের Planner সময়সীমা শেষ হয়েছে';break;}
+    if(remainingBudget<1500){last='৪৫ সেকেন্ডের Planner সময়সীমা শেষ হয়েছে';break;}
     // Never reuse a credential already rejected by an earlier provider attempt.
     if(rejectedCredentialKeys.has(key))continue;
     status('Task Agent: '+({gemini:'Gemini 3.8',groq:'Groq'}[provider]||'AI')+' পরিকল্পনা করছে…');
@@ -1140,7 +1140,7 @@ function parse(s){
       const ch=source[i];
       if(inString){
         if(escaped)escaped=false;
-        else if(ch==='\\\\')escaped=true;
+        else if(ch==='\\')escaped=true;
         else if(ch==='"')inString=false;
         continue;
       }
