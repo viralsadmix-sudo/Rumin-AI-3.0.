@@ -1423,7 +1423,7 @@ function buildInAppSearchGoal(raw){
   const asksScreenStatus=mentionsHomeScreen&&/(দেখ|পাচ্ছ|পারো|পড়|পড়|see|view)/i.test(text);
   const asksInstalledApps=/(ইনস্টল করা অ্যাপ|ইনস্টলড অ্যাপ|installed apps|অ্যাপের তালিকা|সব অ্যাপের নাম)/i.test(text);
   // A simple request to return to the Android launcher is a native action, not an AI-planning task.
-  const asksDirectHomeNavigation=/(হোম.?স্ক্রিন|হোমে|home.?screen|home).{0,12}(যাও|নিয়ে যাও|ফিরে যাও|ফিরিয়ে নাও)|(?:go to|return to|back to)\\s+(?:the\\s+)?home(?:\\s+screen)?/i.test(text);
+  const asksDirectHomeNavigation=/(হোম.?স্ক্রিন|হোমে|home.?screen|home).{0,12}(যাও|নিয়ে যাও|ফিরে যাও|ফিরিয়ে নাও)|(?:go to|return to|back to)\s+(?:the\\s+)?home(?:\\s+screen)?/i.test(text);
   if(asksDirectHomeNavigation){
     try{
       status('ফোনের হোম স্ক্রিনে যাচ্ছি…');
