@@ -178,7 +178,8 @@ app.post("/v1/devices/enroll", async (req, res) => {
     const token = crypto.randomBytes(48).toString("base64url");
     const tokenHash = sha256(token);
     const userSubHash = sha256(identity.sub);
-    const matches = await deviceCollection.where("userSubHash", "==", userSubHash).where("deviceId", "==", deviceId).where("active", "==", true).get();
+    const candidates = await deviceCollection.where("userSubHash", "==", userSubHash).get();
+    const matches = { docs: candidates.docs.filter((doc) => doc.data().deviceId === deviceId && doc.data().active === true) };
     const batch = firestore.batch();
     for (const old of matches.docs) batch.update(old.ref, { active: false, revokedAt: FieldValue.serverTimestamp() });
     batch.set(deviceCollection.doc(tokenHash), {
