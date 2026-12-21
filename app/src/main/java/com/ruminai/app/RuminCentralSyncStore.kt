@@ -12,6 +12,8 @@ internal object RuminCentralSyncStore {
     private const val DEVICE_ID = "device_id"
     private const val LAST_SYNC = "last_sync_at"
     private const val LAST_SYNC_HASH = "last_sync_hash"
+    private const val SYNC_STATUS = "sync_status"
+    private const val SYNC_ERROR = "sync_error"
     private const val SNAPSHOT_FILE = "rumin-central-memory.snapshot.enc"
 
     fun deviceId(context: Context): String {
@@ -39,6 +41,11 @@ internal object RuminCentralSyncStore {
         require(snapshot.length <= 8 * 1024 * 1024) { "Memory snapshot 8 MB-এর বেশি।" }
         val sealed = RuminCentralMemoryCrypto.sealLocal(context, snapshot.toByteArray(StandardCharsets.UTF_8), "snapshot")
         File(context.filesDir, SNAPSHOT_FILE).writeText(sealed, StandardCharsets.UTF_8)
+        val hash = snapshotHash(snapshot)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getString(LAST_SYNC_HASH, "") != hash) {
+            prefs.edit().putString(SYNC_STATUS, "pending").remove(SYNC_ERROR).apply()
+        }
     }
 
     fun loadSnapshot(context: Context): String? {
@@ -47,26 +54,55 @@ internal object RuminCentralSyncStore {
         return String(RuminCentralMemoryCrypto.openLocal(context, file.readText(StandardCharsets.UTF_8), "snapshot"), StandardCharsets.UTF_8)
     }
 
-    fun isSnapshotAlreadySynced(context: Context, snapshot: String): Boolean {
-        val hash = java.security.MessageDigest.getInstance("SHA-256")
+    private fun snapshotHash(snapshot: String): String =
+        java.security.MessageDigest.getInstance("SHA-256")
             .digest(snapshot.toByteArray(StandardCharsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
-        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(LAST_SYNC_HASH, "") == hash
+
+    fun isSnapshotAlreadySynced(context: Context, snapshot: String): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(LAST_SYNC_HASH, "") == snapshotHash(snapshot)
+
+    fun markSyncStarted(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(SYNC_STATUS, "syncing").remove(SYNC_ERROR).apply()
     }
 
-    fun markSynced(context: Context, snapshot: String, timestamp: Long = System.currentTimeMillis()) {
-        val hash = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(snapshot.toByteArray(StandardCharsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+    fun markSyncRetrying(context: Context, message: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putLong(LAST_SYNC, timestamp).putString(LAST_SYNC_HASH, hash).apply()
+            .putString(SYNC_STATUS, "retrying")
+            .putString(SYNC_ERROR, message.take(240)).apply()
+    }
+
+    fun markSyncFailed(context: Context, message: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(SYNC_STATUS, "failed")
+            .putString(SYNC_ERROR, message.take(240)).apply()
+    }
+
+    fun syncStatus(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(SYNC_STATUS, "idle") ?: "idle"
+
+    fun lastSyncError(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(SYNC_ERROR, "").orEmpty()
+
+    fun markSynced(context: Context, snapshot: String, timestamp: Long = System.currentTimeMillis()) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong(LAST_SYNC, timestamp)
+            .putString(LAST_SYNC_HASH, snapshotHash(snapshot))
+            .putString(SYNC_STATUS, "synced")
+            .remove(SYNC_ERROR)
+            .apply()
     }
 
     fun lastSyncedAt(context: Context): Long =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(LAST_SYNC, 0L)
 
     fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(TOKEN).remove(DEVICE_ID).remove(LAST_SYNC).remove(LAST_SYNC_HASH).commit()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(TOKEN).remove(DEVICE_ID).remove(LAST_SYNC).remove(LAST_SYNC_HASH)
+            .remove(SYNC_STATUS).remove(SYNC_ERROR).commit()
         File(context.filesDir, SNAPSHOT_FILE).delete()
     }
 }
