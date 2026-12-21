@@ -124,7 +124,7 @@ jobs:
 
       - name: Verify debug validation APK
         if: github.event_name == 'pull_request'
-        run: test -s app/build/outputs/apk/debug/app-debug.apk
+        run: test -s app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
 
       - name: Build signed release APK
         if: github.event_name != 'pull_request'
@@ -163,7 +163,9 @@ jobs:
             RUMIN AI 3.0 Android APK release.
             Signed with the configured permanent release keystore.
             Built automatically from the main branch.
-          files: app/build/outputs/apk/release/app-release.apk
+          files: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/release/app-universal.apk
           generate_release_notes: true
           make_latest: true
 
@@ -172,7 +174,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Rumin-AI-3.0-APK
-          path: app/build/outputs/apk/release/app-release.apk
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/release/app-universal.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -182,6 +186,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Rumin-AI-3.0-Debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
           if-no-files-found: error
           retention-days: 14
