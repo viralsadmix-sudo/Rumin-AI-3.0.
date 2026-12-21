@@ -1,0 +1,13 @@
+{
+  "name": "rumin-central-drive-broker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "dependencies": {
+    "@google-cloud/firestore": "7.11.0",
+    "express": "4.21.2",
+    "googleapis": "144.0.0"
+  }
+}
