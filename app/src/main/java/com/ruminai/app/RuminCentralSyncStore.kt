@@ -38,7 +38,7 @@ internal object RuminCentralSyncStore {
     fun hasToken(context: Context): Boolean = !loadToken(context).isNullOrBlank()
 
     fun cacheSnapshot(context: Context, snapshot: String) {
-        require(snapshot.length <= 8 * 1024 * 1024) { "Memory snapshot 8 MB-এর বেশি।" }
+        require(snapshot.toByteArray(StandardCharsets.UTF_8).size <= 8 * 1024 * 1024) { "Memory snapshot 8 MB-এর বেশি।" }
         val sealed = RuminCentralMemoryCrypto.sealLocal(context, snapshot.toByteArray(StandardCharsets.UTF_8), "snapshot")
         File(context.filesDir, SNAPSHOT_FILE).writeText(sealed, StandardCharsets.UTF_8)
         val hash = snapshotHash(snapshot)
