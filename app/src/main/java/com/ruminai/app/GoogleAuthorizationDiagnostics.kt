@@ -1,7 +1,7 @@
 package com.ruminai.app
 
 internal object GoogleAuthorizationDiagnostics {
-    fun message(statusCode: Int, statusMessage: String?, resultCode: Int): String {
+    fun message(statusCode: Int, statusMessage: String?, resultCode: Int, installedSha1: String? = null): String {
         val detail = statusMessage.orEmpty()
         val unregistered = detail.contains("UNREGISTERED_ON_API_CONSOLE", ignoreCase = true)
         val reason = when {
@@ -17,6 +17,9 @@ internal object GoogleAuthorizationDiagnostics {
             else -> "Google OAuth configuration, consent screen এবং প্রয়োজনীয় API/scopes পরীক্ষা করুন।"
         }
         val providerMessage = detail.takeIf { it.isNotBlank() }?.take(160)?.let { " Google detail: $it" }.orEmpty()
-        return "Google authorization ব্যর্থ (status=$statusCode, result=$resultCode): $reason$providerMessage"
+        val signerMessage = if ((unregistered || statusCode == 10) && !installedSha1.isNullOrBlank()) {
+            " এই ডিভাইসে ইনস্টল করা APK-এর প্রকৃত SHA-1: $installedSha1"
+        } else ""
+        return "Google authorization ব্যর্থ (status=$statusCode, result=$resultCode): $reason$providerMessage$signerMessage"
     }
 }
