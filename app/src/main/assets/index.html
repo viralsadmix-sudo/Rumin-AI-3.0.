@@ -674,6 +674,12 @@ function getRuminVisualCapabilities(){
   let photoReady=!!($('ruminCameraStill')&&$('ruminCameraStill').src&&$('ruminCameraStill').style.display!=='none');
   return {ok:true,camera_api_available:cameraApi,camera_active:cameraActive,camera_preview_ready:previewReady,photo_captured:photoReady,camera_facing_mode:(ruminCameraStream&&ruminCameraStream.getVideoTracks()[0]?.getSettings?.().facingMode)||'unknown',photo_analysis_available:!!(N&&typeof N.analyzeImageDataUrl==='function'),live_voice_connected:!!live,continuous_camera_video_to_gemini:!!(cameraActive&&live&&ruminCameraFrameTimer),notes:'ক্যামেরা চালু ও Live Voice সংযুক্ত থাকলে opt-in live frames প্রতি 1.8 সেকেন্ডে পাঠানো হয়; app background হলে frame পাঠানো থামে। Still photo আলাদাও বিশ্লেষণ করা যায়। Screen Share সম্পূর্ণ বন্ধ; স্ক্রিন বোঝার জন্য Accessibility/OCR ব্যবহৃত হয়।'};
 }
+function isDirectHomeNavigationRequest(raw){
+  const text=bn2en(String(raw||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\\s+/g,' ').trim();
+  const mentionsHome=/(হোম\\s*(?:স্ক্রিন|স্ক্রীন)|হোমে|home(?:\\s*screen)?)/i.test(text);
+  const asksNavigation=/(যাও|যেতে|নিয়ে যাও|নিয়ে যাও|ফিরে যাও|ফিরিয়ে নাও|ফিরিয়ে নাও|go|return|back)/i.test(text);
+  return mentionsHome&&asksNavigation;
+}
 window.onLiveToolCall=async(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
   if(functionName==='cancel_agent_task'){
@@ -701,6 +707,15 @@ window.onLiveToolCall=async(callId,functionName,argsJson)=>{
     const cp=window.__ruminPendingCheckpoint;
     const resume=!!(cp&&args.resume_pending===true);
     if(!goal&&!resume){await sendLiveToolResult(callId,functionName,{ok:false,message:'কাজের নির্দেশ পাওয়া যায়নি।'});return}
+    if(!resume&&isDirectHomeNavigationRequest(goal)){
+      const nativeResult=await callTool('home','','',9000);
+      const ok=!!(nativeResult&&nativeResult.ok);
+      await sendLiveToolResult(callId,functionName,{
+        ok,verified:ok,action:'home',
+        message:ok?'Android-এর Native Home action গ্রহণ করেছে।':('Android Home action ব্যর্থ হয়েছে: '+String(nativeResult&&nativeResult.message||'Accessibility service অনুপলভ্য।'))
+      });
+      return;
+    }
     if(resume)window.__ruminPendingCheckpoint=null;
     try{
       const result=await agent(resume?cp.goal:goal,null,resume?cp:null);
@@ -1545,7 +1560,7 @@ function buildInAppSearchGoal(raw){
   const asksScreenStatus=mentionsHomeScreen&&/(দেখ|পাচ্ছ|পারো|পড়|পড়|see|view)/i.test(text);
   const asksInstalledApps=/(ইনস্টল করা অ্যাপ|ইনস্টলড অ্যাপ|installed apps|অ্যাপের তালিকা|সব অ্যাপের নাম)/i.test(text);
   // A simple request to return to the Android launcher is a native action, not an AI-planning task.
-  const asksDirectHomeNavigation=/(হোম.?স্ক্রিন|হোমে|home.?screen|home).{0,12}(যাও|নিয়ে যাও|ফিরে যাও|ফিরিয়ে নাও)|(?:go to|return to|back to)\s+(?:the\\s+)?home(?:\\s+screen)?/i.test(text);
+  const asksDirectHomeNavigation=isDirectHomeNavigationRequest(text);
   if(asksDirectHomeNavigation){
     try{
       status('ফোনের হোম স্ক্রিনে যাচ্ছি…');
@@ -2035,6 +2050,8 @@ function handle(text){
     reply('বস, আগের কাজটি বাতিল করছি না। আপনার নতুন নির্দেশটি অপেক্ষমাণ তালিকায় রেখেছি; আগের কাজ শেষ হলে শুরু করব।','calm');
     return;
   }
+  // Explicit launcher navigation is a local Android global action, not a cloud-planned task.
+  if(isDirectHomeNavigationRequest(text)){runNativeFastAction('home','হোম স্ক্রিন');return}
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
   think(text);
 }
