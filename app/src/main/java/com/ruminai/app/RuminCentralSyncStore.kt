@@ -88,6 +88,11 @@ internal object RuminCentralSyncStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(SYNC_ERROR, "").orEmpty()
 
+    fun markSnapshotAlreadySynced(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(SYNC_STATUS, "synced").remove(SYNC_ERROR).apply()
+    }
+
     fun markSynced(context: Context, snapshot: String, timestamp: Long = System.currentTimeMillis()) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putLong(LAST_SYNC, timestamp)
