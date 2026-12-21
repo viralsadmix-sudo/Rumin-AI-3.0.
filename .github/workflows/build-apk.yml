@@ -5,7 +5,7 @@ on:
   push:
     branches: ["main", "integration/rumin-agent-release-2026-12-09"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "feature/drive-memory-gmail-oauth-v1"]
 
 concurrency:
   group: rumin-agent-apk-${{ github.workflow }}-${{ github.ref }}
