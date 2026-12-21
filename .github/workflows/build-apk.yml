@@ -164,6 +164,24 @@ jobs:
           [[ -n "$ACTUAL_CERT" && "$ACTUAL_CERT" == "$EXPECTED_CERT" ]] || { echo "::error::Built APK certificate differs from the installed production app; refusing artifact."; exit 1; }
           echo "PASS: APK signature and in-place update certificate match production."
 
+      - name: Verify APK package, version and target ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            APK="app/build/outputs/apk/debug/app-debug.apk"
+          else
+            APK="app/build/outputs/apk/release/app-release.apk"
+          fi
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.ruminai.app' versionCode='$RUMIN_VERSION_CODE' versionName='$RUMIN_VERSION_NAME'" >/dev/null
+          printf '%s\n' "$BADGING" | grep -F "native-code: 'arm64-v8a'" >/dev/null
+          APK_ABIS="$(unzip -Z1 "$APK" | sed -n 's#^lib/\([^/]*\)/.*#\1#p' | sort -u)"
+          [[ "$APK_ABIS" == "arm64-v8a" ]] || { echo "::error::Unexpected APK native ABIs: $APK_ABIS"; exit 1; }
+          echo "PASS: package com.ruminai.app, version $RUMIN_VERSION_NAME ($RUMIN_VERSION_CODE), ABI arm64-v8a."
+
       - name: Publish APK as GitHub Release
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
