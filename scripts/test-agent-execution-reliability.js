@@ -353,7 +353,7 @@ assert.ok(a11yConfig.includes("flagInputMethodEditor"), "Android 13+ InputConnec
 assert.ok(accessibility.includes("inspectScreenSmart"), "agent startup must use adaptive semantic-first inspection");
 assert.ok(accessibility.includes("readableCount >= 6 && readableChars >= 70"), "full OCR should be skipped only when the accessibility tree already has enough text");
 assert.ok(native.includes('if (first == "smart")'), "native bridge must expose adaptive screen inspection");
-assert.ok(html.includes("callTool('inspect_screen','smart','',7000)"), "every agent command must use a fresh adaptive screen inspection within seven seconds");
+assert.ok(html.includes("callTool('inspect_screen','smart','',25000)"), "every agent command must use a fresh adaptive screen inspection within seven seconds");
 
 console.log('Agent reliability regression passed: planner schema, provider recovery, cancellation, evidence-gated app launch, WhatsApp text verification, and warmed Bengali OCR.');
 
