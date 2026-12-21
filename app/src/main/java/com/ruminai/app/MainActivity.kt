@@ -1840,6 +1840,33 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun hasElevenLabsKey(): Boolean =
             SecureApiKeyStore.get(this@MainActivity, "rumin_elevenlabs_key").isNotBlank()
 
+        @JavascriptInterface fun verifyElevenLabsKey(key: String): Boolean {
+            val candidate = key.trim()
+            if (candidate.isBlank()) return false
+            aiExecutor.execute {
+                try {
+                    val accountName = ElevenLabsSpeechClient.validateKey(candidate)
+                    if (!SecureApiKeyStore.put(this@MainActivity, "rumin_elevenlabs_key", candidate)) {
+                        throw IllegalStateException("Android Keystore-এ Key নিরাপদে সেভ করা যায়নি।")
+                    }
+                    runOnUiThread {
+                        if (::webView.isInitialized) webView.evaluateJavascript(
+                            "window.onElevenLabsKeyVerified && window.onElevenLabsKeyVerified(true, " +
+                                JSONObject.quote("ElevenLabs Key যাচাই সফল ✓ (" + accountName + ") এবং নিরাপদে সেভ হয়েছে") + ")", null
+                        )
+                    }
+                } catch (error: Exception) {
+                    runOnUiThread {
+                        if (::webView.isInitialized) webView.evaluateJavascript(
+                            "window.onElevenLabsKeyVerified && window.onElevenLabsKeyVerified(false, " +
+                                JSONObject.quote(error.message ?: "ElevenLabs Key যাচাই করা যায়নি") + ")", null
+                        )
+                    }
+                }
+            }
+            return true
+        }
+
         @JavascriptInterface fun speakElevenLabs(text: String): Boolean {
             val spoken = text.trim().take(4000)
             if (spoken.isBlank()) return false
