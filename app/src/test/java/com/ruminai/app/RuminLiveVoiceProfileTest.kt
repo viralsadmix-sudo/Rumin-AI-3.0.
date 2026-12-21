@@ -1,12 +1,20 @@
 package com.ruminai.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RuminLiveVoiceProfileTest {
     @Test fun selectsWarmFemaleGeminiLiveVoice() {
         assertEquals("Sulafat", RuminLiveVoiceProfile.VOICE_NAME)
+    }
+
+    @Test fun defaultAddressIsRespectfulAndNotAffectionate() {
+        val guidance = RuminLiveVoiceProfile.SYSTEM_GUIDANCE
+        assertTrue(guidance.contains("ডিফল্ট মোডে ব্যবহারকারীকে সম্মানসূচক"))
+        assertTrue(guidance.contains("girlfriend mode"))
+        assertFalse(guidance.contains("ঠিক আছে সোনা, করছি"))
     }
 
     @Test fun guidanceDefinesNaturalBangladeshiBengaliDelivery() {
