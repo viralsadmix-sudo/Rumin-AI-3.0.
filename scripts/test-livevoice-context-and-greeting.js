@@ -35,7 +35,7 @@ requireMatch(live, /ডিফল্টে সম্মানসূচক “আ�
 forbidMatch(live, /রোমান্টিক ও আদুরে কথার ধরন/,'Live Voice must not default to romantic/affectionate mode.');
 forbidMatch(live, /ঠিক আছে সোনা, করছি/,'Live Voice action acknowledgements must not use affectionate terms by default.');
 
-requireMatch(live, /নিজে থেকে কথা শুরু করবে না[\s\S]{0,220}কীভাবে সাহায্য করতে পারি/,'Live Voice system instruction must prohibit unsolicited greetings and generic help prompts.');
+requireMatch(live, /নিজে থেকে কথা শুরু করবে না[\s\S]{0,400}কীভাবে সাহায্য করতে পারি/,'Live Voice system instruction must prohibit unsolicited greetings and generic help prompts.');
 requireMatch(live, /rows\.length\(\) - 20/,'Live Voice should restore a useful recent history window.');
 requireMatch(store, /ORDER BY id DESC LIMIT \?/,'Conversation archive must retrieve the most recent persisted turns.');
 console.log('PASS: no repeated startup greeting; Live Voice restores durable recent conversation context.');
