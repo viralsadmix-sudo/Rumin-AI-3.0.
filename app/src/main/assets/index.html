@@ -1425,12 +1425,33 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
   }
 }
 let liveToolCallHandled=false;
+// Live Voice may occasionally answer a device command conversationally instead of
+// emitting the start_agent_task function call. Detect imperative/request grammar only,
+// then delegate the actual decision to think()'s semantic intent router. This never
+// executes a native action directly and ordinary questions/conversation stay in Live.
+function isLiveImperativeCommand(raw){
+  const text=String(raw||'').trim();
+  if(!text)return false;
+  const bangla=/(?:করো|করুন|করে দাও|করে দে|করে দিন|করে ফেলো|করিয়ে দাও|করিয়ে দাও|দাও|দে|যাও|নিয়ে যাও|নিয়ে যাও|খোলো|খুলুন|খুলে দাও|দেখাও|শোনাও|লিখো|লেখো|লিখে দাও|পাঠাও|কমাও|বাড়াও|বাড়াও|চাপো|নাও|নিন|খুঁজে দাও|বের করো|চালু করো|বন্ধ করো|সার্চ করো|স্ক্রল করো)[।.!?]*$/i;
+  const romanBangla=/(?:^|\\s)(?:koro|korun|kore dao|kore de|dao|de|jao|niye jao|kholo|khule dao|dekhao|shunao|likho|likhe dao|pathao|komao|barao|chap dao|khuje dao|search koro|scroll koro)[.!?]*$/i;
+  const english=/^(?:please\\s+)?(?:open|launch|start|go|return|back|home|tap|click|type|write|send|search|find|scroll|turn|switch|set|show|read|take|capture|call|text|play|pause|stop|increase|decrease|lower|raise|connect|disconnect|enable|disable|navigate)\\b/i;
+  const politeEnglish=/^(?:can|could|would)\\s+you\\b.*\\b(?:open|launch|go|tap|click|type|write|send|search|find|scroll|turn|switch|set|show|read|take|capture|play|pause|stop|increase|decrease|connect|enable|disable)\\b/i;
+  return bangla.test(text)||romanBangla.test(text)||english.test(text)||politeEnglish.test(text);
+}
 window.onLiveVoiceTurn=(userText,assistantText,audioReceived)=>{
-  if(userText&&isScreenReadRequest(userText)&&!liveToolCallHandled){
+  const toolCallHandled=liveToolCallHandled;
+  liveToolCallHandled=false;
+  if(userText&&!toolCallHandled&&isScreenReadRequest(userText)){
     readCurrentScreen(userText,true,false);
     return;
   }
-  liveToolCallHandled=false;
+  // Fallback only when Live did not dispatch a tool. think() first handles local
+  // fast actions, then uses the semantic router for unfamiliar natural-language
+  // commands. If it is ordinary conversation, preserve Gemini's original reply.
+  if(userText&&!toolCallHandled&&isLiveImperativeCommand(userText)){
+    think(userText,false,true,assistantText);
+    return;
+  }
   if(userText){add(userText,'u');hist.push({r:'u',t:userText})}
   if(assistantText){add(assistantText,'b');hist.push({r:'b',t:assistantText})}
   hist=hist.slice(-30);
@@ -1531,7 +1552,7 @@ function isInAppSearchRequest(raw){
 function buildInAppSearchGoal(raw){
  return 'অ্যাপের ভেতরে সার্চ করার কাজ: '+String(raw||'').trim()+'। বাধ্যতামূলক ধাপ: (১) প্রথমে inspect_screen দিয়ে বর্তমান স্ক্রিন দেখো। (২) Accessibility label, hint, viewId ও editable বৈশিষ্ট্য দেখে সার্চ ইনপুট নির্ধারণ করো; একাধিক সম্ভাব্য ইনপুট থাকলে অনুমান না করে ব্যবহারকারীকে জিজ্ঞেস করো। (৩) নির্দিষ্ট সার্চ ফিল্ডে click_text বা নিরাপদ tap করে type_text দিয়ে শুধু ব্যবহারকারীর চাওয়া query বসাও। (৪) Search বোতাম/কীবোর্ড Search action চালাও; blind coordinate tap কোরো না। (৫) fresh inspect_screen নিয়ে ফলাফল আসা পর্যন্ত সর্বোচ্চ ৩ বার ৫০০ms ব্যবধানে পুনরায় পরীক্ষা করো; প্রয়োজনে scroll করে ফলাফলের লেখা পড়ো। (৬) ফলাফলে query বা প্রাসঙ্গিক ফল দৃশ্যমান না হলে সফল বলবে না; loading, no-results, permission wall, inaccessible custom UI বা ambiguity হলে নির্দিষ্ট কারণ জানাও। (৭) ব্যবহারকারী শুধু search চাইলে কোনো ফলাফলে প্রবেশ, লাইক, মেসেজ, পোস্ট বা অন্য side effect কোরো না। প্রমাণ ছাড়া সার্চ সম্পন্ন হয়েছে বলবে না।';
 }
- async function think(text,hidden){
+ async function think(text,hidden,suppressReply=false,fallbackAssistantText=''){
   if(busy)return;
   if(isVerifiedDirectMessageRequest(text))return agent(buildVerifiedDirectMessageGoal(text),{tool:'inspect_screen'});
   if(isInAppSearchRequest(text))return agent(buildInAppSearchGoal(text),{tool:'inspect_screen'});
@@ -1648,9 +1669,22 @@ function buildInAppSearchGoal(raw){
       agent(text);
       return;
     }
+    if(suppressReply){
+      if(fallbackAssistantText){add(fallbackAssistantText,'b');hist.push({r:'b',t:fallbackAssistantText});hist=hist.slice(-30)}
+      idle();
+      return;
+    }
     reply(o.reply||'ঠিক আছে বস।',o.emotion);
   }catch(e){
-    busy=false;const m='সমস্যা হয়েছে: '+(e.message||'অজানা');add(m,'b');status('আবার চেষ্টা করুন');mood('sad',false);hist.pop();if(!live){voiceMode=false;idle()}else status('আবার চেষ্টা করুন');
+    busy=false;
+    if(suppressReply){
+      if(fallbackAssistantText){add(fallbackAssistantText,'b');hist.push({r:'b',t:fallbackAssistantText});hist=hist.slice(-30)}
+      status('কমান্ডটি যাচাই করা যায়নি: '+(e.message||'AI Provider সংযোগ সমস্যা'));
+      mood('calm',false);
+      if(!live)idle();
+      return;
+    }
+    const m='সমস্যা হয়েছে: '+(e.message||'অজানা');add(m,'b');status('আবার চেষ্টা করুন');mood('sad',false);hist.pop();if(!live){voiceMode=false;idle()}else status('আবার চেষ্টা করুন');
   }
 }
 
