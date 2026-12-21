@@ -36,7 +36,7 @@ internal class RuminCentralMemorySyncWorker(
             // Pull every device snapshot before uploading. The broker stores one file per
             // installation, so a stale device cannot overwrite another device's memory.
             val download = RuminCentralMemoryBroker.download(token)
-            var mergedSnapshot = snapshot
+            var mergedSnapshot: String = snapshot
             if (download.optBoolean("ok")) {
                 val envelopes = download.optJSONArray("envelopes")
                 if (envelopes != null) {
