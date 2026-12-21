@@ -7,8 +7,9 @@
  * bodies, never query strings.
  */
 
-const MAX_ENVELOPE_BYTES = 10 * 1024 * 1024;
-const MAX_REQUEST_BODY_CHARS = Math.ceil(MAX_ENVELOPE_BYTES * 4 / 3) + 128 * 1024;
+const MAX_CIPHERTEXT_BYTES = 10 * 1024 * 1024;
+const MAX_ENVELOPE_BYTES = Math.ceil(MAX_CIPHERTEXT_BYTES * 4 / 3) + 64 * 1024;
+const MAX_REQUEST_BODY_CHARS = MAX_ENVELOPE_BYTES + 64 * 1024;
 const REGISTRY_FILE_NAME = "rumin-device-registry-v1.json";
 const MEMORY_FILE_NAME = "memory-v1.json.enc";
 
@@ -195,7 +196,7 @@ function validateEnvelope_(value) {
   const salt = decode_(wrapped.salt);
   const wrapIv = decode_(wrapped.iv);
   const wrappedKey = decode_(wrapped.ciphertext);
-  return iv.length === 12 && ciphertext.length >= 16 && ciphertext.length <= MAX_ENVELOPE_BYTES &&
+  return iv.length === 12 && ciphertext.length >= 16 && ciphertext.length <= MAX_CIPHERTEXT_BYTES &&
     salt.length === 16 && wrapIv.length === 12 && wrappedKey.length === 48;
 }
 
