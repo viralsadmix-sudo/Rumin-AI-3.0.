@@ -2083,6 +2083,8 @@ function handle(text){
   }
   // Explicit launcher navigation is a local Android global action, not a cloud-planned task.
   if(isDirectHomeNavigationRequest(text)){runNativeFastAction('home','হোম স্ক্রিন');return}
+  // A YouTube video-open request must outrank the generic app-launch fast lane.
+  if(isYouTubePlaybackRequest(text)){think(text);return}
   if(local(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return}
   think(text);
 }
