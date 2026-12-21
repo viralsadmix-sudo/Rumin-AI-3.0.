@@ -27,6 +27,11 @@ android {
         // Google Identity authorization support requires Android 7.0 (API 24) or newer.
         minSdk = 24
         targetSdk = 35
+        // Package only the native ABI used by the Redmi Note 8 target.
+        // This also filters unused JNI libraries from third-party AARs.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
         versionCode = System.getenv("RUMIN_VERSION_CODE")?.toIntOrNull() ?: 34
         versionName = System.getenv("RUMIN_VERSION_NAME") ?: "3.0.34"
         buildConfigField("String", "RUMIN_CENTRAL_BROKER_URL", "\"${ruminCentralBrokerUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
