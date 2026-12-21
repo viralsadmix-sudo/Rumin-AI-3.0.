@@ -105,7 +105,7 @@ const appStart = html.indexOf("const APP_ALIASES=[");
 const appEnd = html.indexOf("// Writing into the currently open or named third-party app", appStart);
 if (appStart < 0 || appEnd < 0) throw new Error("App launch alias resolver not found");
 const appContext = {};
-vm.runInNewContext(html.slice(appStart, appEnd) + "\\nthis.appLaunchTarget=appLaunchTarget;", appContext);
+vm.runInNewContext(html.slice(appStart, appEnd) + "\nthis.appLaunchTarget=appLaunchTarget;", appContext);
 if (appContext.appLaunchTarget("Instagram অ্যাপটি ওপেন করো", []) !== "instagram") {
   throw new Error("Natural Bengali Instagram launch request must resolve to the native app fast lane");
 }
