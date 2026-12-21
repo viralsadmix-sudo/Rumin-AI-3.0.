@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
 assert.ok(html.includes("function nativeAiRequest(provider,key,msgs,extra,timeoutMs=35000,role='answer')"),
   'native AI requests must declare the role used to construct the provider system prompt');
-assert.ok(html.includes("conversation.unshift({role:'user',content:system(extra,role)})"),
+assert.ok(html.includes("conversation.unshift({role:'system',content:system(extra,role)})"),
   'the provider request must receive its explicitly scoped role instead of an undefined identifier');
 assert.ok(html.includes("async function requestProviderWithRecovery(provider,key,msgs,extra,label,timeoutMs=35000,role='answer')") && html.includes("nativeAiRequest(provider,key,msgs,extra,timeoutMs,role)"),
   'provider retry wrapper must preserve the request role');
@@ -14,6 +14,9 @@ const guard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuar
 const store = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.kt', 'utf8');
 const live = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
 const liveService = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminLiveVoiceService.kt', 'utf8');
+assert.ok(!native.includes('proactiveCameraPermission'), 'camera permission must not be requested automatically at app startup');
+assert.ok(!native.includes('proactiveCompanion.start()'), 'visual companion must not auto-start on app startup');
+assert.ok(native.includes('Camera/visual companion is never started or permission-requested on app launch'), 'camera access must remain user-initiated');
 
 // Exercise the real validator used before a planner response is accepted.
 const start = html.indexOf('function isValidAgentPlan(');
