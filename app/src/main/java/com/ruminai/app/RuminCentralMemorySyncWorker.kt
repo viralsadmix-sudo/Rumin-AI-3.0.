@@ -22,11 +22,12 @@ internal class RuminCentralMemorySyncWorker(
             ?: return Result.failure()
         val snapshot = try { RuminCentralSyncStore.loadSnapshot(applicationContext) } catch (_: Exception) { null }
             ?: return Result.retry()
+        if (RuminCentralSyncStore.isSnapshotAlreadySynced(applicationContext, snapshot)) return Result.success()
         return try {
             val encrypted = RuminCentralMemoryCrypto.encryptSnapshot(applicationContext, snapshot)
             val result = RuminCentralMemoryBroker.upload(token, encrypted)
             if (!result.optBoolean("ok")) return Result.retry()
-            RuminCentralSyncStore.markSynced(applicationContext)
+            RuminCentralSyncStore.markSynced(applicationContext, snapshot)
             Result.success()
         } catch (error: Exception) {
             val message = error.message.orEmpty()
@@ -59,7 +60,7 @@ internal object RuminCentralMemorySyncScheduler {
             .setConstraints(constraints())
             .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(IMMEDIATE_NAME, ExistingWorkPolicy.REPLACE, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(IMMEDIATE_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
     fun cancel(context: Context) {
