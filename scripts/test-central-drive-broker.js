@@ -1,7 +1,9 @@
 const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
 const assert = require('node:assert/strict');
 
-const read = path => fs.readFileSync(path, 'utf8');
+const read = filePath => fs.readFileSync(path.join(root, filePath), 'utf8');
 const broker = read('app/src/main/java/com/ruminai/app/RuminCentralMemoryBroker.kt');
 const worker = read('app/src/main/java/com/ruminai/app/RuminCentralMemorySyncWorker.kt');
 const store = read('app/src/main/java/com/ruminai/app/RuminCentralSyncStore.kt');
