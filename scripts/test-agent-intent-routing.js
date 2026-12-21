@@ -41,4 +41,27 @@ const homeRule = html.split("\n").find(line => line.includes("const asksHome="))
 if (!homeRule.includes("হোম") || /[\u0900-\u097F]/.test(homeRule)) {
   throw new Error("Home fast action must use Bengali/English, not Hindi/Devanagari phrases");
 }
-process.stdout.write(`Passed ${utterances.length} semantic-routing gate cases and Bengali Home-action checks.\\n`);
+// Exercise the same deterministic predicate used by normal voice and Live Voice.
+const homeStart = html.indexOf("function isDirectHomeNavigationRequest(raw){");
+const homeEnd = html.indexOf("\n}", homeStart) + 2;
+if (homeStart < 0 || homeEnd < 2) throw new Error("Direct Home navigation predicate not found");
+const homeContext = { bn2en: context.bn2en };
+vm.runInNewContext(html.slice(homeStart, homeEnd) + "\nthis.isDirectHomeNavigationRequest = isDirectHomeNavigationRequest;", homeContext);
+for (const phrase of ["হোম স্ক্রিনে যাও", "হোমে নিয়ে যাও", "হোম স্ক্রিনে ফিরে যাও", "go to home screen", "return to home"]) {
+  if (!homeContext.isDirectHomeNavigationRequest(phrase)) throw new Error("Direct Home command was not recognized: " + phrase);
+}
+for (const phrase of ["হোম স্ক্রিনে কী আছে?", "হোম স্ক্রিনের রং কেমন?", "আমি বাড়ি যাচ্ছি"]) {
+  if (homeContext.isDirectHomeNavigationRequest(phrase)) throw new Error("Non-navigation phrase was incorrectly routed: " + phrase);
+}
+const liveHandlerStart = html.indexOf("window.onLiveToolCall=async(callId,functionName,argsJson)=>{");
+const liveHandlerEnd = html.indexOf("function startRuminCamera", liveHandlerStart);
+const liveHandler = html.slice(liveHandlerStart, liveHandlerEnd > liveHandlerStart ? liveHandlerEnd : liveHandlerStart + 8000);
+if (!liveHandler.includes("isDirectHomeNavigationRequest(goal)") || !liveHandler.includes("callTool('home'")) {
+  throw new Error("Live Voice start_agent_task must bypass the AI planner for direct Home navigation");
+}
+const handleStart = html.indexOf("function handle(text){");
+const handleEnd = html.indexOf("/* ---------- Views", handleStart);
+if (!html.slice(handleStart, handleEnd).includes("isDirectHomeNavigationRequest(text)")) {
+  throw new Error("Normal voice handler must route direct Home navigation locally");
+}
+process.stdout.write(`Passed ${utterances.length} semantic-routing gate cases, direct Home variants, and Live Voice bypass checks.\\n`);
