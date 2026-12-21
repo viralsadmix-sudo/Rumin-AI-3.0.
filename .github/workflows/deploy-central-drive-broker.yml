@@ -1,0 +1,59 @@
+name: Deploy Rumin Central Drive Broker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: rumin-central-drive-broker-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+      GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      GCP_RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+      RUMIN_DRIVE_ROOT_FOLDER_ID: ${{ vars.RUMIN_DRIVE_ROOT_FOLDER_ID }}
+    steps:
+      - name: Validate deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in GCP_PROJECT_ID GCP_WIF_PROVIDER GCP_DEPLOY_SERVICE_ACCOUNT GCP_RUNTIME_SERVICE_ACCOUNT RUMIN_DRIVE_ROOT_FOLDER_ID; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing GitHub Environment variable: $name"
+              exit 1
+            fi
+          done
+          if [[ -z "${GCP_REGION}" ]]; then echo "GCP_REGION=asia-south1" >> "$GITHUB_ENV"; fi
+
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud with Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy broker to Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: rumin-central-drive-broker
+          source: backend/central-drive-broker
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          region: ${{ env.GCP_REGION }}
+          flags: >-
+            --service-account=${{ env.GCP_RUNTIME_SERVICE_ACCOUNT }}
+            --allow-unauthenticated
+            --set-env-vars=GOOGLE_CLOUD_PROJECT=${{ env.GCP_PROJECT_ID }},RUMIN_DRIVE_ROOT_FOLDER_ID=${{ env.RUMIN_DRIVE_ROOT_FOLDER_ID }}
+            --set-secrets=RUMIN_ADMIN_OAUTH_CLIENT_ID=RUMIN_ADMIN_OAUTH_CLIENT_ID:latest,RUMIN_ADMIN_OAUTH_CLIENT_SECRET=RUMIN_ADMIN_OAUTH_CLIENT_SECRET:latest,RUMIN_ADMIN_DRIVE_REFRESH_TOKEN=RUMIN_ADMIN_DRIVE_REFRESH_TOKEN:latest
