@@ -18,7 +18,7 @@ assert(html.includes("checkpoint&&String(checkpoint.memoryTaskId||'')===id"), 'R
 assert(html.includes("{memoryTaskId:id,step:0,inFlight:false,screen:'',log:[],recipe:[]}"), 'Tasks without a matching checkpoint must restart with a fresh screen inspection');
 assert(html.includes("resume.addEventListener('click',()=>resumePersistentTask(t.id))"), 'Each resumable task must call the explicit resume handler');
 assert(html.includes("resume.textContent='চালান'"), 'The Today Tasks UI must show a Bengali resume action');
-assert(html.includes("if(agentRun){status('অন্য একটি কাজ চলছে; সেটি শেষ হলে আবার চেষ্টা করুন');return false}"), 'Resume must not queue a second task over an active run');
+assert(html.includes("if(agentRun||busy){status('অন্য একটি কাজ চলছে; সেটি শেষ হলে আবার চেষ্টা করুন');return false}"), 'Resume must not start over an active Agent run or chat response');
 
 assert(html.includes("N.updatePersistentTask(id,'cancelled'"), 'Individual task cancellation must persist cancelled status');
 assert(html.includes("on('cancelAllTodayTasks'"), 'The task panel must expose a cancel-all control');
