@@ -30,10 +30,10 @@ gcloud run deploy rumin-central-drive-broker \
   --service-account rumin-drive-broker@PROJECT_ID.iam.gserviceaccount.com \
   --set-env-vars GOOGLE_CLOUD_PROJECT=PROJECT_ID,RUMIN_DRIVE_ROOT_FOLDER_ID=FOLDER_ID \
   --set-secrets RUMIN_ADMIN_OAUTH_CLIENT_ID=RUMIN_ADMIN_OAUTH_CLIENT_ID:latest,RUMIN_ADMIN_OAUTH_CLIENT_SECRET=RUMIN_ADMIN_OAUTH_CLIENT_SECRET:latest,RUMIN_ADMIN_DRIVE_REFRESH_TOKEN=RUMIN_ADMIN_DRIVE_REFRESH_TOKEN:latest \
-  --no-allow-unauthenticated
+  --allow-unauthenticated
 ```
 
-The Cloud Run service should remain private to the Android app's authenticated gateway or be protected by an API gateway. If using Cloud Run IAM authentication directly, add an authenticated gateway that validates Rumin device tokens and forwards requests with Google-signed identity. Do not make a private Cloud Run service directly callable from an Android app without a gateway. For a public HTTPS endpoint, place API Gateway / Cloud Armor in front and enforce the device-token checks implemented here; restrict ingress as appropriate.
+The Android client cannot safely hold a Cloud Run IAM service-account credential. For the current app-to-broker design, the HTTPS service is reachable publicly but every memory/device endpoint requires a high-entropy per-installation bearer token; enrollment additionally requires a valid Google OAuth access token. Keep the health endpoint free of sensitive information, enable Cloud Logging/monitoring, and put API Gateway or Cloud Armor in front for production quotas and abuse controls. Do not disable the application-level bearer checks.
 
 ## API
 
