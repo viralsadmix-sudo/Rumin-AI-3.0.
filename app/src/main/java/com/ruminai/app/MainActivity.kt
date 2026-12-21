@@ -1829,7 +1829,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun verifyElevenLabsKey(key: String): Boolean {
             val candidate = key.trim()
             if (candidate.isBlank()) return false
-            aiExecutor.execute {
+            voiceOutputExecutor.execute {
                 try {
                     val accountName = ElevenLabsSpeechClient.validateKey(candidate)
                     if (!SecureApiKeyStore.put(this@MainActivity, "rumin_elevenlabs_key", candidate)) {
