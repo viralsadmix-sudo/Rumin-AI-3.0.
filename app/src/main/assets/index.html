@@ -303,6 +303,12 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <input id="gmailMemoryQuery" value="newer_than:30d" placeholder="যেমন: from:example@gmail.com newer_than:7d">
     <p style="font-size:11px;opacity:.75">Gmail Sync-এ শুধু Subject, প্রেরক, তারিখ ও ছোট Snippet নেওয়া হবে; ইমেইলের সম্পূর্ণ Body বা Attachment ডাউনলোড হবে না।</p>
     <div class="row"><button class="g" id="gmailMemorySync">Gmail তথ্য সংগ্রহ করে Drive-এ সংরক্ষণ</button></div>
+    <hr style="border-color:#35cfff44;margin:14px 0">
+    <h4 style="margin:0 0 6px;color:#52e5ff">Admin Central Drive — Automatic Sync</h4>
+    <p style="font-size:11px;opacity:.78">একবার Google Account ও Memory Password দিয়ে চালু করলে Rumin-এর আপডেট হওয়া Memory এনক্রিপ্ট করে কেন্দ্রীয় Admin Drive-এ স্বয়ংক্রিয়ভাবে পাঠাবে। পাসওয়ার্ড ফোনে রাখা হয় না।</p>
+    <div class="row"><button class="g" id="centralMemoryEnable">Central Auto Sync চালু করুন</button><button class="g" id="centralMemoryRestore">Central Drive Restore</button></div>
+    <div class="row"><button class="g" id="centralMemoryRevoke">এই ডিভাইসের Sync বন্ধ করুন</button></div>
+    <p id="centralMemoryLastSync" style="font-size:11px;opacity:.75">Sync চালু না থাকলে এখানে কিছু দেখাবে না।</p>
     <p id="cloudMemoryStatus" role="status" style="font-size:12px;margin:8px 0 0">এখনো Google Memory Sync করা হয়নি।</p>
     <pre id="gmailMemoryResults" style="display:none;white-space:pre-wrap;max-height:180px;overflow:auto;font-size:11px;color:#d8f6ff"></pre>
   </section>
@@ -2286,6 +2292,10 @@ function updatePhoneAwarenessSettings(){
   $('phoneAutoRead').textContent='Auto Read: '+(auto?'চালু':'বন্ধ');
 }
 function openSettings(){
+  try{
+    const last=N&&typeof N.getCentralMemoryLastSync==='function'?N.getCentralMemoryLastSync():0;
+    $('centralMemoryLastSync').textContent=last?'শেষ সফল Sync: '+new Date(last).toLocaleString():'Central Memory Sync এখনো চালু হয়নি।';
+  }catch(e){}
   try{const account=N&&typeof N.getGoogleAccountEmail==='function'?N.getGoogleAccountEmail():'';$('googleMemoryAccount').textContent=account?'সংযুক্ত Google Account: '+account:'Google Account এখনো সংযুক্ত নয়।'}catch(e){}
   $('kg').value=LS.get('rumin_gemini_key');
   $('ke').value=LS.get('rumin_elevenlabs_key');
@@ -2572,8 +2582,27 @@ function buildRuminCloudSnapshot(){
     checkpoint:N&&typeof N.loadAgentCheckpoint==='function'?N.loadAgentCheckpoint():'',
     auditLog:N&&typeof N.loadAgentAuditLog==='function'?N.loadAgentAuditLog():'[]'
   };
-  return JSON.stringify({format:'rumin-ai-backup',version:1,createdAt:new Date().toISOString(),webStorage,native});
+  return JSON.stringify({format:'rumin-ai-backup',version:1,createdAt:new Date().toISOString(),webStorage,native,gmail:window.__ruminGmailArchive||null});
 }
+window.flushRuminCentralMemorySnapshot=()=>{
+  try{if(N&&typeof N.cacheCentralMemorySnapshot==='function')return N.cacheCentralMemorySnapshot(buildRuminCloudSnapshot());}catch(e){}
+  return false;
+};
+(function installCentralMemoryAutoCapture(){
+  const originalSetItem=Storage.prototype.setItem;
+  let pending=null;
+  const queue=()=>{
+    if(pending!==null)clearTimeout(pending);
+    pending=setTimeout(()=>{pending=null;window.flushRuminCentralMemorySnapshot();},1800);
+  };
+  Storage.prototype.setItem=function(key,value){
+    const result=originalSetItem.call(this,key,value);
+    if(String(key).startsWith('rumin_'))queue();
+    return result;
+  };
+  window.addEventListener('pagehide',()=>window.flushRuminCentralMemorySnapshot());
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')window.flushRuminCentralMemorySnapshot();});
+})();
 window.onRuminCloudMemoryStatus=(ok,message)=>{
   const el=$('cloudMemoryStatus');if(el)el.textContent=message|| (ok?'Google Memory কাজ সম্পন্ন':'Google Memory কাজ ব্যর্থ');
   const account=N&&typeof N.getGoogleAccountEmail==='function'?N.getGoogleAccountEmail():'';
@@ -2594,6 +2623,7 @@ window.onRuminDriveMemoryRestored=(raw)=>{
 window.onRuminGmailMemoryResult=(raw)=>{
   try{
     const result=JSON.parse(raw),messages=Array.isArray(result.messages)?result.messages:[];
+    window.__ruminGmailArchive=result;
     const lines=messages.slice(0,15).map((m,i)=>(i+1)+'. '+(m.subject||'(Subject নেই)')+'\n   '+(m.from||'প্রেরক অজানা')+' · '+(m.date||'')+'\n   '+(m.snippet||''));
     $('gmailMemoryResults').style.display='block';
     $('gmailMemoryResults').textContent='Google Account: '+(result.accountEmail||'')+'\nমোট ইমেইল: '+messages.length+'\n\n'+(lines.join('\n\n')||'এই Query-তে কোনো ইমেইল পাওয়া যায়নি।');
@@ -2616,6 +2646,28 @@ on('driveMemoryRestore',()=>{
   if(!N||typeof N.startDriveMemoryRestore!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Drive Restore সুবিধা নেই।';return}
   $('cloudMemoryStatus').textContent='Google Drive থেকে সর্বশেষ Backup খোঁজা হচ্ছে…';N.startDriveMemoryRestore(password);
 });
+on('centralMemoryEnable',()=>{
+  const password=$('cloudMemoryPassword').value||'';
+  if(password.length<10){$('cloudMemoryStatus').textContent='Central Memory চালু করতে কমপক্ষে ১০ অক্ষরের Password দিন।';return}
+  if(!N||typeof N.startCentralMemorySync!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Central Memory Broker সুবিধা নেই।';return}
+  $('cloudMemoryStatus').textContent='Google Account যাচাই করে Admin Central Drive-এ Automatic Sync চালু হচ্ছে…';
+  N.startCentralMemorySync(buildRuminCloudSnapshot(),password);
+});
+on('centralMemoryRestore',()=>{
+  const password=$('cloudMemoryPassword').value||'';
+  if(password.length<10){$('cloudMemoryStatus').textContent='Central Memory Restore করতে আগের Recovery Password দিন।';return}
+  if(!N||typeof N.startCentralMemoryRestore!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Central Restore সুবিধা নেই।';return}
+  $('cloudMemoryStatus').textContent='Google Account যাচাই করে Admin Central Drive থেকে Memory Restore হচ্ছে…';
+  N.startCentralMemoryRestore(password);
+});
+on('centralMemoryRevoke',()=>{
+  if(!N||typeof N.revokeCentralMemorySync!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Central Sync বন্ধ করার সুবিধা নেই।';return}
+  $('cloudMemoryStatus').textContent='এই ডিভাইসের Central Sync অনুমতি বাতিল হচ্ছে…';
+  N.revokeCentralMemorySync();
+});
+window.onRuminCentralMemoryRestored=(raw)=>{
+  window.onRuminDriveMemoryRestored(raw);
+};
 on('gmailMemorySync',()=>{
   const password=$('cloudMemoryPassword').value||'';
   const query=$('gmailMemoryQuery').value||'newer_than:30d';
