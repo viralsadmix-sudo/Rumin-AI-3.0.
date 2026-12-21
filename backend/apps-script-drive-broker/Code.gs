@@ -13,7 +13,7 @@ const MAX_REQUEST_BODY_CHARS = MAX_ENVELOPE_BYTES + 64 * 1024;
 const REGISTRY_FILE_NAME = "rumin-device-registry-v1.json";
 const MEMORY_FILE_NAME = "memory-v1.json.enc";
 const MEMORY_FILE_PREFIX = "memory-v1-device-";
-const MAX_DEVICE_SNAPSHOTS = 20;
+const MAX_DEVICE_SNAPSHOTS = 10;
 
 function doGet(e) {
   const route = String((e && e.parameter && e.parameter.route) || "");
