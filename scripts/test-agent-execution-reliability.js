@@ -9,7 +9,23 @@ assert.ok(html.includes("conversation.unshift({role:'system',content:system(extr
   'the provider request must receive its explicitly scoped role instead of an undefined identifier');
 assert.ok(html.includes("async function requestProviderWithRecovery(provider,key,msgs,extra,label,timeoutMs=35000,role='answer')") && html.includes("nativeAiRequest(provider,key,msgs,extra,timeoutMs,role)"),
   'provider retry wrapper must preserve the request role');
+assert.ok(html.includes("N.requestAi(provider,key,JSON.stringify(conversation),current,id,role)"),
+  'native bridge call must carry the answer/planner role');
+assert.ok(html.includes('“বাবু”, “সোনা”, “জান”') && html.includes('গার্লফ্রেন্ডের মতো ব্যবহার করো') && html.includes('স্বাভাবিকভাবে কথা বলতে বললে'),
+  'WebView prompt must only enable affectionate mode after an explicit request');
 const native = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
+assert.ok(native.includes("@JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String, role: String)"),
+  'native AI bridge must accept the request role');
+assert.ok(native.includes('if (role.equals("planner", ignoreCase = true))'),
+  'structured output must be limited to planner requests, not normal chat');
+assert.ok(native.includes('.put("mime_type", "application/json")') && native.includes('.put("schema", plannerSchema)'),
+  'Gemini Interactions planner requests must use the documented JSON schema response format');
+assert.ok(native.includes('.put("type", "json_schema")') && native.includes('.put("strict", true)') && native.includes('.put("name", "rumin_agent_plan")'),
+  'Groq GPT-OSS planner requests must enforce the strict JSON schema');
+assert.ok(native.includes('.put("additionalProperties", false)') && native.includes('JSONArray().put("done").put("verified").put("reply").put("action")'),
+  'Gemini and Groq planner schemas must require the complete validated plan envelope');
+assert.ok(native.includes('“বাবু”, “সোনা”, “জান”') && native.includes('গার্লফ্রেন্ডের মতো ব্যবহার করো') && native.includes('স্বাভাবিক কথায় ফিরতে বললে'),
+  'native prompt must only enable affectionate mode after an explicit request');
 const guard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuard.kt', 'utf8');
 const store = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.kt', 'utf8');
 const live = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
