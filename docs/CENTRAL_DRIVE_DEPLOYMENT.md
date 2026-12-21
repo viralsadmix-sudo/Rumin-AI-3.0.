@@ -1,47 +1,31 @@
-# Deploying the Rumin Central Drive Broker
+# Rumin Central Drive Broker — no-Cloud-Run setup
 
-The broker deployment is deliberately manual. It is not deployed by pull-request CI and it will not run until the repository's `production` GitHub Environment is configured.
+The central memory broker now has a Google Apps Script Web App implementation. This path avoids Cloud Run, Firestore, Secret Manager, Workload Identity Federation, a Google Cloud project, and credit-card billing setup.
 
-## 1. Google Cloud prerequisites
+## One-time administrator setup
 
-In the administrator's Google Cloud project:
+Follow `backend/apps-script-drive-broker/README.md`:
 
-1. Enable Cloud Run, Cloud Build, Artifact Registry, IAM Credentials, Secret Manager, Firestore, and Google Drive APIs.
-2. Create a Firestore Native-mode database.
-3. Create the administrator OAuth Web client and authorize the administrator account for `https://www.googleapis.com/auth/drive.file` with offline access.
-4. Create the `Rumin AI Central Memory` folder in the administrator's My Drive using that same OAuth client; record its folder ID.
-5. Create three Secret Manager secrets with these exact names and add the values as secret versions:
-   - `RUMIN_ADMIN_OAUTH_CLIENT_ID`
-   - `RUMIN_ADMIN_OAUTH_CLIENT_SECRET`
-   - `RUMIN_ADMIN_DRIVE_REFRESH_TOKEN`
-6. Create a dedicated Cloud Run runtime service account. Grant it Firestore access (for example, `roles/datastore.user`) and `roles/secretmanager.secretAccessor` on the three secrets. The Drive OAuth refresh token is the identity used to access the administrator's Drive; the runtime service account does not replace it.
-7. Configure Workload Identity Federation for this GitHub repository. Restrict the provider attribute condition to this repository and the intended deployment branch/environment. Grant the GitHub deploy service account `roles/run.admin`, `roles/cloudbuild.builds.editor`, `roles/artifactregistry.writer`, `roles/iam.serviceAccountUser` on the runtime service account, and permission to deploy with the configured secrets. Do not create a downloadable service-account key.
+1. Create a standalone Apps Script project under the administrator Google account.
+2. Copy `Code.gs` and `appsscript.json` from the repository.
+3. Run `setupRuminBroker()` once and approve Drive + external-request access.
+4. Deploy as a Web App, **execute as the administrator**, with access set to **Anyone** if available.
+5. Set the resulting `/exec` URL as the Android build variable `RUMIN_CENTRAL_BROKER_URL`.
 
-## 2. GitHub Environment configuration
+No Google password, refresh token, OAuth client secret, or service-account key is required. The script verifies the user's Google access token during enrollment, stores only SHA-256 hashes of device tokens, and stores client-encrypted memory envelopes in the administrator's Drive.
 
-Create a GitHub Environment named `production` and add these **environment variables**:
+## API transport
 
-| Variable | Value |
-|---|---|
-| `GCP_PROJECT_ID` | Google Cloud project ID |
-| `GCP_REGION` | Cloud Run region, e.g. `asia-south1` |
-| `GCP_WIF_PROVIDER` | Full Workload Identity Provider resource name |
-| `GCP_DEPLOY_SERVICE_ACCOUNT` | Email of the GitHub deployment service account |
-| `GCP_RUNTIME_SERVICE_ACCOUNT` | Email of the Cloud Run runtime service account |
-| `RUMIN_DRIVE_ROOT_FOLDER_ID` | ID of the administrator-owned Drive root folder |
+Apps Script only exposes `doGet` and `doPost` handlers and does not expose arbitrary request headers. Android therefore sends all broker operations as POST requests, with the route in a query parameter and the access/device token in the JSON body. Credentials are never placed in the URL.
 
-No OAuth refresh token or client secret should be placed in GitHub variables, repository files, or the Android app. Those values belong only in Secret Manager.
+## Limits
 
-## 3. Deploy
+This is a no-card initial deployment path, not unlimited free hosting. Apps Script has daily quotas and execution-time limits. The device registry is a single Drive JSON file protected by a script lock; this is intended for an initial/small rollout and must be load-tested before large-scale multi-tenant use. WorkManager sync remains best-effort.
 
-After the Google Cloud and GitHub environment setup is complete, open **Actions → Deploy Rumin Central Drive Broker → Run workflow** and run it against the approved deployment branch.
+## Verification
 
-The workflow uses GitHub OIDC / Workload Identity Federation and deploys the broker to Cloud Run. The service is publicly reachable because Android cannot use a Cloud Run service-account credential; all memory/device routes still require the broker's application-level bearer token. Keep that check enabled and configure quotas/monitoring before production use.
+GitHub CI can validate source syntax and Android compilation. It cannot authorize or deploy the administrator's Apps Script project. After the one-time deployment, verify Google enrollment, encrypted upload, restore, and device revocation using a test account before enabling production sync.
 
-## 4. Configure Android builds
-
-After Cloud Run reports a successful deployment, copy the HTTPS service URL and add it as the GitHub Actions variable or secret `RUMIN_CENTRAL_BROKER_URL` used by the Android build. Rebuild the Android app and verify enrollment, encrypted upload, restore, and device revocation with a test Google account before production release.
-
-## 5. What CI does not prove
-
-Pull-request CI checks source syntax, tests, and Android compilation. It does not prove that Google OAuth consent, Secret Manager permissions, Cloud Run deployment, Drive file access, or real-device background sync work. Those require the deployment and integration tests above.
+Official documentation:
+- https://developers.google.com/apps-script/guides/web
+- https://developers.google.com/apps-script/guides/services/quotas
