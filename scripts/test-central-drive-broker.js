@@ -24,6 +24,8 @@ assert.ok(worker.includes('markSyncFailed(applicationContext, message)'), 'worke
 assert.ok(store.includes('fun syncStatus(context: Context): String'), 'store must expose current sync state');
 assert.ok(store.includes('fun lastSyncError(context: Context): String'), 'store must expose last sync error');
 assert.ok(store.includes('putString(SYNC_STATUS, "synced")'), 'successful upload must persist success state');
+assert.ok(store.includes('fun markSnapshotAlreadySynced(context: Context)'), 'unchanged snapshots must clear stale pending state');
+assert.ok(worker.includes('markSnapshotAlreadySynced(applicationContext)'), 'unchanged snapshots must not change last upload time but must clear stale state');
 assert.ok(activity.includes('প্রথম encrypted Memory Upload queue-তে রাখা হয়েছে'), 'enrollment must report queued upload, not completed sync');
 assert.ok(!activity.includes('Central Admin Drive-এ স্বয়ংক্রিয় Memory Sync চালু হয়েছে'), 'old false-success message must be removed');
 assert.ok(activity.includes('fun getCentralMemorySyncStatus(): String'), 'native bridge must expose sync state');
