@@ -21,7 +21,7 @@ The administrator must deploy the Apps Script Web App before Android sync can wo
 5. Open the deployed URL with ?route=%2Fhealthz; expect JSON with ok: true and service rumin-central-drive-broker-apps-script.
 6. The deployed /exec URL is configured in .github/workflows/build-apk.yml as RUMIN_CENTRAL_BROKER_URL.
 
-The administrator must complete the one-time authorization and deployment. No Google password, refresh token, client secret, or service-account key is embedded in the APK or repository.
+The administrator must complete the one-time authorization and deployment. No Google password, refresh token, client secret, or service-account key is embedded in the APK or repository. When `Code.gs` is updated, publish a new Web App version through **Deploy → Manage deployments → Edit → New version → Deploy**; verify the same `/exec` URL with `/healthz` afterward. Editing source alone does not update a versioned deployment.
 
 ## API protocol
 
