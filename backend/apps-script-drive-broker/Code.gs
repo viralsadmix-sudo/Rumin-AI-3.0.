@@ -8,6 +8,7 @@
  */
 
 const MAX_ENVELOPE_BYTES = 10 * 1024 * 1024;
+const MAX_REQUEST_BODY_CHARS = Math.ceil(MAX_ENVELOPE_BYTES * 4 / 3) + 128 * 1024;
 const REGISTRY_FILE_NAME = "rumin-device-registry-v1.json";
 const MEMORY_FILE_NAME = "memory-v1.json.enc";
 
@@ -49,7 +50,7 @@ function setupRuminBroker() {
 
 function parseBody_(e) {
   const raw = e && e.postData && e.postData.contents ? e.postData.contents : "{}";
-  if (raw.length > MAX_ENVELOPE_BYTES + 65536) throw new Error("Request body too large.");
+  if (raw.length > MAX_REQUEST_BODY_CHARS) throw new Error("Request body too large.");
   const value = JSON.parse(raw);
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid JSON body.");
   return value;
