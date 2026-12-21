@@ -64,4 +64,4 @@ const handleEnd = html.indexOf("/* ---------- Views", handleStart);
 if (!html.slice(handleStart, handleEnd).includes("isDirectHomeNavigationRequest(text)")) {
   throw new Error("Normal voice handler must route direct Home navigation locally");
 }
-process.stdout.write(`Passed ${utterances.length} semantic-routing gate cases, direct Home variants, and Live Voice bypass checks.\\n`);
+process.stdout.write(`Passed ${utterances.length} semantic-routing gate cases, direct Home variants, and Live Voice bypass checks.\n`);
