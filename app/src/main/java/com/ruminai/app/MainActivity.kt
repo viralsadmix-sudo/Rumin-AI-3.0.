@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var rootFrameLayout: FrameLayout
     private lateinit var proactiveCompanion: ProactiveCompanion
     private var textToSpeech: TextToSpeech? = null
+    @Volatile private var elevenLabsAudioTrack: android.media.AudioTrack? = null
     private var ttsReady = false
     private var pendingPermissionRequest: PermissionRequest? = null
     private var pendingNativeSpeech = false
@@ -1836,7 +1837,111 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun speak(text: String) { speakText(text) }
 
-        @JavascriptInterface fun stopSpeaking() { runOnUiThread { textToSpeech?.stop() } }
+        @JavascriptInterface fun hasElevenLabsKey(): Boolean =
+            SecureApiKeyStore.get(this@MainActivity, "rumin_elevenlabs_key").isNotBlank()
+
+        @JavascriptInterface fun speakElevenLabs(text: String): Boolean {
+            val spoken = text.trim().take(4000)
+            if (spoken.isBlank()) return false
+            val key = SecureApiKeyStore.get(this@MainActivity, "rumin_elevenlabs_key")
+            if (key.isBlank()) return false
+            aiExecutor.execute {
+                var track: android.media.AudioTrack? = null
+                try {
+                    val pcm = ElevenLabsSpeechClient.synthesize(key, spoken)
+                    val minBuffer = android.media.AudioTrack.getMinBufferSize(
+                        24000,
+                        android.media.AudioFormat.CHANNEL_OUT_MONO,
+                        android.media.AudioFormat.ENCODING_PCM_16BIT
+                    ).coerceAtLeast(4096)
+                    val format = android.media.AudioFormat.Builder()
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(24000)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                    val attributes = android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                    track = android.media.AudioTrack.Builder()
+                        .setAudioAttributes(attributes)
+                        .setAudioFormat(format)
+                        .setBufferSizeInBytes(minBuffer * 2)
+                        .setTransferMode(android.media.AudioTrack.MODE_STREAM)
+                        .build()
+                    if (track.state != android.media.AudioTrack.STATE_INITIALIZED) {
+                        throw IllegalStateException("ElevenLabs অডিও প্লেয়ার প্রস্তুত হয়নি।")
+                    }
+                    synchronized(this@MainActivity) {
+                        elevenLabsAudioTrack?.let { oldTrack ->
+                            try { oldTrack.pause(); oldTrack.flush(); oldTrack.stop() } catch (_: Exception) {}
+                            try { oldTrack.release() } catch (_: Exception) {}
+                        }
+                        elevenLabsAudioTrack = track
+                    }
+                    val activeTrack = track
+                    activeTrack.setPlaybackPositionUpdateListener(object : android.media.AudioTrack.OnPlaybackPositionUpdateListener {
+                        override fun onMarkerReached(audioTrack: android.media.AudioTrack) {
+                            synchronized(this@MainActivity) {
+                                if (elevenLabsAudioTrack === activeTrack) elevenLabsAudioTrack = null
+                            }
+                            try { activeTrack.stop() } catch (_: Exception) {}
+                            try { activeTrack.release() } catch (_: Exception) {}
+                            runOnUiThread {
+                                if (::webView.isInitialized) webView.evaluateJavascript(
+                                    "window.onNativeSpeakDone && window.onNativeSpeakDone(); window.onNativeTtsDone && window.onNativeTtsDone()", null
+                                )
+                            }
+                        }
+                        override fun onPeriodicNotification(audioTrack: android.media.AudioTrack) {}
+                    })
+                    activeTrack.play()
+                    var offset = 0
+                    while (offset < pcm.size) {
+                        val count = activeTrack.write(
+                            pcm, offset, minOf(8192, pcm.size - offset),
+                            android.media.AudioTrack.WRITE_BLOCKING
+                        )
+                        if (count <= 0) throw IllegalStateException("ElevenLabs অডিও প্লে করা যায়নি (write=$count)।")
+                        offset += count
+                    }
+                    activeTrack.setNotificationMarkerPosition(pcm.size / 2)
+                } catch (error: Exception) {
+                    synchronized(this@MainActivity) {
+                        if (elevenLabsAudioTrack === track) elevenLabsAudioTrack = null
+                    }
+                    try { track?.pause(); track?.flush(); track?.stop(); track?.release() } catch (_: Exception) {}
+                    runOnUiThread {
+                        if (ttsReady) {
+                            textToSpeech?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "rumin_elevenlabs_fallback")
+                            if (::webView.isInitialized) webView.evaluateJavascript(
+                                "window.onNativeTtsFallback && window.onNativeTtsFallback(" +
+                                    JSONObject.quote(error.message ?: "ElevenLabs TTS ব্যর্থ") + ")", null
+                            )
+                        } else if (::webView.isInitialized) {
+                            webView.evaluateJavascript(
+                                "window.onNativeTtsError && window.onNativeTtsError(" +
+                                    JSONObject.quote(error.message ?: "ElevenLabs TTS ব্যর্থ") + ")", null
+                            )
+                        }
+                    }
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface fun stopSpeaking() {
+            runOnUiThread {
+                textToSpeech?.stop()
+                synchronized(this@MainActivity) {
+                    elevenLabsAudioTrack?.let { track ->
+                        elevenLabsAudioTrack = null
+                        try { track.pause(); track.flush(); track.stop() } catch (_: Exception) {}
+                        try { track.release() } catch (_: Exception) {}
+                    }
+                }
+            }
+        }
 
         @JavascriptInterface fun stopSpeechRecognition() { runOnUiThread { continuousListening = false; continuousRecognizer?.cancel(); continuousRecognizer?.destroy(); continuousRecognizer = null; textToSpeech?.stop() } }
 
