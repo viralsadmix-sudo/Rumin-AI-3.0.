@@ -73,7 +73,7 @@ assert(answerLane[1].indexOf("['gemini',LS.get('rumin_gemini_key')]") < answerLa
 assert(plannerLane[1].indexOf("['groq',LS.get('rumin_groqcloud_key')]") < plannerLane[1].indexOf("['gemini',LS.get('rumin_gemini_key')]"), 'Task Planner must prefer Groq and fail over to Gemini');
 assert(html.includes("Task Planner ক্রম: Groq → Gemini Backup"), 'Settings must show the actual Task Planner provider order');
 assert(html.includes("কমান্ডের আগে বর্তমান স্ক্রিন ও লেখা পড়ছি…"), 'Rumin must inspect the current screen before planning every command');
-assert(html.includes("callTool('inspect_screen','smart','',7000)"), 'Every Rumin command must request a fresh native screen/OCR snapshot before the planner runs');
+assert(html.includes("callTool('inspect_screen','smart','',25000)"), 'Every Rumin command must request a fresh native screen/OCR snapshot before the planner runs');
 assert(html.includes("get_rumin_visual_capabilities"), 'Agent must retain camera capability inspection');
 
 
