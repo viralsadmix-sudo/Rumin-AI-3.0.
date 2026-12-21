@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val ruminCentralBrokerUrl = providers.gradleProperty("ruminCentralBrokerUrl")
+    .orElse(providers.environmentVariable("RUMIN_CENTRAL_BROKER_URL"))
+    .getOrElse("")
+
 android {
     namespace = "com.ruminai.app"
     compileSdk = 35
@@ -25,6 +29,7 @@ android {
         targetSdk = 35
         versionCode = System.getenv("RUMIN_VERSION_CODE")?.toIntOrNull() ?: 34
         versionName = System.getenv("RUMIN_VERSION_NAME") ?: "3.0.34"
+        buildConfigField("String", "RUMIN_CENTRAL_BROKER_URL", "\"${ruminCentralBrokerUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
 
     // Configure a release signer only when the protected keystore is present.
@@ -94,6 +99,7 @@ dependencies {
     implementation("androidx.camera:camera-view:1.4.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.android.gms:play-services-auth:22.0.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Official sherpa-onnx Android AAR is downloaded and SHA-256 verified in CI.
