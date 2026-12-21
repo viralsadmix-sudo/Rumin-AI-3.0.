@@ -1881,9 +1881,12 @@ class MainActivity : ComponentActivity() {
                         }
                         elevenLabsSynthesisCall = synthesisCall
                     }
-                    val pcm = ElevenLabsSpeechClient.readSynthesisPcm(synthesisCall)
-                    synchronized(this@MainActivity) {
-                        if (elevenLabsSynthesisCall === synthesisCall) elevenLabsSynthesisCall = null
+                    val pcm = try {
+                        ElevenLabsSpeechClient.readSynthesisPcm(synthesisCall)
+                    } finally {
+                        synchronized(this@MainActivity) {
+                            if (elevenLabsSynthesisCall === synthesisCall) elevenLabsSynthesisCall = null
+                        }
                     }
                     if (requestGeneration != elevenLabsRequestGeneration) return@execute
                     val minBuffer = android.media.AudioTrack.getMinBufferSize(
