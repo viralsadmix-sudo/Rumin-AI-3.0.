@@ -1863,13 +1863,14 @@ class MainActivity : ComponentActivity() {
                         .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                         .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build()
-                    track = android.media.AudioTrack.Builder()
+                    val createdTrack = android.media.AudioTrack.Builder()
                         .setAudioAttributes(attributes)
                         .setAudioFormat(format)
                         .setBufferSizeInBytes(minBuffer * 2)
                         .setTransferMode(android.media.AudioTrack.MODE_STREAM)
                         .build()
-                    if (track.state != android.media.AudioTrack.STATE_INITIALIZED) {
+                    track = createdTrack
+                    if (createdTrack.state != android.media.AudioTrack.STATE_INITIALIZED) {
                         throw IllegalStateException("ElevenLabs অডিও প্লেয়ার প্রস্তুত হয়নি।")
                     }
                     synchronized(this@MainActivity) {
@@ -1877,9 +1878,10 @@ class MainActivity : ComponentActivity() {
                             try { oldTrack.pause(); oldTrack.flush(); oldTrack.stop() } catch (_: Exception) {}
                             try { oldTrack.release() } catch (_: Exception) {}
                         }
-                        elevenLabsAudioTrack = track
+                        elevenLabsAudioTrack = createdTrack
                     }
-                    val activeTrack = track
+                    val activeTrack = createdTrack
+                    activeTrack.setNotificationMarkerPosition(pcm.size / 2)
                     activeTrack.setPlaybackPositionUpdateListener(object : android.media.AudioTrack.OnPlaybackPositionUpdateListener {
                         override fun onMarkerReached(audioTrack: android.media.AudioTrack) {
                             synchronized(this@MainActivity) {
@@ -1905,7 +1907,6 @@ class MainActivity : ComponentActivity() {
                         if (count <= 0) throw IllegalStateException("ElevenLabs অডিও প্লে করা যায়নি (write=$count)।")
                         offset += count
                     }
-                    activeTrack.setNotificationMarkerPosition(pcm.size / 2)
                 } catch (error: Exception) {
                     synchronized(this@MainActivity) {
                         if (elevenLabsAudioTrack === track) elevenLabsAudioTrack = null
