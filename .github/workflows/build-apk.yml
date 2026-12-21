@@ -159,8 +159,8 @@ jobs:
           for APK in app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/app-universal.apk; do
             test -s "$APK"
             CERT_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"
-            printf '%s\\n' "$CERT_OUTPUT"
-            ACTUAL_CERT="$(printf '%s\\n' "$CERT_OUTPUT" | sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' | head -n 1 | tr -d ':[:space:]' | tr 'A-F' 'a-f')"
+            printf '%s\n' "$CERT_OUTPUT"
+            ACTUAL_CERT="$(printf '%s\n' "$CERT_OUTPUT" | sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' | head -n 1 | tr -d ':[:space:]' | tr 'A-F' 'a-f')"
             [[ -n "$ACTUAL_CERT" && "$ACTUAL_CERT" == "$EXPECTED_CERT" ]] || { echo "::error::Built APK certificate differs from the installed production app: $APK"; exit 1; }
           done
           echo "PASS: both APK signatures match the production in-place update certificate."
