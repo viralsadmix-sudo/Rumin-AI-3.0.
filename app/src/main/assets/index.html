@@ -1273,7 +1273,7 @@ function normalizeAgentPlan(value){
     if(action&&typeof action==='object'&&!Array.isArray(action)){
       const args=action.args&&typeof action.args==='object'&&!Array.isArray(action.args)?action.args:
         action.arguments&&typeof action.arguments==='object'&&!Array.isArray(action.arguments)?action.arguments:{};
-      const mapped={tool:String(action.tool||action.name||action.function||action.function_name||'').trim()};
+      const mapped={tool:String(action.tool||action.name||action.function||action.function_name||'').trim().toLowerCase()};
       const a=action.a??args.a??args.app??args.target??args.query??args.text;
       const b=action.b??args.b??args.message??args.content;
       if(a!==undefined&&a!==null)mapped.a=a;
