@@ -119,17 +119,6 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private val proactiveCameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted && ::proactiveCompanion.isInitialized) {
-            proactiveCompanion.start()
-        } else if (!granted && ::webView.isInitialized) {
-            webView.evaluateJavascript(
-                "window.onNativeCommandResult && window.onNativeCommandResult(false, 'স্বয়ংক্রিয় Visual Companion চালু হয়নি: Camera permission দেওয়া হয়নি।')",
-                null
-            )
-        }
-    }
-
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val request = pendingPermissionRequest
         pendingPermissionRequest = null
@@ -314,13 +303,8 @@ class MainActivity : ComponentActivity() {
             false
         }
         setContentView(rootFrameLayout)
-        // Automatically start the companion; Android still requires its runtime
-        // camera permission. No in-app toggle or extra user click is needed.
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            proactiveCompanion.start()
-        } else {
-            proactiveCameraPermission.launch(Manifest.permission.CAMERA)
-        }
+        // Camera/visual companion is never started or permission-requested on app launch.
+        // Camera access is initiated only through an explicit user-requested Live tool.
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
