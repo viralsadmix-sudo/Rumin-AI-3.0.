@@ -21,9 +21,20 @@ requireMatch(html, /reply\('হ্যালো বস, শুনছি[।.]'/,'
 requireMatch(main, /RuminChatHistoryStore\.loadRecent\(this@MainActivity, 30\)/,'Live Voice start must load the durable local conversation archive.');
 requireMatch(main, /EXTRA_CONVERSATION_HISTORY/,'MainActivity must pass archived history to the Live Voice service.');
 requireMatch(service, /conversationHistory = intent\.getStringExtra\(EXTRA_CONVERSATION_HISTORY\)/,'Live Voice service must retain the restored conversation context.');
-requireMatch(service, /conversationHistory\s*\n\s*\)/,'Live Voice session and reconnects must receive the retained context.');
+requireMatch(service, /conversationHistory\s*,\s*conversationModeInstruction/,'Live Voice session and reconnects must receive both archived context and selected language mode.');
 requireMatch(live, /initialConversationHistory/,'Gemini Live must accept persisted conversation context.');
 requireMatch(live, /recentConversationContext\(\)/,'Gemini Live setup must inject recent conversation context.');
+requireMatch(main, /EXTRA_MODE_INSTRUCTION/,'MainActivity must pass the selected conversation mode to Live Voice.');
+requireMatch(service, /EXTRA_MODE_INSTRUCTION/,'Live Voice service must retain the selected conversation mode.');
+requireMatch(live, /conversationModeInstruction/,'Gemini Live system instruction must receive the selected conversation mode.');
+requireMatch(live, /set_conversation_mode/,'Live Voice must expose an explicit mode-switch tool.');
+requireMatch(html, /function getModeInstruction\(\)/,'WebView must build the current language-mode instruction.');
+requireMatch(html, /function checkModeCommand\(text\)/,'WebView must only change mode on explicit natural-language commands.');
+requireMatch(html, /function afterReply\(\)/,'WebView must persist the daily greeting after an assistant reply.');
+requireMatch(live, /ডিফল্টে সম্মানসূচক “আপনি\/আপনার” ব্যবহার করবে/,'Live Voice default must use respectful address.');
+forbidMatch(live, /রোমান্টিক ও আদুরে কথার ধরন/,'Live Voice must not default to romantic/affectionate mode.');
+forbidMatch(live, /ঠিক আছে সোনা, করছি/,'Live Voice action acknowledgements must not use affectionate terms by default.');
+
 requireMatch(live, /নিজে থেকে কথা শুরু করবে না[\s\S]{0,220}কীভাবে সাহায্য করতে পারি/,'Live Voice system instruction must prohibit unsolicited greetings and generic help prompts.');
 requireMatch(live, /rows\.length\(\) - 20/,'Live Voice should restore a useful recent history window.');
 requireMatch(store, /ORDER BY id DESC LIMIT \?/,'Conversation archive must retrieve the most recent persisted turns.');
