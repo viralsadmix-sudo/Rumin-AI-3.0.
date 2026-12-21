@@ -2559,15 +2559,19 @@ on('save',()=>{
   LS.set('rumin_provider','gemini');LS.set('rumin_gemini_model','gemini-3.8-flash');
   $('set').classList.remove('open');add('AI Provider Key এনক্রিপ্ট করে সেভ হয়েছে। যেগুলোর Key আছে সেগুলোই ব্যবহার হবে।','s');status('নিরাপদ Multi-AI Key সেটিংস সেভ হয়েছে')
 });
-async function verifyElevenLabsKey(){
+window.onElevenLabsKeyVerified=(ok,message)=>{
+  status(message||(ok?'ElevenLabs Key যাচাই সফল ✓':'ElevenLabs Key যাচাই হয়নি'));
+};
+function verifyElevenLabsKey(){
   const key=$('ke').value.trim();
   if(!key){status('আগে ElevenLabs API Key লিখুন');return}
-  status('ElevenLabs API Key যাচাই হচ্ছে…');
+  status('ElevenLabs API Key Android থেকে যাচাই হচ্ছে…');
   try{
-    const response=await fetch('https://api.elevenlabs.io/v1/user',{headers:{'xi-api-key':key}});
-    if(!response.ok){let detail='HTTP '+response.status;try{const j=await response.json();detail=j.detail?.message||j.detail?.status||detail}catch(e){}throw new Error(detail)}
-    const saved=LS.set('rumin_elevenlabs_key',key);if(!saved)throw new Error('Android Keystore-এ Key নিরাপদে রাখা যায়নি');
-    status('ElevenLabs Key যাচাই সফল ✓ এবং Android Keystore-এ নিরাপদে সেভ হয়েছে');
+    if(N&&typeof N.verifyElevenLabsKey==='function'){
+      if(!N.verifyElevenLabsKey(key))throw new Error('Native যাচাই শুরু করা যায়নি');
+      return;
+    }
+    status('এই অ্যাপে Native Key verification bridge পাওয়া যায়নি। অ্যাপ আপডেট প্রয়োজন।');
   }catch(e){status('ElevenLabs Key যাচাই হয়নি: '+(e.message||'নেটওয়ার্ক সমস্যা'))}
 }
 on('verifyElevenLabs',verifyElevenLabsKey);
