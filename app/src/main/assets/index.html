@@ -291,6 +291,21 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
   <div class="row"><button class="g" id="verifyGemini">Gemini Key যাচাই</button><button class="g" id="verifyElevenLabs">ElevenLabs Key যাচাই</button></div>
   <p>Task Planner ক্রম: Groq → Gemini Backup। সাধারণ উত্তর ও Live Voice-এর Gemini সংযোগ আলাদা।</p>
   <p>নোট: API Key Android Keystore দিয়ে এই ডিভাইসে এনক্রিপ্ট করে রাখা হয়; সার্ভারে পাঠিয়ে রাখা হয় না। API ব্যবহারে খরচ হতে পারে।</p>
+  <section style="margin:16px 0;padding:14px;border:1px solid #35cfff88;border-radius:14px;background:rgba(8,35,78,.72)">
+    <h3 style="margin:0 0 8px;color:#52e5ff">Google Drive + Gmail — স্থায়ী Memory</h3>
+    <p style="font-size:12px;opacity:.86">Rumin-এর সংরক্ষিত তথ্য, কথোপকথন, অসমাপ্ত কাজ ও নির্বাচিত Gmail তথ্য Google Drive-এ AES-256-GCM এনক্রিপ্ট করে রাখা হবে। Backup password Rumin সংরক্ষণ করে না।</p>
+    <p id="googleMemoryAccount" style="font-size:12px;color:#a9f3ff">Google Account এখনো সংযুক্ত নয়।</p>
+    <div class="row"><button class="g" id="connectGoogleMemory">Google Account সংযুক্ত / যাচাই</button></div>
+    <label for="cloudMemoryPassword">Drive Memory Password (কমপক্ষে ১০ অক্ষর)</label>
+    <input id="cloudMemoryPassword" type="password" autocomplete="new-password" placeholder="নিজের গোপন Memory Password দিন">
+    <div class="row"><button class="g" id="driveMemoryBackup">Drive-এ Memory Backup</button><button class="g" id="driveMemoryRestore">Drive থেকে Restore</button></div>
+    <label for="gmailMemoryQuery">Gmail Search (Gmail query)</label>
+    <input id="gmailMemoryQuery" value="newer_than:30d" placeholder="যেমন: from:example@gmail.com newer_than:7d">
+    <p style="font-size:11px;opacity:.75">Gmail Sync-এ শুধু Subject, প্রেরক, তারিখ ও ছোট Snippet নেওয়া হবে; ইমেইলের সম্পূর্ণ Body বা Attachment ডাউনলোড হবে না।</p>
+    <div class="row"><button class="g" id="gmailMemorySync">Gmail তথ্য সংগ্রহ করে Drive-এ সংরক্ষণ</button></div>
+    <p id="cloudMemoryStatus" role="status" style="font-size:12px;margin:8px 0 0">এখনো Google Memory Sync করা হয়নি।</p>
+    <pre id="gmailMemoryResults" style="display:none;white-space:pre-wrap;max-height:180px;overflow:auto;font-size:11px;color:#d8f6ff"></pre>
+  </section>
   <div class="row"><button class="g" id="clr">কথোপকথন মুছুন</button><button id="save">সেভ করুন</button></div>
   <p>ফোন কন্ট্রোলের জন্য: Accessibility সেবা চালু রাখুন। Android 13+ এ সাইডলোড করা অ্যাপে App info → ⋮ → “Allow restricted settings” দিতে হতে পারে।</p>
   <div class="row"><button class="g" id="perm">অনুমতি চালু করুন</button><button class="g" id="close">বন্ধ করুন</button></div>
@@ -2271,6 +2286,7 @@ function updatePhoneAwarenessSettings(){
   $('phoneAutoRead').textContent='Auto Read: '+(auto?'চালু':'বন্ধ');
 }
 function openSettings(){
+  try{const account=N&&typeof N.getGoogleAccountEmail==='function'?N.getGoogleAccountEmail():'';$('googleMemoryAccount').textContent=account?'সংযুক্ত Google Account: '+account:'Google Account এখনো সংযুক্ত নয়।'}catch(e){}
   $('kg').value=LS.get('rumin_gemini_key');
   $('ke').value=LS.get('rumin_elevenlabs_key');
   $('kq').value=LS.get('rumin_groqcloud_key');
@@ -2545,6 +2561,69 @@ on('voiceFingerprintEnroll',()=>requestVoiceFingerprintPin('enroll'));
 on('voiceFingerprintTest',()=>requestVoiceFingerprintPin('verify'));
 on('verifyGemini',verifyGeminiKey);
 on('clearKeys',()=>{const ok=['rumin_gemini_key','rumin_grok_key','rumin_openai_key','rumin_muse_key','rumin_groqcloud_key','rumin_elevenlabs_key'].map(k=>LS.set(k,'')).every(Boolean);['kg','kq','ke'].forEach(k=>$(k).value='');status(ok?'সব সংরক্ষিত AI API Key নিরাপদে মুছে ফেলা হয়েছে':'কিছু API Key Android Keystore থেকে মুছতে সমস্যা হয়েছে')});
+function buildRuminCloudSnapshot(){
+  const keys=['rumin_text_history','rumin_voice_history','rumin_saved_facts','rumin_agent_skills_v1','rumin_provider','rumin_gemini_model'];
+  const webStorage={};keys.forEach(k=>{const value=localStorage.getItem(k);if(value!==null)webStorage[k]=value});
+  const native={
+    savedFacts:N&&typeof N.loadMemory==='function'?N.loadMemory('facts'):'[]',
+    savedSummary:N&&typeof N.loadMemory==='function'?N.loadMemory('summary'):'null',
+    chatHistory:N&&typeof N.loadChatHistory==='function'?N.loadChatHistory(200):'[]',
+    tasks:N&&typeof N.listPersistentTasks==='function'?N.listPersistentTasks(false):'[]',
+    checkpoint:N&&typeof N.loadAgentCheckpoint==='function'?N.loadAgentCheckpoint():'',
+    auditLog:N&&typeof N.loadAgentAuditLog==='function'?N.loadAgentAuditLog():'[]'
+  };
+  return JSON.stringify({format:'rumin-ai-backup',version:1,createdAt:new Date().toISOString(),webStorage,native});
+}
+window.onRuminCloudMemoryStatus=(ok,message)=>{
+  const el=$('cloudMemoryStatus');if(el)el.textContent=message|| (ok?'Google Memory কাজ সম্পন্ন':'Google Memory কাজ ব্যর্থ');
+  const account=N&&typeof N.getGoogleAccountEmail==='function'?N.getGoogleAccountEmail():'';
+  if(account)$('googleMemoryAccount').textContent='সংযুক্ত Google Account: '+account;
+};
+window.onRuminDriveMemoryRestored=(raw)=>{
+  try{
+    const backup=JSON.parse(raw);
+    if(!backup||backup.format!=='rumin-ai-backup'||backup.version!==1)throw new Error('Backup format সঠিক নয়');
+    if(!N||typeof N.restoreCloudMemorySnapshot!=='function'||!N.restoreCloudMemorySnapshot(raw))throw new Error('Native Memory restore সম্পূর্ণ হয়নি');
+    const remote=backup.webStorage||{};
+    Object.keys(remote).forEach(key=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,remote[key])});
+    window.__ruminGmailArchive=backup.gmail||null;
+    $('cloudMemoryStatus').textContent='Drive Memory Restore হয়েছে। সংরক্ষিত তথ্য ও ইতিহাস যাচাই করে অ্যাপ রিফ্রেশ হচ্ছে…';
+    setTimeout(()=>location.reload(),900);
+  }catch(e){$('cloudMemoryStatus').textContent='Restore ব্যর্থ: '+(e.message||'অজানা সমস্যা')}
+};
+window.onRuminGmailMemoryResult=(raw)=>{
+  try{
+    const result=JSON.parse(raw),messages=Array.isArray(result.messages)?result.messages:[];
+    const lines=messages.slice(0,15).map((m,i)=>(i+1)+'. '+(m.subject||'(Subject নেই)')+'\n   '+(m.from||'প্রেরক অজানা')+' · '+(m.date||'')+'\n   '+(m.snippet||''));
+    $('gmailMemoryResults').style.display='block';
+    $('gmailMemoryResults').textContent='Google Account: '+(result.accountEmail||'')+'\nমোট ইমেইল: '+messages.length+'\n\n'+(lines.join('\n\n')||'এই Query-তে কোনো ইমেইল পাওয়া যায়নি।');
+  }catch(e){$('gmailMemoryResults').style.display='block';$('gmailMemoryResults').textContent='Gmail ফলাফল পড়া যায়নি।'}
+};
+on('connectGoogleMemory',()=>{
+  if(!N||typeof N.connectGoogleAccount!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Google Authorization নেই।';return}
+  $('cloudMemoryStatus').textContent='Google Account অনুমতি চাওয়া হচ্ছে…';N.connectGoogleAccount();
+});
+on('driveMemoryBackup',()=>{
+  const password=$('cloudMemoryPassword').value||'';
+  if(password.length<10){$('cloudMemoryStatus').textContent='কমপক্ষে ১০ অক্ষরের Drive Memory Password দিন।';return}
+  if(!N||typeof N.startDriveMemoryBackup!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Drive Memory সুবিধা নেই।';return}
+  $('cloudMemoryStatus').textContent='Memory snapshot তৈরি করে Google Drive-এ এনক্রিপ্টেড Backup হচ্ছে…';
+  N.startDriveMemoryBackup(buildRuminCloudSnapshot(),password);
+});
+on('driveMemoryRestore',()=>{
+  const password=$('cloudMemoryPassword').value||'';
+  if(password.length<10){$('cloudMemoryStatus').textContent='Backup করার সময় ব্যবহৃত Password দিন।';return}
+  if(!N||typeof N.startDriveMemoryRestore!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Drive Restore সুবিধা নেই।';return}
+  $('cloudMemoryStatus').textContent='Google Drive থেকে সর্বশেষ Backup খোঁজা হচ্ছে…';N.startDriveMemoryRestore(password);
+});
+on('gmailMemorySync',()=>{
+  const password=$('cloudMemoryPassword').value||'';
+  const query=$('gmailMemoryQuery').value||'newer_than:30d';
+  if(password.length<10){$('cloudMemoryStatus').textContent='Gmail তথ্য Drive-এ সংরক্ষণ করতে কমপক্ষে ১০ অক্ষরের Memory Password দিন।';return}
+  if(!N||typeof N.startGmailMemorySync!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Gmail Memory সুবিধা নেই।';return}
+  $('cloudMemoryStatus').textContent='Gmail অনুমতি নিয়ে নির্বাচিত Query-এর ইমেইল metadata পড়া হচ্ছে এবং Drive-এ এনক্রিপ্টেড সংরক্ষণ হচ্ছে…';
+  N.startGmailMemorySync(buildRuminCloudSnapshot(),query,password);
+});
 on('clr',()=>{const ok=N&&typeof N.clearChatHistory==='function'&&N.clearChatHistory();if(!ok){status('সংরক্ষিত ইতিহাস মুছতে সমস্যা হয়েছে');return}hist=[];LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');$('log').innerHTML='';$('set').classList.remove('open');status('সংরক্ষিত কথোপকথন মুছে ফেলা হয়েছে')});
 on('perm',()=>{$('set').classList.remove('open');if(!N||typeof N.performCommand!=='function'){status('Native permission bridge পাওয়া যায়নি।');return}try{N.performCommand('requestpermissions','','','');setTimeout(()=>{try{if(N&&typeof N.performCommand==='function')N.performCommand('accessibility','','','')}catch(e){status('Accessibility Settings খোলা যায়নি। ফোনের Settings থেকে RUMIN AI চালু করুন।')}},7000)}catch(e){status('অনুমতির অনুরোধ পাঠানো যায়নি: '+(e.message||'অজানা সমস্যা'))}});
 function net(){const o=navigator.onLine;$('netT').textContent=o?'Online':'Offline';$('dot').style.background=o?'#12b886':'#868e96'}

@@ -28,6 +28,10 @@ import android.view.Gravity
 import androidx.camera.view.PreviewView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.IntentSenderRequest
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -57,6 +61,25 @@ class MainActivity : ComponentActivity() {
     private val nativeApprovalTokens = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val activeAiConnections = java.util.concurrent.ConcurrentHashMap<String, HttpURLConnection>()
     private val cancelledAiRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val cloudMemoryExecutor = Executors.newSingleThreadExecutor()
+    @Volatile private var pendingCloudMode = ""
+    @Volatile private var pendingCloudSnapshot = ""
+    @Volatile private var pendingCloudPassword = ""
+    @Volatile private var pendingGmailQuery = ""
+
+    private val googleMemoryAuthorizationLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == RESULT_OK) {
+            try {
+                val authorization = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(result.data)
+                executeGoogleMemoryOperation(authorization.accessToken.orEmpty())
+            } catch (error: Exception) {
+                notifyCloudMemory(false, "Google অনুমতি সম্পন্ন হয়নি: ${error.message ?: "অজানা সমস্যা"}")
+            }
+        } else {
+            clearPendingGoogleMemory()
+            notifyCloudMemory(false, "Google Account অনুমতি বাতিল করা হয়েছে।")
+        }
+    }
     private data class ActiveWhatsAppVoiceJob(
         val engine: TextToSpeech,
         val audio: File,
@@ -623,7 +646,171 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+
+    private fun authorizeGoogleMemory(mode: String, snapshot: String = "", password: String = "", gmailQuery: String = "") {
+        runOnUiThread {
+            pendingCloudMode = mode
+            pendingCloudSnapshot = snapshot
+            pendingCloudPassword = password
+            pendingGmailQuery = gmailQuery
+            val scopes = mutableListOf(
+                Scope("openid"),
+                Scope("email"),
+                Scope("profile"),
+                Scope("https://www.googleapis.com/auth/drive.file")
+            )
+            if (mode == "gmail") scopes.add(Scope("https://www.googleapis.com/auth/gmail.readonly"))
+            val request = AuthorizationRequest.builder().setRequestedScopes(scopes).build()
+            Identity.getAuthorizationClient(this)
+                .authorize(request)
+                .addOnSuccessListener { authorization ->
+                    if (authorization.hasResolution()) {
+                        val pendingIntent = authorization.pendingIntent
+                        if (pendingIntent == null) {
+                            notifyCloudMemory(false, "Google অনুমতির অনুরোধ পাওয়া যায়নি।")
+                        } else {
+                            googleMemoryAuthorizationLauncher.launch(
+                                IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+                            )
+                        }
+                    } else {
+                        executeGoogleMemoryOperation(authorization.accessToken.orEmpty())
+                    }
+                }
+                .addOnFailureListener { error ->
+                    notifyCloudMemory(false, "Google সংযোগ ব্যর্থ: ${error.message ?: "অনুমতি পাওয়া যায়নি"}")
+                }
+        }
+    }
+
+    private fun executeGoogleMemoryOperation(accessToken: String) {
+        if (accessToken.isBlank()) {
+            notifyCloudMemory(false, "Google থেকে Access Token পাওয়া যায়নি।")
+            return
+        }
+        val mode = pendingCloudMode
+        val snapshot = pendingCloudSnapshot
+        val password = pendingCloudPassword
+        val query = pendingGmailQuery
+        cloudMemoryExecutor.execute {
+            try {
+                val email = GmailMemoryManager.accountEmail(accessToken)
+                getSharedPreferences("rumin_google_account", MODE_PRIVATE)
+                    .edit().putString("email", email).apply()
+                when (mode) {
+                    "account" -> notifyCloudMemory(true, "Google Account সংযুক্ত: $email")
+                    "backup" -> {
+                        val name = DriveBackupManager.upload(accessToken, snapshot, password)
+                        notifyCloudMemory(true, "এনক্রিপ্টেড Drive Memory Backup সফল: $name ($email)")
+                    }
+                    "restore" -> {
+                        val restored = DriveBackupManager.restore(accessToken, password)
+                        val parsed = JSONObject(restored)
+                        require(parsed.optString("format") == "rumin-ai-backup" && parsed.optInt("version") == 1) {
+                            "Drive backup-এর format সঠিক নয়।"
+                        }
+                        runOnUiThread {
+                            webView.evaluateJavascript(
+                                "window.onRuminDriveMemoryRestored && window.onRuminDriveMemoryRestored(${JSONObject.quote(restored)})",
+                                null
+                            )
+                            notifyCloudMemory(true, "Google Drive থেকে Memory Restore সম্পন্ন হয়েছে ($email)।")
+                        }
+                    }
+                    "gmail" -> {
+                        val gmail = GmailMemoryManager.searchMetadata(accessToken, query)
+                        val archive = try { JSONObject(snapshot) } catch (_: Exception) { JSONObject() }
+                        archive.put("googleAccountEmail", email)
+                            .put("gmail", gmail)
+                            .put("gmailSyncedAt", System.currentTimeMillis())
+                        val name = DriveBackupManager.upload(accessToken, archive.toString(), password)
+                        val result = JSONObject(gmail.toString())
+                            .put("accountEmail", email)
+                            .put("driveFile", name)
+                        runOnUiThread {
+                            webView.evaluateJavascript(
+                                "window.onRuminGmailMemoryResult && window.onRuminGmailMemoryResult(${JSONObject.quote(result.toString())})",
+                                null
+                            )
+                            notifyCloudMemory(true, "Gmail থেকে ${gmail.optInt("count")}টি ইমেইলের তথ্য এনক্রিপ্ট করে Drive-এ সংরক্ষণ হয়েছে ($email)।")
+                        }
+                    }
+                    else -> notifyCloudMemory(false, "অজানা Google Memory কাজ।")
+                }
+            } catch (error: Exception) {
+                notifyCloudMemory(false, "Google Memory কাজ ব্যর্থ: ${error.message ?: "অজানা সমস্যা"}")
+            } finally {
+                pendingCloudMode = ""
+                pendingCloudSnapshot = ""
+                pendingCloudPassword = ""
+                pendingGmailQuery = ""
+            }
+        }
+    }
+
+    private fun clearPendingGoogleMemory() {
+        pendingCloudMode = ""
+        pendingCloudSnapshot = ""
+        pendingCloudPassword = ""
+        pendingGmailQuery = ""
+    }
+
+    private fun notifyCloudMemory(ok: Boolean, message: String) {
+        if (!ok) clearPendingGoogleMemory()
+        val script = "window.onRuminCloudMemoryStatus && window.onRuminCloudMemoryStatus($ok, ${JSONObject.quote(message)})"
+        runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(script, null) }
+    }
+
+    private fun restoreCloudMemory(raw: String): Boolean = try {
+        val backup = JSONObject(raw)
+        require(backup.optString("format") == "rumin-ai-backup" && backup.optInt("version") == 1)
+        val native = backup.optJSONObject("native") ?: JSONObject()
+        val facts = native.optString("savedFacts", "[]")
+        val summary = native.optString("savedSummary", "null")
+        val chatHistory = native.optString("chatHistory", "[]")
+        val tasks = native.optString("tasks", "[]")
+        val checkpoint = native.optString("checkpoint", "")
+        val auditLog = native.optString("auditLog", "[]")
+        val factsOk = RuminSavedMemoryStore.save(this, "facts", facts)
+        val summaryOk = RuminSavedMemoryStore.save(this, "summary", summary)
+        val chatOk = RuminChatHistoryStore.importLegacy(this, chatHistory)
+        val tasksOk = RuminTaskMemoryStore.restoreMerge(this, tasks)
+        val checkpointOk = AgentTaskStore.restoreIfEmpty(this, checkpoint, auditLog)
+        factsOk && summaryOk && chatOk && tasksOk && checkpointOk
+    } catch (_: Exception) { false }
+
     inner class NativeBridge {
+        @JavascriptInterface fun getGoogleAccountEmail(): String =
+            getSharedPreferences("rumin_google_account", MODE_PRIVATE).getString("email", "").orEmpty()
+
+        @JavascriptInterface fun connectGoogleAccount() {
+            authorizeGoogleMemory("account")
+        }
+
+        @JavascriptInterface fun startDriveMemoryBackup(snapshotJson: String, password: String) {
+            if (password.length < 10) { notifyCloudMemory(false, "Drive Memory password কমপক্ষে ১০ অক্ষরের হতে হবে।"); return }
+            try { JSONObject(snapshotJson) } catch (_: Exception) {
+                notifyCloudMemory(false, "Memory snapshot তৈরি করা যায়নি।"); return
+            }
+            authorizeGoogleMemory("backup", snapshotJson, password)
+        }
+
+        @JavascriptInterface fun startDriveMemoryRestore(password: String) {
+            if (password.length < 10) { notifyCloudMemory(false, "আগের Drive password দিন (কমপক্ষে ১০ অক্ষর)।"); return }
+            authorizeGoogleMemory("restore", "", password)
+        }
+
+        @JavascriptInterface fun startGmailMemorySync(snapshotJson: String, query: String, password: String) {
+            if (password.length < 10) { notifyCloudMemory(false, "Drive Memory password কমপক্ষে ১০ অক্ষরের হতে হবে।"); return }
+            if (query.length > 200) { notifyCloudMemory(false, "Gmail search query ২০০ অক্ষরের মধ্যে রাখুন।"); return }
+            try { JSONObject(snapshotJson) } catch (_: Exception) {
+                notifyCloudMemory(false, "Memory snapshot তৈরি করা যায়নি।"); return
+            }
+            authorizeGoogleMemory("gmail", snapshotJson, password, query)
+        }
+
+        @JavascriptInterface fun restoreCloudMemorySnapshot(raw: String): Boolean = restoreCloudMemory(raw)
+
         @JavascriptInterface fun saveAgentCheckpoint(checkpointJson: String): Boolean {
             val saved = AgentTaskStore.save(this@MainActivity, checkpointJson)
             if (saved) AgentTaskStore.appendAudit(this@MainActivity, checkpointJson)
@@ -2549,6 +2736,7 @@ class MainActivity : ComponentActivity() {
         if (::proactiveCompanion.isInitialized) proactiveCompanion.shutdown()
         if (RuminLiveVoiceService.listener === liveUiListener) RuminLiveVoiceService.listener = null
         textToSpeech?.stop()
+        cloudMemoryExecutor.shutdown()
         continuousListening = false
         continuousRecognizer?.destroy()
         continuousRecognizer = null
