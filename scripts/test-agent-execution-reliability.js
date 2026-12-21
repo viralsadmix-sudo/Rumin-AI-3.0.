@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
 assert.ok(html.includes("function nativeAiRequest(provider,key,msgs,extra,timeoutMs=35000,role='answer')"),
   'native AI requests must declare the role used to construct the provider system prompt');
-assert.ok(html.includes("conversation.unshift({role:'user',content:system(extra,role)})"),
+assert.ok(html.includes("conversation.unshift({role:'system',content:system(extra,role)})"),
   'the provider request must receive its explicitly scoped role instead of an undefined identifier');
 assert.ok(html.includes("async function requestProviderWithRecovery(provider,key,msgs,extra,label,timeoutMs=35000,role='answer')") && html.includes("nativeAiRequest(provider,key,msgs,extra,timeoutMs,role)"),
   'provider retry wrapper must preserve the request role');
@@ -14,6 +14,19 @@ const guard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuar
 const store = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.kt', 'utf8');
 const live = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
 const liveService = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminLiveVoiceService.kt', 'utf8');
+const elevenValidationStart = native.indexOf('@JavascriptInterface fun verifyElevenLabsKey(');
+const elevenValidationEnd = native.indexOf('@JavascriptInterface fun speakElevenLabs(', elevenValidationStart);
+assert.ok(elevenValidationStart >= 0 && elevenValidationEnd > elevenValidationStart, 'ElevenLabs key validation bridge must exist');
+const elevenValidationBody = native.slice(elevenValidationStart, elevenValidationEnd);
+assert.ok(elevenValidationBody.includes('voiceOutputExecutor.execute {'), 'ElevenLabs key validation must not block the AI Planner executor');
+assert.ok(!elevenValidationBody.includes('aiExecutor.execute {'), 'ElevenLabs network validation must use its isolated executor');
+const elevenClient = fs.readFileSync('app/src/main/java/com/ruminai/app/ElevenLabsSpeechClient.kt', 'utf8');
+assert.ok(elevenClient.includes('fun createSynthesisCall(') && elevenClient.includes('fun readSynthesisPcm(call: Call)'), 'ElevenLabs synthesis must expose a cancellable OkHttp Call');
+assert.ok(native.includes('elevenLabsSynthesisCall?.cancel()'), 'stop/replacement must cancel an in-flight ElevenLabs HTTP request');
+assert.ok(native.includes('if (elevenLabsSynthesisCall === synthesisCall) elevenLabsSynthesisCall = null'), 'completed or failed synthesis must clear the active call reference');
+assert.ok(!native.includes('proactiveCameraPermission'), 'camera permission must not be requested automatically at app startup');
+assert.ok(!native.includes('proactiveCompanion.start()'), 'visual companion must not auto-start on app startup');
+assert.ok(native.includes('Camera/visual companion is never started or permission-requested on app launch'), 'camera access must remain user-initiated');
 
 // Exercise the real validator used before a planner response is accepted.
 const start = html.indexOf('function isValidAgentPlan(');
@@ -29,6 +42,21 @@ assert.equal(context.validate({ done: false, action: { tool: 'not_a_real_tool' }
 assert.equal(context.validate({ done: false, action: 'open_app' }), false);
 assert.equal(context.validate({ reply: 'not JSON', _parseFailed: true }), false);
 
+// A Planner's done:true claim must be backed by a successful native action,
+// not merely by the initial screen inspection or another inspect_screen call.
+const actionEvidenceStart = html.indexOf('function hasSuccessfulNativeAction(');
+const actionEvidenceEnd = html.indexOf('async function agent(', actionEvidenceStart);
+assert.ok(actionEvidenceStart >= 0 && actionEvidenceEnd > actionEvidenceStart, 'native action evidence verifier must exist');
+const evidenceContext = { Array, String };
+vm.runInNewContext(html.slice(actionEvidenceStart, actionEvidenceEnd) + '\nthis.verify = hasSuccessfulNativeAction;', evidenceContext);
+assert.equal(evidenceContext.verify(['প্রাথমিক স্ক্রিন যাচাই → সফল', 'inspect_screen() → সফল']), false,
+  'screen inspection alone must never count as a completed native action');
+assert.equal(evidenceContext.verify(['open_app(YouTube) → সফল']), true,
+  'a successful native app action should count as action evidence');
+assert.equal(evidenceContext.verify(['type_text() → ব্যর্থ: composer পাওয়া যায়নি']), false,
+  'a failed native action must not count as completion evidence');
+
+
 // Safely normalize one unambiguous action when a provider uses an actions[] or args wrapper.
 const normalizeStart = html.indexOf('function normalizeAgentPlan(');
 const normalizeEnd = html.indexOf('function isValidAgentPlan(', normalizeStart);
@@ -39,6 +67,9 @@ const recoveredPlan = normalizerContext.normalize({ done: false, actions: [{ too
 assert.equal(JSON.stringify(recoveredPlan), JSON.stringify({ done: false, action: { tool: 'open_app', a: 'CCTV 2' } }));
 assert.equal(context.validate(recoveredPlan), true, 'a single allowlisted action may be recovered from actions[]');
 assert.equal(context.validate(normalizerContext.normalize({ done: false, actions: [{ tool: 'unknown_tool' }] })), false, 'schema recovery must not allow unknown tools');
+const normalizedToolCase = normalizerContext.normalize({ done: false, action: { tool: 'OPEN_APP', args: { app: 'YouTube' } } });
+assert.equal(normalizedToolCase.action.tool, 'open_app', 'tool names should be canonicalized before allowlist validation');
+assert.equal(context.validate(normalizedToolCase), true, 'case-only provider formatting must not reject an otherwise allowlisted tool');
 
 // Legacy classifier is deliberately disabled; direct app routing is tested below.
 // Keep ordinary task detection out of this obsolete keyword-classifier hook.

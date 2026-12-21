@@ -41,6 +41,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
     private val aiExecutor = Executors.newSingleThreadExecutor()
+    private val voiceOutputExecutor = Executors.newSingleThreadExecutor()
     private val imageAnalysisExecutor = Executors.newSingleThreadExecutor()
     private val updateExecutor = Executors.newSingleThreadExecutor()
     private val agentCore = AgentCore()
@@ -48,6 +49,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var rootFrameLayout: FrameLayout
     private lateinit var proactiveCompanion: ProactiveCompanion
     private var textToSpeech: TextToSpeech? = null
+    @Volatile private var elevenLabsAudioTrack: android.media.AudioTrack? = null
+    @Volatile private var elevenLabsSynthesisCall: okhttp3.Call? = null
+    @Volatile private var elevenLabsRequestGeneration: Long = 0L
     private var ttsReady = false
     private var pendingPermissionRequest: PermissionRequest? = null
     private var pendingNativeSpeech = false
@@ -114,17 +118,6 @@ class MainActivity : ComponentActivity() {
         if (::webView.isInitialized) webView.evaluateJavascript(
             "window.onRuminCameraPermission && window.onRuminCameraPermission($granted)", null
         )
-    }
-
-    private val proactiveCameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted && ::proactiveCompanion.isInitialized) {
-            proactiveCompanion.start()
-        } else if (!granted && ::webView.isInitialized) {
-            webView.evaluateJavascript(
-                "window.onNativeCommandResult && window.onNativeCommandResult(false, 'স্বয়ংক্রিয় Visual Companion চালু হয়নি: Camera permission দেওয়া হয়নি।')",
-                null
-            )
-        }
     }
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -311,13 +304,8 @@ class MainActivity : ComponentActivity() {
             false
         }
         setContentView(rootFrameLayout)
-        // Automatically start the companion; Android still requires its runtime
-        // camera permission. No in-app toggle or extra user click is needed.
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            proactiveCompanion.start()
-        } else {
-            proactiveCameraPermission.launch(Manifest.permission.CAMERA)
-        }
+        // Camera/visual companion is never started or permission-requested on app launch.
+        // Camera access is initiated only through an explicit user-requested Live tool.
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
@@ -656,9 +644,11 @@ class MainActivity : ComponentActivity() {
             val scopes = mutableListOf(
                 Scope("openid"),
                 Scope("email"),
-                Scope("profile"),
-                Scope("https://www.googleapis.com/auth/drive.file")
+                Scope("profile")
             )
+            if (mode != "central_enroll" && mode != "central_restore") {
+                scopes.add(Scope("https://www.googleapis.com/auth/drive.file"))
+            }
             if (mode == "gmail") scopes.add(Scope("https://www.googleapis.com/auth/gmail.readonly"))
             val request = AuthorizationRequest.builder().setRequestedScopes(scopes).build()
             Identity.getAuthorizationClient(this)
@@ -715,6 +705,34 @@ class MainActivity : ComponentActivity() {
                                 null
                             )
                             notifyCloudMemory(true, "Google Drive থেকে Memory Restore সম্পন্ন হয়েছে ($email)।")
+                        }
+                    }
+                    "central_enroll" -> {
+                        val enrollment = RuminCentralMemoryBroker.enroll(accessToken, RuminCentralSyncStore.deviceId(this@MainActivity))
+                        val syncToken = enrollment.getString("syncToken")
+                        RuminCentralSyncStore.saveToken(this@MainActivity, syncToken)
+                        RuminCentralSyncStore.cacheSnapshot(this@MainActivity, snapshot)
+                        RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
+                        RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
+                        notifyCloudMemory(true, "Google অনুমোদন সফল ($email)। প্রথম encrypted Memory Upload queue-তে রাখা হয়েছে; Upload শেষ হলে শেষ সফল Sync-এর সময় দেখা যাবে।")
+                    }
+                    "central_restore" -> {
+                        val enrollment = RuminCentralMemoryBroker.enroll(accessToken, RuminCentralSyncStore.deviceId(this@MainActivity))
+                        val syncToken = enrollment.getString("syncToken")
+                        RuminCentralSyncStore.saveToken(this@MainActivity, syncToken)
+                        val remote = RuminCentralMemoryBroker.download(syncToken).getJSONObject("envelope")
+                        val restored = RuminCentralMemoryCrypto.decryptSnapshot(this@MainActivity, remote, password)
+                        val parsed = JSONObject(restored)
+                        require(parsed.optString("format") == "rumin-ai-backup" && parsed.optInt("version") == 1) {
+                            "Central Memory backup-এর format সঠিক নয়।"
+                        }
+                        RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
+                        runOnUiThread {
+                            webView.evaluateJavascript(
+                                "window.onRuminCentralMemoryRestored && window.onRuminCentralMemoryRestored(${JSONObject.quote(restored)})",
+                                null
+                            )
+                            notifyCloudMemory(true, "Admin Central Drive থেকে Memory Restore সম্পন্ন হয়েছে ($email)।")
                         }
                     }
                     "gmail" -> {
@@ -807,6 +825,78 @@ class MainActivity : ComponentActivity() {
                 notifyCloudMemory(false, "Memory snapshot তৈরি করা যায়নি।"); return
             }
             authorizeGoogleMemory("gmail", snapshotJson, password, query)
+        }
+
+        @JavascriptInterface fun startCentralMemorySync(snapshotJson: String, password: String) {
+            if (!RuminCentralMemoryBroker.isConfigured()) {
+                notifyCloudMemory(false, "Central Drive Broker URL এখনো কনফিগার করা হয়নি।")
+                return
+            }
+            if (password.length < 10) {
+                notifyCloudMemory(false, "Central Memory Password কমপক্ষে ১০ অক্ষরের হতে হবে।")
+                return
+            }
+            try {
+                JSONObject(snapshotJson)
+                RuminCentralMemoryCrypto.initializeOrUnlock(this@MainActivity, password)
+                RuminCentralSyncStore.cacheSnapshot(this@MainActivity, snapshotJson)
+                authorizeGoogleMemory("central_enroll", snapshotJson)
+            } catch (error: Exception) {
+                notifyCloudMemory(false, "Central Memory চালু করা যায়নি: ${error.message ?: "অজানা সমস্যা"}")
+            }
+        }
+
+        @JavascriptInterface fun startCentralMemoryRestore(password: String) {
+            if (!RuminCentralMemoryBroker.isConfigured()) {
+                notifyCloudMemory(false, "Central Drive Broker URL এখনো কনফিগার করা হয়নি।")
+                return
+            }
+            if (password.length < 10) {
+                notifyCloudMemory(false, "Central Memory Recovery Password কমপক্ষে ১০ অক্ষরের হতে হবে।")
+                return
+            }
+            authorizeGoogleMemory("central_restore", "", password)
+        }
+
+        @JavascriptInterface fun getCentralMemoryLastSync(): Long =
+            RuminCentralSyncStore.lastSyncedAt(this@MainActivity)
+
+        @JavascriptInterface fun getCentralMemorySyncStatus(): String =
+            RuminCentralSyncStore.syncStatus(this@MainActivity)
+
+        @JavascriptInterface fun getCentralMemorySyncError(): String =
+            RuminCentralSyncStore.lastSyncError(this@MainActivity)
+
+        @JavascriptInterface fun isCentralMemorySyncEnabled(): Boolean =
+            try { RuminCentralSyncStore.hasToken(this@MainActivity) } catch (_: Exception) { false }
+
+        @JavascriptInterface fun cacheCentralMemorySnapshot(snapshotJson: String): Boolean {
+            return try {
+                if (!RuminCentralSyncStore.hasToken(this@MainActivity)) return false
+                JSONObject(snapshotJson)
+                RuminCentralSyncStore.cacheSnapshot(this@MainActivity, snapshotJson)
+                RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
+                true
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface fun revokeCentralMemorySync() {
+            val token = try { RuminCentralSyncStore.loadToken(this@MainActivity) } catch (_: Exception) { null }
+            if (token.isNullOrBlank()) {
+                notifyCloudMemory(true, "এই ডিভাইসে Central Memory Sync চালু নেই।")
+                return
+            }
+            cloudMemoryExecutor.execute {
+                try {
+                    val result = RuminCentralMemoryBroker.revoke(token)
+                    if (!result.optBoolean("revoked")) throw IllegalStateException("সার্ভার অনুমতি বাতিল নিশ্চিত করেনি।")
+                    RuminCentralMemorySyncScheduler.cancel(this@MainActivity)
+                    RuminCentralSyncStore.clear(this@MainActivity)
+                    notifyCloudMemory(true, "এই ডিভাইসের Central Memory Sync অনুমতি বাতিল হয়েছে।")
+                } catch (error: Exception) {
+                    notifyCloudMemory(false, "Sync অনুমতি বাতিল হয়নি: ${error.message ?: "নেটওয়ার্ক পরীক্ষা করুন"}")
+                }
+            }
         }
 
         @JavascriptInterface fun restoreCloudMemorySnapshot(raw: String): Boolean = restoreCloudMemory(raw)
@@ -1740,7 +1830,171 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun speak(text: String) { speakText(text) }
 
-        @JavascriptInterface fun stopSpeaking() { runOnUiThread { textToSpeech?.stop() } }
+        @JavascriptInterface fun hasElevenLabsKey(): Boolean =
+            SecureApiKeyStore.get(this@MainActivity, "rumin_elevenlabs_key").isNotBlank()
+
+        @JavascriptInterface fun verifyElevenLabsKey(key: String): Boolean {
+            val candidate = key.trim()
+            if (candidate.isBlank()) return false
+            voiceOutputExecutor.execute {
+                try {
+                    val accountName = ElevenLabsSpeechClient.validateKey(candidate)
+                    if (!SecureApiKeyStore.put(this@MainActivity, "rumin_elevenlabs_key", candidate)) {
+                        throw IllegalStateException("Android Keystore-এ Key নিরাপদে সেভ করা যায়নি।")
+                    }
+                    runOnUiThread {
+                        if (::webView.isInitialized) webView.evaluateJavascript(
+                            "window.onElevenLabsKeyVerified && window.onElevenLabsKeyVerified(true, " +
+                                JSONObject.quote("ElevenLabs Key যাচাই সফল ✓ (" + accountName + ") এবং নিরাপদে সেভ হয়েছে") + ")", null
+                        )
+                    }
+                } catch (error: Exception) {
+                    runOnUiThread {
+                        if (::webView.isInitialized) webView.evaluateJavascript(
+                            "window.onElevenLabsKeyVerified && window.onElevenLabsKeyVerified(false, " +
+                                JSONObject.quote(error.message ?: "ElevenLabs Key যাচাই করা যায়নি") + ")", null
+                        )
+                    }
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface fun speakElevenLabs(text: String): Boolean {
+            val spoken = text.trim().take(4000)
+            if (spoken.isBlank()) return false
+            val key = SecureApiKeyStore.get(this@MainActivity, "rumin_elevenlabs_key")
+            if (key.isBlank()) return false
+            val requestGeneration = synchronized(this@MainActivity) {
+                elevenLabsRequestGeneration += 1L
+                elevenLabsSynthesisCall?.cancel()
+                elevenLabsSynthesisCall = null
+                elevenLabsAudioTrack?.let { oldTrack ->
+                    try { oldTrack.pause(); oldTrack.flush(); oldTrack.stop() } catch (_: Exception) {}
+                    try { oldTrack.release() } catch (_: Exception) {}
+                }
+                elevenLabsAudioTrack = null
+                elevenLabsRequestGeneration
+            }
+            voiceOutputExecutor.execute {
+                var track: android.media.AudioTrack? = null
+                try {
+                    val synthesisCall = ElevenLabsSpeechClient.createSynthesisCall(key, spoken)
+                    synchronized(this@MainActivity) {
+                        if (requestGeneration != elevenLabsRequestGeneration) {
+                            synthesisCall.cancel()
+                            return@execute
+                        }
+                        elevenLabsSynthesisCall = synthesisCall
+                    }
+                    val pcm = try {
+                        ElevenLabsSpeechClient.readSynthesisPcm(synthesisCall)
+                    } finally {
+                        synchronized(this@MainActivity) {
+                            if (elevenLabsSynthesisCall === synthesisCall) elevenLabsSynthesisCall = null
+                        }
+                    }
+                    if (requestGeneration != elevenLabsRequestGeneration) return@execute
+                    val minBuffer = android.media.AudioTrack.getMinBufferSize(
+                        24000,
+                        android.media.AudioFormat.CHANNEL_OUT_MONO,
+                        android.media.AudioFormat.ENCODING_PCM_16BIT
+                    ).coerceAtLeast(4096)
+                    val format = android.media.AudioFormat.Builder()
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(24000)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                    val attributes = android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                    val createdTrack = android.media.AudioTrack.Builder()
+                        .setAudioAttributes(attributes)
+                        .setAudioFormat(format)
+                        .setBufferSizeInBytes(minBuffer * 2)
+                        .setTransferMode(android.media.AudioTrack.MODE_STREAM)
+                        .build()
+                    track = createdTrack
+                    if (createdTrack.state != android.media.AudioTrack.STATE_INITIALIZED) {
+                        throw IllegalStateException("ElevenLabs অডিও প্লেয়ার প্রস্তুত হয়নি।")
+                    }
+                    synchronized(this@MainActivity) {
+                        elevenLabsAudioTrack?.let { oldTrack ->
+                            try { oldTrack.pause(); oldTrack.flush(); oldTrack.stop() } catch (_: Exception) {}
+                            try { oldTrack.release() } catch (_: Exception) {}
+                        }
+                        elevenLabsAudioTrack = createdTrack
+                    }
+                    val activeTrack = createdTrack
+                    activeTrack.setNotificationMarkerPosition(pcm.size / 2)
+                    activeTrack.setPlaybackPositionUpdateListener(object : android.media.AudioTrack.OnPlaybackPositionUpdateListener {
+                        override fun onMarkerReached(audioTrack: android.media.AudioTrack) {
+                            synchronized(this@MainActivity) {
+                                if (elevenLabsAudioTrack === activeTrack) elevenLabsAudioTrack = null
+                            }
+                            try { activeTrack.stop() } catch (_: Exception) {}
+                            try { activeTrack.release() } catch (_: Exception) {}
+                            runOnUiThread {
+                                if (::webView.isInitialized) webView.evaluateJavascript(
+                                    "window.onNativeSpeakDone && window.onNativeSpeakDone(); window.onNativeTtsDone && window.onNativeTtsDone()", null
+                                )
+                            }
+                        }
+                        override fun onPeriodicNotification(audioTrack: android.media.AudioTrack) {}
+                    })
+                    activeTrack.play()
+                    var offset = 0
+                    while (offset < pcm.size) {
+                        val count = activeTrack.write(
+                            pcm, offset, minOf(8192, pcm.size - offset),
+                            android.media.AudioTrack.WRITE_BLOCKING
+                        )
+                        if (count <= 0) throw IllegalStateException("ElevenLabs অডিও প্লে করা যায়নি (write=$count)।")
+                        offset += count
+                    }
+                } catch (error: Exception) {
+                    synchronized(this@MainActivity) {
+                        if (elevenLabsAudioTrack === track) elevenLabsAudioTrack = null
+                    }
+                    try { track?.pause(); track?.flush(); track?.stop(); track?.release() } catch (_: Exception) {}
+                    if (requestGeneration != elevenLabsRequestGeneration) return@execute
+                    runOnUiThread {
+                        if (ttsReady) {
+                            textToSpeech?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "rumin_elevenlabs_fallback")
+                            if (::webView.isInitialized) webView.evaluateJavascript(
+                                "window.onNativeTtsFallback && window.onNativeTtsFallback(" +
+                                    JSONObject.quote(error.message ?: "ElevenLabs TTS ব্যর্থ") + ")", null
+                            )
+                        } else if (::webView.isInitialized) {
+                            webView.evaluateJavascript(
+                                "window.onNativeTtsError && window.onNativeTtsError(" +
+                                    JSONObject.quote(error.message ?: "ElevenLabs TTS ব্যর্থ") + ")", null
+                            )
+                        }
+                    }
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface fun stopSpeaking() {
+            synchronized(this@MainActivity) {
+                elevenLabsRequestGeneration += 1L
+                elevenLabsSynthesisCall?.cancel()
+                elevenLabsSynthesisCall = null
+            }
+            runOnUiThread {
+                textToSpeech?.stop()
+                synchronized(this@MainActivity) {
+                    elevenLabsAudioTrack?.let { track ->
+                        elevenLabsAudioTrack = null
+                        try { track.pause(); track.flush(); track.stop() } catch (_: Exception) {}
+                        try { track.release() } catch (_: Exception) {}
+                    }
+                }
+            }
+        }
 
         @JavascriptInterface fun stopSpeechRecognition() { runOnUiThread { continuousListening = false; continuousRecognizer?.cancel(); continuousRecognizer?.destroy(); continuousRecognizer = null; textToSpeech?.stop() } }
 
@@ -2723,6 +2977,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onPause() {
+        if (::webView.isInitialized) {
+            webView.evaluateJavascript("window.flushRuminCentralMemorySnapshot && window.flushRuminCentralMemorySnapshot()", null)
+        }
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
         // A user may grant POST_NOTIFICATIONS in Settings while Rumin is paused.
@@ -2736,6 +2997,16 @@ class MainActivity : ComponentActivity() {
         if (::proactiveCompanion.isInitialized) proactiveCompanion.shutdown()
         if (RuminLiveVoiceService.listener === liveUiListener) RuminLiveVoiceService.listener = null
         textToSpeech?.stop()
+        synchronized(this) {
+            elevenLabsRequestGeneration += 1L
+            elevenLabsSynthesisCall?.cancel()
+            elevenLabsSynthesisCall = null
+            elevenLabsAudioTrack?.let { track ->
+                elevenLabsAudioTrack = null
+                try { track.pause(); track.flush(); track.stop() } catch (_: Exception) {}
+                try { track.release() } catch (_: Exception) {}
+            }
+        }
         cloudMemoryExecutor.shutdown()
         continuousListening = false
         continuousRecognizer?.destroy()
@@ -2748,6 +3019,7 @@ class MainActivity : ComponentActivity() {
             AgentWebViewRuntime.webView = null
             textToSpeech?.shutdown()
             aiExecutor.shutdown()
+            voiceOutputExecutor.shutdown()
         } else {
             AgentWebViewRuntime.webView = webView
         }

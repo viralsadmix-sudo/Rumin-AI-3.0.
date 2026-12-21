@@ -1,5 +1,6 @@
 package com.ruminai.app
 
+import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -20,7 +21,30 @@ internal object ElevenLabsSpeechClient {
         .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    fun synthesize(apiKey: String, text: String, voiceId: String = DEFAULT_VOICE_ID): ByteArray {
+    fun validateKey(apiKey: String): String {
+        require(apiKey.isNotBlank()) { "ElevenLabs API Key সেট করা নেই।" }
+        val request = Request.Builder()
+            .url("https://api.elevenlabs.io/v1/user")
+            .header("xi-api-key", apiKey)
+            .get()
+            .build()
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val detail = try {
+                    val json = JSONObject(body)
+                    json.optJSONObject("detail")?.optString("message")
+                        ?.takeIf { it.isNotBlank() }
+                        ?: json.optJSONObject("detail")?.optString("status")
+                } catch (_: Exception) { null }
+                throw IllegalStateException("ElevenLabs Key যাচাই ব্যর্থ (HTTP ${response.code}): ${detail ?: response.message}")
+            }
+            val json = JSONObject(body)
+            return json.optString("first_name").ifBlank { "সফল" }
+        }
+    }
+
+    fun createSynthesisCall(apiKey: String, text: String, voiceId: String = DEFAULT_VOICE_ID): Call {
         require(apiKey.isNotBlank()) { "ElevenLabs API Key সেট করা নেই।" }
         require(text.isNotBlank()) { "কণ্ঠে বলার মতো লেখা নেই।" }
         require(voiceId.matches(Regex("[A-Za-z0-9_-]{8,128}"))) { "ElevenLabs Voice ID সঠিক নয়।" }
@@ -39,8 +63,11 @@ internal object ElevenLabsSpeechClient {
             .header("Accept", "application/octet-stream")
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
+        return client.newCall(request)
+    }
 
-        client.newCall(request).execute().use { response ->
+    fun readSynthesisPcm(call: Call): ByteArray {
+        call.execute().use { response ->
             if (!response.isSuccessful) {
                 val detail = response.body?.string().orEmpty().take(500)
                 throw IllegalStateException("ElevenLabs TTS ব্যর্থ (HTTP ${response.code}): ${detail.ifBlank { response.message }}")
@@ -52,4 +79,7 @@ internal object ElevenLabsSpeechClient {
             return bytes
         }
     }
+
+    fun synthesize(apiKey: String, text: String, voiceId: String = DEFAULT_VOICE_ID): ByteArray =
+        readSynthesisPcm(createSynthesisCall(apiKey, text, voiceId))
 }

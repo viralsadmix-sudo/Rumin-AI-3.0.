@@ -1,0 +1,44 @@
+name: Rumin Central Drive Broker
+
+on:
+  pull_request:
+    paths:
+      - "backend/central-drive-broker/**"
+      - "backend/apps-script-drive-broker/**"
+      - ".github/workflows/central-drive-broker.yml"
+      - "app/src/main/java/com/ruminai/app/RuminCentralMemory*.kt"
+      - "app/src/main/java/com/ruminai/app/RuminCentralSyncStore.kt"
+      - "app/src/main/java/com/ruminai/app/MainActivity.kt"
+      - "app/src/main/assets/index.html"
+      - "scripts/test-central-drive-broker.js"
+  push:
+    branches:
+      - main
+      - feature/central-drive-broker-autosync-v1
+    paths:
+      - "backend/central-drive-broker/**"
+      - "backend/apps-script-drive-broker/**"
+      - ".github/workflows/central-drive-broker.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  broker-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/central-drive-broker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Node broker syntax
+        run: node --check server.js
+      - name: Check Apps Script syntax
+        run: node --check < ../apps-script-drive-broker/Code.gs
+      - name: Test Android and Apps Script upload contract
+        run: node ../../scripts/test-central-drive-broker.js
+      - name: Run encrypted envelope tests
+        run: npm test
