@@ -5,6 +5,7 @@ on:
     paths:
       - "backend/central-drive-broker/**"
       - ".github/workflows/central-drive-broker.yml"
+      - ".github/workflows/deploy-central-drive-broker.yml"
   push:
     branches:
       - main
