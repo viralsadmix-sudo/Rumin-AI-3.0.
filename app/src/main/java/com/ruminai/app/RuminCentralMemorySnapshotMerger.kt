@@ -22,7 +22,9 @@ internal object RuminCentralMemorySnapshotMerger {
         val remoteWeb = remote.optJSONObject("webStorage") ?: JSONObject()
         val localWeb = local.optJSONObject("webStorage") ?: JSONObject()
         val web = JSONObject(remoteWeb.toString())
-        val webKeys = (0 until localWeb.length()).map { localWeb.keys().asSequence().toList()[it] }
+        val webKeys = mutableListOf<String>()
+        val webIterator = localWeb.keys()
+        while (webIterator.hasNext()) webKeys.add(webIterator.next())
         webKeys.forEach { key ->
             val localValue = localWeb.optString(key, "")
             val remoteValue = remoteWeb.optString(key, "")
@@ -50,7 +52,9 @@ internal object RuminCentralMemorySnapshotMerger {
         }
         merged.put("native", native)
         if (local.has("gmail") && !local.isNull("gmail")) merged.put("gmail", local.opt("gmail"))
-        merged.put("createdAt", java.time.Instant.now().toString())
+        val localCreated = local.optString("createdAt", "")
+        val remoteCreated = remote.optString("createdAt", "")
+        merged.put("createdAt", if (localCreated >= remoteCreated) localCreated else remoteCreated)
         return merged.toString()
     }
 
@@ -62,7 +66,7 @@ internal object RuminCentralMemorySnapshotMerger {
             val array = try { JSONArray(raw) } catch (_: Exception) { return }
             for (index in 0 until array.length()) {
                 val item = array.opt(index) ?: continue
-                val encoded = JSONObject.wrap(item)?.toString() ?: item.toString()
+                val encoded = item.toString()
                 if (seen.add(encoded)) merged.put(item)
             }
         }
