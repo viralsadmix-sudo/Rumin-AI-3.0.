@@ -17,7 +17,7 @@ assert.ok(script.includes('const envelope = body.envelope;'), 'Apps Script must 
 assert.ok(script.includes('const MEMORY_FILE_PREFIX = "memory-v1-device-"'), 'Apps Script must keep a separate snapshot per device');
 assert.ok(script.includes('sha256_(auth.record.deviceId)'), 'device snapshot filenames must not expose raw device IDs');
 assert.ok(script.includes('envelopes: bounded.map(function (item) { return item.envelope; })'), 'download must return all device snapshots');
-assert.ok(script.includes('MAX_DEVICE_SNAPSHOTS = 20'), 'download must bound the number of returned snapshots');
+assert.ok(script.includes('MAX_DEVICE_SNAPSHOTS = 10'), 'download must bound the number of returned snapshots');
 assert.ok(script.includes('MAX_CIPHERTEXT_BYTES = 10 * 1024 * 1024'), 'ciphertext limit must match Android decryption limit');
 assert.ok(script.includes('MAX_ENVELOPE_BYTES = Math.ceil(MAX_CIPHERTEXT_BYTES * 4 / 3)'), 'stored envelope limit must account for base64 expansion');
 assert.ok(script.includes('MAX_REQUEST_BODY_CHARS = MAX_ENVELOPE_BYTES + 64 * 1024'), 'request guard must include JSON wrapper overhead');
