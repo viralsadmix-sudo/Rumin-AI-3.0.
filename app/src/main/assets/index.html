@@ -2213,6 +2213,25 @@ function cancelPersistentTask(taskId){
   }else status('কাজটি বাতিল করা যায়নি; আবার রিফ্রেশ করে চেষ্টা করুন');
   return ok;
 }
+function resumePersistentTask(taskId){
+  const id=String(taskId||'').trim();
+  if(!id){status('কাজের পরিচয় পাওয়া যায়নি');return false}
+  if(agentRun){status('অন্য একটি কাজ চলছে; সেটি শেষ হলে আবার চেষ্টা করুন');return false}
+  const task=(window.__ruminPersistentTasks||[]).find(t=>t&&String(t.id)===id);
+  if(!task||['completed','cancelled'].includes(String(task.status||''))){status('এই কাজটি আর অসমাপ্ত নেই; তালিকা রিফ্রেশ করুন');refreshTodayTasks();return false}
+  const checkpoint=window.__ruminPendingCheckpoint;
+  const resume=checkpoint&&String(checkpoint.memoryTaskId||'')===id
+    ? {...checkpoint,memoryTaskId:id}
+    : {memoryTaskId:id,step:0,inFlight:false,screen:'',log:[],recipe:[]};
+  const goal=String(task.description||'').trim();
+  if(!goal){status('কাজের নির্দেশনা পাওয়া যায়নি');return false}
+  go('chat');
+  add('অসমাপ্ত কাজটি আবার শুরু করছি: '+goal,'s');
+  const execution=agent(goal,null,resume);
+  refreshTodayTasks();
+  execution.catch(error=>reply('অসমাপ্ত কাজটি আবার চালানো যায়নি: '+(error&&error.message||'অজানা সমস্যা'),'sad'));
+  return true;
+}
 function refreshTodayTasks(){
   const host=$('todayTasksList');if(!host)return;
   if(!N||typeof N.listPersistentTasks!=='function'){host.textContent='এই অ্যাপ সংস্করণে Persistent Task bridge পাওয়া যায়নি।';return}
@@ -2234,10 +2253,18 @@ function refreshTodayTasks(){
       const title=document.createElement('div');title.textContent=String(t.description||'নামহীন কাজ');
       const meta=document.createElement('small');meta.style.opacity='.72';meta.textContent=(labels[t.status]||'অসমাপ্ত')+(t.progress?' · '+String(t.progress):'');
       details.appendChild(title);details.appendChild(meta);
+      const actions=document.createElement('div');actions.style.cssText='display:flex;flex:none;gap:6px;align-items:center';
+      if(['not_started','in_progress','blocked'].includes(String(t.status||''))){
+        const resume=document.createElement('button');resume.type='button';resume.textContent='চালান';resume.setAttribute('aria-label','এই অসমাপ্ত কাজ আবার চালান');
+        resume.style.cssText='padding:7px 10px;border-radius:9px;background:#3157a5;color:#fff;font-size:12px';
+        resume.addEventListener('click',()=>resumePersistentTask(t.id));
+        actions.appendChild(resume);
+      }
       const cancel=document.createElement('button');cancel.type='button';cancel.textContent='বাতিল';cancel.setAttribute('aria-label','এই কাজ বাতিল করুন');
-      cancel.style.cssText='flex:none;padding:7px 10px;border-radius:9px;background:#9f2448;color:#fff;font-size:12px';
+      cancel.style.cssText='padding:7px 10px;border-radius:9px;background:#9f2448;color:#fff;font-size:12px';
       cancel.addEventListener('click',()=>cancelPersistentTask(t.id));
-      item.appendChild(details);item.appendChild(cancel);host.appendChild(item);
+      actions.appendChild(cancel);
+      item.appendChild(details);item.appendChild(actions);host.appendChild(item);
     });
     if(pending.length>20){const more=document.createElement('small');more.textContent='আরও '+(pending.length-20)+'টি অসমাপ্ত কাজ আছে।';host.appendChild(more)}
   }catch(e){host.textContent='কাজের তালিকা লোডে সমস্যা: '+(e.message||'অজানা ত্রুটি')}
