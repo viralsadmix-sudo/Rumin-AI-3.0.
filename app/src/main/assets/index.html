@@ -405,10 +405,20 @@ let voiceMode=false;
 function speak(text){
   if(!text || !voiceMode || live)return;
   try{
+    // Normal voice replies use the saved ElevenLabs key when available.
+    // Gemini Live remains on its own streaming voice path.
+    if(N&&typeof N.hasElevenLabsKey==='function'&&N.hasElevenLabsKey()&&typeof N.speakElevenLabs==='function'){
+      if(N.speakElevenLabs(text))return;
+    }
     if(N&&typeof N.speakText==='function'){N.speakText(text);return}
     if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='bn-BD';speechSynthesis.speak(u)}
-  }catch(e){}
+  }catch(e){
+    try{if(N&&typeof N.speakText==='function')N.speakText(text)}catch(_){}
+  }
 }
+window.onNativeTtsFallback=message=>{
+  if(message)status('ElevenLabs কাজ করেনি; ফোনের বাংলা কণ্ঠে উত্তর দিচ্ছি। '+String(message).slice(0,160));
+};
 function stopSpeaking(){try{if(N&&typeof N.stopSpeaking==='function')N.stopSpeaking();if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}}
 
 /* ---------- Speech input ---------- */
