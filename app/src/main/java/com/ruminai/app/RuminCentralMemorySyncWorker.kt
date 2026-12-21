@@ -31,7 +31,10 @@ internal class RuminCentralMemorySyncWorker(
             RuminCentralSyncStore.markSyncFailed(applicationContext, "No local memory snapshot is available to sync.")
             return Result.failure()
         }
-        if (RuminCentralSyncStore.isSnapshotAlreadySynced(applicationContext, snapshot)) return Result.success()
+        if (RuminCentralSyncStore.isSnapshotAlreadySynced(applicationContext, snapshot)) {
+            RuminCentralSyncStore.markSynced(applicationContext, snapshot)
+            return Result.success()
+        }
         RuminCentralSyncStore.markSyncStarted(applicationContext)
         return try {
             val encrypted = RuminCentralMemoryCrypto.encryptSnapshot(applicationContext, snapshot)
