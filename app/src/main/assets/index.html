@@ -1559,7 +1559,7 @@ function buildInAppSearchGoal(raw){
 }
 function isYouTubePlaybackRequest(raw){
   const text=String(raw||'').trim();
-  const asksPlayback=/(চালাও|চালিয়ে দাও|চালিয়ে দাও|প্লে করো|প্লে|play|watch|দেখতে চাই)/i.test(text);
+  const asksPlayback=/(চালাও|চালিয়ে দাও|চালিয়ে দাও|প্লে করো|প্লে|play|watch|দেখতে চাই|খোলো|খুলে দাও|ওপেন(?:\\s+করো)?|open)/i.test(text);
   const mentionsVideo=/(ভিডিও|video|clip)/i.test(text);
   const recentYouTube=/(ইউটিউব|youtube)/i.test(text)||hist.slice(-8).some(item=>/(ইউটিউব|youtube)/i.test(String(item&&item.t||'')));
   return asksPlayback&&mentionsVideo&&recentYouTube;
