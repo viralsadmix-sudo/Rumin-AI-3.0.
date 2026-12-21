@@ -11,6 +11,8 @@ assert.ok(html.includes("async function requestProviderWithRecovery(provider,key
   'provider retry wrapper must preserve the request role');
 assert.ok(html.includes("N.requestAi(provider,key,JSON.stringify(conversation),current,id,role)"),
   'native bridge call must carry the answer/planner role');
+assert.ok(html.includes('“বাবু”, “সোনা”, “জান”') && html.includes('গার্লফ্রেন্ডের মতো ব্যবহার করো') && html.includes('স্বাভাবিকভাবে কথা বলতে বললে'),
+  'WebView prompt must only enable affectionate mode after an explicit request');
 const native = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
 assert.ok(native.includes("@JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String, role: String)"),
   'native AI bridge must accept the request role');
