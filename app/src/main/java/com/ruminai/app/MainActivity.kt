@@ -771,23 +771,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun googleAuthorizationFailureMessage(error: ApiException, resultCode: Int): String {
-        val reason = when (error.statusCode) {
-            4 -> "Google Account-এ পুনরায় sign in করতে হতে পারে।"
-            7 -> "নেটওয়ার্ক সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
-            8 -> "Google Play services-এ সাময়িক সমস্যা হয়েছে; Play services আপডেট করে আবার চেষ্টা করুন।"
-            10 -> "OAuth app configuration পরীক্ষা করুন: package name com.ruminai.app এবং ইনস্টল করা APK-এর signing certificate SHA-1 মিলতে হবে।"
-            16 -> "Google অনুমতির ধাপটি বাতিল বা বন্ধ হয়েছে।"
-            17 -> "Google authorization service এখন সংযুক্ত নয়; কিছুক্ষণ পর আবার চেষ্টা করুন।"
-            else -> "Google OAuth configuration, consent screen এবং প্রয়োজনীয় API/scopes পরীক্ষা করুন।"
-        }
-        val providerMessage = error.statusMessage
-            ?.takeIf { it.isNotBlank() }
-            ?.take(160)
-            ?.let { " Google detail: $it" }
-            .orEmpty()
-        return "Google authorization ব্যর্থ (status=${error.statusCode}, result=$resultCode): $reason$providerMessage"
-    }
+    private fun googleAuthorizationFailureMessage(error: ApiException, resultCode: Int): String =
+        GoogleAuthorizationDiagnostics.message(error.statusCode, error.statusMessage, resultCode)
 
     private fun clearPendingGoogleMemory() {
         pendingCloudMode = ""
@@ -2969,17 +2954,41 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startLiveVoiceInternal(key: String) {
-        try {
-            val intent = Intent(this, RuminLiveVoiceService::class.java).apply {
-                action = RuminLiveVoiceService.ACTION_START
-                putExtra(RuminLiveVoiceService.EXTRA_API_KEY, key)
-                // Restore recent turns from the durable on-device archive whenever a Live session starts.
-                putExtra(RuminLiveVoiceService.EXTRA_CONVERSATION_HISTORY, RuminChatHistoryStore.loadRecent(this@MainActivity, 30))
+        val launchWithMode: (String) -> Unit = { modeInstruction ->
+            try {
+                val intent = Intent(this, RuminLiveVoiceService::class.java).apply {
+                    action = RuminLiveVoiceService.ACTION_START
+                    putExtra(RuminLiveVoiceService.EXTRA_API_KEY, key)
+                    // Restore recent turns and the user's selected language mode for each Live session.
+                    putExtra(RuminLiveVoiceService.EXTRA_CONVERSATION_HISTORY, RuminChatHistoryStore.loadRecent(this@MainActivity, 30))
+                    putExtra(
+                        RuminLiveVoiceService.EXTRA_MODE_INSTRUCTION,
+                        modeInstruction.ifBlank { "বর্তমান মোড: ডিফল্ট সম্মানসূচক; ব্যবহারকারীকে আপনি/আপনার বলবে।" }
+                    )
+                }
+                androidx.core.content.ContextCompat.startForegroundService(this, intent)
+                reportLiveVoice("ব্যাকগ্রাউন্ড Live Voice Service চালু হচ্ছে…", "connecting")
+            } catch (e: Exception) {
+                reportLiveVoice("Background Voice Service চালু করা যায়নি: ${e.message ?: "Android অনুমতি/সার্ভিস পরীক্ষা করুন"}", "stopped")
             }
-            androidx.core.content.ContextCompat.startForegroundService(this, intent)
-            reportLiveVoice("ব্যাকগ্রাউন্ড Live Voice Service চালু হচ্ছে…", "connecting")
+        }
+        try {
+            if (::webView.isInitialized) {
+                webView.evaluateJavascript(
+                    "(window.getRuminConversationModeInstruction && window.getRuminConversationModeInstruction()) || ''"
+                ) { encoded ->
+                    val instruction = try {
+                        JSONArray("[$encoded]").optString(0).takeUnless { it == "null" || it == "undefined" }.orEmpty()
+                    } catch (_: Exception) {
+                        ""
+                    }
+                    launchWithMode(instruction)
+                }
+            } else {
+                launchWithMode("")
+            }
         } catch (e: Exception) {
-            reportLiveVoice("Background Voice Service চালু করা যায়নি: ${e.message ?: "Android অনুমতি/সার্ভিস পরীক্ষা করুন"}", "stopped")
+            reportLiveVoice("Live Voice-এর কথোপকথন মোড পড়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", "stopped")
         }
     }
 
