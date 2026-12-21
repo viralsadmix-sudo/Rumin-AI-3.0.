@@ -734,6 +734,7 @@ class MainActivity : ComponentActivity() {
                         RuminCentralSyncStore.saveToken(this@MainActivity, syncToken)
                         val remote = RuminCentralMemoryBroker.download(syncToken).getJSONObject("envelope")
                         val restored = RuminCentralMemoryCrypto.decryptSnapshot(this@MainActivity, remote, password)
+                        RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
                         val parsed = JSONObject(restored)
                         require(parsed.optString("format") == "rumin-ai-backup" && parsed.optInt("version") == 1) {
                             "Central Memory backup-এর format সঠিক নয়।"
