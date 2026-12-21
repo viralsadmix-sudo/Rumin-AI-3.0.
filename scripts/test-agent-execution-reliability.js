@@ -42,6 +42,9 @@ const recoveredPlan = normalizerContext.normalize({ done: false, actions: [{ too
 assert.equal(JSON.stringify(recoveredPlan), JSON.stringify({ done: false, action: { tool: 'open_app', a: 'CCTV 2' } }));
 assert.equal(context.validate(recoveredPlan), true, 'a single allowlisted action may be recovered from actions[]');
 assert.equal(context.validate(normalizerContext.normalize({ done: false, actions: [{ tool: 'unknown_tool' }] })), false, 'schema recovery must not allow unknown tools');
+const normalizedToolCase = normalizerContext.normalize({ done: false, action: { tool: 'OPEN_APP', args: { app: 'YouTube' } } });
+assert.equal(normalizedToolCase.action.tool, 'open_app', 'tool names should be canonicalized before allowlist validation');
+assert.equal(context.validate(normalizedToolCase), true, 'case-only provider formatting must not reject an otherwise allowlisted tool');
 
 // Legacy classifier is deliberately disabled; direct app routing is tested below.
 // Keep ordinary task detection out of this obsolete keyword-classifier hook.
