@@ -34,8 +34,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install broker dependencies
-        run: npm install --ignore-scripts
       - name: Check Node broker syntax
         run: node --check server.js
       - name: Check Apps Script syntax
