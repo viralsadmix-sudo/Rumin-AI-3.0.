@@ -1,5 +1,6 @@
 package com.ruminai.app
 
+import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -43,7 +44,7 @@ internal object ElevenLabsSpeechClient {
         }
     }
 
-    fun synthesize(apiKey: String, text: String, voiceId: String = DEFAULT_VOICE_ID): ByteArray {
+    fun createSynthesisCall(apiKey: String, text: String, voiceId: String = DEFAULT_VOICE_ID): Call {
         require(apiKey.isNotBlank()) { "ElevenLabs API Key সেট করা নেই।" }
         require(text.isNotBlank()) { "কণ্ঠে বলার মতো লেখা নেই।" }
         require(voiceId.matches(Regex("[A-Za-z0-9_-]{8,128}"))) { "ElevenLabs Voice ID সঠিক নয়।" }
@@ -62,8 +63,11 @@ internal object ElevenLabsSpeechClient {
             .header("Accept", "application/octet-stream")
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
+        return client.newCall(request)
+    }
 
-        client.newCall(request).execute().use { response ->
+    fun readSynthesisPcm(call: Call): ByteArray {
+        call.execute().use { response ->
             if (!response.isSuccessful) {
                 val detail = response.body?.string().orEmpty().take(500)
                 throw IllegalStateException("ElevenLabs TTS ব্যর্থ (HTTP ${response.code}): ${detail.ifBlank { response.message }}")
@@ -75,4 +79,7 @@ internal object ElevenLabsSpeechClient {
             return bytes
         }
     }
+
+    fun synthesize(apiKey: String, text: String, voiceId: String = DEFAULT_VOICE_ID): ByteArray =
+        readSynthesisPcm(createSynthesisCall(apiKey, text, voiceId))
 }
