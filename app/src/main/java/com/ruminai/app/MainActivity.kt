@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.core.content.FileProvider
 import java.io.File
 import android.app.AlertDialog
+import android.app.role.RoleManager
 import android.content.Intent
 import android.media.MediaPlayer
 import android.content.pm.PackageManager
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private var pendingLiveKey: String? = null
     @Volatile private var pendingUpdateInstallFile: File? = null
     @Volatile private var waitingForInstallPermission = false
+    @Volatile private var assistantInvocationPending = false
     private var pendingFingerprintAction: String? = null
     private val voiceFingerprintExecutor = Executors.newSingleThreadExecutor()
     private val nativeApprovalTokens = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
@@ -251,6 +253,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        assistantInvocationPending = isAssistantInvocation(intent)
         // Restore scheduled reminders after process recreation and retry overdue
         // deliveries that were held because notification permission was unavailable.
         ImprovementReminderScheduler.restore(this)
@@ -329,6 +332,10 @@ class MainActivity : ComponentActivity() {
                 webView.evaluateJavascript("window.onRuminPendingPhoneEvents && window.onRuminPendingPhoneEvents(${JSONObject.quote(phoneEvents)})", null)
                 val latestPhoneContext = RuminQuickReplyStore.latestContext().ifBlank { "null" }
                 webView.evaluateJavascript("window.onRuminLatestPhoneEventContext && window.onRuminLatestPhoneEventContext(${JSONObject.quote(latestPhoneContext)})", null)
+                if (assistantInvocationPending) {
+                    assistantInvocationPending = false
+                    webView.evaluateJavascript("window.startVoice && window.startVoice()", null)
+                }
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
@@ -811,6 +818,26 @@ class MainActivity : ComponentActivity() {
     } catch (_: Exception) { false }
 
     inner class NativeBridge {
+        @JavascriptInterface fun isDefaultAssistant(): Boolean {
+            if (android.os.Build.VERSION.SDK_INT < 29) return false
+            val manager = getSystemService(RoleManager::class.java) ?: return false
+            return manager.isRoleHeld(RoleManager.ROLE_ASSISTANT)
+        }
+
+        @JavascriptInterface fun requestDefaultAssistant(): Boolean {
+            if (android.os.Build.VERSION.SDK_INT < 29) {
+                runOnUiThread { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+                return false
+            }
+            val manager = getSystemService(RoleManager::class.java) ?: return false
+            if (!manager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) return false
+            runOnUiThread {
+                try { startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), 7301) }
+                catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            }
+            return true
+        }
+
         @JavascriptInterface fun getGoogleAccountEmail(): String =
             getSharedPreferences("rumin_google_account", MODE_PRIVATE).getString("email", "").orEmpty()
 
@@ -3060,6 +3087,21 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    private fun isAssistantInvocation(source: Intent?): Boolean =
+        source?.action == Intent.ACTION_ASSIST || source?.action == "android.intent.action.VOICE_ASSIST"
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (isAssistantInvocation(intent)) {
+            assistantInvocationPending = true
+            if (::webView.isInitialized && AgentWebViewRuntime.pageReady) {
+                assistantInvocationPending = false
+                webView.evaluateJavascript("window.startVoice && window.startVoice()", null)
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         // A user may grant POST_NOTIFICATIONS in Settings while Rumin is paused.
@@ -3067,6 +3109,7 @@ class MainActivity : ComponentActivity() {
         if (waitingForInstallPermission && (android.os.Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) installDownloadedUpdate()
         RuminLiveVoiceService.listener = liveUiListener
         RuminLiveVoiceService.current?.let { reportLiveVoice("Live Voice ব্যাকগ্রাউন্ডে চালু আছে।", "listening") }
+        if (::webView.isInitialized && AgentWebViewRuntime.pageReady) webView.evaluateJavascript("window.updateAssistantRoleSettings && window.updateAssistantRoleSettings()", null)
     }
 
     override fun onDestroy() {
