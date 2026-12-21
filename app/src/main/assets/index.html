@@ -2293,8 +2293,9 @@ function updatePhoneAwarenessSettings(){
 }
 function openSettings(){
   try{
+    const enabled=N&&typeof N.isCentralMemorySyncEnabled==='function'&&N.isCentralMemorySyncEnabled();
     const last=N&&typeof N.getCentralMemoryLastSync==='function'?N.getCentralMemoryLastSync():0;
-    $('centralMemoryLastSync').textContent=last?'শেষ সফল Sync: '+new Date(last).toLocaleString():'Central Memory Sync এখনো চালু হয়নি।';
+    $('centralMemoryLastSync').textContent=enabled?(last?'Automatic Sync চালু · শেষ সফল Sync: '+new Date(last).toLocaleString():'Automatic Sync চালু · প্রথম Sync অপেক্ষমাণ'):'Central Memory Sync এখনো চালু হয়নি।';
   }catch(e){}
   try{const account=N&&typeof N.getGoogleAccountEmail==='function'?N.getGoogleAccountEmail():'';$('googleMemoryAccount').textContent=account?'সংযুক্ত Google Account: '+account:'Google Account এখনো সংযুক্ত নয়।'}catch(e){}
   $('kg').value=LS.get('rumin_gemini_key');
