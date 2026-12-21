@@ -1720,6 +1720,12 @@ function screenEvidence(result){
   if(!result||!result.ok)return '(স্ক্রিন পড়া যায়নি: '+(result&&result.message||'অজানা সমস্যা')+')';
   return 'PACKAGE='+(result.packageName||'')+'\\nUI উপাদান: '+JSON.stringify({windowClass:result.windowClass||'',items:Array.from(result.items||[]).slice(0,90),elements:Array.from(result.elements||[]).slice(0,100),ocrText:result.ocrText||''});
 }
+function hasSuccessfulNativeAction(log){
+  return Array.isArray(log)&&log.some(entry=>{
+    const line=String(entry||'').trim();
+    return /^[a-z_]+\\(/i.test(line)&&!/^inspect_screen\\(/i.test(line)&&line.includes('→ সফল');
+  });
+}
 async function agent(goal,firstAction=null,resume=null){
   if(agentRun){pendingUserCommands.push(String(goal||''));return {ok:false,queued:true,verified:false,message:'আগের কাজ শেষ হলে নতুন নির্দেশটি চালানো হবে; এখনো শুরু হয়নি।'};}
   const runId=++agentGeneration;
@@ -1804,7 +1810,9 @@ async function agent(goal,firstAction=null,resume=null){
       const nativeVerifiedSend=recipe.some(item=>item&&['whatsapp_text','whatsapp_business_text'].includes(item.tool));
       const messageOutcomeVerified=!composeOnlyAction||(nativeVerifiedSend||(sendButtonPressed&&payloadVisible&&deliveryEvidence));
       if(!messageOutcomeVerified)message='বার্তার compose/chat খোলা হয়েছে, কিন্তু Send চাপা এবং স্ক্রিনে বার্তা পাঠানোর প্রমাণ একসঙ্গে পাওয়া যায়নি। তাই পাঠানো হয়েছে বলছি না।';
-      const verified=o.verified===true&&screenVerified&&targetVerified&&socialCommitVerified&&messageOutcomeVerified;
+      const successfulActionEvidence=hasSuccessfulNativeAction(log);
+      if(!successfulActionEvidence)message='কোনো সফল Native action-এর প্রমাণ পাওয়া যায়নি; শুধু স্ক্রিন পড়া বা Planner-এর দাবি দিয়ে কাজ সম্পন্ন বলছি না।';
+      const verified=o.verified===true&&screenVerified&&successfulActionEvidence&&targetVerified&&socialCommitVerified&&messageOutcomeVerified;
       const ok=verified&&failedSteps.length===0;
       finished=true;busy=false;agentRun=false;
       if(ok){
