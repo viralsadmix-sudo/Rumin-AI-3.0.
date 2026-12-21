@@ -18,8 +18,10 @@ assert.ok(native.includes('if (role.equals("planner", ignoreCase = true))'),
   'structured output must be limited to planner requests, not normal chat');
 assert.ok(native.includes('.put("mime_type", "application/json")') && native.includes('.put("schema", plannerSchema)'),
   'Gemini Interactions planner requests must use the documented JSON schema response format');
-assert.ok(native.includes('JSONObject().put("type", "json_object")'),
-  'Groq planner requests must enable JSON Object Mode');
+assert.ok(native.includes('.put("type", "json_schema")') && native.includes('.put("strict", true)') && native.includes('.put("name", "rumin_agent_plan")'),
+  'Groq GPT-OSS planner requests must enforce the strict JSON schema');
+assert.ok(native.includes('.put("additionalProperties", false)') && native.includes('JSONArray().put("done").put("verified").put("reply").put("action")'),
+  'Gemini and Groq planner schemas must require the complete validated plan envelope');
 assert.ok(native.includes('“বাবু”, “সোনা”, “জান”') && native.includes('গার্লফ্রেন্ডের মতো ব্যবহার করো') && native.includes('স্বাভাবিক কথায় ফিরতে বললে'),
   'native prompt must only enable affectionate mode after an explicit request');
 const guard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuard.kt', 'utf8');
