@@ -9,7 +9,8 @@ This edition uses a Google Apps Script Web App running as the administrator. It 
 3. Replace the default script with `Code.gs` from this folder. In **Project Settings**, enable **Show "appsscript.json" manifest file** and replace it with this folder's manifest.
 4. In the editor, select and run `setupRuminBroker`. Approve the Drive and external-request permissions. This creates the `Rumin AI Central Memory` folder in the administrator's My Drive and initializes the device registry.
 5. Select **Deploy → New deployment → Web app**. Set **Execute as: Me** and **Who has access: Anyone** (if the account's policy offers this option). Deploy and copy the URL ending in `/exec`.
-6. Configure the Android build variable `RUMIN_CENTRAL_BROKER_URL` with that URL. Do not put Google passwords, refresh tokens, or OAuth client secrets in GitHub or the APK.
+6. The deployed `/exec` URL is configured in the Android build workflow. Do not put Google passwords, refresh tokens, or OAuth client secrets in GitHub or the APK.
+7. When `Code.gs` changes later, open **Deploy → Manage deployments → Edit**, select **New version**, and deploy again. The existing `/exec` URL normally stays the same; verify its `/healthz` response after redeploying. Editing the script source alone does not update a versioned Web App deployment.
 
 The web app must be deployed as the administrator because it uses that account's Drive. The web app is publicly reachable, so every data operation validates a high-entropy per-installation token. Google access tokens are sent in POST bodies for enrollment and are never stored. Device tokens are stored only as SHA-256 hashes in the Drive registry. Memory payloads remain client-encrypted; the script cannot decrypt them.
 
