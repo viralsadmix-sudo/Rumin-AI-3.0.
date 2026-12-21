@@ -869,6 +869,12 @@ class MainActivity : ComponentActivity() {
             authorizeGoogleMemory("central_restore", "", password)
         }
 
+        @JavascriptInterface fun getCentralMemoryLastSync(): Long =
+            RuminCentralSyncStore.lastSyncedAt(this@MainActivity)
+
+        @JavascriptInterface fun isCentralMemorySyncEnabled(): Boolean =
+            try { RuminCentralSyncStore.hasToken(this@MainActivity) } catch (_: Exception) { false }
+
         @JavascriptInterface fun cacheCentralMemorySnapshot(snapshotJson: String): Boolean {
             return try {
                 if (!RuminCentralSyncStore.hasToken(this@MainActivity)) return false
@@ -881,11 +887,20 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun revokeCentralMemorySync() {
             val token = try { RuminCentralSyncStore.loadToken(this@MainActivity) } catch (_: Exception) { null }
+            if (token.isNullOrBlank()) {
+                notifyCloudMemory(true, "এই ডিভাইসে Central Memory Sync চালু নেই।")
+                return
+            }
             cloudMemoryExecutor.execute {
-                try { if (!token.isNullOrBlank()) RuminCentralMemoryBroker.revoke(token) } catch (_: Exception) { }
-                RuminCentralMemorySyncScheduler.cancel(this@MainActivity)
-                RuminCentralSyncStore.clear(this@MainActivity)
-                notifyCloudMemory(true, "এই ডিভাইসের Central Memory Sync অনুমতি বাতিল হয়েছে।")
+                try {
+                    val result = RuminCentralMemoryBroker.revoke(token)
+                    if (!result.optBoolean("revoked")) throw IllegalStateException("সার্ভার অনুমতি বাতিল নিশ্চিত করেনি।")
+                    RuminCentralMemorySyncScheduler.cancel(this@MainActivity)
+                    RuminCentralSyncStore.clear(this@MainActivity)
+                    notifyCloudMemory(true, "এই ডিভাইসের Central Memory Sync অনুমতি বাতিল হয়েছে।")
+                } catch (error: Exception) {
+                    notifyCloudMemory(false, "Sync অনুমতি বাতিল হয়নি: ${error.message ?: "নেটওয়ার্ক পরীক্ষা করুন"}")
+                }
             }
         }
 
