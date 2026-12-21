@@ -20,6 +20,29 @@ internal object ElevenLabsSpeechClient {
         .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 
+    fun validateKey(apiKey: String): String {
+        require(apiKey.isNotBlank()) { "ElevenLabs API Key সেট করা নেই।" }
+        val request = Request.Builder()
+            .url("https://api.elevenlabs.io/v1/user")
+            .header("xi-api-key", apiKey)
+            .get()
+            .build()
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val detail = try {
+                    val json = JSONObject(body)
+                    json.optJSONObject("detail")?.optString("message")
+                        ?.takeIf { it.isNotBlank() }
+                        ?: json.optJSONObject("detail")?.optString("status")
+                } catch (_: Exception) { null }
+                throw IllegalStateException("ElevenLabs Key যাচাই ব্যর্থ (HTTP ${response.code}): ${detail ?: response.message}")
+            }
+            val json = JSONObject(body)
+            return json.optString("first_name").ifBlank { "সফল" }
+        }
+    }
+
     fun synthesize(apiKey: String, text: String, voiceId: String = DEFAULT_VOICE_ID): ByteArray {
         require(apiKey.isNotBlank()) { "ElevenLabs API Key সেট করা নেই।" }
         require(text.isNotBlank()) { "কণ্ঠে বলার মতো লেখা নেই।" }
