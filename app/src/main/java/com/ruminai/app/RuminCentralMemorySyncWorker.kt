@@ -17,22 +17,47 @@ internal class RuminCentralMemorySyncWorker(
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        if (!RuminCentralMemoryBroker.isConfigured()) return Result.failure()
+        if (!RuminCentralMemoryBroker.isConfigured()) {
+            RuminCentralSyncStore.markSyncFailed(applicationContext, "Central Drive Broker URL is not configured.")
+            return Result.failure()
+        }
         val token = try { RuminCentralSyncStore.loadToken(applicationContext) } catch (_: Exception) { null }
-            ?: return Result.failure()
+        if (token.isNullOrBlank()) {
+            RuminCentralSyncStore.markSyncFailed(applicationContext, "This device is not enrolled in Central Memory.")
+            return Result.failure()
+        }
         val snapshot = try { RuminCentralSyncStore.loadSnapshot(applicationContext) } catch (_: Exception) { null }
-            ?: return Result.retry()
+        if (snapshot.isNullOrBlank()) {
+            RuminCentralSyncStore.markSyncFailed(applicationContext, "No local memory snapshot is available to sync.")
+            return Result.failure()
+        }
         if (RuminCentralSyncStore.isSnapshotAlreadySynced(applicationContext, snapshot)) return Result.success()
+        RuminCentralSyncStore.markSyncStarted(applicationContext)
         return try {
             val encrypted = RuminCentralMemoryCrypto.encryptSnapshot(applicationContext, snapshot)
-            val result = RuminCentralMemoryBroker.upload(token, encrypted)
-            if (!result.optBoolean("ok")) return Result.retry()
+            val response = RuminCentralMemoryBroker.upload(token, encrypted)
+            if (!response.optBoolean("ok")) {
+                val code = response.optString("code")
+                val message = response.optString("message").ifBlank { "Central Memory upload was rejected." }
+                if (code in setOf("AUTH_REQUIRED", "TOKEN_INVALID", "TOKEN_REVOKED")) {
+                    RuminCentralSyncStore.markSyncFailed(applicationContext, message)
+                    return Result.failure()
+                }
+                RuminCentralSyncStore.markSyncRetrying(applicationContext, message)
+                return Result.retry()
+            }
             RuminCentralSyncStore.markSynced(applicationContext, snapshot)
             Result.success()
         } catch (error: Exception) {
-            val message = error.message.orEmpty()
+            val message = error.message ?: "Central Memory upload failed."
             if (message.contains("401") || message.contains("revoked", ignoreCase = true) ||
-                message.contains("enrolled", ignoreCase = true)) Result.failure() else Result.retry()
+                message.contains("enrolled", ignoreCase = true)) {
+                RuminCentralSyncStore.markSyncFailed(applicationContext, message)
+                Result.failure()
+            } else {
+                RuminCentralSyncStore.markSyncRetrying(applicationContext, message)
+                Result.retry()
+            }
         }
     }
 }
