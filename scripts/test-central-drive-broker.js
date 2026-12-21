@@ -21,6 +21,7 @@ assert.ok(worker.includes('TOKEN_INVALID", "TOKEN_REVOKED'), 'invalid/revoked de
 assert.ok(worker.includes('markSyncStarted(applicationContext)'), 'worker must persist active state');
 assert.ok(worker.includes('markSyncRetrying(applicationContext, message)'), 'worker must persist retry state');
 assert.ok(worker.includes('markSyncFailed(applicationContext, message)'), 'worker must persist terminal failure');
+assert.ok(worker.includes('Do not advance lastSyncedAt'), 'skipped upload must not change last successful upload time');
 assert.ok(store.includes('fun syncStatus(context: Context): String'), 'store must expose current sync state');
 assert.ok(store.includes('fun lastSyncError(context: Context): String'), 'store must expose last sync error');
 assert.ok(store.includes('putString(SYNC_STATUS, "synced")'), 'successful upload must persist success state');
