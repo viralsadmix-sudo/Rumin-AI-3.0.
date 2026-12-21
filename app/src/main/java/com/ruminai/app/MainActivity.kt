@@ -772,7 +772,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun googleAuthorizationFailureMessage(error: ApiException, resultCode: Int): String =
-        GoogleAuthorizationDiagnostics.message(error.statusCode, error.statusMessage, resultCode)
+        GoogleAuthorizationDiagnostics.message(
+            error.statusCode,
+            error.statusMessage,
+            resultCode,
+            InstalledAppSigningFingerprint.sha1(this)
+        )
 
     private fun clearPendingGoogleMemory() {
         pendingCloudMode = ""
