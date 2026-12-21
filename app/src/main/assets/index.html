@@ -2312,7 +2312,14 @@ function openSettings(){
   try{
     const enabled=N&&typeof N.isCentralMemorySyncEnabled==='function'&&N.isCentralMemorySyncEnabled();
     const last=N&&typeof N.getCentralMemoryLastSync==='function'?N.getCentralMemoryLastSync():0;
-    $('centralMemoryLastSync').textContent=enabled?(last?'Automatic Sync চালু · শেষ সফল Sync: '+new Date(last).toLocaleString():'Automatic Sync চালু · প্রথম Sync অপেক্ষমাণ'):'Central Memory Sync এখনো চালু হয়নি।';
+    const syncState=N&&typeof N.getCentralMemorySyncStatus==='function'?N.getCentralMemorySyncStatus():'idle';
+    const syncError=N&&typeof N.getCentralMemorySyncError==='function'?N.getCentralMemorySyncError():'';
+    let syncLabel=last?'শেষ সফল Sync: '+new Date(last).toLocaleString():'এখনো কোনো Sync সফল হয়নি';
+    if(syncState==='syncing')syncLabel='প্রথম/নতুন Memory Upload চলছে…';
+    else if(syncState==='pending')syncLabel='নতুন Memory Upload অপেক্ষমাণ';
+    else if(syncState==='retrying')syncLabel='Sync সাময়িকভাবে ব্যর্থ; আবার চেষ্টা হবে'+(syncError?' · '+syncError:'');
+    else if(syncState==='failed')syncLabel='Sync ব্যর্থ'+(syncError?' · '+syncError:'');
+    $('centralMemoryLastSync').textContent=enabled?'Automatic Sync চালু · '+syncLabel:'Central Memory Sync এখনো চালু হয়নি।';
   }catch(e){}
   try{const account=N&&typeof N.getGoogleAccountEmail==='function'?N.getGoogleAccountEmail():'';$('googleMemoryAccount').textContent=account?'সংযুক্ত Google Account: '+account:'Google Account এখনো সংযুক্ত নয়।'}catch(e){}
   $('kg').value=LS.get('rumin_gemini_key');
