@@ -48,7 +48,7 @@ internal object RuminCentralMemorySnapshotMerger {
         }
         listOf("savedSummary", "checkpoint").forEach { key ->
             val value = localNative.optString(key, "")
-            if (value.isNotEmpty()) native.put(key, value)
+            if (value.isNotEmpty() && value != "null") native.put(key, value)
         }
         merged.put("native", native)
         if (local.has("gmail") && !local.isNull("gmail")) merged.put("gmail", local.opt("gmail"))
