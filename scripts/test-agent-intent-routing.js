@@ -124,6 +124,13 @@ if (!verifyFast.includes("snapshot.packageName") || !verifyFast.includes("expect
 
 const ytGoal = ytContext.buildYouTubePlaybackGoal("দুই নম্বর ভিডিওটা চালাও");
 if (!ytGoal.includes("দ্বিতীয় দৃশ্যমান ভিডিও কার্ড") || !ytGoal.includes("Pause control")) throw new Error("YouTube playback goal must select the requested ordinal and verify playback");
+
+const handleRoutingStart = html.indexOf("function handle(text){");
+const localGateIndex = html.indexOf("if(local(text)){", handleRoutingStart);
+const youtubePriorityIndex = html.indexOf("if(isYouTubePlaybackRequest(text)){think(text);return}", handleRoutingStart);
+if (handleRoutingStart < 0 || localGateIndex < 0 || youtubePriorityIndex < 0 || youtubePriorityIndex > localGateIndex) {
+  throw new Error("YouTube ordinal video requests must bypass generic local app launch before the local intent gate");
+}
 if (!html.includes("isYouTubePlaybackRequest(text))return agent(buildYouTubePlaybackGoal(text),{tool:'inspect_screen'})")) {
   throw new Error("YouTube playback request must route directly to inspect_screen Agent");
 }
