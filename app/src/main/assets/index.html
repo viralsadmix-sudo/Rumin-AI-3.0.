@@ -2598,11 +2598,13 @@ window.flushRuminCentralMemorySnapshot=()=>{
   };
   Storage.prototype.setItem=function(key,value){
     const result=originalSetItem.call(this,key,value);
-    if(String(key).startsWith('rumin_'))queue();
+    if(this===localStorage&&String(key).startsWith('rumin_'))queue();
     return result;
   };
   window.addEventListener('pagehide',()=>window.flushRuminCentralMemorySnapshot());
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')window.flushRuminCentralMemorySnapshot();});
+  // Capture native-only memory changes periodically while the app remains open.
+  setInterval(()=>window.flushRuminCentralMemorySnapshot(),300000);
 })();
 window.onRuminCloudMemoryStatus=(ok,message)=>{
   const el=$('cloudMemoryStatus');if(el)el.textContent=message|| (ok?'Google Memory কাজ সম্পন্ন':'Google Memory কাজ ব্যর্থ');
