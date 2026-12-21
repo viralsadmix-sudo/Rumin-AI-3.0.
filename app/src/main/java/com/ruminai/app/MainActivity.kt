@@ -31,6 +31,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.IntentSenderRequest
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
@@ -72,16 +73,20 @@ class MainActivity : ComponentActivity() {
     @Volatile private var pendingGmailQuery = ""
 
     private val googleMemoryAuthorizationLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (result.resultCode == RESULT_OK) {
-            try {
-                val authorization = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(result.data)
-                executeGoogleMemoryOperation(authorization.accessToken.orEmpty())
-            } catch (error: Exception) {
-                notifyCloudMemory(false, "Google অনুমতি সম্পন্ন হয়নি: ${error.message ?: "অজানা সমস্যা"}")
+        // Google Identity returns authorization failures through getAuthorizationResultFromIntent().
+        // Do not treat every non-RESULT_OK result as a user cancellation: that hides OAuth setup errors.
+        try {
+            val authorization = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(result.data)
+            val accessToken = authorization.accessToken.orEmpty()
+            if (accessToken.isBlank()) {
+                notifyCloudMemory(false, "Google অনুমতি সম্পন্ন হয়েছে, কিন্তু Access Token পাওয়া যায়নি (result=${result.resultCode})।")
+            } else {
+                executeGoogleMemoryOperation(accessToken)
             }
-        } else {
-            clearPendingGoogleMemory()
-            notifyCloudMemory(false, "Google Account অনুমতি বাতিল করা হয়েছে।")
+        } catch (error: ApiException) {
+            notifyCloudMemory(false, googleAuthorizationFailureMessage(error, result.resultCode))
+        } catch (error: Exception) {
+            notifyCloudMemory(false, "Google অনুমতি যাচাই ব্যর্থ (result=${result.resultCode}): ${error.message ?: "অজানা সমস্যা"}")
         }
     }
     private data class ActiveWhatsAppVoiceJob(
@@ -764,6 +769,24 @@ class MainActivity : ComponentActivity() {
                 pendingGmailQuery = ""
             }
         }
+    }
+
+    private fun googleAuthorizationFailureMessage(error: ApiException, resultCode: Int): String {
+        val reason = when (error.statusCode) {
+            4 -> "Google Account-এ পুনরায় sign in করতে হতে পারে।"
+            7 -> "নেটওয়ার্ক সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
+            8 -> "Google Play services-এ সাময়িক সমস্যা হয়েছে; Play services আপডেট করে আবার চেষ্টা করুন।"
+            10 -> "OAuth app configuration পরীক্ষা করুন: package name com.ruminai.app এবং ইনস্টল করা APK-এর signing certificate SHA-1 মিলতে হবে।"
+            16 -> "Google অনুমতির ধাপটি বাতিল বা বন্ধ হয়েছে।"
+            17 -> "Google authorization service এখন সংযুক্ত নয়; কিছুক্ষণ পর আবার চেষ্টা করুন।"
+            else -> "Google OAuth configuration, consent screen এবং প্রয়োজনীয় API/scopes পরীক্ষা করুন।"
+        }
+        val providerMessage = error.statusMessage
+            ?.takeIf { it.isNotBlank() }
+            ?.take(160)
+            ?.let { " Google detail: $it" }
+            .orEmpty()
+        return "Google authorization ব্যর্থ (status=${error.statusCode}, result=$resultCode): $reason$providerMessage"
     }
 
     private fun clearPendingGoogleMemory() {
