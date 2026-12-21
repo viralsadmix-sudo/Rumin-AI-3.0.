@@ -64,4 +64,54 @@ const handleEnd = html.indexOf("/* ---------- Views", handleStart);
 if (!html.slice(handleStart, handleEnd).includes("isDirectHomeNavigationRequest(text)")) {
   throw new Error("Normal voice handler must route direct Home navigation locally");
 }
+// Conversation mode must be persistent, explicit, and default to respectful Bengali.
+const modeStart = html.indexOf("function getModeInstruction(){");
+const modeEnd = html.indexOf("function modeExtra(){", modeStart);
+if (modeStart < 0 || modeEnd < 0) throw new Error("Conversation mode helpers not found");
+const modeStore = new Map();
+const modeContext = {
+  LS: {
+    get: (key, fallback = "") => modeStore.has(key) ? modeStore.get(key) : fallback,
+    set: (key, value) => { modeStore.set(key, value); return true; }
+  },
+  window: {}
+};
+vm.runInNewContext(html.slice(modeStart, modeEnd) +
+  "\\nthis.getModeInstruction=getModeInstruction; this.checkModeCommand=checkModeCommand; this.afterReply=afterReply;", modeContext);
+if (!modeContext.getModeInstruction().includes("ডিফল্ট সম্মানসূচক")) throw new Error("Default mode must be respectful");
+if (modeContext.checkModeCommand("গার্লফ্রেন্ডের মতো আচরণ করো") !== "") throw new Error("A casual mention must not enable girlfriend mode");
+if (modeContext.checkModeCommand("আমার সাথে গার্লফ্রেন্ডের মতো আচরণ করো") !== "girlfriend") throw new Error("Explicit girlfriend-mode command was not recognized");
+if (modeStore.get("ruminGfMode") !== "1") throw new Error("Girlfriend mode was not persisted");
+if (!modeContext.getModeInstruction().includes("গার্লফ্রেন্ড মোড")) throw new Error("Girlfriend-mode instruction missing");
+if (modeContext.checkModeCommand("আগের মতো কথা বলো") !== "default") throw new Error("Natural-language reset command was not recognized");
+if (modeStore.get("ruminGfMode") !== "0") throw new Error("Default mode was not persisted");
+modeContext.afterReply();
+if (modeStore.get("ruminGreetDate") !== new Date().toDateString()) throw new Error("Daily greeting date was not persisted after reply");
+if (!modeContext.getModeInstruction().includes("আজ greeting ইতিমধ্যে দেওয়া হয়েছে")) throw new Error("Daily greeting suppression is missing");
+
+// A follow-up request to play a numbered video after opening YouTube must reach the screen Agent.
+const ytStart = html.indexOf("function isYouTubePlaybackRequest(raw){");
+const ytEnd = html.indexOf("async function think(text,hidden){", ytStart);
+if (ytStart < 0 || ytEnd < 0) throw new Error("YouTube playback routing helpers not found");
+const ytContext = { hist: [{ r: "u", t: "YouTube খোলো" }] };
+vm.runInNewContext(html.slice(ytStart, ytEnd) +
+  "\\nthis.isYouTubePlaybackRequest=isYouTubePlaybackRequest; this.buildYouTubePlaybackGoal=buildYouTubePlaybackGoal;", ytContext);
+if (!ytContext.isYouTubePlaybackRequest("দুই নম্বর ভিডিওটা চালাও")) throw new Error("Numbered YouTube playback request was not recognized from recent context");
+const ytGoal = ytContext.buildYouTubePlaybackGoal("দুই নম্বর ভিডিওটা চালাও");
+if (!ytGoal.includes("দ্বিতীয় দৃশ্যমান ভিডিও কার্ড") || !ytGoal.includes("Pause control")) throw new Error("YouTube playback goal must select the requested ordinal and verify playback");
+if (!html.includes("isYouTubePlaybackRequest(text))return agent(buildYouTubePlaybackGoal(text),{tool:'inspect_screen'})")) {
+  throw new Error("YouTube playback request must route directly to inspect_screen Agent");
+}
+const agentRulesStart = html.indexOf("const AGENT_RULES=`");
+const agentRulesEnd = html.indexOf("`;", agentRulesStart);
+if (agentRulesStart < 0 || agentRulesEnd < 0 || !html.slice(agentRulesStart, agentRulesEnd).includes("দ্বিতীয় দৃশ্যমান video card")) {
+  throw new Error("Agent planner must have an explicit ordinal YouTube playback rule");
+}
+const liveSource = fs.readFileSync("app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt", "utf8");
+const serviceSource = fs.readFileSync("app/src/main/java/com/ruminai/app/RuminLiveVoiceService.kt", "utf8");
+const activitySource = fs.readFileSync("app/src/main/java/com/ruminai/app/MainActivity.kt", "utf8");
+if (!liveSource.includes("set_conversation_mode") || !liveSource.includes("conversationModeInstruction")) throw new Error("Live Voice must persist and receive explicit conversation-mode changes");
+if (!serviceSource.includes("EXTRA_MODE_INSTRUCTION") || !activitySource.includes("getRuminConversationModeInstruction")) throw new Error("Android Live Voice service must receive the selected mode from WebView");
+process.stdout.write("Passed conversation mode, daily greeting, YouTube ordinal playback routing, and Live Voice mode bridge checks.\\n");
+
 process.stdout.write(`Passed ${utterances.length} semantic-routing gate cases, direct Home variants, and Live Voice bypass checks.\n`);
