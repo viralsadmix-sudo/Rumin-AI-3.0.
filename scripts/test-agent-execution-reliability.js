@@ -32,6 +32,21 @@ assert.equal(context.validate({ done: false, action: { tool: 'not_a_real_tool' }
 assert.equal(context.validate({ done: false, action: 'open_app' }), false);
 assert.equal(context.validate({ reply: 'not JSON', _parseFailed: true }), false);
 
+// A Planner's done:true claim must be backed by a successful native action,
+// not merely by the initial screen inspection or another inspect_screen call.
+const actionEvidenceStart = html.indexOf('function hasSuccessfulNativeAction(');
+const actionEvidenceEnd = html.indexOf('async function agent(', actionEvidenceStart);
+assert.ok(actionEvidenceStart >= 0 && actionEvidenceEnd > actionEvidenceStart, 'native action evidence verifier must exist');
+const evidenceContext = { Array, String };
+vm.runInNewContext(html.slice(actionEvidenceStart, actionEvidenceEnd) + '\\nthis.verify = hasSuccessfulNativeAction;', evidenceContext);
+assert.equal(evidenceContext.verify(['প্রাথমিক স্ক্রিন যাচাই → সফল', 'inspect_screen() → সফল']), false,
+  'screen inspection alone must never count as a completed native action');
+assert.equal(evidenceContext.verify(['open_app(YouTube) → সফল']), true,
+  'a successful native app action should count as action evidence');
+assert.equal(evidenceContext.verify(['type_text() → ব্যর্থ: composer পাওয়া যায়নি']), false,
+  'a failed native action must not count as completion evidence');
+
+
 // Safely normalize one unambiguous action when a provider uses an actions[] or args wrapper.
 const normalizeStart = html.indexOf('function normalizeAgentPlan(');
 const normalizeEnd = html.indexOf('function isValidAgentPlan(', normalizeStart);
