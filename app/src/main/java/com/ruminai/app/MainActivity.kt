@@ -2135,30 +2135,41 @@ class MainActivity : ComponentActivity() {
                     }
                     // Planner calls must return machine-readable JSON. Keep ordinary chat responses unrestricted.
                     if (role.equals("planner", ignoreCase = true)) {
+                        val actionSchema = JSONObject()
+                            .put("type", "object")
+                            .put("properties", JSONObject()
+                                .put("tool", JSONObject().put("type", "string"))
+                                .put("a", JSONObject().put("type", "string"))
+                                .put("b", JSONObject().put("type", "string"))
+                            )
+                            .put("required", JSONArray().put("tool").put("a").put("b"))
+                            .put("additionalProperties", false)
+                        val plannerSchema = JSONObject()
+                            .put("type", "object")
+                            .put("properties", JSONObject()
+                                .put("done", JSONObject().put("type", "boolean"))
+                                .put("verified", JSONObject().put("type", "boolean"))
+                                .put("reply", JSONObject().put("type", "string"))
+                                .put("action", actionSchema)
+                            )
+                            .put("required", JSONArray().put("done").put("verified").put("reply").put("action"))
+                            .put("additionalProperties", false)
                         if (isGemini) {
-                            val plannerSchema = JSONObject()
-                                .put("type", "object")
-                                .put("properties", JSONObject()
-                                    .put("done", JSONObject().put("type", "boolean"))
-                                    .put("verified", JSONObject().put("type", "boolean"))
-                                    .put("reply", JSONObject().put("type", "string"))
-                                    .put("action", JSONObject().put("type", "object")
-                                        .put("properties", JSONObject()
-                                            .put("tool", JSONObject().put("type", "string"))
-                                            .put("a", JSONObject().put("type", "string"))
-                                            .put("b", JSONObject().put("type", "string"))
-                                        )
-                                    )
-                                )
-                                .put("required", JSONArray().put("done"))
                             body.put("response_format", JSONObject()
                                 .put("type", "text")
                                 .put("mime_type", "application/json")
                                 .put("schema", plannerSchema)
                             )
                         } else if (p == "groq") {
-                            // Groq JSON Object Mode guarantees valid JSON syntax; the app still validates the action schema.
-                            body.put("response_format", JSONObject().put("type", "json_object"))
+                            // GPT-OSS 120B supports strict JSON Schema output; client validation remains the final safety gate.
+                            body.put("response_format", JSONObject()
+                                .put("type", "json_schema")
+                                .put("json_schema", JSONObject()
+                                    .put("name", "rumin_agent_plan")
+                                    .put("strict", true)
+                                    .put("schema", plannerSchema)
+                                )
+                            )
                         }
                     }
                     val opened = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
