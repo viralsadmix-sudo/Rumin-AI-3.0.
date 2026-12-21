@@ -14,6 +14,12 @@ const guard = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminSpeechGuar
 const store = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.kt', 'utf8');
 const live = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
 const liveService = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminLiveVoiceService.kt', 'utf8');
+const elevenValidationStart = native.indexOf('@JavascriptInterface fun verifyElevenLabsKey(');
+const elevenValidationEnd = native.indexOf('@JavascriptInterface fun speakElevenLabs(', elevenValidationStart);
+assert.ok(elevenValidationStart >= 0 && elevenValidationEnd > elevenValidationStart, 'ElevenLabs key validation bridge must exist');
+const elevenValidationBody = native.slice(elevenValidationStart, elevenValidationEnd);
+assert.ok(elevenValidationBody.includes('voiceOutputExecutor.execute {'), 'ElevenLabs key validation must not block the AI Planner executor');
+assert.ok(!elevenValidationBody.includes('aiExecutor.execute {'), 'ElevenLabs network validation must use its isolated executor');
 assert.ok(!native.includes('proactiveCameraPermission'), 'camera permission must not be requested automatically at app startup');
 assert.ok(!native.includes('proactiveCompanion.start()'), 'visual companion must not auto-start on app startup');
 assert.ok(native.includes('Camera/visual companion is never started or permission-requested on app launch'), 'camera access must remain user-initiated');
