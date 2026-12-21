@@ -32,7 +32,7 @@ internal class RuminCentralMemorySyncWorker(
             return Result.failure()
         }
         if (RuminCentralSyncStore.isSnapshotAlreadySynced(applicationContext, snapshot)) {
-            RuminCentralSyncStore.markSynced(applicationContext, snapshot)
+            // Do not advance lastSyncedAt: no network upload occurred in this run.
             return Result.success()
         }
         RuminCentralSyncStore.markSyncStarted(applicationContext)
