@@ -138,20 +138,32 @@ jobs:
           gradle-version: "8.9"
           arguments: assembleRelease
 
-      - name: Verify APK release signature
+      - name: Prepare target-device and universal release APKs
         if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK"
+          OUT="app/build/outputs/apk/release"
+          test -s "$OUT/app-arm64-v8a-release.apk"
+          test -s "$OUT/app-universal-release.apk"
+          cp "$OUT/app-arm64-v8a-release.apk" "$OUT/app-release.apk"
+          cp "$OUT/app-universal-release.apk" "$OUT/app-universal.apk"
+          ls -lh "$OUT/app-release.apk" "$OUT/app-universal.apk"
+
+      - name: Verify APK release signatures
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
-          CERT_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"
-          printf '%s\n' "$CERT_OUTPUT"
-          ACTUAL_CERT="$(printf '%s\n' "$CERT_OUTPUT" | sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' | head -n 1 | tr -d ':[:space:]' | tr 'A-F' 'a-f')"
           EXPECTED_CERT="$(printf '%s' "$RUMIN_EXPECTED_SIGNING_CERT_SHA256" | tr -d ':[:space:]' | tr 'A-F' 'a-f')"
-          [[ -n "$ACTUAL_CERT" && "$ACTUAL_CERT" == "$EXPECTED_CERT" ]] || { echo "::error::Built APK certificate differs from the installed production app; refusing artifact."; exit 1; }
-          echo "PASS: APK signature and in-place update certificate match production."
+          for APK in app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/app-universal.apk; do
+            test -s "$APK"
+            CERT_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"
+            printf '%s\\n' "$CERT_OUTPUT"
+            ACTUAL_CERT="$(printf '%s\\n' "$CERT_OUTPUT" | sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' | head -n 1 | tr -d ':[:space:]' | tr 'A-F' 'a-f')"
+            [[ -n "$ACTUAL_CERT" && "$ACTUAL_CERT" == "$EXPECTED_CERT" ]] || { echo "::error::Built APK certificate differs from the installed production app: $APK"; exit 1; }
+          done
+          echo "PASS: both APK signatures match the production in-place update certificate."
 
       - name: Publish APK as GitHub Release
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
