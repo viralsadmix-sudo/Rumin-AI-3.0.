@@ -675,8 +675,8 @@ function getRuminVisualCapabilities(){
   return {ok:true,camera_api_available:cameraApi,camera_active:cameraActive,camera_preview_ready:previewReady,photo_captured:photoReady,camera_facing_mode:(ruminCameraStream&&ruminCameraStream.getVideoTracks()[0]?.getSettings?.().facingMode)||'unknown',photo_analysis_available:!!(N&&typeof N.analyzeImageDataUrl==='function'),live_voice_connected:!!live,continuous_camera_video_to_gemini:!!(cameraActive&&live&&ruminCameraFrameTimer),notes:'ক্যামেরা চালু ও Live Voice সংযুক্ত থাকলে opt-in live frames প্রতি 1.8 সেকেন্ডে পাঠানো হয়; app background হলে frame পাঠানো থামে। Still photo আলাদাও বিশ্লেষণ করা যায়। Screen Share সম্পূর্ণ বন্ধ; স্ক্রিন বোঝার জন্য Accessibility/OCR ব্যবহৃত হয়।'};
 }
 function isDirectHomeNavigationRequest(raw){
-  const text=bn2en(String(raw||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\\s+/g,' ').trim();
-  const mentionsHome=/(হোম\\s*(?:স্ক্রিন|স্ক্রীন)|হোমে|home(?:\\s*screen)?)/i.test(text);
+  const text=bn2en(String(raw||'')).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
+  const mentionsHome=/(হোম\s*(?:স্ক্রিন|স্ক্রীন)|হোমে|home(?:\s*screen)?)/i.test(text);
   const asksNavigation=/(যাও|যেতে|নিয়ে যাও|নিয়ে যাও|ফিরে যাও|ফিরিয়ে নাও|ফিরিয়ে নাও|go|return|back)/i.test(text);
   return mentionsHome&&asksNavigation;
 }
