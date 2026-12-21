@@ -11,6 +11,7 @@ internal object RuminCentralSyncStore {
     private const val TOKEN = "sync_token"
     private const val DEVICE_ID = "device_id"
     private const val LAST_SYNC = "last_sync_at"
+    private const val LAST_SYNC_HASH = "last_sync_hash"
     private const val SNAPSHOT_FILE = "rumin-central-memory.snapshot.enc"
 
     fun deviceId(context: Context): String {
@@ -46,15 +47,26 @@ internal object RuminCentralSyncStore {
         return String(RuminCentralMemoryCrypto.openLocal(context, file.readText(StandardCharsets.UTF_8), "snapshot"), StandardCharsets.UTF_8)
     }
 
-    fun markSynced(context: Context, timestamp: Long = System.currentTimeMillis()) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(LAST_SYNC, timestamp).apply()
+    fun isSnapshotAlreadySynced(context: Context, snapshot: String): Boolean {
+        val hash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(snapshot.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(LAST_SYNC_HASH, "") == hash
+    }
+
+    fun markSynced(context: Context, snapshot: String, timestamp: Long = System.currentTimeMillis()) {
+        val hash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(snapshot.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong(LAST_SYNC, timestamp).putString(LAST_SYNC_HASH, hash).apply()
     }
 
     fun lastSyncedAt(context: Context): Long =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(LAST_SYNC, 0L)
 
     fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(TOKEN).remove(DEVICE_ID).remove(LAST_SYNC).commit()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(TOKEN).remove(DEVICE_ID).remove(LAST_SYNC).remove(LAST_SYNC_HASH).commit()
         File(context.filesDir, SNAPSHOT_FILE).delete()
     }
 }
