@@ -171,17 +171,26 @@ async function getEncryptedMemory(userHash) {
 app.get("/healthz", (_req, res) => res.json({ ok: true, service: "rumin-central-drive-broker", version: 1 }));
 
 app.post("/v1/devices/enroll", async (req, res) => {
+  let identity;
   try {
-    const identity = await googleIdentity(bearer(req));
+    identity = await googleIdentity(bearer(req));
+  } catch (error) {
+    return sendError(res, 401, "GOOGLE_AUTH_FAILED", error?.message || "Google account verification failed.");
+  }
+  try {
     const deviceId = String(req.body?.deviceId || "");
     if (!/^[A-Za-z0-9._:-]{8,128}$/.test(deviceId)) return sendError(res, 400, "DEVICE_ID_INVALID", "A valid installation ID is required.");
     const token = crypto.randomBytes(48).toString("base64url");
     const tokenHash = sha256(token);
     const userSubHash = sha256(identity.sub);
     const candidates = await deviceCollection.where("userSubHash", "==", userSubHash).get();
-    const matches = { docs: candidates.docs.filter((doc) => doc.data().deviceId === deviceId && doc.data().active === true) };
+    const activeDevices = candidates.docs.filter((doc) => doc.data().active === true);
+    const sameDevice = activeDevices.filter((doc) => doc.data().deviceId === deviceId);
+    if (activeDevices.length >= 10 && sameDevice.length === 0) {
+      return sendError(res, 429, "DEVICE_LIMIT_REACHED", "This Google account already has 10 active Rumin devices. Revoke an unused device first.");
+    }
     const batch = firestore.batch();
-    for (const old of matches.docs) batch.update(old.ref, { active: false, revokedAt: FieldValue.serverTimestamp() });
+    for (const old of sameDevice) batch.update(old.ref, { active: false, revokedAt: FieldValue.serverTimestamp() });
     batch.set(deviceCollection.doc(tokenHash), {
       userSubHash,
       email: identity.email,
@@ -194,7 +203,7 @@ app.post("/v1/devices/enroll", async (req, res) => {
     res.json({ ok: true, syncToken: token, email: identity.email, storage: "admin-google-drive", encryptedAtRest: true });
   } catch (error) {
     console.error("enrollment failed", error?.message || error);
-    sendError(res, 401, "ENROLLMENT_FAILED", error?.message || "Google account enrollment failed.");
+    sendError(res, 503, "ENROLLMENT_UNAVAILABLE", "Central enrollment service is temporarily unavailable.");
   }
 });
 
