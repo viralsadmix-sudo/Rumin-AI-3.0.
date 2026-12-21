@@ -714,7 +714,7 @@ class MainActivity : ComponentActivity() {
                         RuminCentralSyncStore.cacheSnapshot(this@MainActivity, snapshot)
                         RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
                         RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
-                        notifyCloudMemory(true, "Central Admin Drive-এ স্বয়ংক্রিয় Memory Sync চালু হয়েছে: $email")
+                        notifyCloudMemory(true, "Google অনুমোদন সফল ($email)। প্রথম encrypted Memory Upload queue-তে রাখা হয়েছে; Upload শেষ হলে শেষ সফল Sync-এর সময় দেখা যাবে।")
                     }
                     "central_restore" -> {
                         val enrollment = RuminCentralMemoryBroker.enroll(accessToken, RuminCentralSyncStore.deviceId(this@MainActivity))
@@ -860,6 +860,12 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun getCentralMemoryLastSync(): Long =
             RuminCentralSyncStore.lastSyncedAt(this@MainActivity)
+
+        @JavascriptInterface fun getCentralMemorySyncStatus(): String =
+            RuminCentralSyncStore.syncStatus(this@MainActivity)
+
+        @JavascriptInterface fun getCentralMemorySyncError(): String =
+            RuminCentralSyncStore.lastSyncError(this@MainActivity)
 
         @JavascriptInterface fun isCentralMemorySyncEnabled(): Boolean =
             try { RuminCentralSyncStore.hasToken(this@MainActivity) } catch (_: Exception) { false }
