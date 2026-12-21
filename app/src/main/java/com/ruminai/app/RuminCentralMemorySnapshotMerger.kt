@@ -59,19 +59,21 @@ internal object RuminCentralMemorySnapshotMerger {
     }
 
     private fun mergeArrayStrings(remoteRaw: String, localRaw: String, limit: Int): String {
+        val remoteArray = try { if (remoteRaw.isBlank()) JSONArray() else JSONArray(remoteRaw) } catch (_: Exception) { null }
+        val localArray = try { if (localRaw.isBlank()) JSONArray() else JSONArray(localRaw) } catch (_: Exception) { null }
+        if (remoteArray == null && localArray == null) return localRaw.ifBlank { remoteRaw }
         val merged = JSONArray()
         val seen = LinkedHashSet<String>()
-        fun append(raw: String) {
-            if (raw.isBlank()) return
-            val array = try { JSONArray(raw) } catch (_: Exception) { return }
+        fun append(array: JSONArray?) {
+            if (array == null) return
             for (index in 0 until array.length()) {
                 val item = array.opt(index) ?: continue
                 val encoded = item.toString()
                 if (seen.add(encoded)) merged.put(item)
             }
         }
-        append(remoteRaw)
-        append(localRaw)
+        append(remoteArray)
+        append(localArray)
         val bounded = JSONArray()
         val start = (merged.length() - limit).coerceAtLeast(0)
         for (index in start until merged.length()) bounded.put(merged.opt(index))
