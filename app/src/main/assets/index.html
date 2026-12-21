@@ -1496,9 +1496,14 @@ function buildVerifiedDirectMessageGoal(raw){
 }
 // Legacy keyword classifier intentionally stays disabled; deterministic launches use appLaunchTarget.
 function looksLikePhoneTask(raw){
-   // No fixed multilingual keyword list: semantic intent router distinguishes
-   // phone-operation requests from ordinary conversation, questions, and emotions.
-   return false;
+  const text=String(raw||'').trim();
+  if(!text)return false;
+  // Broad fallback for ordinary spoken commands. This does not decide the
+  // action: it only routes likely device requests to the Agent, which must
+  // inspect the live screen and choose a registered Native tool.
+  const hasDeviceTarget=/(ফোন|মোবাইল|স্ক্রিন|হোম|অ্যাপ|অ্যাপটা|অ্যাপের|সেটিংস|ওয়াই.?ফাই|ওয়াই.?ফাই|ব্লুটুথ|ক্যামেরা|গ্যালারি|ফাইল|ইউটিউব|youtube|ফেসবুক|facebook|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ|whatsapp|মেসেঞ্জার|messenger|ইমো|imo|জিমেইল|gmail|ম্যাপ|maps|দারাজ|daraz|chatgpt|চ্যাটজিপিটি|মেসেজ|এসএমএস|sms|নম্বর|কন্ট্যাক্ট|contact|কল|call|notification|নোটিফিকেশন)/i.test(text);
+  const hasActionIntent=/(খুলে?\s*(দাও|দে|দিন|দেন|ফেলো|ফেল)|চালু\s*(করো|করে\s*দাও|করুন)|বন্ধ\s*(করো|করে\s*দাও|করুন)|যাও|নিয়ে\s*যাও|ফিরে\s*যাও|দেখে?\s*(দাও|দে|দিন|দেন)|দেখাও|খুঁজে?\s*(দাও|দে|বের\s*করো)|সার্চ\s*(করো|করে\s*দাও)|লিখে?\s*(দাও|দে|দিন|দেন)|টাইপ\s*(করো|করে\s*দাও)|পেস্ট\s*(করো|করে\s*দাও)|স্ক্রল\s*(করো|করে\s*দাও)|চাপ\s*দাও|ক্লিক\s*করো|পাঠাও|পাঠিয়ে\s*দাও|পাঠিয়ে\s*দাও|কল\s*করো|ফোন\s*করো|খুলো|ওপেন\s*করো|open|launch|start|close|tap|click|type|paste|scroll|search|find|send|call|go\s+to)/i.test(text);
+  return hasDeviceTarget&&hasActionIntent;
  }
 
 function isMapsRouteRequest(raw){
@@ -1996,13 +2001,13 @@ function handle(text){
   }
   if(cancelText){pendingConfirm=null;cancelAgentTask();reply('ঠিক আছে বস, আগের কাজটি বাতিল করেছি। এখন নতুন নির্দেশ দিতে পারেন।','calm');return}
   if(/^(হ্যালো|হ্যালো রুমিন|হাই|নমস্কার|hello|hi|hey)( রুমিন)?[।,.!? ]*$/i.test(text.trim())){reply('হ্যালো বস, শুনছি।','calm');if(live)setTimeout(()=>{if(!busy)startListening()},500);return}
-  const smsMatch=text.match(/^(.+?)কে\\s+(?:একটা\\s+)?(?:এসএমএস|sms|মেসেজ)\\s+(?:পাঠাও|দাও|করো)\\s*(?:যে\\s*)?(.+)$/i);
+  const smsMatch=text.match(/^(.+?)কে\s+(?:একটা\s+)?(?:এসএমএস|sms|মেসেজ)\s+(?:পাঠাও|দাও|করো)\s*(?:যে\s*)?(.+)$/i);
   if(smsMatch){
     if(!N||typeof N.sendSmsToRecipient!=='function'){reply('এই সংস্করণে সরাসরি SMS পাঠানোর Native সেবা নেই।','sad');return}
     status('কন্ট্যাক্ট খুঁজছি এবং SMS পাঠানোর অনুমতি চাইব…');
     N.sendSmsToRecipient(smsMatch[1].trim(),smsMatch[2].trim());return;
   }
-  const directSmsMatch=text.match(/^(?:এই\\s*)?(?:নম্বর|নাম্বারে)\\s*(\\+?[\\d\\s-]{7,})\\s*(?:এ|তে)?\\s*(?:এসএমএস|sms|মেসেজ)\\s+(?:পাঠাও|দাও)\\s*(.+)$/i);
+  const directSmsMatch=text.match(/^(?:এই\s*)?(?:নম্বর|নাম্বারে)\s*(\+?[\d\s-]{7,})\s*(?:এ|তে)?\s*(?:এসএমএস|sms|মেসেজ)\s+(?:পাঠাও|দাও)\s*(.+)$/i);
   if(directSmsMatch){
     if(!N||typeof N.sendSmsToRecipient!=='function'){reply('এই সংস্করণে সরাসরি SMS পাঠানোর Native সেবা নেই।','sad');return}
     status('নম্বর যাচাই করছি এবং SMS পাঠানোর অনুমতি চাইব…');
