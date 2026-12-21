@@ -32,7 +32,8 @@ internal class RuminCentralMemorySyncWorker(
             return Result.failure()
         }
         if (RuminCentralSyncStore.isSnapshotAlreadySynced(applicationContext, snapshot)) {
-            // Do not advance lastSyncedAt: no network upload occurred in this run.
+            // Clear stale pending/retry UI state without changing the last network upload timestamp.
+            RuminCentralSyncStore.markSnapshotAlreadySynced(applicationContext)
             return Result.success()
         }
         RuminCentralSyncStore.markSyncStarted(applicationContext)
