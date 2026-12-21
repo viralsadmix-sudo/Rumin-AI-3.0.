@@ -41,5 +41,6 @@ This is a no-card initial deployment path, not unlimited free hosting. Apps Scri
 GitHub CI can validate source syntax and Android compilation. It cannot authorize or deploy the administrator's Apps Script project. After the one-time deployment, verify Google enrollment, encrypted upload, restore, and device revocation using a test account before enabling production sync.
 
 Official documentation:
+- https://developer.android.com/identity/authorization
 - https://developers.google.com/apps-script/guides/web
 - https://developers.google.com/apps-script/guides/services/quotas
