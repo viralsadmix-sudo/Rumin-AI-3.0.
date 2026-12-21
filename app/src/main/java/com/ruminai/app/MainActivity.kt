@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var proactiveCompanion: ProactiveCompanion
     private var textToSpeech: TextToSpeech? = null
     @Volatile private var elevenLabsAudioTrack: android.media.AudioTrack? = null
+    @Volatile private var elevenLabsRequestGeneration: Long = 0L
     private var ttsReady = false
     private var pendingPermissionRequest: PermissionRequest? = null
     private var pendingNativeSpeech = false
@@ -1873,10 +1874,20 @@ class MainActivity : ComponentActivity() {
             if (spoken.isBlank()) return false
             val key = SecureApiKeyStore.get(this@MainActivity, "rumin_elevenlabs_key")
             if (key.isBlank()) return false
+            val requestGeneration = synchronized(this@MainActivity) {
+                elevenLabsRequestGeneration += 1L
+                elevenLabsAudioTrack?.let { oldTrack ->
+                    try { oldTrack.pause(); oldTrack.flush(); oldTrack.stop() } catch (_: Exception) {}
+                    try { oldTrack.release() } catch (_: Exception) {}
+                }
+                elevenLabsAudioTrack = null
+                elevenLabsRequestGeneration
+            }
             voiceOutputExecutor.execute {
                 var track: android.media.AudioTrack? = null
                 try {
                     val pcm = ElevenLabsSpeechClient.synthesize(key, spoken)
+                    if (requestGeneration != elevenLabsRequestGeneration) return@execute
                     val minBuffer = android.media.AudioTrack.getMinBufferSize(
                         24000,
                         android.media.AudioFormat.CHANNEL_OUT_MONO,
@@ -1940,6 +1951,7 @@ class MainActivity : ComponentActivity() {
                         if (elevenLabsAudioTrack === track) elevenLabsAudioTrack = null
                     }
                     try { track?.pause(); track?.flush(); track?.stop(); track?.release() } catch (_: Exception) {}
+                    if (requestGeneration != elevenLabsRequestGeneration) return@execute
                     runOnUiThread {
                         if (ttsReady) {
                             textToSpeech?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "rumin_elevenlabs_fallback")
@@ -1960,6 +1972,7 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun stopSpeaking() {
+            synchronized(this@MainActivity) { elevenLabsRequestGeneration += 1L }
             runOnUiThread {
                 textToSpeech?.stop()
                 synchronized(this@MainActivity) {
@@ -2974,6 +2987,7 @@ class MainActivity : ComponentActivity() {
         if (RuminLiveVoiceService.listener === liveUiListener) RuminLiveVoiceService.listener = null
         textToSpeech?.stop()
         synchronized(this) {
+            elevenLabsRequestGeneration += 1L
             elevenLabsAudioTrack?.let { track ->
                 elevenLabsAudioTrack = null
                 try { track.pause(); track.flush(); track.stop() } catch (_: Exception) {}
