@@ -20,6 +20,10 @@ assert.ok(elevenValidationStart >= 0 && elevenValidationEnd > elevenValidationSt
 const elevenValidationBody = native.slice(elevenValidationStart, elevenValidationEnd);
 assert.ok(elevenValidationBody.includes('voiceOutputExecutor.execute {'), 'ElevenLabs key validation must not block the AI Planner executor');
 assert.ok(!elevenValidationBody.includes('aiExecutor.execute {'), 'ElevenLabs network validation must use its isolated executor');
+const elevenClient = fs.readFileSync('app/src/main/java/com/ruminai/app/ElevenLabsSpeechClient.kt', 'utf8');
+assert.ok(elevenClient.includes('fun createSynthesisCall(') && elevenClient.includes('fun readSynthesisPcm(call: Call)'), 'ElevenLabs synthesis must expose a cancellable OkHttp Call');
+assert.ok(native.includes('elevenLabsSynthesisCall?.cancel()'), 'stop/replacement must cancel an in-flight ElevenLabs HTTP request');
+assert.ok(native.includes('if (elevenLabsSynthesisCall === synthesisCall) elevenLabsSynthesisCall = null'), 'completed or failed synthesis must clear the active call reference');
 assert.ok(!native.includes('proactiveCameraPermission'), 'camera permission must not be requested automatically at app startup');
 assert.ok(!native.includes('proactiveCompanion.start()'), 'visual companion must not auto-start on app startup');
 assert.ok(native.includes('Camera/visual companion is never started or permission-requested on app launch'), 'camera access must remain user-initiated');
