@@ -22,7 +22,7 @@ The Apps Script broker does not remove Android's Google Identity OAuth registrat
 2. Configure Google Auth Platform consent and add the Google account as a test user if the app is still in testing.
 3. Create an OAuth client of type **Android** with package name `com.ruminai.app`.
 4. Register the **SHA-1 fingerprint of the exact signing certificate on the installed APK**. Add a separate Android client/fingerprint for debug builds if those are used.
-5. Rebuild and install with the matching release signer, then retry Central Auto Sync.
+5. The protected release workflow prints the colon-separated SHA-1 for the verified release signer in its build log. Copy that fingerprint into the Android OAuth client, then rebuild/install with the same signer and retry Central Auto Sync.
 
 If the authorization error contains `UNREGISTERED_ON_API_CONSOLE`, treat it as an Android OAuth client registration or package/SHA-1 mismatch—not as proof that Google Play services merely needs updating. A plain status 8 without that provider detail may still be transient.
 
