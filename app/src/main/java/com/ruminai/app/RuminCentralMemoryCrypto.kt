@@ -147,6 +147,25 @@ internal object RuminCentralMemoryCrypto {
         return cipher.doFinal(ciphertext)
     }
 
+    /** Decrypts another device snapshot after this installation has unlocked the shared data key. */
+    @Synchronized
+    fun decryptSnapshotWithLocalKey(context: Context, envelope: JSONObject): String {
+        require(envelope.optString("format") == "rumin-central-memory-encrypted" && envelope.optInt("version") == 1) {
+            "Central Memory backup format সঠিক নয়।"
+        }
+        val dataKey = loadLocalDataKey(context)
+            ?: throw IllegalStateException("Central Memory Password দিয়ে আগে এই ডিভাইসটি unlock করুন।")
+        val iv = Base64.decode(envelope.getString("iv"), Base64.NO_WRAP)
+        val encrypted = Base64.decode(envelope.getString("ciphertext"), Base64.NO_WRAP)
+        require(iv.size == 12 && encrypted.size >= 16 && encrypted.size <= 10 * 1024 * 1024) {
+            "Central Memory encrypted data-এর আকার সঠিক নয়।"
+        }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(dataKey, "AES"), GCMParameterSpec(128, iv))
+        cipher.updateAAD(aadCloud)
+        return String(cipher.doFinal(encrypted), StandardCharsets.UTF_8)
+    }
+
     private fun derivePassphraseKey(passphrase: String, salt: ByteArray, iterations: Int = ITERATIONS): SecretKeySpec {
         val spec = PBEKeySpec(passphrase.toCharArray(), salt, iterations, 256)
         return try {

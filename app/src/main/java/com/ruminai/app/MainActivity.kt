@@ -723,22 +723,68 @@ class MainActivity : ComponentActivity() {
                         val enrollment = RuminCentralMemoryBroker.enroll(accessToken, RuminCentralSyncStore.deviceId(this@MainActivity))
                         val syncToken = enrollment.getString("syncToken")
                         RuminCentralSyncStore.saveToken(this@MainActivity, syncToken)
-                        RuminCentralSyncStore.cacheSnapshot(this@MainActivity, snapshot)
+                        val download = RuminCentralMemoryBroker.download(syncToken)
+                        var mergedSnapshot = snapshot
+                        if (download.optBoolean("ok")) {
+                            val envelopes = download.optJSONArray("envelopes")
+                            val firstEnvelope = if (envelopes != null && envelopes.length() > 0) {
+                                envelopes.getJSONObject(0)
+                            } else {
+                                download.getJSONObject("envelope")
+                            }
+                            val firstRemote = RuminCentralMemoryCrypto.decryptSnapshot(this@MainActivity, firstEnvelope, password)
+                            mergedSnapshot = RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, firstRemote)
+                            if (envelopes != null) {
+                                for (index in 1 until envelopes.length()) {
+                                    val remote = RuminCentralMemoryCrypto.decryptSnapshotWithLocalKey(
+                                        this@MainActivity, envelopes.getJSONObject(index)
+                                    )
+                                    mergedSnapshot = RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, remote)
+                                }
+                            }
+                        } else if (download.optString("code") == "MEMORY_NOT_FOUND") {
+                            RuminCentralMemoryCrypto.initializeOrUnlock(this@MainActivity, password)
+                        } else {
+                            throw IllegalStateException(download.optString("message").ifBlank { "Central Memory enrollment could not read existing memory." })
+                        }
+                        RuminCentralSyncStore.cacheSnapshot(this@MainActivity, mergedSnapshot)
                         RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
                         RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
-                        notifyCloudMemory(true, "Google অনুমোদন সফল ($email)। প্রথম encrypted Memory Upload queue-তে রাখা হয়েছে; Upload শেষ হলে শেষ সফল Sync-এর সময় দেখা যাবে।")
+                        notifyCloudMemory(true, "Google অনুমোদন সফল ($email)। সব ডিভাইসের Memory মিলিয়ে encrypted Sync queue-তে রাখা হয়েছে।")
                     }
                     "central_restore" -> {
                         val enrollment = RuminCentralMemoryBroker.enroll(accessToken, RuminCentralSyncStore.deviceId(this@MainActivity))
                         val syncToken = enrollment.getString("syncToken")
                         RuminCentralSyncStore.saveToken(this@MainActivity, syncToken)
-                        val remote = RuminCentralMemoryBroker.download(syncToken).getJSONObject("envelope")
-                        val restored = RuminCentralMemoryCrypto.decryptSnapshot(this@MainActivity, remote, password)
+                        val download = RuminCentralMemoryBroker.download(syncToken)
+                        require(download.optBoolean("ok")) {
+                            download.optString("message").ifBlank { "Admin Central Drive-এ কোনো Memory পাওয়া যায়নি।" }
+                        }
+                        val envelopes = download.optJSONArray("envelopes")
+                        val firstEnvelope = if (envelopes != null && envelopes.length() > 0) {
+                            envelopes.getJSONObject(0)
+                        } else {
+                            download.getJSONObject("envelope")
+                        }
+                        var restored = RuminCentralMemoryCrypto.decryptSnapshot(this@MainActivity, firstEnvelope, password)
+                        if (envelopes != null) {
+                            for (index in 1 until envelopes.length()) {
+                                val envelope = envelopes.getJSONObject(index)
+                                val remoteSnapshot = RuminCentralMemoryCrypto.decryptSnapshotWithLocalKey(this@MainActivity, envelope)
+                                restored = RuminCentralMemorySnapshotMerger.merge(restored, remoteSnapshot)
+                            }
+                        }
+                        val localSnapshot = RuminCentralSyncStore.loadSnapshot(this@MainActivity)
+                        if (!localSnapshot.isNullOrBlank()) {
+                            restored = RuminCentralMemorySnapshotMerger.merge(localSnapshot, restored)
+                        }
                         val parsed = JSONObject(restored)
                         require(parsed.optString("format") == "rumin-ai-backup" && parsed.optInt("version") == 1) {
                             "Central Memory backup-এর format সঠিক নয়।"
                         }
+                        RuminCentralSyncStore.cacheSnapshot(this@MainActivity, restored)
                         RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
+                        RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
                         runOnUiThread {
                             webView.evaluateJavascript(
                                 "window.onRuminCentralMemoryRestored && window.onRuminCentralMemoryRestored(${JSONObject.quote(restored)})",
@@ -878,9 +924,8 @@ class MainActivity : ComponentActivity() {
             }
             try {
                 JSONObject(snapshotJson)
-                RuminCentralMemoryCrypto.initializeOrUnlock(this@MainActivity, password)
                 RuminCentralSyncStore.cacheSnapshot(this@MainActivity, snapshotJson)
-                authorizeGoogleMemory("central_enroll", snapshotJson)
+                authorizeGoogleMemory("central_enroll", snapshotJson, password)
             } catch (error: Exception) {
                 notifyCloudMemory(false, "Central Memory চালু করা যায়নি: ${error.message ?: "অজানা সমস্যা"}")
             }

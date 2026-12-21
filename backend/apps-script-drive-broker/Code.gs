@@ -12,6 +12,8 @@ const MAX_ENVELOPE_BYTES = Math.ceil(MAX_CIPHERTEXT_BYTES * 4 / 3) + 64 * 1024;
 const MAX_REQUEST_BODY_CHARS = MAX_ENVELOPE_BYTES + 64 * 1024;
 const REGISTRY_FILE_NAME = "rumin-device-registry-v1.json";
 const MEMORY_FILE_NAME = "memory-v1.json.enc";
+const MEMORY_FILE_PREFIX = "memory-v1-device-";
+const MAX_DEVICE_SNAPSHOTS = 10;
 
 function doGet(e) {
   const route = String((e && e.parameter && e.parameter.route) || "");
@@ -219,31 +221,55 @@ function memory_(body) {
       if (bytes > MAX_ENVELOPE_BYTES) {
         return json_({ ok: false, code: "MEMORY_TOO_LARGE", message: "Encrypted memory exceeds the 10 MB limit." });
       }
-      const files = folder.getFilesByName(MEMORY_FILE_NAME);
+      // Keep one encrypted snapshot per installation. A device upload must never
+      // overwrite another device's newer or unique memory.
+      const fileName = MEMORY_FILE_PREFIX + sha256_(auth.record.deviceId) + ".json.enc";
+      const files = folder.getFilesByName(fileName);
       const file = files.hasNext()
         ? files.next()
-        : folder.createFile(MEMORY_FILE_NAME, content, MimeType.PLAIN_TEXT);
-      if (files.hasNext()) {
-        // Keep one canonical encrypted snapshot if old duplicates exist.
-        while (files.hasNext()) files.next().setTrashed(true);
-      }
+        : folder.createFile(fileName, content, MimeType.PLAIN_TEXT);
       file.setContent(content);
-      return json_({ ok: true, modifiedTime: file.getLastUpdated().toISOString(), bytes: bytes });
+      return json_({ ok: true, modifiedTime: file.getLastUpdated().toISOString(), bytes: bytes, deviceSnapshot: true });
     }
 
     if (body.operation === "download") {
-      const files = folder.getFilesByName(MEMORY_FILE_NAME);
-      if (!files.hasNext()) return json_({ ok: false, code: "MEMORY_NOT_FOUND", message: "No central memory backup exists for this account yet." });
-      const file = files.next();
-      const content = file.getBlob().getDataAsString("UTF-8");
-      if (Utilities.newBlob(content).getBytes().length > MAX_ENVELOPE_BYTES) {
-        return json_({ ok: false, code: "MEMORY_TOO_LARGE", message: "Stored memory exceeds the configured size limit." });
+      const snapshots = [];
+      const legacyFiles = folder.getFilesByName(MEMORY_FILE_NAME);
+      while (legacyFiles.hasNext()) {
+        const file = legacyFiles.next();
+        const content = file.getBlob().getDataAsString("UTF-8");
+        if (Utilities.newBlob(content).getBytes().length > MAX_ENVELOPE_BYTES) continue;
+        const envelope = JSON.parse(content);
+        if (validateEnvelope_(envelope)) {
+          snapshots.push({ envelope: envelope, modifiedTime: file.getLastUpdated().toISOString(), legacy: true });
+        }
       }
-      const envelope = JSON.parse(content);
-      if (!validateEnvelope_(envelope)) {
-        return json_({ ok: false, code: "ENVELOPE_INVALID", message: "Stored memory envelope is invalid." });
+      const allFiles = folder.getFiles();
+      while (allFiles.hasNext()) {
+        const file = allFiles.next();
+        if (file.isTrashed() || file.getName().indexOf(MEMORY_FILE_PREFIX) !== 0) continue;
+        const content = file.getBlob().getDataAsString("UTF-8");
+        if (Utilities.newBlob(content).getBytes().length > MAX_ENVELOPE_BYTES) continue;
+        const envelope = JSON.parse(content);
+        if (validateEnvelope_(envelope)) {
+          snapshots.push({ envelope: envelope, modifiedTime: file.getLastUpdated().toISOString(), legacy: false });
+        }
       }
-      return json_({ ok: true, modifiedTime: file.getLastUpdated().toISOString(), envelope: envelope });
+      snapshots.sort(function (a, b) {
+        return new Date(b.modifiedTime).getTime() - new Date(a.modifiedTime).getTime();
+      });
+      const bounded = snapshots.slice(0, MAX_DEVICE_SNAPSHOTS);
+      if (bounded.length === 0) {
+        return json_({ ok: false, code: "MEMORY_NOT_FOUND", message: "No central memory backup exists for this account yet." });
+      }
+      // envelope remains for older clients; current clients merge every device snapshot.
+      return json_({
+        ok: true,
+        modifiedTime: bounded[0].modifiedTime,
+        envelope: bounded[0].envelope,
+        envelopes: bounded.map(function (item) { return item.envelope; }),
+        snapshotCount: bounded.length
+      });
     }
     return json_({ ok: false, code: "OPERATION_INVALID", message: "Memory operation must be upload or download." });
   });

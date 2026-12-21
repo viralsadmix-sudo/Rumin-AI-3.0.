@@ -31,14 +31,36 @@ internal class RuminCentralMemorySyncWorker(
             RuminCentralSyncStore.markSyncFailed(applicationContext, "No local memory snapshot is available to sync.")
             return Result.failure()
         }
-        if (RuminCentralSyncStore.isSnapshotAlreadySynced(applicationContext, snapshot)) {
-            // Clear stale pending/retry UI state without changing the last network upload timestamp.
-            RuminCentralSyncStore.markSnapshotAlreadySynced(applicationContext)
-            return Result.success()
-        }
         RuminCentralSyncStore.markSyncStarted(applicationContext)
         return try {
-            val encrypted = RuminCentralMemoryCrypto.encryptSnapshot(applicationContext, snapshot)
+            // Pull every device snapshot before uploading. The broker stores one file per
+            // installation, so a stale device cannot overwrite another device's memory.
+            val download = RuminCentralMemoryBroker.download(token)
+            var mergedSnapshot: String = snapshot
+            if (download.optBoolean("ok")) {
+                val envelopes = download.optJSONArray("envelopes")
+                if (envelopes != null) {
+                    for (index in 0 until envelopes.length()) {
+                        val envelope = envelopes.optJSONObject(index) ?: continue
+                        val remote = RuminCentralMemoryCrypto.decryptSnapshotWithLocalKey(applicationContext, envelope)
+                        mergedSnapshot = RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, remote)
+                    }
+                } else {
+                    val legacy = download.optJSONObject("envelope")
+                    if (legacy != null) {
+                        val remote = RuminCentralMemoryCrypto.decryptSnapshotWithLocalKey(applicationContext, legacy)
+                        mergedSnapshot = RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, remote)
+                    }
+                }
+            } else if (download.optString("code") != "MEMORY_NOT_FOUND") {
+                throw IllegalStateException(download.optString("message").ifBlank { "Central Memory download failed." })
+            }
+            RuminCentralSyncStore.cacheSnapshot(applicationContext, mergedSnapshot)
+            if (RuminCentralSyncStore.isSnapshotAlreadySynced(applicationContext, mergedSnapshot)) {
+                RuminCentralSyncStore.markSnapshotAlreadySynced(applicationContext)
+                return Result.success()
+            }
+            val encrypted = RuminCentralMemoryCrypto.encryptSnapshot(applicationContext, mergedSnapshot)
             val response = RuminCentralMemoryBroker.upload(token, encrypted)
             if (!response.optBoolean("ok")) {
                 val code = response.optString("code")
@@ -50,7 +72,7 @@ internal class RuminCentralMemorySyncWorker(
                 RuminCentralSyncStore.markSyncRetrying(applicationContext, message)
                 return Result.retry()
             }
-            RuminCentralSyncStore.markSynced(applicationContext, snapshot)
+            RuminCentralSyncStore.markSynced(applicationContext, mergedSnapshot)
             Result.success()
         } catch (error: Exception) {
             val message = error.message ?: "Central Memory upload failed."
