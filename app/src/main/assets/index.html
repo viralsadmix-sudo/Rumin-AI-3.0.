@@ -682,6 +682,15 @@ function isDirectHomeNavigationRequest(raw){
 }
 window.onLiveToolCall=async(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
+  if(functionName==='set_conversation_mode'){
+    const requested=String(args.mode||'').toLowerCase();
+    const command=requested==='girlfriend'?'আমার সাথে গার্লফ্রেন্ডের মতো আচরণ করো':requested==='default'?'স্বাভাবিক হও':'';
+    const changed=command?checkModeCommand(command):'';
+    if(!changed){await sendLiveToolResult(callId,functionName,{ok:false,message:'মোড পরিবর্তনের অনুরোধটি বুঝতে পারিনি।'});return;}
+    const message=changed==='girlfriend'?'গার্লফ্রেন্ড মোড চালু হয়েছে। এখন থেকে তুমি/তোমার ব্যবহার করব।':'ডিফল্ট সম্মানসূচক মোড চালু হয়েছে। এখন থেকে আপনি/আপনার ব্যবহার করব।';
+    await sendLiveToolResult(callId,functionName,{ok:true,mode:changed,message});
+    return;
+  }
   if(functionName==='cancel_agent_task'){
     const cancelled=cancelAgentTask('বসের নির্দেশে চলমান কাজ বাতিল করা হয়েছে');
     await sendLiveToolResult(callId,functionName,{ok:cancelled,verified:cancelled,message:cancelled?'বসের নির্দেশে চলমান কাজ বাতিলের অনুরোধ গ্রহণ করা হয়েছে।':'বাতিল করার মতো কোনো চলমান কাজ নেই।'});
@@ -995,6 +1004,7 @@ function system(extra='',role='intent'){
   const taskMemoryContext=memoryTasks.length?'Rumin-এর স্থায়ী অসমাপ্ত কাজের তালিকা: '+JSON.stringify(memoryTasks.map(t=>({id:t.id,task:t.description,status:t.status,progress:t.progress})))+'। ব্যবহারকারী আগের কাজ/অসমাপ্ত কাজ/কাজের তালিকা জানতে চাইলে এই তালিকা ব্যবহার করবে; সম্পন্ন বলার আগে প্রমাণ আবশ্যক।':'স্থায়ী Task Memory-তে বর্তমানে কোনো অসমাপ্ত কাজ লোড হয়নি।';
   const recoveryContext=(pendingCheckpoint?('অসমাপ্ত কাজের checkpoint: '+JSON.stringify({goal:pendingCheckpoint.goal,step:pendingCheckpoint.step,status:pendingCheckpoint.status,action:pendingCheckpoint.action,first:pendingCheckpoint.first,second:pendingCheckpoint.second})+'। ব্যবহারকারী স্বাভাবিক ভাষায় এই কাজ চালিয়ে যেতে বললে resume_pending:true দেবে এবং একই checkpoint ব্যবহার করবে।'):'কোনো অসমাপ্ত checkpoint নেই।')+' '+taskMemoryContext;
   return `তুমি Rumin AI — বসের ব্যক্তিগত বাংলা AI Agent। তোমার নির্মাতা সাব্বির আহমেদ রুবেল।
+${getModeInstruction()}
 মূল আচরণ:
 - বস স্বাভাবিক ভাষায়, অসম্পূর্ণ বাক্যে, কথ্য বাংলা, আঞ্চলিক উচ্চারণ, ভুল উচ্চারণ, বিরতি বা অতিরিক্ত শব্দসহ যা বলবেন তার উদ্দেশ্য বুঝবে। কোনো নির্দিষ্ট command phrase, মুখস্থ syntax, exact keyword বা নির্দিষ্ট শব্দক্রম দাবি করবে না। আগের কথার প্রসঙ্গ ধরে সর্বনাম/ইঙ্গিতের অর্থ বুঝবে; অস্পষ্ট হলে একটিমাত্র পরিষ্কার প্রশ্ন করবে।
 - স্পষ্ট, এক-ধাপের, নিরাপদ ও reversible ফোন-কাজ থাকলে আগে Native fast lane ব্যবহার করবে; এতে AI Planner-এর অতিরিক্ত round-trip লাগবে না। স্ক্রিন বোঝা, একাধিক ধাপ, অস্পষ্ট target, cross-app লেখা/সার্চ বা ঝুঁকিপূর্ণ কাজ হলে agent:true দেবে এবং goal-এ ব্যবহারকারীর আসল উদ্দেশ্য রাখবে। কোনো third-party app-এ লেখা/টাইপ/পেস্ট করতে বললে সেটিও অবশ্যই ফোনের কাজ: “আমি ওই অ্যাপে লিখতে পারি না” বলে প্রত্যাখ্যান করবে না; inspect_screen → নির্দিষ্ট composer নির্বাচন → type_text → আবার inspect_screen দিয়ে exact text যাচাই করবে। Text লেখা ও Send করা আলাদা কাজ; শুধু লেখার নির্দেশে Send করবে না।
@@ -1309,7 +1319,7 @@ function isValidAgentPlan(value){
 }
 /* ---------- Main flow ---------- */
 function reply(text,emotion){
-  const bubble=add(text,'b');hist.push({r:'b',t:text});mood(emotion||'calm',true);
+  const bubble=add(text,'b');hist.push({r:'b',t:text});afterReply();mood(emotion||'calm',true);
   if(voiceMode&&!live){status('বলছি…');afterSpeak=()=>{afterSpeak=null;mood('calm',false);status('শুনছি…');if(voiceMode&&!busy)startListening()};speak(text);if(!(N&&typeof N.speakText==='function'))setTimeout(()=>{if(afterSpeak){afterSpeak();afterSpeak=null}},Math.min(9000,900+text.length*65))}
   else{status('মাইক চেপে কথা বলুন');mood(emotion||'calm',false)}
   return bubble;
@@ -1448,6 +1458,7 @@ window.onLiveVoiceTurn=(userText,assistantText,audioReceived)=>{
   liveToolCallHandled=false;
   if(userText){add(userText,'u');hist.push({r:'u',t:userText})}
   if(assistantText){add(assistantText,'b');hist.push({r:'b',t:assistantText})}
+  if(assistantText||audioReceived)afterReply();
   hist=hist.slice(-30);
   status(audioReceived?'লাইভ ভয়েসে কথা হচ্ছে…':'উত্তর প্রস্তুত');
 };
@@ -1546,8 +1557,24 @@ function isInAppSearchRequest(raw){
 function buildInAppSearchGoal(raw){
  return 'অ্যাপের ভেতরে সার্চ করার কাজ: '+String(raw||'').trim()+'। বাধ্যতামূলক ধাপ: (১) প্রথমে inspect_screen দিয়ে বর্তমান স্ক্রিন দেখো। (২) Accessibility label, hint, viewId ও editable বৈশিষ্ট্য দেখে সার্চ ইনপুট নির্ধারণ করো; একাধিক সম্ভাব্য ইনপুট থাকলে অনুমান না করে ব্যবহারকারীকে জিজ্ঞেস করো। (৩) নির্দিষ্ট সার্চ ফিল্ডে click_text বা নিরাপদ tap করে type_text দিয়ে শুধু ব্যবহারকারীর চাওয়া query বসাও। (৪) Search বোতাম/কীবোর্ড Search action চালাও; blind coordinate tap কোরো না। (৫) fresh inspect_screen নিয়ে ফলাফল আসা পর্যন্ত সর্বোচ্চ ৩ বার ৫০০ms ব্যবধানে পুনরায় পরীক্ষা করো; প্রয়োজনে scroll করে ফলাফলের লেখা পড়ো। (৬) ফলাফলে query বা প্রাসঙ্গিক ফল দৃশ্যমান না হলে সফল বলবে না; loading, no-results, permission wall, inaccessible custom UI বা ambiguity হলে নির্দিষ্ট কারণ জানাও। (৭) ব্যবহারকারী শুধু search চাইলে কোনো ফলাফলে প্রবেশ, লাইক, মেসেজ, পোস্ট বা অন্য side effect কোরো না। প্রমাণ ছাড়া সার্চ সম্পন্ন হয়েছে বলবে না।';
 }
+function isYouTubePlaybackRequest(raw){
+  const text=String(raw||'').trim();
+  const asksPlayback=/(চালাও|চালিয়ে দাও|চালিয়ে দাও|প্লে করো|প্লে|play|watch|দেখতে চাই)/i.test(text);
+  const mentionsVideo=/(ভিডিও|video|clip)/i.test(text);
+  const recentYouTube=/(ইউটিউব|youtube)/i.test(text)||hist.slice(-8).some(item=>/(ইউটিউব|youtube)/i.test(String(item&&item.t||'')));
+  return asksPlayback&&mentionsVideo&&recentYouTube;
+}
+function buildYouTubePlaybackGoal(raw){
+  const text=String(raw||'').trim();
+  const ordinal=/(দ্বিতীয়|২য়|2nd|second|দুই\s*নম্বর|দুই\s*নাম্বার|২\s*নম্বর|২নং)/i.test(text);
+  return 'YouTube-এ ভিডিও চালানোর কাজ: '+text+'। প্রথমে inspect_screen দিয়ে নিশ্চিত করো যে foreground app com.google.android.youtube। YouTube খোলা না থাকলে open_app দিয়ে YouTube খোলো, তারপর আবার inspect_screen করো। ব্যবহারকারী যে ক্রম বলেছে সেই ক্রমে দৃশ্যমান ভিডিও কার্ডগুলো শনাক্ত করো; “দুই নম্বর/দ্বিতীয়/2nd” বললে দ্বিতীয় দৃশ্যমান ভিডিও কার্ডটিই বেছে নাও, প্রথমটি নয়। দৃশ্যমান title বা Accessibility node-এর exact label থাকলে click_text ব্যবহার করো; না থাকলে কেবল এই fresh snapshot-এর clickable node bounds থেকে tap করো—অনুমান করে coordinate দেবে না। ভিডিও কার্ডে চাপার পর আবার inspect_screen করো; player screen-এ দৃশ্যমান Play বোতাম থাকলে সেটি চাপো। তারপর নতুন screen snapshot নিয়ে Pause control বা playback progress/time বদলানোর মতো বাস্তব প্রমাণ যাচাই করো। শুধু ভিডিও খোলা বা thumbnail-এ চাপা মানেই playback শুরু হয়েছে নয়। একাধিক ফল থাকলে ordinal অনুযায়ী নির্বাচন করো; ordinal/লক্ষ্য অস্পষ্ট হলে একটিমাত্র প্রশ্ন করো। “private/প্রাইভেট/permission সক্রিয় নয়” বলবে না, যদি না screen-এ সত্যিই Private video/permission wall-এর স্পষ্ট লেখা দেখা যায়; যে blocker দেখা যায় সেটিই জানাবে।';
+}
+
  async function think(text,hidden){
   if(busy)return;
+  const requestedMode=checkModeCommand(text);
+  if(requestedMode){reply(requestedMode==='girlfriend'?'ঠিক আছে, এখন থেকে গার্লফ্রেন্ড মোডে কথা বলব।':'ঠিক আছে, এখন থেকে স্বাভাবিক সম্মানসূচক ভাষায় কথা বলব।','calm');return;}
+  if(isYouTubePlaybackRequest(text))return agent(buildYouTubePlaybackGoal(text),{tool:'inspect_screen'});
   if(isVerifiedDirectMessageRequest(text))return agent(buildVerifiedDirectMessageGoal(text),{tool:'inspect_screen'});
   if(isInAppSearchRequest(text))return agent(buildInAppSearchGoal(text),{tool:'inspect_screen'});
   if(isScreenCaptureRequest(text))return agent(text,{tool:'inspect_screen'});
@@ -1684,6 +1711,7 @@ Built-in Bengali Skill Catalog: ${JSON.stringify(SkillVault.catalog)}। এগ�
 - বার্তার ধরন: “লিখে/টেক্সট/মেসেজ করে পাঠাও” বললে সাধারণ text message লিখবে; “ভয়েস/ভয়েস নোট/অডিও করে পাঠাও” বললে voice/audio পথ নেবে। দুটোই বললে আগে কোনটি পাঠাতে হবে তা জিজ্ঞেস করবে। WhatsApp Personal text পাঠাতে whatsapp_text tool ব্যবহার করবে: a-তে contact name বা phone number, b-তে সম্পূর্ণ হুবহু বার্তা। WhatsApp Business-এ text পাঠাতে অবশ্যই whatsapp_business_text tool ব্যবহার করবে; এই tool Business package-এই chat খুলবে, Personal WhatsApp-এ fallback করবে না। দুই ক্ষেত্রেই Native approval-এ প্রাপক ও লেখা দেখিয়ে তারপর সঠিক chat-এ prefilled composer খুলবে, চূড়ান্ত Send action native layer-এ যাচাই করবে এবং পাঠানোর পর outgoing message ও খালি composer মিলিয়ে verify করবে। যদি whatsapp_business_text tool “contact/phone number not found” বলে এবং ব্যবহারকারী in-app chat name বা @username দেন, সেটি Android Contacts-এ না থাকলেও fallback হিসেবে WhatsApp Business খুলে PACKAGE=com.whatsapp.w4b যাচাই করবে; Business-এর Search field-এ exact নাম/username খুঁজবে, একটিমাত্র exact ফল না পেলে থামবে; chat header-এ পরিচয় মিলিয়ে composer-এ লেখা বসাবে, হুবহু লেখা যাচাই করবে, Send একবার চাপবে এবং outgoing message/sent marker যাচাই করবে। এই fallback কখনো Personal WhatsApp খুলবে না। whatsapp_voice কখনো text message-এর জন্য ব্যবহার করবে না। Voice চাইলে কেবল voice/audio route ব্যবহার করবে এবং সেটি আসল voice note না audio file share তা সত্যভাবে জানাবে।
 - ব্যবহারকারী “এটা সাজিয়ে পোস্ট করো”, “আমার কথাগুলো দিয়ে Facebook পোস্ট বানাও” বা অনুরূপ বললে তাঁর বলা বিষয়বস্তু থেকে স্বাভাবিক, প্রাসঙ্গিক ও পাঠযোগ্য পোস্টের খসড়া তৈরি করবে; মূল বক্তব্য অক্ষুণ্ণ রাখবে, নতুন ঘটনা/দাবি/ব্যক্তিগত তথ্য বানাবে না। “খসড়া/লিখে দাও” বললে publish করবে না; “পোস্ট করো/প্রকাশ করো” বললে সম্পূর্ণ পোস্টের লেখা, সঠিক Facebook account ও composer যাচাই করে final Native Safety approval নিয়ে তারপর publish করবে। ব্যবহারকারী প্ল্যাটফর্ম না বললে Facebook ধরে নেবে না—প্রশ্ন করবে।
 - একই নিয়ম YouTube, Facebook, Instagram ও WhatsApp-এ প্রযোজ্য: natural language থেকে লক্ষ্য নির্ধারণ, সঠিক অ্যাপ/account/recipient/content নির্বাচন, তারপরই কাজ।
+- YouTube-এ ভিডিও চালাতে বললে এটি শুধু YouTube খোলার কাজ নয়। প্রথমে foreground package ও স্ক্রিন inspect করবে; ব্যবহারকারী দ্বিতীয়/দুই নম্বর ভিডিও বললে দ্বিতীয় দৃশ্যমান video card-এর title/node শনাক্ত করে সেটিই খুলবে, তারপর player screen-এ Play control দরকার হলে চাপবে এবং Pause/progress evidence দিয়ে playback যাচাই করবে। ভিডিও private বা permission-blocked বলবে কেবল স্ক্রিনে সেই নির্দিষ্ট বার্তা দৃশ্যমান থাকলে; কোনো permission status বানিয়ে বলবে না।
 - সাধারণ WhatsApp-এ ভয়েস/অডিও চাইলে whatsapp_voice tool ব্যবহার করবে। a-তে contact name/number, b-তে শুধু বসের বলা মূল বার্তা দেবে; Native layer নিজে একবার ‘আসসালামু আলাইকুম। আমি সাব্বির আহমেদ রুবেলের পক্ষ থেকে বলছি।’ যোগ করবে। Native confirmation-এ সম্পূর্ণ বক্তব্য দেখানো হবে। এটি audio-file share, আসল WhatsApp voice-note bubble নয়; Send-এর আগে সঠিক চ্যাট যাচাই ও চূড়ান্ত Native Safety অনুমতি বাধ্যতামূলক।
 - WhatsApp Business স্পষ্টভাবে চাইলে প্রথমে open_app tool দিয়ে ‘WhatsApp Business’ খোলো, তারপর inspect_screen-এ PACKAGE=com.whatsapp.w4b নিশ্চিত করো। ভয়েসের জন্য whatsapp_business_voice tool ব্যবহার করবে: a-তে বসের বলা হুবহু contact name/number, b-তে শুধু মূল বক্তব্য—পরিচয় বাক্য Native layer নিজে একবার যোগ করবে। Native confirmation-এর পর share screen খুললে inspect_screen দিয়ে search field খুঁজে a-এর exact নাম সার্চ করবে; দৃশ্যমান ফলাফলের মধ্যে exact match একটিই হলে সেটি খুলবে। একাধিক/আংশিক মিল হলে অনুমান করবে না, বসকে জিজ্ঞেস করবে। চ্যাট header-এ প্রাপক মেলাবে, attachment preview ও বক্তব্য যাচাই করবে, তারপর platform=whatsapp, account=WhatsApp Business, target=exact contact name, content=সম্পূর্ণ spoken text দিয়ে চূড়ান্ত Native Safety approval নেবে। অনুমতি না পাওয়া পর্যন্ত Send চাপবে না। পাঠানোর পর আবার inspect_screen করে একই চ্যাটে অডিও বার্তা দেখা গেলে তবেই সফল বলবে। এটি audio-file share, WhatsApp voice-note bubble নয়।
 - ব্যবহারকারী যখন কমেন্ট পড়া, নির্দিষ্ট কমেন্টের উত্তর লেখা, DM পাঠানো, Story বা Post প্রকাশের কাজ বলবেন, তখন তাঁর ফোনে আগে থেকে লগ-ইন করা অফিসিয়াল অ্যাপের UI ব্যবহার করবে। কোনো OAuth/API token আছে বলে ধরে নেবে না, কোনো token চাইবে না, এবং API দিয়ে কাজ হয়েছে দাবি করবে না।
@@ -2016,7 +2044,10 @@ function cancelAllUnfinishedTasks(){
 }
 function handle(text){
   text=text.trim();if(!text)return;
-  add(text,'u');$('txt').value='';stopSpeaking();
+  add(text,'u');
+  const requestedMode=checkModeCommand(text);
+  if(requestedMode){reply(requestedMode==='girlfriend'?'ঠিক আছে, এখন থেকে গার্লফ্রেন্ড মোডে কথা বলব।':'ঠিক আছে, এখন থেকে স্বাভাবিক সম্মানসূচক ভাষায় কথা বলব।','calm');return;}
+  $('txt').value='';stopSpeaking();
   const normalizedCancel=bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
   const cancelAllText=/(অসমাপ্ত|বাকি|সব|সমস্ত)[\s\S]*(কাজ|task)[\s\S]*(বাতিল|ক্যানসেল|cancel|বন্ধ)|(?:cancel|stop)[\s\S]*(all|unfinished|pending)[\s\S]*(task|work)/i.test(normalizedCancel);
   const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(normalizedCancel);
@@ -2371,6 +2402,34 @@ function openSettings(){
   };
 })();
 
+function getModeInstruction(){
+  const today=new Date().toDateString();
+  const greeted=LS.get('ruminGreetDate','')===today;
+  const girlfriendMode=LS.get('ruminGfMode','0')==='1';
+  const style=girlfriendMode
+    ? 'বর্তমান মোড: গার্লফ্রেন্ড মোড স্পষ্টভাবে চালু। স্বাভাবিক ও আন্তরিকভাবে তুমি/তোমার ব্যবহার করতে পারো; বাবু/সোনা/জান-এর মতো আদুরে সম্বোধন মাঝে মাঝে, প্রসঙ্গ অনুযায়ী ব্যবহার করবে—প্রতি বাক্যে নয়।'
+    : 'বর্তমান মোড: ডিফল্ট সম্মানসূচক। সবসময় আপনি/আপনার ব্যবহার করবে; তুমি/তোমার, বাবু/সোনা/জান/পাগল বা রোমান্টিক সম্বোধন করবে না।';
+  const greeting=greeted
+    ? 'আজ greeting ইতিমধ্যে দেওয়া হয়েছে; আজ আর greeting দেবে না।'
+    : 'আজ greeting এখনো দেওয়া হয়নি। অ্যাপ চালু বা reconnect হলে নিজে থেকে কথা শুরু করবে না; ব্যবহারকারী প্রথমে কথা বললে উত্তরের শুরুতে একবার “আসসালামু আলাইকুম, বস! আমি রুমিন।” বলতে পারো।';
+  return style+' '+greeting+' ব্যবহারকারী স্পষ্টভাবে “আমার সাথে গার্লফ্রেন্ডের মতো আচরণ করো” বললেই শুধু girlfriend mode চালু করবে। “স্বাভাবিক হও” বা “আগের মতো কথা বলো” বললে default mode-এ ফিরবে। শুধু মোড নিয়ে আলোচনা করলেই মোড বদলাবে না।';
+}
+function afterReply(){
+  LS.set('ruminGreetDate',new Date().toDateString());
+}
+function checkModeCommand(text){
+  const t=String(text||'').replace(/\s+/g,'').toLocaleLowerCase();
+  if(t.includes('আমারসাথেগার্লফ্রেন্ডেরমতোআচরণকরো')){
+    LS.set('ruminGfMode','1');
+    return 'girlfriend';
+  }
+  if(t.includes('স্বাভাবিকহও')||t.includes('আগেরমতোকথাবলো')){
+    LS.set('ruminGfMode','0');
+    return 'default';
+  }
+  return '';
+}
+window.getRuminConversationModeInstruction=getModeInstruction;
 function modeExtra(){return promptMode?'এখন প্রম্পট-লেখক মোড: ব্যবহারকারী যা চায় তার জন্য একটি পেশাদার, স্পষ্ট AI প্রম্পট (ইংরেজিতে) লিখে reply-তে দাও, সাথে এক লাইনে বাংলা ব্যাখ্যা। actions খালি রাখো।':''}
 function startVoice(){
   go('home');hist=JSON.parse(LS.get('rumin_voice_history','[]'));stopSpeaking();stopListening();voiceMode=false;

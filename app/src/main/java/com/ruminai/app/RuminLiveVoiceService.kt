@@ -25,6 +25,7 @@ class RuminLiveVoiceService : Service() {
         const val ACTION_STOP = "com.ruminai.app.action.STOP_LIVE"
         const val EXTRA_API_KEY = "gemini_api_key"
         const val EXTRA_CONVERSATION_HISTORY = "conversation_history"
+        const val EXTRA_MODE_INSTRUCTION = "conversation_mode_instruction"
         private const val CHANNEL_ID = "rumin_live_voice"
         private const val NOTIFICATION_ID = 7301
 
@@ -40,6 +41,7 @@ class RuminLiveVoiceService : Service() {
     @Volatile private var requestedStop = false
     @Volatile private var activeApiKey = ""
     @Volatile private var conversationHistory = "[]"
+    @Volatile private var conversationModeInstruction = "বর্তমান মোড: ডিফল্ট সম্মানসূচক; ব্যবহারকারীকে আপনি/আপনার বলবে।"
 
     override fun onCreate() {
         super.onCreate()
@@ -74,6 +76,7 @@ class RuminLiveVoiceService : Service() {
                 requestedStop = false
                 activeApiKey = key
                 conversationHistory = intent.getStringExtra(EXTRA_CONVERSATION_HISTORY).orEmpty().ifBlank { "[]" }
+                conversationModeInstruction = intent.getStringExtra(EXTRA_MODE_INSTRUCTION).orEmpty().ifBlank { "বর্তমান মোড: ডিফল্ট সম্মানসূচক; ব্যবহারকারীকে আপনি/আপনার বলবে।" }
                 reconnectAttempt = 0
                 reconnectHandler.removeCallbacksAndMessages(null)
                 startLiveSession(key)
@@ -99,7 +102,8 @@ class RuminLiveVoiceService : Service() {
             { userText, assistantText, audioReceived -> listener?.onTurn(userText, assistantText, audioReceived) },
             { callId, functionName, args -> listener?.onToolCall(callId, functionName, args) },
             { scheduleReconnect(key, generation) },
-            conversationHistory
+            conversationHistory,
+            conversationModeInstruction
         )
         liveSession = session
         session.start(key)

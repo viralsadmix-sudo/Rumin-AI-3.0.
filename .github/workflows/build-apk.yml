@@ -107,6 +107,17 @@ jobs:
           [[ "$ACTUAL_KEY_CERT" == "$EXPECTED_CERT" ]] || { echo "::error::Configured release key does not match the installed app signer; refusing release."; exit 1; }
           echo "PASS: configured release key matches production certificate."
 
+      - name: Print Android OAuth SHA-1 for the verified release signer
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHA1="$(keytool -exportcert -keystore "$RUMIN_KEYSTORE_FILE" -storepass "$RUMIN_KEYSTORE_PASSWORD" -alias "$RUMIN_KEY_ALIAS" | sha1sum | awk '{print toupper($1)}')"
+          [[ "$SHA1" =~ ^[0-9A-F]{40}$ ]] || { echo "::error::Could not calculate release signer SHA-1."; exit 1; }
+          SHA1_COLON="$(printf '%s' "$SHA1" | sed 's/../&:/g; s/:$//')"
+          echo "Android OAuth SHA-1 for package com.ruminai.app: $SHA1_COLON"
+          echo "::notice title=Android OAuth SHA-1::$SHA1_COLON"
+
       - name: Check optional Rumin home character video
         run: |
           if [[ -s app/src/main/assets/rumin-home-character.mp4 ]]; then
