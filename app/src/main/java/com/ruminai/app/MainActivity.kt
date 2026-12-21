@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var proactiveCompanion: ProactiveCompanion
     private var textToSpeech: TextToSpeech? = null
     @Volatile private var elevenLabsAudioTrack: android.media.AudioTrack? = null
+    @Volatile private var elevenLabsSynthesisCall: okhttp3.Call? = null
     @Volatile private var elevenLabsRequestGeneration: Long = 0L
     private var ttsReady = false
     private var pendingPermissionRequest: PermissionRequest? = null
@@ -1860,6 +1861,8 @@ class MainActivity : ComponentActivity() {
             if (key.isBlank()) return false
             val requestGeneration = synchronized(this@MainActivity) {
                 elevenLabsRequestGeneration += 1L
+                elevenLabsSynthesisCall?.cancel()
+                elevenLabsSynthesisCall = null
                 elevenLabsAudioTrack?.let { oldTrack ->
                     try { oldTrack.pause(); oldTrack.flush(); oldTrack.stop() } catch (_: Exception) {}
                     try { oldTrack.release() } catch (_: Exception) {}
@@ -1870,7 +1873,18 @@ class MainActivity : ComponentActivity() {
             voiceOutputExecutor.execute {
                 var track: android.media.AudioTrack? = null
                 try {
-                    val pcm = ElevenLabsSpeechClient.synthesize(key, spoken)
+                    val synthesisCall = ElevenLabsSpeechClient.createSynthesisCall(key, spoken)
+                    synchronized(this@MainActivity) {
+                        if (requestGeneration != elevenLabsRequestGeneration) {
+                            synthesisCall.cancel()
+                            return@execute
+                        }
+                        elevenLabsSynthesisCall = synthesisCall
+                    }
+                    val pcm = ElevenLabsSpeechClient.readSynthesisPcm(synthesisCall)
+                    synchronized(this@MainActivity) {
+                        if (elevenLabsSynthesisCall === synthesisCall) elevenLabsSynthesisCall = null
+                    }
                     if (requestGeneration != elevenLabsRequestGeneration) return@execute
                     val minBuffer = android.media.AudioTrack.getMinBufferSize(
                         24000,
@@ -1956,7 +1970,11 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun stopSpeaking() {
-            synchronized(this@MainActivity) { elevenLabsRequestGeneration += 1L }
+            synchronized(this@MainActivity) {
+                elevenLabsRequestGeneration += 1L
+                elevenLabsSynthesisCall?.cancel()
+                elevenLabsSynthesisCall = null
+            }
             runOnUiThread {
                 textToSpeech?.stop()
                 synchronized(this@MainActivity) {
@@ -2972,6 +2990,8 @@ class MainActivity : ComponentActivity() {
         textToSpeech?.stop()
         synchronized(this) {
             elevenLabsRequestGeneration += 1L
+            elevenLabsSynthesisCall?.cancel()
+            elevenLabsSynthesisCall = null
             elevenLabsAudioTrack?.let { track ->
                 elevenLabsAudioTrack = null
                 try { track.pause(); track.flush(); track.stop() } catch (_: Exception) {}
