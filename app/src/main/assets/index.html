@@ -2218,7 +2218,7 @@ function cancelPersistentTask(taskId){
 function resumePersistentTask(taskId){
   const id=String(taskId||'').trim();
   if(!id){status('কাজের পরিচয় পাওয়া যায়নি');return false}
-  if(agentRun){status('অন্য একটি কাজ চলছে; সেটি শেষ হলে আবার চেষ্টা করুন');return false}
+  if(agentRun||busy){status('অন্য একটি কাজ চলছে; সেটি শেষ হলে আবার চেষ্টা করুন');return false}
   const task=(window.__ruminPersistentTasks||[]).find(t=>t&&String(t.id)===id);
   if(!task||['completed','cancelled'].includes(String(task.status||''))){status('এই কাজটি আর অসমাপ্ত নেই; তালিকা রিফ্রেশ করুন');refreshTodayTasks();return false}
   const checkpoint=window.__ruminPendingCheckpoint;
