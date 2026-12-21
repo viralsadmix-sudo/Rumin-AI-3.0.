@@ -1,0 +1,34 @@
+name: Rumin Central Drive Broker
+
+on:
+  pull_request:
+    paths:
+      - "backend/central-drive-broker/**"
+      - ".github/workflows/central-drive-broker.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/central-drive-broker/**"
+      - ".github/workflows/central-drive-broker.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  broker-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/central-drive-broker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install broker dependencies
+        run: npm install --ignore-scripts
+      - name: Check server syntax
+        run: node --check server.js
+      - name: Run encrypted envelope tests
+        run: npm test
