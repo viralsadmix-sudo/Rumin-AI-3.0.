@@ -4,13 +4,14 @@ on:
   pull_request:
     paths:
       - "backend/central-drive-broker/**"
+      - "backend/apps-script-drive-broker/**"
       - ".github/workflows/central-drive-broker.yml"
-      - ".github/workflows/deploy-central-drive-broker.yml"
   push:
     branches:
       - main
     paths:
       - "backend/central-drive-broker/**"
+      - "backend/apps-script-drive-broker/**"
       - ".github/workflows/central-drive-broker.yml"
 
 permissions:
@@ -29,7 +30,9 @@ jobs:
           node-version: "22"
       - name: Install broker dependencies
         run: npm install --ignore-scripts
-      - name: Check server syntax
+      - name: Check Node broker syntax
         run: node --check server.js
+      - name: Check Apps Script syntax
+        run: node --check < ../apps-script-drive-broker/Code.gs
       - name: Run encrypted envelope tests
         run: npm test
