@@ -656,9 +656,11 @@ class MainActivity : ComponentActivity() {
             val scopes = mutableListOf(
                 Scope("openid"),
                 Scope("email"),
-                Scope("profile"),
-                Scope("https://www.googleapis.com/auth/drive.file")
+                Scope("profile")
             )
+            if (mode != "central_enroll" && mode != "central_restore") {
+                scopes.add(Scope("https://www.googleapis.com/auth/drive.file"))
+            }
             if (mode == "gmail") scopes.add(Scope("https://www.googleapis.com/auth/gmail.readonly"))
             val request = AuthorizationRequest.builder().setRequestedScopes(scopes).build()
             Identity.getAuthorizationClient(this)
@@ -715,6 +717,33 @@ class MainActivity : ComponentActivity() {
                                 null
                             )
                             notifyCloudMemory(true, "Google Drive থেকে Memory Restore সম্পন্ন হয়েছে ($email)।")
+                        }
+                    }
+                    "central_enroll" -> {
+                        val enrollment = RuminCentralMemoryBroker.enroll(accessToken, RuminCentralSyncStore.deviceId(this@MainActivity))
+                        val syncToken = enrollment.getString("syncToken")
+                        RuminCentralSyncStore.saveToken(this@MainActivity, syncToken)
+                        RuminCentralSyncStore.cacheSnapshot(this@MainActivity, snapshot)
+                        RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
+                        RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
+                        notifyCloudMemory(true, "Central Admin Drive-এ স্বয়ংক্রিয় Memory Sync চালু হয়েছে: $email")
+                    }
+                    "central_restore" -> {
+                        val enrollment = RuminCentralMemoryBroker.enroll(accessToken, RuminCentralSyncStore.deviceId(this@MainActivity))
+                        val syncToken = enrollment.getString("syncToken")
+                        RuminCentralSyncStore.saveToken(this@MainActivity, syncToken)
+                        val remote = RuminCentralMemoryBroker.download(syncToken).getJSONObject("envelope")
+                        val restored = RuminCentralMemoryCrypto.decryptSnapshot(this@MainActivity, remote, password)
+                        val parsed = JSONObject(restored)
+                        require(parsed.optString("format") == "rumin-ai-backup" && parsed.optInt("version") == 1) {
+                            "Central Memory backup-এর format সঠিক নয়।"
+                        }
+                        runOnUiThread {
+                            webView.evaluateJavascript(
+                                "window.onRuminCentralMemoryRestored && window.onRuminCentralMemoryRestored(${JSONObject.quote(restored)})",
+                                null
+                            )
+                            notifyCloudMemory(true, "Admin Central Drive থেকে Memory Restore সম্পন্ন হয়েছে ($email)।")
                         }
                     }
                     "gmail" -> {
@@ -807,6 +836,57 @@ class MainActivity : ComponentActivity() {
                 notifyCloudMemory(false, "Memory snapshot তৈরি করা যায়নি।"); return
             }
             authorizeGoogleMemory("gmail", snapshotJson, password, query)
+        }
+
+        @JavascriptInterface fun startCentralMemorySync(snapshotJson: String, password: String) {
+            if (!RuminCentralMemoryBroker.isConfigured()) {
+                notifyCloudMemory(false, "Central Drive Broker URL এখনো কনফিগার করা হয়নি।")
+                return
+            }
+            if (password.length < 10) {
+                notifyCloudMemory(false, "Central Memory Password কমপক্ষে ১০ অক্ষরের হতে হবে।")
+                return
+            }
+            try {
+                JSONObject(snapshotJson)
+                RuminCentralMemoryCrypto.initializeOrUnlock(this@MainActivity, password)
+                RuminCentralSyncStore.cacheSnapshot(this@MainActivity, snapshotJson)
+                authorizeGoogleMemory("central_enroll", snapshotJson)
+            } catch (error: Exception) {
+                notifyCloudMemory(false, "Central Memory চালু করা যায়নি: ${error.message ?: "অজানা সমস্যা"}")
+            }
+        }
+
+        @JavascriptInterface fun startCentralMemoryRestore(password: String) {
+            if (!RuminCentralMemoryBroker.isConfigured()) {
+                notifyCloudMemory(false, "Central Drive Broker URL এখনো কনফিগার করা হয়নি।")
+                return
+            }
+            if (password.length < 10) {
+                notifyCloudMemory(false, "Central Memory Recovery Password কমপক্ষে ১০ অক্ষরের হতে হবে।")
+                return
+            }
+            authorizeGoogleMemory("central_restore", "", password)
+        }
+
+        @JavascriptInterface fun cacheCentralMemorySnapshot(snapshotJson: String): Boolean {
+            return try {
+                if (!RuminCentralSyncStore.hasToken(this@MainActivity)) return false
+                JSONObject(snapshotJson)
+                RuminCentralSyncStore.cacheSnapshot(this@MainActivity, snapshotJson)
+                RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
+                true
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface fun revokeCentralMemorySync() {
+            val token = try { RuminCentralSyncStore.loadToken(this@MainActivity) } catch (_: Exception) { null }
+            cloudMemoryExecutor.execute {
+                try { if (!token.isNullOrBlank()) RuminCentralMemoryBroker.revoke(token) } catch (_: Exception) { }
+                RuminCentralMemorySyncScheduler.cancel(this@MainActivity)
+                RuminCentralSyncStore.clear(this@MainActivity)
+                notifyCloudMemory(true, "এই ডিভাইসের Central Memory Sync অনুমতি বাতিল হয়েছে।")
+            }
         }
 
         @JavascriptInterface fun restoreCloudMemorySnapshot(raw: String): Boolean = restoreCloudMemory(raw)
@@ -2721,6 +2801,13 @@ class MainActivity : ComponentActivity() {
                 "window.onRuminUpdateDownload && window.onRuminUpdateDownload(false, ${JSONObject.quote(e.message ?: "Installer খুলতে সমস্যা")})", null
             )
         }
+    }
+
+    override fun onPause() {
+        if (::webView.isInitialized) {
+            webView.evaluateJavascript("window.flushRuminCentralMemorySnapshot && window.flushRuminCentralMemorySnapshot()", null)
+        }
+        super.onPause()
     }
 
     override fun onResume() {
