@@ -29,9 +29,10 @@ internal object RuminCentralMemoryBroker {
     }
 
     fun upload(syncToken: String, envelope: JSONObject): JSONObject {
-        val body = JSONObject(envelope.toString())
+        val body = JSONObject()
             .put("syncToken", syncToken)
             .put("operation", "upload")
+            .put("envelope", JSONObject(envelope.toString()))
         return request("/v1/memory", body)
     }
 
