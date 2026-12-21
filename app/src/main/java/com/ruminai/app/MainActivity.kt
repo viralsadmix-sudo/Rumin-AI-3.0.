@@ -41,6 +41,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
     private val aiExecutor = Executors.newSingleThreadExecutor()
+    private val voiceOutputExecutor = Executors.newSingleThreadExecutor()
     private val imageAnalysisExecutor = Executors.newSingleThreadExecutor()
     private val updateExecutor = Executors.newSingleThreadExecutor()
     private val agentCore = AgentCore()
@@ -1872,7 +1873,7 @@ class MainActivity : ComponentActivity() {
             if (spoken.isBlank()) return false
             val key = SecureApiKeyStore.get(this@MainActivity, "rumin_elevenlabs_key")
             if (key.isBlank()) return false
-            aiExecutor.execute {
+            voiceOutputExecutor.execute {
                 var track: android.media.AudioTrack? = null
                 try {
                     val pcm = ElevenLabsSpeechClient.synthesize(key, spoken)
@@ -2991,6 +2992,7 @@ class MainActivity : ComponentActivity() {
             AgentWebViewRuntime.webView = null
             textToSpeech?.shutdown()
             aiExecutor.shutdown()
+            voiceOutputExecutor.shutdown()
         } else {
             AgentWebViewRuntime.webView = webView
         }
