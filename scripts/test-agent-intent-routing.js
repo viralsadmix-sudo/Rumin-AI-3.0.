@@ -97,8 +97,40 @@ const ytContext = { hist: [{ r: "u", t: "YouTube খোলো" }] };
 vm.runInNewContext(html.slice(ytStart, ytEnd) +
   "\nthis.isYouTubePlaybackRequest=isYouTubePlaybackRequest; this.buildYouTubePlaybackGoal=buildYouTubePlaybackGoal;", ytContext);
 if (!ytContext.isYouTubePlaybackRequest("দুই নম্বর ভিডিওটা চালাও")) throw new Error("Numbered YouTube playback request was not recognized from recent context");
+if (!ytContext.isYouTubePlaybackRequest("YouTube স্ক্রিনের দ্বিতীয় ভিডিওটি ওপেন করো")) throw new Error("Opening the second visible YouTube video must use the ordinal screen-agent route");
+const ytOpenGoal = ytContext.buildYouTubePlaybackGoal("YouTube স্ক্রিনের দ্বিতীয় ভিডিওটি ওপেন করো");
+if (!ytOpenGoal.includes("দ্বিতীয় দৃশ্যমান ভিডিও কার্ড")) throw new Error("YouTube open request must preserve the requested second-video ordinal");
+
+const appStart = html.indexOf("const APP_ALIASES=[");
+const appEnd = html.indexOf("// Writing into the currently open or named third-party app", appStart);
+if (appStart < 0 || appEnd < 0) throw new Error("App launch alias resolver not found");
+const appContext = {};
+vm.runInNewContext(html.slice(appStart, appEnd) + "\nthis.appLaunchTarget=appLaunchTarget;", appContext);
+if (appContext.appLaunchTarget("Instagram অ্যাপটি ওপেন করো", []) !== "instagram") {
+  throw new Error("Natural Bengali Instagram launch request must resolve to the native app fast lane");
+}
+const appFastStart = html.indexOf("// App launches are local Android actions");
+const appFastEnd = html.indexOf("if(/(নোটিফিকেশন", appFastStart);
+const appFastLane = html.slice(appFastStart, appFastEnd);
+if (!appFastLane.includes("runNativeFastAction('open_app',directAppTarget)")) {
+  throw new Error("Instagram launch must use the native open_app fast lane instead of the AI planner");
+}
+const verifyFastStart = html.indexOf("async function runVerifiedFastAppByName");
+const verifyFastEnd = html.indexOf("async function runNativeFastAction", verifyFastStart);
+const verifyFast = html.slice(verifyFastStart, verifyFastEnd);
+if (!verifyFast.includes("snapshot.packageName") || !verifyFast.includes("expectedPackage")) {
+  throw new Error("Fast app launch must verify the foreground package before reporting success");
+}
+
 const ytGoal = ytContext.buildYouTubePlaybackGoal("দুই নম্বর ভিডিওটা চালাও");
 if (!ytGoal.includes("দ্বিতীয় দৃশ্যমান ভিডিও কার্ড") || !ytGoal.includes("Pause control")) throw new Error("YouTube playback goal must select the requested ordinal and verify playback");
+
+const handleRoutingStart = html.indexOf("function handle(text){");
+const localGateIndex = html.indexOf("if(local(text)){", handleRoutingStart);
+const youtubePriorityIndex = html.indexOf("if(isYouTubePlaybackRequest(text)){think(text);return}", handleRoutingStart);
+if (handleRoutingStart < 0 || localGateIndex < 0 || youtubePriorityIndex < 0 || youtubePriorityIndex > localGateIndex) {
+  throw new Error("YouTube ordinal video requests must bypass generic local app launch before the local intent gate");
+}
 if (!html.includes("isYouTubePlaybackRequest(text))return agent(buildYouTubePlaybackGoal(text),{tool:'inspect_screen'})")) {
   throw new Error("YouTube playback request must route directly to inspect_screen Agent");
 }
