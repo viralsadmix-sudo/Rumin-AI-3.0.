@@ -37,7 +37,9 @@ assert.ok(store.includes('fun lastSyncError(context: Context): String'), 'store 
 assert.ok(store.includes('putString(SYNC_STATUS, "synced")'), 'successful upload must persist success state');
 assert.ok(store.includes('fun markSnapshotAlreadySynced(context: Context)'), 'unchanged snapshots must clear stale pending state');
 assert.ok(worker.includes('markSnapshotAlreadySynced(applicationContext)'), 'unchanged snapshots must not change last upload time but must clear stale state');
-assert.ok(activity.includes('প্রথম encrypted Memory Upload queue-তে রাখা হয়েছে'), 'enrollment must report queued upload, not completed sync');
+assert.ok(activity.includes('authorizeGoogleMemory("central_enroll", snapshotJson, password)'), 'new device enrollment must receive the recovery password');
+assert.ok(activity.includes('val firstRemote = RuminCentralMemoryCrypto.decryptSnapshot(this@MainActivity, firstEnvelope, password)'), 'new devices must unlock the existing shared data key before creating a new one');
+assert.ok(activity.includes('সব ডিভাইসের Memory মিলিয়ে encrypted Sync queue-তে রাখা হয়েছে'), 'enrollment must report queued merged sync, not a completed upload');
 assert.ok(!activity.includes('Central Admin Drive-এ স্বয়ংক্রিয় Memory Sync চালু হয়েছে'), 'old false-success message must be removed');
 assert.ok(activity.includes('fun getCentralMemorySyncStatus(): String'), 'native bridge must expose sync state');
 assert.ok(html.includes("syncState==='retrying'"), 'Settings must show retry state');
