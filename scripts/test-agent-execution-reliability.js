@@ -38,7 +38,7 @@ const actionEvidenceStart = html.indexOf('function hasSuccessfulNativeAction(');
 const actionEvidenceEnd = html.indexOf('async function agent(', actionEvidenceStart);
 assert.ok(actionEvidenceStart >= 0 && actionEvidenceEnd > actionEvidenceStart, 'native action evidence verifier must exist');
 const evidenceContext = { Array, String };
-vm.runInNewContext(html.slice(actionEvidenceStart, actionEvidenceEnd) + '\\nthis.verify = hasSuccessfulNativeAction;', evidenceContext);
+vm.runInNewContext(html.slice(actionEvidenceStart, actionEvidenceEnd) + '\nthis.verify = hasSuccessfulNativeAction;', evidenceContext);
 assert.equal(evidenceContext.verify(['প্রাথমিক স্ক্রিন যাচাই → সফল', 'inspect_screen() → সফল']), false,
   'screen inspection alone must never count as a completed native action');
 assert.equal(evidenceContext.verify(['open_app(YouTube) → সফল']), true,
