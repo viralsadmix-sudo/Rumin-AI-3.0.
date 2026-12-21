@@ -2972,6 +2972,13 @@ class MainActivity : ComponentActivity() {
         if (::proactiveCompanion.isInitialized) proactiveCompanion.shutdown()
         if (RuminLiveVoiceService.listener === liveUiListener) RuminLiveVoiceService.listener = null
         textToSpeech?.stop()
+        synchronized(this) {
+            elevenLabsAudioTrack?.let { track ->
+                elevenLabsAudioTrack = null
+                try { track.pause(); track.flush(); track.stop() } catch (_: Exception) {}
+                try { track.release() } catch (_: Exception) {}
+            }
+        }
         cloudMemoryExecutor.shutdown()
         continuousListening = false
         continuousRecognizer?.destroy()
