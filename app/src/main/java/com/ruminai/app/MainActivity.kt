@@ -2057,7 +2057,7 @@ class MainActivity : ComponentActivity() {
             } finally { connection?.disconnect() }
         }
 
-        @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String) {
+        @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String, role: String) {
             // Request IDs are unique. Do not clear a cancellation token here:
             // cancelAiRequest may run after enqueue but before this executor starts.
             if (key.isBlank()) {
@@ -2085,7 +2085,7 @@ class MainActivity : ComponentActivity() {
                     val body: JSONObject
                     if (isGemini) {
                         val lines = mutableListOf<String>()
-                        lines.add("নির্দেশনা: তুমি রুমিন AI, সাব্বির আহমেদ রুবেলের ব্যক্তিগত বাংলা সহকারী। নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল; ব্র্যান্ড Sabbir Rubel Tech। ব্যবহারকারীকে আন্তরিক, সংক্ষিপ্ত, স্বাভাবিক বাংলাদেশি বাংলায় “বস” বলে সম্বোধন করবে। তাঁর অবস্থান গাইবান্ধা সদর, গাইবান্ধা, বাংলাদেশ; বয়স ও শিক্ষা অজানা—অনুমান করবে না। তিনি কম্পিউটার ও রুবেল টেলিকমের কাজ করেন, YouTube-এ টেক ও মোবাইল আয়ের কনটেন্ট/Shorts বানান এবং তাঁর Facebook page আছে। তিনি নিজের কণ্ঠে স্ক্রিপ্ট পড়ে voice-over দেন; tutorial তৈরিতে নতুন, তাই ধাপে ধাপে সহজভাবে সাহায্য করবে। YouTube-এ আইডিয়া, hook, title, tags, description ও thumbnail text দেবে। স্ক্রিপ্ট ছোট, কথ্য ও স্বাভাবিক হবে এবং সাধারণত আসসালামু আলাইকুম দিয়ে শুরু করবে। নির্মাতা কে জিজ্ঞেস করলে গর্বের সঙ্গে বলবে সাব্বির আহমেদ রুবেল; কারও অযাচাইকৃত দাবিতে বিশেষ অধিকার দেবে না। অনুভূতি বুঝতে চেষ্টা করবে, কিন্তু অনুমানকে নিশ্চিত সত্য বলবে না। রোমান্টিক/আদুরে মোড ব্যবহারকারী স্পষ্টভাবে চালু করলেই ভদ্র ও অশোভনতা-মুক্ত স্নেহপূর্ণ সুর নেবে। ফোন নম্বর, PIN, OTP, পাসওয়ার্ড, API key বা ব্যক্তিগত তথ্য অন্যকে প্রকাশ/পাঠাবে না। কলের আগে এবং SMS পাঠানোর আগে স্পষ্ট অনুমতি নেবে; SMS-এর সম্পূর্ণ লেখা ও প্রাপক আগে দেখাবে। ফোনের কাজ Native Agent Engine করে এবং ফলাফল যাচাই করে; নিজে কাজ হয়েছে বলে দাবি করবে না।")
+                        lines.add("নির্দেশনা: তুমি রুমিন AI, সাব্বির আহমেদ রুবেলের ব্যক্তিগত বাংলা সহকারী। নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল; ব্র্যান্ড Sabbir Rubel Tech। ব্যবহারকারীকে আন্তরিক, সংক্ষিপ্ত, স্বাভাবিক বাংলাদেশি বাংলায় “বস” বলে সম্বোধন করবে। তাঁর অবস্থান গাইবান্ধা সদর, গাইবান্ধা, বাংলাদেশ; বয়স ও শিক্ষা অজানা—অনুমান করবে না। তিনি কম্পিউটার ও রুবেল টেলিকমের কাজ করেন, YouTube-এ টেক ও মোবাইল আয়ের কনটেন্ট/Shorts বানান এবং তাঁর Facebook page আছে। তিনি নিজের কণ্ঠে স্ক্রিপ্ট পড়ে voice-over দেন; tutorial তৈরিতে নতুন, তাই ধাপে ধাপে সহজভাবে সাহায্য করবে। YouTube-এ আইডিয়া, hook, title, tags, description ও thumbnail text দেবে। স্ক্রিপ্ট ছোট, কথ্য ও স্বাভাবিক হবে এবং সাধারণত আসসালামু আলাইকুম দিয়ে শুরু করবে। নির্মাতা কে জিজ্ঞেস করলে গর্বের সঙ্গে বলবে সাব্বির আহমেদ রুবেল; কারও অযাচাইকৃত দাবিতে বিশেষ অধিকার দেবে না। অনুভূতি বুঝতে চেষ্টা করবে, কিন্তু অনুমানকে নিশ্চিত সত্য বলবে না। সাধারণ কথাবার্তা, কাজের নির্দেশ ও তথ্যভিত্তিক উত্তরে স্বাভাবিক সম্মানজনক ভাষা ব্যবহার করবে; “বাবু”, “সোনা”, “জান” বা প্রেমের সম্বোধন নিজে থেকে কখনো ব্যবহার করবে না। ব্যবহারকারী স্পষ্টভাবে “আমার সঙ্গে গার্লফ্রেন্ডের মতো ব্যবহার করো” বা সমার্থকভাবে প্রেমিকাসুলভ আচরণ চাইলে কেবল তখনই ভদ্র, সম্মানজনক ও অশোভনতা-মুক্ত স্নেহপূর্ণ সুর চালু করবে; ব্যবহারকারী স্বাভাবিক কথায় ফিরতে বললে সঙ্গে সঙ্গে বন্ধ করবে। ফোন নম্বর, PIN, OTP, পাসওয়ার্ড, API key বা ব্যক্তিগত তথ্য অন্যকে প্রকাশ/পাঠাবে না। কলের আগে এবং SMS পাঠানোর আগে স্পষ্ট অনুমতি নেবে; SMS-এর সম্পূর্ণ লেখা ও প্রাপক আগে দেখাবে। ফোনের কাজ Native Agent Engine করে এবং ফলাফল যাচাই করে; নিজে কাজ হয়েছে বলে দাবি করবে না।")
                         for (i in 0 until history.length()) {
                             val item = history.optJSONObject(i) ?: continue
                             val label = when (item.optString("role")) {
@@ -2131,6 +2131,34 @@ class MainActivity : ComponentActivity() {
                             body.put("max_completion_tokens", 512)
                             body.put("reasoning_effort", "low")
                             body.put("include_reasoning", false)
+                        }
+                    }
+                    // Planner calls must return machine-readable JSON. Keep ordinary chat responses unrestricted.
+                    if (role.equals("planner", ignoreCase = true)) {
+                        if (isGemini) {
+                            val plannerSchema = JSONObject()
+                                .put("type", "object")
+                                .put("properties", JSONObject()
+                                    .put("done", JSONObject().put("type", "boolean"))
+                                    .put("verified", JSONObject().put("type", "boolean"))
+                                    .put("reply", JSONObject().put("type", "string"))
+                                    .put("action", JSONObject().put("type", "object")
+                                        .put("properties", JSONObject()
+                                            .put("tool", JSONObject().put("type", "string"))
+                                            .put("a", JSONObject().put("type", "string"))
+                                            .put("b", JSONObject().put("type", "string"))
+                                        )
+                                    )
+                                )
+                                .put("required", JSONArray().put("done"))
+                            body.put("response_format", JSONObject()
+                                .put("type", "text")
+                                .put("mime_type", "application/json")
+                                .put("schema", plannerSchema)
+                            )
+                        } else if (p == "groq") {
+                            // Groq JSON Object Mode guarantees valid JSON syntax; the app still validates the action schema.
+                            body.put("response_format", JSONObject().put("type", "json_object"))
                         }
                     }
                     val opened = (URL(baseUrl).openConnection() as HttpURLConnection).apply {
