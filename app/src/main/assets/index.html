@@ -1754,7 +1754,7 @@ async function agent(goal,firstAction=null,resume=null){
   // Screen Share is disabled; Accessibility/OCR reads visible UI.
   {
     status('কমান্ডের আগে বর্তমান স্ক্রিন ও লেখা পড়ছি…');
-    const initial=await callTool('inspect_screen','smart','',7000);
+    const initial=await callTool('inspect_screen','smart','',25000);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
     screen=screenEvidence(initial);
     log.push('প্রাথমিক স্ক্রিন যাচাই → '+(initial.ok?'সফল':'ব্যর্থ: '+(initial.message||'')));
