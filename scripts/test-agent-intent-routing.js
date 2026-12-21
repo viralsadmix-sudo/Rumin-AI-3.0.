@@ -102,6 +102,13 @@ if (!ytGoal.includes("দ্বিতীয় দৃশ্যমান ভি�
 if (!html.includes("isYouTubePlaybackRequest(text))return agent(buildYouTubePlaybackGoal(text),{tool:'inspect_screen'})")) {
   throw new Error("YouTube playback request must route directly to inspect_screen Agent");
 }
+const toolRegistryStart = html.indexOf("const TOOLS=[");
+const toolRegistryEnd = html.indexOf("];", toolRegistryStart);
+if (toolRegistryStart < 0 || toolRegistryEnd < 0) throw new Error("Native tool registry not found");
+const toolRegistry = html.slice(toolRegistryStart, toolRegistryEnd);
+for (const tool of ["inspect_screen", "click_text", "tap", "type_text"]) {
+  if (!toolRegistry.includes("'" + tool + "'")) throw new Error("YouTube playback requires registered screen tool: " + tool);
+}
 const agentRulesStart = html.indexOf("const AGENT_RULES=`");
 const agentRulesEnd = html.indexOf("`;", agentRulesStart);
 if (agentRulesStart < 0 || agentRulesEnd < 0 || !html.slice(agentRulesStart, agentRulesEnd).includes("দ্বিতীয় দৃশ্যমান video card")) {
