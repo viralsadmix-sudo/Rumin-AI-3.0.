@@ -10,6 +10,16 @@ val ruminCentralBrokerUrl = providers.gradleProperty("ruminCentralBrokerUrl")
 android {
     namespace = "com.ruminai.app"
     compileSdk = 35
+    // Keep the Redmi Note 8 release download small by publishing an arm64 APK,
+    // while retaining a universal APK for devices with other CPU architectures.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a")
+            isUniversalApk = true
+        }
+    }
     buildFeatures { buildConfig = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
 
