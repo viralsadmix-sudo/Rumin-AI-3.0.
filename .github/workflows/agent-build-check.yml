@@ -71,6 +71,7 @@ jobs:
           node --check /tmp/rumin-inline.js
           node scripts/test-agent-intent-routing.js
           node scripts/test-provider-recovery.js
+          node scripts/test-agent-execution-reliability.js
           node scripts/test-social-agent-contract.js
           node scripts/test-whatsapp-business-contract.js
           node scripts/test-update-contract.js
