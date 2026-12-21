@@ -11,7 +11,9 @@ const script = read('backend/apps-script-drive-broker/Code.gs');
 
 assert.ok(broker.includes('.put("envelope", JSONObject(envelope.toString()))'), 'Android upload must nest the encrypted payload in body.envelope');
 assert.ok(script.includes('const envelope = body.envelope;'), 'Apps Script must read the nested envelope');
-assert.ok(script.includes('MAX_REQUEST_BODY_CHARS = Math.ceil(MAX_ENVELOPE_BYTES * 4 / 3)'), 'request guard must account for base64 expansion');
+assert.ok(script.includes('MAX_CIPHERTEXT_BYTES = 10 * 1024 * 1024'), 'ciphertext limit must match Android decryption limit');
+assert.ok(script.includes('MAX_ENVELOPE_BYTES = Math.ceil(MAX_CIPHERTEXT_BYTES * 4 / 3)'), 'stored envelope limit must account for base64 expansion');
+assert.ok(script.includes('MAX_REQUEST_BODY_CHARS = MAX_ENVELOPE_BYTES + 64 * 1024'), 'request guard must include JSON wrapper overhead');
 assert.ok(worker.includes('if (!response.optBoolean("ok"))'), 'worker must not mark a broker rejection as synced');
 assert.ok(worker.includes('TOKEN_INVALID", "TOKEN_REVOKED'), 'invalid/revoked device tokens must stop retrying');
 assert.ok(worker.includes('markSyncStarted(applicationContext)'), 'worker must persist active state');
