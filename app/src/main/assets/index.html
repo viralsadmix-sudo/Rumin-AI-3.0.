@@ -1723,7 +1723,7 @@ function screenEvidence(result){
 function hasSuccessfulNativeAction(log){
   return Array.isArray(log)&&log.some(entry=>{
     const line=String(entry||'').trim();
-    return /^[a-z_]+\\(/i.test(line)&&!/^inspect_screen\\(/i.test(line)&&line.includes('→ সফল');
+    return /^[a-z_]+\(/i.test(line)&&!/^inspect_screen\(/i.test(line)&&line.includes('→ সফল');
   });
 }
 async function agent(goal,firstAction=null,resume=null){
