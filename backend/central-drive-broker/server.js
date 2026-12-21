@@ -3,6 +3,7 @@ import express from "express";
 import { Firestore, FieldValue } from "@google-cloud/firestore";
 import { google } from "googleapis";
 import { Readable } from "node:stream";
+import { validateEnvelope } from "./memory-envelope.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -111,12 +112,6 @@ async function findOrCreateUserFolder(userHash) {
   return created.data.id;
 }
 
-function validateEnvelope(value) {
-  if (!value || value.format !== "rumin-central-memory-encrypted" || value.version !== 1) return false;
-  if (typeof value.iv !== "string" || typeof value.ciphertext !== "string" || !value.wrappedKey) return false;
-  if (value.iv.length > 128 || value.ciphertext.length > 14 * 1024 * 1024) return false;
-  return true;
-}
 
 async function findMemoryFile(folderId) {
   const drive = await driveClient();
