@@ -15,6 +15,15 @@ const store = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminTaskMemory
 const live = fs.readFileSync('app/src/main/java/com/ruminai/app/GeminiLiveVoice.kt', 'utf8');
 const liveService = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminLiveVoiceService.kt', 'utf8');
 
+// Normal conversation must never initiate affectionate/romantic address.
+// Only an explicit girlfriend-style request may enable that tone.
+for (const [source, label] of [[html, 'WebView'], [native, 'native Live/AI']]) {
+  assert.ok(source.includes('“বাবু”, “সোনা”, “জান”'), label + ' prompt must prohibit unsolicited pet names');
+  assert.ok(source.includes('গার্লফ্রেন্ডের মতো ব্যবহার করো'), label + ' prompt must require an explicit girlfriend-style request');
+  assert.ok(source.includes('স্বাভাবিকভাবে কথা বলতে বললে') || source.includes('স্বাভাবিক কথায় ফিরতে বললে'),
+    label + ' prompt must exit affectionate mode when the user asks for normal conversation');
+}
+
 // Exercise the real validator used before a planner response is accepted.
 const start = html.indexOf('function isValidAgentPlan(');
 const end = html.indexOf('/* ---------- Main flow ---------- */', start);
