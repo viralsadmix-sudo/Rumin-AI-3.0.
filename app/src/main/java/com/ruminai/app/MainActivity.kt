@@ -725,13 +725,35 @@ class MainActivity : ComponentActivity() {
                         val enrollment = RuminCentralMemoryBroker.enroll(accessToken, RuminCentralSyncStore.deviceId(this@MainActivity))
                         val syncToken = enrollment.getString("syncToken")
                         RuminCentralSyncStore.saveToken(this@MainActivity, syncToken)
-                        val remote = RuminCentralMemoryBroker.download(syncToken).getJSONObject("envelope")
-                        val restored = RuminCentralMemoryCrypto.decryptSnapshot(this@MainActivity, remote, password)
+                        val download = RuminCentralMemoryBroker.download(syncToken)
+                        require(download.optBoolean("ok")) {
+                            download.optString("message").ifBlank { "Admin Central Drive-এ কোনো Memory পাওয়া যায়নি।" }
+                        }
+                        val envelopes = download.optJSONArray("envelopes")
+                        val firstEnvelope = if (envelopes != null && envelopes.length() > 0) {
+                            envelopes.getJSONObject(0)
+                        } else {
+                            download.getJSONObject("envelope")
+                        }
+                        var restored = RuminCentralMemoryCrypto.decryptSnapshot(this@MainActivity, firstEnvelope, password)
+                        if (envelopes != null) {
+                            for (index in 1 until envelopes.length()) {
+                                val envelope = envelopes.getJSONObject(index)
+                                val remoteSnapshot = RuminCentralMemoryCrypto.decryptSnapshotWithLocalKey(this@MainActivity, envelope)
+                                restored = RuminCentralMemorySnapshotMerger.merge(restored, remoteSnapshot)
+                            }
+                        }
+                        val localSnapshot = RuminCentralSyncStore.loadSnapshot(this@MainActivity)
+                        if (!localSnapshot.isNullOrBlank()) {
+                            restored = RuminCentralMemorySnapshotMerger.merge(localSnapshot, restored)
+                        }
                         val parsed = JSONObject(restored)
                         require(parsed.optString("format") == "rumin-ai-backup" && parsed.optInt("version") == 1) {
                             "Central Memory backup-এর format সঠিক নয়।"
                         }
+                        RuminCentralSyncStore.cacheSnapshot(this@MainActivity, restored)
                         RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
+                        RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
                         runOnUiThread {
                             webView.evaluateJavascript(
                                 "window.onRuminCentralMemoryRestored && window.onRuminCentralMemoryRestored(${JSONObject.quote(restored)})",
