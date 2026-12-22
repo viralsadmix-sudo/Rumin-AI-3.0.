@@ -71,11 +71,19 @@ jobs:
         run: |
           set -euo pipefail
           HEALTH="$(curl --fail --location --silent --show-error --retry 3 --retry-delay 2 "$RUMIN_CENTRAL_BROKER_URL?route=%2Fhealthz")"
+          if printf '%s' "$HEALTH" | grep -Eiq '<!doctype html|accounts\.google\.com'; then
+            echo "::error::Central Drive Broker redirected to Google Sign-In. Deploy the Apps Script Web App as 'Execute as me' with 'Who has access: Anyone', then update RUMIN_CENTRAL_BROKER_URL if the deployment URL changed."
+            exit 1
+          fi
           printf '%s\n' "$HEALTH"
-          printf '%s' "$HEALTH" | grep -F '"ok":true' >/dev/null
+          if ! printf '%s' "$HEALTH" | grep -F '"ok":true' >/dev/null ||
+             ! printf '%s' "$HEALTH" | grep -F '"storageReady":true' >/dev/null; then
+            echo "::error::Central Drive storage is not initialized or the admin Drive folder is inaccessible. Run setupRuminBroker() once as the administrator, then redeploy the Web App."
+            exit 1
+          fi
           printf '%s' "$HEALTH" | grep -F '"service":"rumin-central-drive-broker-apps-script"' >/dev/null
           printf '%s' "$HEALTH" | grep -F '"build":"rumin-central-memory-multidevice-v2"' >/dev/null
-          echo "PASS: the live Central Drive broker is reachable and reports the expected multi-device build."
+          echo "PASS: the live Central Drive broker, admin Drive folder and expected multi-device build are verified."
 
       - name: Run Android JVM regression tests before release
         if: github.event_name != 'pull_request'
