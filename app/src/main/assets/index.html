@@ -2836,6 +2836,7 @@ window.onRuminGmailMemoryResult=(raw)=>{
   try{
     const result=JSON.parse(raw),messages=Array.isArray(result.messages)?result.messages:[];
     window.__ruminGmailArchive=result;
+    try{window.flushRuminCentralMemorySnapshot&&window.flushRuminCentralMemorySnapshot()}catch(e){}
     const lines=messages.slice(0,15).map((m,i)=>(i+1)+'. '+(m.subject||'(Subject নেই)')+'\n   '+(m.from||'প্রেরক অজানা')+' · '+(m.date||'')+'\n   '+(m.snippet||''));
     $('gmailMemoryResults').style.display='block';
     $('gmailMemoryResults').textContent='Google Account: '+(result.accountEmail||'')+'\nমোট ইমেইল: '+messages.length+'\n\n'+(lines.join('\n\n')||'এই Query-তে কোনো ইমেইল পাওয়া যায়নি।');
