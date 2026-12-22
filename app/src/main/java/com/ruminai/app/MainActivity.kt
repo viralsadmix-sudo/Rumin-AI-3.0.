@@ -1145,6 +1145,15 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun shareSelectedSocialMedia(platform: String, caption: String): Boolean =
             this@MainActivity.shareSelectedSocialMedia(platform, caption)
 
+        @JavascriptInterface fun appendChatHistory(role: String, content: String): Boolean =
+            RuminChatHistoryStore.append(this@MainActivity, role, content)
+
+        @JavascriptInterface fun loadChatHistory(limit: Int): String =
+            RuminChatHistoryStore.loadRecent(this@MainActivity, limit)
+
+        @JavascriptInterface fun clearChatHistory(): Boolean =
+            RuminChatHistoryStore.clear(this@MainActivity)
+
         /** Persist a platform- and target-bound Social Agent draft; never publishes it. */
         @JavascriptInterface fun saveSocialDraftForPlatform(platform: String, type: String, content: String, target: String): String {
             val item = RuminSocialDraftStore.save(this@MainActivity, platform, type, content, target)
