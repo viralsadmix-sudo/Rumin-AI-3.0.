@@ -24,7 +24,7 @@ jobs:
       RUMIN_KEY_ALIAS: ${{ secrets.RUMIN_KEY_ALIAS || secrets.RUMIN_KEYSTORE_ALIAS || secrets.KEY_ALIAS }}
       RUMIN_KEY_PASSWORD: ${{ secrets.RUMIN_KEY_PASSWORD || secrets.RUMIN_KEYSTORE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
       RUMIN_EXPECTED_SIGNING_CERT_SHA256: ${{ secrets.RUMIN_EXPECTED_SIGNING_CERT_SHA256 }}
-      RUMIN_CENTRAL_BROKER_URL: ${{ vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL }}
+      RUMIN_CENTRAL_BROKER_URL: ${{ vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL || 'https://script.google.com/macros/s/AKfycbxh6kktc7YgiMNKhOD3BJ4Q_OiSgpF_XPPHCRRVR1ptJH6LVBxZ6ChnhHrpqawiln4J/exec' }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -82,8 +82,9 @@ jobs:
               ;;
           esac
           if ! printf '%s' "$HEALTH" | grep -F '"ok":true' >/dev/null ||
-             ! printf '%s' "$HEALTH" | grep -F '"storageReady":true' >/dev/null; then
-            echo "::error::Central Drive storage is not initialized or the admin Drive folder is inaccessible. Run setupRuminBroker() once as the administrator, then redeploy the Web App."
+             ! printf '%s' "$HEALTH" | grep -F '"storageReady":true' >/dev/null ||
+             ! printf '%s' "$HEALTH" | grep -F '"storageReadWriteReady":true' >/dev/null; then
+            echo "::error::Central Drive storage failed its live read/write probe or the registry is unavailable. Check the deployed Apps Script version and administrator Drive access."
             exit 1
           fi
           printf '%s' "$HEALTH" | grep -F '"service":"rumin-central-drive-broker-apps-script"' >/dev/null
