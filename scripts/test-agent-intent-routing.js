@@ -166,7 +166,7 @@ if (textEntryStart < 0 || textEntryEnd <= textEntryStart) {
 }
 const textEntryContext = {};
 vm.runInNewContext(
-  html.slice(textEntryStart, textEntryEnd) + "\\nthis.detect = isCrossAppTextEntryRequest;",
+  html.slice(textEntryStart, textEntryEnd) + "\nthis.detect = isCrossAppTextEntryRequest;",
   textEntryContext
 );
 for (const input of [
