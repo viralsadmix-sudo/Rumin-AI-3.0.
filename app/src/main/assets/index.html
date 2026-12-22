@@ -686,6 +686,24 @@ function isDirectHomeNavigationRequest(raw){
 }
 window.onLiveToolCall=async(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
+  if(functionName==='get_rumin_visual_capabilities'){
+    let capabilities={};
+    try{capabilities=JSON.parse(N.getRuminVisualCapabilities())}catch(e){}
+    await sendLiveToolResult(callId,functionName,{ok:true,verified:true,...capabilities,message:capabilities.screenShareActive?'Screen Share বর্তমানে চালু।':capabilities.liveVoiceAvailable?'Live Voice চালু; Screen Share চালু করতে Android permission দরকার।':'Live Voice বন্ধ; আগে Live Voice চালু করতে হবে।'});
+    return;
+  }
+  if(functionName==='start_live_screen_share'){
+    let requested=false;
+    try{requested=!!(N&&N.startLiveScreenShare&&N.startLiveScreenShare())}catch(e){}
+    await sendLiveToolResult(callId,functionName,{ok:requested,verified:false,pending:requested?'android_consent':'blocked',message:requested?'Android-এর Screen Share permission dialog খোলা হয়েছে। বসের অনুমতি না আসা পর্যন্ত Screen Share চালু নয়।':'Screen Share permission dialog খোলা যায়নি; আগে Live Voice চালু আছে কি না দেখুন।'});
+    return;
+  }
+  if(functionName==='stop_live_screen_share'){
+    let requested=false;
+    try{requested=!!(N&&N.stopLiveScreenShare&&N.stopLiveScreenShare())}catch(e){}
+    await sendLiveToolResult(callId,functionName,{ok:requested,verified:false,pending:requested?'stop_requested':'blocked',message:requested?'Screen Share বন্ধ করার অনুরোধ পাঠানো হয়েছে।':'Screen Share বন্ধ করার অনুরোধ পাঠানো যায়নি।'});
+    return;
+  }
   if(functionName==='set_conversation_mode'){
     const requested=String(args.mode||'').toLowerCase();
     const command=requested==='girlfriend'?'আমার সাথে গার্লফ্রেন্ডের মতো আচরণ করো':requested==='default'?'স্বাভাবিক হও':'';
