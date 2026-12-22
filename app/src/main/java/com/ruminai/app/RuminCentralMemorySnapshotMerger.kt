@@ -79,7 +79,8 @@ internal object RuminCentralMemorySnapshotMerger {
                 }
                 val previous = byId[id]
                 val nextUpdated = task.optLong("updatedAt", task.optLong("createdAt", 0L))
-                val previousUpdated = previous?.optLong("updatedAt", previous.optLong("createdAt", 0L)) ?: Long.MIN_VALUE
+                val previousUpdated = if (previous == null) Long.MIN_VALUE
+                    else previous.optLong("updatedAt", previous.optLong("createdAt", 0L))
                 // Remote is appended first and local second: a timestamp tie deliberately
                 // prefers the local copy, while a newer remote state is retained.
                 if (previous == null || nextUpdated >= previousUpdated) {
