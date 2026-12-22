@@ -24,7 +24,7 @@ jobs:
       RUMIN_KEY_ALIAS: ${{ secrets.RUMIN_KEY_ALIAS || secrets.RUMIN_KEYSTORE_ALIAS || secrets.KEY_ALIAS }}
       RUMIN_KEY_PASSWORD: ${{ secrets.RUMIN_KEY_PASSWORD || secrets.RUMIN_KEYSTORE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
       RUMIN_EXPECTED_SIGNING_CERT_SHA256: ${{ secrets.RUMIN_EXPECTED_SIGNING_CERT_SHA256 }}
-      RUMIN_CENTRAL_BROKER_URL: ${{ vars.RUMIN_CENTRAL_BROKER_URL }}
+      RUMIN_CENTRAL_BROKER_URL: ${{ vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -70,6 +70,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ -z "${RUMIN_CENTRAL_BROKER_URL:-}" ]]; then
+            echo "::error::Central Drive Broker URL is unavailable to this workflow. The repository variable or Actions secret named RUMIN_CENTRAL_BROKER_URL was not exposed to this run."
+            exit 1
+          fi
           HEALTH="$(curl --fail --location --silent --show-error --retry 3 --retry-delay 2 "$RUMIN_CENTRAL_BROKER_URL?route=%2Fhealthz")"
           case "$HEALTH" in
             *'<!doctype html'*|*'accounts.google.com'*)
