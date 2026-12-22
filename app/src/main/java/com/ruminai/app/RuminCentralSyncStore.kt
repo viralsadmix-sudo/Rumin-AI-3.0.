@@ -2,6 +2,8 @@ package com.ruminai.app
 
 import android.content.Context
 import java.io.File
+import java.io.FileOutputStream
+import android.system.Os
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 
@@ -40,7 +42,20 @@ internal object RuminCentralSyncStore {
     fun cacheSnapshot(context: Context, snapshot: String) {
         require(snapshot.toByteArray(StandardCharsets.UTF_8).size <= 8 * 1024 * 1024) { "Memory snapshot 8 MB-এর বেশি।" }
         val sealed = RuminCentralMemoryCrypto.sealLocal(context, snapshot.toByteArray(StandardCharsets.UTF_8), "snapshot")
-        File(context.filesDir, SNAPSHOT_FILE).writeText(sealed, StandardCharsets.UTF_8)
+        val target = File(context.filesDir, SNAPSHOT_FILE)
+        val temporary = File(context.filesDir, "$SNAPSHOT_FILE.tmp")
+        try {
+            FileOutputStream(temporary, false).use { output ->
+                output.write(sealed.toByteArray(StandardCharsets.UTF_8))
+                output.fd.sync()
+            }
+            // POSIX rename in the same app-private directory atomically replaces the old
+            // snapshot, so a process death cannot leave a partially written cache.
+            Os.rename(temporary.absolutePath, target.absolutePath)
+        } catch (error: Exception) {
+            temporary.delete()
+            throw IllegalStateException("Central Memory local snapshot could not be committed safely.", error)
+        }
         val hash = snapshotHash(snapshot)
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getString(LAST_SYNC_HASH, "") != hash) {
