@@ -131,6 +131,12 @@ class RuminLiveVoiceService : Service() {
         }
     }
 
+    /** Camera frames remain supported; only MediaProjection Screen Share was disabled. */
+    fun isLiveVoiceReady(): Boolean = liveSession?.isReady() == true
+
+    fun sendCameraFrame(jpeg: ByteArray): Boolean =
+        liveSession?.sendVisualFrame(jpeg) == true
+
     fun sendToolResponse(callId: String, functionName: String, response: JSONObject): Boolean =
         liveSession?.sendToolResponse(callId, functionName, response) == true
 
