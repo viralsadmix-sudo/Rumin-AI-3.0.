@@ -1083,15 +1083,16 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun isLiveVoiceConnected(): Boolean =
-            RuminLiveVoiceService.current != null
+            RuminLiveVoiceService.current?.isLiveVoiceReady() == true
 
         /** Opens Android's one-time MediaProjection consent dialog after an explicit user request. */
         @JavascriptInterface fun startLiveScreenShare(): Boolean {
-            if (RuminLiveVoiceService.current == null) {
-                reportLiveVoice("আগে Live Voice চালু করুন, তারপর Screen Share অনুমতি দিন।", "stopped")
+            val service = RuminLiveVoiceService.current
+            if (service == null || !service.isLiveVoiceReady()) {
+                reportLiveVoice("Live Voice এখনো সংযুক্ত হয়নি। সংযোগ সম্পন্ন হলে Screen Share অনুমতি দিন।", "stopped")
                 return false
             }
-            if (RuminLiveVoiceService.current?.isScreenShareActive() == true || screenShareConsentPending) return true
+            if (service.isScreenShareActive() || screenShareConsentPending) return true
             runOnUiThread {
                 try {
                     val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -1119,6 +1120,7 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun getRuminVisualCapabilities(): String = JSONObject()
             .put("liveVoiceAvailable", RuminLiveVoiceService.current != null)
+            .put("liveVoiceReady", RuminLiveVoiceService.current?.isLiveVoiceReady() == true)
             .put("screenShareSupported", android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP)
             .put("screenShareActive", RuminLiveVoiceService.current?.isScreenShareActive() == true)
             .put("screenShareConsentPending", screenShareConsentPending)
@@ -1165,6 +1167,7 @@ class MainActivity : ComponentActivity() {
                 .put("notificationAccess", notificationAccess)
                 .put("writeSettings", Settings.System.canWrite(this@MainActivity))
                 .put("liveVoice", RuminLiveVoiceService.current != null)
+                .put("liveVoiceReady", RuminLiveVoiceService.current?.isLiveVoiceReady() == true)
                 .put("screenShare", RuminLiveVoiceService.current?.isScreenShareActive() == true)
             val availableTools = JSONArray()
                 .put("open_app").put("list_apps").put("screenshot")
