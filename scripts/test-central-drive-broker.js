@@ -23,6 +23,8 @@ assert.ok(script.includes('function verifyDriveReadWrite_(root)'), 'health endpo
 assert.ok(script.includes('root.createFile("rumin-health-probe-"'), 'Drive health probe must create a temporary file in the admin folder');
 assert.ok(script.includes('probe.getBlob().getDataAsString("UTF-8") === expected'), 'Drive health probe must read back and compare the written content');
 assert.ok(script.includes('probe.setTrashed(true)'), 'Drive health probe must clean up its temporary file');
+assert.ok(script.includes('cleanupVerified = probe.isTrashed() === true'), 'Drive health probe must verify that the temporary file was actually trashed');
+assert.ok(script.includes('return cleanupVerified'), 'Drive health probe must not report healthy storage when cleanup fails');
 assert.ok(script.includes('storageReadWriteReady: storageReadWriteReady'), 'health endpoint must report verified Drive read/write access');
 assert.ok(script.includes('sha256_(auth.record.deviceId)'), 'device snapshot filenames must not expose raw device IDs');
 assert.ok(script.includes('envelopes: bounded.map(function (item) { return item.envelope; })'), 'download must return all device snapshots');
