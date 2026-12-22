@@ -43,6 +43,9 @@ assert.ok(worker.includes('decryptSnapshotWithLocalKey(applicationContext, envel
 assert.ok(worker.includes('isSnapshotAlreadySynced(applicationContext, mergedSnapshot)'), 'worker may skip upload only after remote snapshots have been merged');
 assert.ok(merger.includes('"rumin_text_history"') && merger.includes('"rumin_voice_history"'), 'snapshot merger must combine text and voice history');
 assert.ok(merger.includes('"chatHistory"') && merger.includes('"tasks"') && merger.includes('"auditLog"'), 'snapshot merger must combine native histories, tasks and audit records');
+assert.ok(store.includes('FileOutputStream(temporary, false)'), 'local memory snapshots must be written to a temporary file first');
+assert.ok(store.includes('output.fd.sync()'), 'local memory snapshot bytes must be flushed before commit');
+assert.ok(store.includes('Os.rename(temporary.absolutePath, target.absolutePath)'), 'local memory snapshots must be atomically replaced so interrupted writes cannot truncate the last good snapshot');
 assert.ok(store.includes('fun syncStatus(context: Context): String'), 'store must expose current sync state');
 assert.ok(store.includes('fun lastSyncError(context: Context): String'), 'store must expose last sync error');
 assert.ok(store.includes('putString(SYNC_STATUS, "synced")'), 'successful upload must persist success state');
