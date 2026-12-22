@@ -1566,7 +1566,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Compatibility alias for older WebView assets. Screen Share is disabled.
+        // Legacy alias: stopping Live Voice also stops its dependent Screen Share session.
         @JavascriptInterface fun stopLiveVoicePreservingScreenShare() {
             stopLiveVoice()
         }
