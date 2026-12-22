@@ -8,6 +8,7 @@ const broker = read('app/src/main/java/com/ruminai/app/RuminCentralMemoryBroker.
 const worker = read('app/src/main/java/com/ruminai/app/RuminCentralMemorySyncWorker.kt');
 const merger = read('app/src/main/java/com/ruminai/app/RuminCentralMemorySnapshotMerger.kt');
 const store = read('app/src/main/java/com/ruminai/app/RuminCentralSyncStore.kt');
+const taskStore = read('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.kt');
 const activity = read('app/src/main/java/com/ruminai/app/MainActivity.kt');
 const html = read('app/src/main/assets/index.html');
 const script = read('backend/apps-script-drive-broker/Code.gs');
@@ -45,7 +46,7 @@ assert.ok(merger.includes('"rumin_text_history"') && merger.includes('"rumin_voi
 assert.ok(merger.includes('"chatHistory"') && merger.includes('"tasks"') && merger.includes('"auditLog"'), 'snapshot merger must combine native histories, tasks and audit records');
 assert.ok(merger.includes('mergeTasksById(remoteValue, localValue, 1000)'), 'cross-device task snapshots must merge by stable task ID rather than duplicate changed task versions');
 assert.ok(merger.includes('nextUpdated >= previousUpdated'), 'task merge must keep the newest updatedAt state across devices');
-assert.ok(t.result.content.includes('incomingUpdated >= previousUpdated') && t.result.content.includes('currentUpdated >= previousUpdated'), 'native task restore must apply the newest state while preferring local state on timestamp ties');
+assert.ok(taskStore.includes('incomingUpdated >= previousUpdated') && taskStore.includes('currentUpdated >= previousUpdated'), 'native task restore must apply the newest state while preferring local state on timestamp ties');
 assert.ok(store.includes('FileOutputStream(temporary, false)'), 'local memory snapshots must be written to a temporary file first');
 assert.ok(store.includes('output.fd.sync()'), 'local memory snapshot bytes must be flushed before commit');
 assert.ok(store.includes('Os.rename(temporary.absolutePath, target.absolutePath)'), 'local memory snapshots must be atomically replaced so interrupted writes cannot truncate the last good snapshot');
