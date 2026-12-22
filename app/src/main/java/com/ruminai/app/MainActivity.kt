@@ -1028,6 +1028,24 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun restoreCloudMemorySnapshot(raw: String): Boolean = restoreCloudMemory(raw)
 
+        /** Open the Android document picker for an explicitly selected platform/action. */
+        @JavascriptInterface fun pickSocialMedia(platform: String, type: String): Boolean =
+            launchSocialMediaPicker(platform, type)
+
+        /** Verify the currently selected media still matches the exact approved platform/action. */
+        @JavascriptInterface fun hasSelectedSocialMedia(platform: String, type: String): Boolean {
+            val p = platform.trim().lowercase()
+            val t = type.trim().lowercase()
+            val uri = selectedSocialMediaUri ?: return false
+            if (p != selectedSocialMediaPlatform || t != selectedSocialMediaType) return false
+            val mime = selectedSocialMediaMime.ifBlank { contentResolver.getType(uri).orEmpty() }
+            return RuminSocialMediaPolicy.acceptsMime(p, t, mime)
+        }
+
+        /** Hand the selected media to its official app; this does not publish or upload it. */
+        @JavascriptInterface fun shareSelectedSocialMedia(platform: String, caption: String): Boolean =
+            shareSelectedSocialMedia(platform, caption)
+
         /** Persist a platform- and target-bound Social Agent draft; never publishes it. */
         @JavascriptInterface fun saveSocialDraftForPlatform(platform: String, type: String, content: String, target: String): String {
             val item = RuminSocialDraftStore.save(this@MainActivity, platform, type, content, target)
