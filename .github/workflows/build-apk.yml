@@ -74,6 +74,7 @@ jobs:
           arguments: testDebugUnitTest
 
       - name: Verify deployed Central Drive broker build
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
