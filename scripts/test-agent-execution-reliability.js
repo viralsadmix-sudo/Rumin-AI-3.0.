@@ -192,7 +192,7 @@ assert.match(html, /ব্যবহারকারী স্পষ্টভা�
 assert.match(html, /function cancelAgentTask\([\s\S]*?agentGeneration\+\+/);
 const cancelImplementation = html.slice(html.indexOf('function cancelAgentTask('), html.indexOf('window.onGeminiImageAnalysis='));
 assert.ok(cancelImplementation.includes("N.stopAgentExecution(true)"), 'explicit cancellation must request native checkpoint removal');
-const stopExecution = native.slice(native.indexOf('@JavascriptInterface fun stopAgentExecution'), native.indexOf('@JavascriptInterface fun checkForAppUpdate'));
+const stopExecution = native.slice(native.indexOf('@JavascriptInterface fun stopAgentExecution'), native.indexOf('@JavascriptInterface fun saveAgentCheckpoint'));
 assert.ok(stopExecution.includes('AgentTaskCancellation.cancel()'), 'native cancellation must invalidate all active task IDs');
 assert.ok(stopExecution.includes('if (clearCheckpoint) AgentTaskStore.clear(this@MainActivity)'), 'durable checkpoint must be cleared synchronously before the bridge returns');
 assert.ok(native.includes('@JavascriptInterface fun cancelAgentTask(taskId: String)'), 'JavaScript cancellation must reach the native task cancellation registry');
