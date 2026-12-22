@@ -48,7 +48,7 @@ class GeminiLiveVoice(
     @Volatile private var canonicalAgentReply: String? = null
     @Volatile private var canonicalAgentReplyPending = false
     private val authoritativeTaskTools = setOf(
-        "get_rumin_visual_capabilities", "start_live_camera", "capture_camera_photo",
+        "start_live_camera", "capture_camera_photo",
         "analyze_camera_photo", "stop_live_camera"
     )
     @Volatile private var modelName = "models/gemini-4-live"
@@ -153,11 +153,6 @@ class GeminiLiveVoice(
                                     .put("type", "OBJECT")
                                     .put("properties", JSONObject())
                                 )
-                        ).put(
-                            JSONObject()
-                                .put("name", "get_rumin_visual_capabilities")
-                                .put("description", "ক্যামেরা permission, Live Voice এবং Android Screen Share-এর বাস্তব বর্তমান অবস্থা যাচাই করো।")
-                                .put("parameters", JSONObject().put("type", "OBJECT").put("properties", JSONObject()))
                         ).put(
 put(
                             JSONObject()
