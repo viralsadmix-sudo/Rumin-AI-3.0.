@@ -18,6 +18,7 @@ assert.match(activity, /EXTRA_SCREEN_SHARE_RESULT_DATA/, 'The one-time consent r
 assert.match(activity, /fun getAgentCapabilities\(\): String/, 'Planner must receive actual Android capabilities');
 assert.match(service, /getParcelableExtra<Intent>\(EXTRA_SCREEN_SHARE_RESULT_DATA\)/, 'Service must consume the user-approved projection token');
 assert.match(service, /FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION/, 'Service must promote to the MediaProjection foreground type');
+assert.match(service, /ACTION_START_SCREEN_SHARE[\\s\\S]*?return START_NOT_STICKY/, 'One-use MediaProjection consent tokens must never be redelivered after process death');
 assert.match(service, /stopScreenShare\("Live Voice বন্ধ হওয়ায় Screen Share-ও বন্ধ হয়েছে।"\)/, 'Stopping Live Voice must also stop screen capture');
 assert.match(service, /fun isLiveVoiceReady\(\): Boolean = liveSession\?\.isReady\(\) == true/, 'Screen sharing must require an established Live Voice session');
 assert.match(capture, /FRAME_INTERVAL_MS = 1_800L/, 'Screen capture must be rate limited');
