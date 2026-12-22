@@ -1028,6 +1028,28 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun restoreCloudMemorySnapshot(raw: String): Boolean = restoreCloudMemory(raw)
 
+        /** Persist a platform- and target-bound Social Agent draft; never publishes it. */
+        @JavascriptInterface fun saveSocialDraftForPlatform(platform: String, type: String, content: String, target: String): String {
+            val item = RuminSocialDraftStore.save(this@MainActivity, platform, type, content, target)
+            if (item != null) requestCentralMemorySnapshotFlush()
+            return item?.toString() ?: ""
+        }
+
+        @JavascriptInterface fun loadSocialDrafts(): String =
+            RuminSocialDraftStore.list(this@MainActivity).toString()
+
+        @JavascriptInterface fun updateSocialDraftStatus(id: String, status: String): Boolean {
+            val updated = RuminSocialDraftStore.updateStatus(this@MainActivity, id, status)
+            if (updated) requestCentralMemorySnapshotFlush()
+            return updated
+        }
+
+        @JavascriptInterface fun deleteSocialDraft(id: String): Boolean {
+            val deleted = RuminSocialDraftStore.delete(this@MainActivity, id)
+            if (deleted) requestCentralMemorySnapshotFlush()
+            return deleted
+        }
+
         /** Cancel a queued or in-flight provider request, disconnecting its active HTTP call when present. */
         @JavascriptInterface fun cancelAiRequest(requestId: String) {
             if (requestId.isBlank()) return
