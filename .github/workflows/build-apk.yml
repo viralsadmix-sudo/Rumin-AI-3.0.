@@ -71,7 +71,7 @@ jobs:
         run: |
           set -euo pipefail
           HEALTH="$(curl --fail --location --silent --show-error --retry 3 --retry-delay 2 "$RUMIN_CENTRAL_BROKER_URL?route=%2Fhealthz")"
-          printf '%s\\n' "$HEALTH"
+          printf '%s\n' "$HEALTH"
           printf '%s' "$HEALTH" | grep -F '"ok":true' >/dev/null
           printf '%s' "$HEALTH" | grep -F '"service":"rumin-central-drive-broker-apps-script"' >/dev/null
           printf '%s' "$HEALTH" | grep -F '"build":"rumin-central-memory-multidevice-v2"' >/dev/null
