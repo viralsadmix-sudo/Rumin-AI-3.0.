@@ -17,7 +17,7 @@ assert.ok(script.includes('const envelope = body.envelope;'), 'Apps Script must 
 assert.ok(script.includes('const MEMORY_FILE_PREFIX = "memory-v1-device-"'), 'Apps Script must keep a separate snapshot per device');
 assert.ok(script.includes('const BROKER_BUILD_ID = "rumin-central-memory-multidevice-v2"'), 'deployed broker must expose the multi-device build identifier');
 assert.ok(script.includes('build: BROKER_BUILD_ID'), 'health endpoint must identify the exact broker build');
-assert.ok(script.includes('DriveApp.getFolderById(rootId).getId() === rootId'), 'health endpoint must verify the admin Drive root folder is accessible');
+assert.ok(script.includes('root.getId() === rootId'), 'health endpoint must verify the admin Drive root folder is accessible');
 assert.ok(script.includes('storageReady: storageReady'), 'health endpoint must expose Drive storage readiness');
 assert.ok(script.includes('function verifyDriveReadWrite_(root)'), 'health endpoint must run a real Drive write/read probe');
 assert.ok(script.includes('root.createFile("rumin-health-probe-"'), 'Drive health probe must create a temporary file in the admin folder');
