@@ -128,17 +128,16 @@ class RuminLiveVoiceService : Service() {
             val capture = RuminScreenShareCapture(
                 applicationContext,
                 { frame -> sendCameraFrame(frame) },
-                { message ->
-                    screenCapture = null
-                    listener?.onStatus(message, "listening")
-                }
+                { message -> stopScreenShare(message) }
             )
             screenCapture = capture
             capture.start(resultCode, resultData)
             listener?.onStatus("Screen Share অনুমোদিত হয়েছে; কম রেজোলিউশনের স্ক্রিন ফ্রেম Live Voice-এ পাঠানো হচ্ছে। বন্ধ করতে বললেই বন্ধ হবে।", "listening")
         } catch (error: Exception) {
-            screenCapture?.stop()
+            val failedCapture = screenCapture
             screenCapture = null
+            failedCapture?.stop()
+            restoreMicrophoneForegroundType()
             listener?.onStatus("Screen Share চালু করা যায়নি: ${error.message ?: error.javaClass.simpleName}", "stopped")
         }
     }
@@ -148,16 +147,20 @@ class RuminLiveVoiceService : Service() {
         screenCapture = null
         capture?.stop()
         if (capture != null) {
-            if (!requestedStop && liveSession != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                try {
-                    startForeground(
-                        NOTIFICATION_ID,
-                        buildNotification(),
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                    )
-                } catch (_: Exception) {}
-            }
+            restoreMicrophoneForegroundType()
             listener?.onStatus(message, "listening")
+        }
+    }
+
+    private fun restoreMicrophoneForegroundType() {
+        if (!requestedStop && liveSession != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                startForeground(
+                    NOTIFICATION_ID,
+                    buildNotification(),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                )
+            } catch (_: Exception) {}
         }
     }
 
