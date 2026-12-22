@@ -44,6 +44,8 @@ assert.ok(activity.includes('val firstRemote = RuminCentralMemoryCrypto.decryptS
 assert.ok(activity.includes('সব ডিভাইসের Memory মিলিয়ে encrypted Sync queue-তে রাখা হয়েছে'), 'enrollment must report queued merged sync, not a completed upload');
 assert.ok(!activity.includes('Central Admin Drive-এ স্বয়ংক্রিয় Memory Sync চালু হয়েছে'), 'old false-success message must be removed');
 assert.ok(activity.includes('fun getCentralMemorySyncStatus(): String'), 'native bridge must expose sync state');
+assert.ok(activity.includes('requestCentralMemorySnapshotFlush()'), 'native task/checkpoint/audit updates must queue a central snapshot immediately');
+assert.ok(html.includes('window.flushRuminCentralMemorySnapshot&&window.flushRuminCentralMemorySnapshot()'), 'new Gmail archive metadata must be queued into central memory');
 assert.ok(html.includes("syncState==='retrying'"), 'Settings must show retry state');
 assert.ok(html.includes("syncState==='failed'"), 'Settings must show terminal failure');
 assert.ok(html.includes("mergeableArrays=new Set(['rumin_text_history','rumin_voice_history'"), 'restore must merge remote text and voice histories instead of ignoring them when local keys already exist');
