@@ -660,6 +660,9 @@ async function callRuminVisualTool(tool,a='',b=''){
   try{
     if(tool==='get_rumin_visual_capabilities')return getRuminVisualCapabilities();
     if(tool==='start_live_screen_share'){
+      const current=getRuminVisualCapabilities();
+      if(current.screenShareActive)return {ok:true,verified:true,message:'Screen Share ইতিমধ্যে চালু আছে।'};
+      if(current.screenShareConsentPending)return {ok:true,verified:false,pending:'android_consent',message:'Android-এর Screen Share অনুমতি এখনো অপেক্ষমাণ; নতুন dialog খোলা হয়নি।'};
       if(!N||typeof N.startLiveScreenShare!=='function')return {ok:false,message:'Android Screen Share bridge পাওয়া যায়নি।'};
       const requested=!!N.startLiveScreenShare();
       return {ok:requested,verified:false,pending:requested?'android_consent':undefined,message:requested?'Android-এর Screen Share permission চাওয়ার অনুরোধ পাঠানো হয়েছে। অনুমতি না আসা পর্যন্ত Screen Share চালু নয়।':'Screen Share permission চাওয়া যায়নি; আগে Live Voice সংযোগ করুন।'};
