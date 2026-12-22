@@ -394,7 +394,7 @@ const SkillVault={
     const exact=this.list().filter(x=>x.name&&q.includes(x.name.toLowerCase())).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
     if(exact)return exact;
     const stop=new Set(['আমি','তুমি','এটা','ওটা','করে','করো','করুন','দাও','দিয়ে','দিয়ে','আমার','একটা','আগের','কাজ','please','the','this','that','do','run','open']);
-    const tokens=value=>String(value||'').toLowerCase().split(/[^\\p{L}\\p{N}]+/u).filter(token=>token.length>2&&!stop.has(token));
+    const tokens=value=>String(value||'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(token=>token.length>2&&!stop.has(token));
     const wanted=new Set(tokens(q));
     if(!wanted.size)return null;
     let best=null,bestScore=0;
