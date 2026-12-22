@@ -134,7 +134,9 @@ if (handleRoutingStart < 0 || localGateIndex < 0 || youtubePriorityIndex < 0 || 
 if (!html.includes("isYouTubePlaybackRequest(text))return agent(buildYouTubePlaybackGoal(text),{tool:'inspect_screen'})")) {
   throw new Error("YouTube playback request must route directly to inspect_screen Agent");
 }
-const toolRegistryStart = html.indexOf("const TOOLS=[");
+const toolRegistryStart = html.indexOf("const BASE_TOOLS=[") >= 0
+  ? html.indexOf("const BASE_TOOLS=[")
+  : html.indexOf("const TOOLS=[");
 const toolRegistryEnd = html.indexOf("];", toolRegistryStart);
 if (toolRegistryStart < 0 || toolRegistryEnd < 0) throw new Error("Native tool registry not found");
 const toolRegistry = html.slice(toolRegistryStart, toolRegistryEnd);
