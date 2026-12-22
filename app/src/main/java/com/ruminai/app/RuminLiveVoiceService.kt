@@ -143,7 +143,7 @@ class RuminLiveVoiceService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
             val channel = NotificationChannel(CHANNEL_ID, "Rumin Live Voice", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Rumin AI-এর চলমান Live Voice ও অনুমোদিত Screen Share সংযোগ"
+                description = "Rumin AI-এর চলমান Live Voice সংযোগ"
                 setShowBadge(false)
             }
             manager.createNotificationChannel(channel)
@@ -162,7 +162,7 @@ class RuminLiveVoiceService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(applicationInfo.icon)
             .setContentTitle("Rumin AI 3.0 — Live Voice চালু")
-            .setContentText("অ্যাপের বাইরে গেলেও Rumin কথা শুনবে; Screen Share শুধু অনুমতি দিলে চলবে")
+            .setContentText("অ্যাপের বাইরে গেলেও Rumin-এর Live Voice চালু থাকবে")
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
