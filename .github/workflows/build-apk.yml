@@ -24,7 +24,7 @@ jobs:
       RUMIN_KEY_ALIAS: ${{ secrets.RUMIN_KEY_ALIAS || secrets.RUMIN_KEYSTORE_ALIAS || secrets.KEY_ALIAS }}
       RUMIN_KEY_PASSWORD: ${{ secrets.RUMIN_KEY_PASSWORD || secrets.RUMIN_KEYSTORE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
       RUMIN_EXPECTED_SIGNING_CERT_SHA256: ${{ secrets.RUMIN_EXPECTED_SIGNING_CERT_SHA256 }}
-      RUMIN_CENTRAL_BROKER_URL: https://script.google.com/macros/s/AKfycbxh6kktc7YgiMNKhOD3BJ4Q_OiSgpF_XPPHCRRVR1ptJH6LVBxZ6ChnhHrpqawiln4J/exec
+      RUMIN_CENTRAL_BROKER_URL: ${{ vars.RUMIN_CENTRAL_BROKER_URL }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
