@@ -10,7 +10,7 @@ Follow `backend/apps-script-drive-broker/README.md`:
 2. Copy `Code.gs` and `appsscript.json` from the repository.
 3. Run `setupRuminBroker()` once and approve Drive + external-request access.
 4. Deploy as a Web App, **execute as the administrator**, with access set to **Anyone** if available.
-5. The current `.github/workflows/build-apk.yml` injects the configured `/exec` URL as `RUMIN_CENTRAL_BROKER_URL`. If the Apps Script deployment URL changes, update that workflow value before building.
+5. The build reads `RUMIN_CENTRAL_BROKER_URL` from a repository variable or Actions secret, with the previously configured deployment URL as fallback. If the deployment URL changes, update the repository variable.
 
 No Google password, refresh token, OAuth client secret, or service-account key is required. The script verifies the user's Google access token during enrollment, stores only SHA-256 hashes of device tokens, and stores client-encrypted memory envelopes in the administrator's Drive.
 
@@ -38,7 +38,7 @@ This is a no-card initial deployment path, not unlimited free hosting. Apps Scri
 
 ## Verification
 
-GitHub CI can validate source syntax and Android compilation. It cannot authorize or deploy the administrator's Apps Script project. After the one-time deployment, verify Google enrollment, encrypted upload, restore, and device revocation using a test account before enabling production sync.
+GitHub CI can validate source syntax and Android compilation. It cannot authorize or deploy the administrator's Apps Script project. After the one-time deployment, verify `/healthz` returns `ok: true`, `storageReady: true`, and `storageReadWriteReady: true`. The health probe checks actual Drive create/read/compare/trash access. Also verify Google enrollment, encrypted upload, restore, and device revocation using a test account before enabling production sync.
 
 Official documentation:
 - https://developer.android.com/identity/authorization
