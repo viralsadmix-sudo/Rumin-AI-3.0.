@@ -18,8 +18,8 @@ The administrator must deploy the Apps Script Web App before Android sync can wo
 2. Create a standalone project and copy the files Code.gs and appsscript.json from backend/apps-script-drive-broker.
 3. Run setupRuminBroker() once and approve Drive and external-request permissions.
 4. Deploy as a Web App, executing as the administrator. Set access to Anyone if the account policy allows it.
-5. Open the deployed URL with ?route=%2Fhealthz; expect JSON with ok: true and service rumin-central-drive-broker-apps-script.
-6. The deployed /exec URL is configured in .github/workflows/build-apk.yml as RUMIN_CENTRAL_BROKER_URL.
+5. Open the deployed URL with ?route=%2Fhealthz; expect `ok: true`, `storageReady: true`, and `storageReadWriteReady: true`. The broker now performs a real temporary Drive create/read/compare/trash probe as part of health verification.
+6. The build reads the URL from the repository variable or Actions secret `RUMIN_CENTRAL_BROKER_URL`, with the previously wired deployment URL as fallback.
 
 The administrator must complete the one-time authorization and deployment. No Google password, refresh token, client secret, or service-account key is embedded in the APK or repository. When `Code.gs` is updated, publish a new Web App version through **Deploy → Manage deployments → Edit → New version → Deploy**; verify the same `/exec` URL with `/healthz` afterward. Editing source alone does not update a versioned deployment.
 
