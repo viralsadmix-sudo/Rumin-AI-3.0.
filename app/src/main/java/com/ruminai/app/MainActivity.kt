@@ -646,6 +646,19 @@ class MainActivity : ComponentActivity() {
             .show()
     }
 
+    /** Queue an immediate cloud-memory snapshot after durable native memory changes. */
+    private fun requestCentralMemorySnapshotFlush() {
+        if (!::webView.isInitialized) return
+        runOnUiThread {
+            if (::webView.isInitialized) {
+                webView.evaluateJavascript(
+                    "window.flushRuminCentralMemorySnapshot && window.flushRuminCentralMemorySnapshot()",
+                    null
+                )
+            }
+        }
+    }
+
     /** Opens a user-controlled Android share sheet for a screenshot already saved by Accessibility. */
     private fun shareActionReportScreenshot(uriString: String): Boolean {
         return try {
@@ -1017,25 +1030,37 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun saveAgentCheckpoint(checkpointJson: String): Boolean {
             val saved = AgentTaskStore.save(this@MainActivity, checkpointJson)
-            if (saved) AgentTaskStore.appendAudit(this@MainActivity, checkpointJson)
+            if (saved) {
+                AgentTaskStore.appendAudit(this@MainActivity, checkpointJson)
+                requestCentralMemorySnapshotFlush()
+            }
             return saved
         }
 
         @JavascriptInterface fun loadAgentCheckpoint(): String = AgentTaskStore.load(this@MainActivity)
 
         /** Creates a durable task record; this is separate from transient execution checkpoints. */
-        @JavascriptInterface fun createPersistentTask(description: String, origin: String): String =
-            RuminTaskMemoryStore.create(this@MainActivity, description, origin)?.toString() ?: ""
+        @JavascriptInterface fun createPersistentTask(description: String, origin: String): String {
+            val task = RuminTaskMemoryStore.create(this@MainActivity, description, origin)
+            if (task != null) requestCentralMemorySnapshotFlush()
+            return task?.toString() ?: ""
+        }
 
         /** Completion requires non-empty evidence; progress/blocked states do not. */
-        @JavascriptInterface fun updatePersistentTask(taskId: String, status: String, progress: String, evidence: String): Boolean =
-            RuminTaskMemoryStore.update(this@MainActivity, taskId, status, progress, evidence)
+        @JavascriptInterface fun updatePersistentTask(taskId: String, status: String, progress: String, evidence: String): Boolean {
+            val updated = RuminTaskMemoryStore.update(this@MainActivity, taskId, status, progress, evidence)
+            if (updated) requestCentralMemorySnapshotFlush()
+            return updated
+        }
 
         @JavascriptInterface fun listPersistentTasks(unfinishedOnly: Boolean): String =
             RuminTaskMemoryStore.list(this@MainActivity, unfinishedOnly).toString()
 
-        @JavascriptInterface fun appendAgentAuditEvent(eventJson: String): Boolean =
-            AgentTaskStore.appendAudit(this@MainActivity, eventJson)
+        @JavascriptInterface fun appendAgentAuditEvent(eventJson: String): Boolean {
+            val saved = AgentTaskStore.appendAudit(this@MainActivity, eventJson)
+            if (saved) requestCentralMemorySnapshotFlush()
+            return saved
+        }
         @JavascriptInterface fun captureActionReportScreenshot(reportJson: String, taskId: String): Boolean {
             val report = try { JSONObject(reportJson) } catch (_: Exception) { return false }
             report.put("taskId", taskId)
