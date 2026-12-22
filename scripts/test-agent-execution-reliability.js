@@ -470,7 +470,7 @@ assert.match(liveService, /reconnectAttempt >= 3/, 'reconnect must stop after th
 assert.match(liveService, /reconnectHandler\.removeCallbacksAndMessages\(null\)/, 'manual stop/service destroy must cancel pending reconnects');
 assert.match(liveService, /failedGeneration == sessionGeneration/, 'stale socket callbacks must not restart an obsolete session');
 assert.match(liveService, /30_000L/, 'retry budget must reset only after a stable connected period');
-assert.match(native, /allowedFemaleVoices = setOf\("Sulafat", "Zephyr", "Achernar", "Vindemiatrix", "Pulcherrima"\)/, 'Live Voice selection must be restricted to the female voice choices');
+assert.ok(live.includes('.takeIf { it in setOf("Sulafat", "Zephyr", "Achernar", "Vindemiatrix", "Pulcherrima") }'), 'Live Voice selection must be restricted to the approved female voice choices');
 
 
 assert.match(html, /async function startRuminCamera\(facingMode='environment'\)/, 'camera start must accept an explicit front/rear facing choice');
