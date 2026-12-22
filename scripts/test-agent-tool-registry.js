@@ -24,8 +24,8 @@ const toolsEnd = html.indexOf('];', toolsBodyStart);
 assert.ok(toolsEnd > toolsBodyStart, 'WebView tool allowlist must close');
 const jsTools = [...html.slice(toolsBodyStart, toolsEnd).matchAll(/'([^']+)'/g)].map(item => item[1]);
 assert.ok(jsTools.length > 0, 'WebView tool allowlist must not be empty');
-assert.match(html, /let TOOLS=BASE_TOOLS\\.slice\\(\\)/, 'runtime planner registry must initialize from the base tools');
-assert.match(html, /TOOLS=BASE_TOOLS\\.filter\\(tool=>!ACC\\.includes\\(tool\\)\\|\\|accessibility\\)/, 'runtime planner registry must hide Accessibility-only tools when service is unavailable');
+assert.match(html, /let TOOLS=BASE_TOOLS\.slice\(\)/, 'runtime planner registry must initialize from the base tools');
+assert.match(html, /TOOLS=BASE_TOOLS\.filter\(tool=>!ACC\.includes\(tool\)\|\|accessibility\)/, 'runtime planner registry must hide Accessibility-only tools when service is unavailable');
 assert.equal(new Set(jsTools).size, jsTools.length, 'WebView tool allowlist must not contain duplicates');
 
 const commandTools = quotedSet(core, 'private val commandTools = setOf(');
