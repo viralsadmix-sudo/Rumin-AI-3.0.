@@ -67,5 +67,6 @@ const workflow = read('.github/workflows/build-apk.yml');
 assert.ok(workflow.includes('vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL'), 'APK workflow must use only the configured current broker URL');
 assert.ok(!workflow.includes('AKfycbxh6kktc7YgiMNKhOD3BJ4Q_OiSgpF_XPPHCRRVR1ptJH6LVBxZ6ChnhHrpqawiln4J'), 'APK workflow must not retain the stale broker deployment URL');
 assert.ok(workflow.includes('must be the current Google Apps Script Web App URL ending exactly in /exec'), 'APK workflow must validate the configured deployment URL');
+assert.ok(workflow.indexOf('name: Run Android JVM regression tests before release') < workflow.indexOf('name: Verify deployed Central Drive broker build'), 'Android JVM tests must run even when the live broker endpoint is not configured');
 
 console.log('Central Drive broker contract and honest sync-state regression tests passed.');
