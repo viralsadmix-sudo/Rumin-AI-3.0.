@@ -23,13 +23,9 @@ class RuminLiveVoiceService : Service() {
     companion object {
         const val ACTION_START = "com.ruminai.app.action.START_LIVE"
         const val ACTION_STOP = "com.ruminai.app.action.STOP_LIVE"
-        const val ACTION_START_SCREEN_SHARE = "com.ruminai.app.action.START_SCREEN_SHARE"
-        const val ACTION_STOP_SCREEN_SHARE = "com.ruminai.app.action.STOP_SCREEN_SHARE"
         const val EXTRA_API_KEY = "gemini_api_key"
         const val EXTRA_CONVERSATION_HISTORY = "conversation_history"
         const val EXTRA_MODE_INSTRUCTION = "conversation_mode_instruction"
-        const val EXTRA_SCREEN_SHARE_RESULT_CODE = "screen_share_result_code"
-        const val EXTRA_SCREEN_SHARE_RESULT_DATA = "screen_share_result_data"
         private const val CHANNEL_ID = "rumin_live_voice"
         private const val NOTIFICATION_ID = 7301
 
@@ -39,7 +35,6 @@ class RuminLiveVoiceService : Service() {
     }
 
     @Volatile private var liveSession: GeminiLiveVoice? = null
-    @Volatile private var screenCapture: RuminScreenShareCapture? = null
     private val reconnectHandler = Handler(Looper.getMainLooper())
     @Volatile private var sessionGeneration = 0
     @Volatile private var reconnectAttempt = 0
@@ -60,7 +55,6 @@ class RuminLiveVoiceService : Service() {
                 requestedStop = true
                 reconnectHandler.removeCallbacksAndMessages(null)
                 sessionGeneration++
-                stopScreenShare("Live Voice বন্ধ হওয়ায় Screen Share-ও বন্ধ হয়েছে।")
                 stopLiveSession()
                 stopForeground(true)
                 stopSelf()
@@ -98,82 +92,11 @@ class RuminLiveVoiceService : Service() {
     private fun promoteForegroundForActiveTypes() {
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            if (screenCapture != null) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            startForeground(NOTIFICATION_ID, notification, types)
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
     }
-
-    private fun startScreenShare(intent: Intent) {
-        if (requestedStop || liveSession?.isReady() != true) {
-            listener?.onStatus("Live Voice এখনো সংযুক্ত হয়নি। সংযোগ সম্পন্ন হলে Screen Share চালু করুন।", "stopped")
-            return
-        }
-        if (screenCapture != null) {
-            listener?.onStatus("Screen Share ইতিমধ্যে চালু আছে।", "listening")
-            return
-        }
-        @Suppress("DEPRECATION")
-        val resultData = intent.getParcelableExtra<Intent>(EXTRA_SCREEN_SHARE_RESULT_DATA)
-        val resultCode = intent.getIntExtra(EXTRA_SCREEN_SHARE_RESULT_CODE, 0)
-        if (resultCode != android.app.Activity.RESULT_OK || resultData == null) {
-            listener?.onStatus("Android Screen Share অনুমতি পাওয়া যায়নি।", "stopped")
-            return
-        }
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    buildNotification(),
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-                )
-            } else {
-                startForeground(NOTIFICATION_ID, buildNotification())
-            }
-            val capture = RuminScreenShareCapture(
-                applicationContext,
-                { frame -> sendCameraFrame(frame) },
-                { message -> stopScreenShare(message) }
-            )
-            screenCapture = capture
-            capture.start(resultCode, resultData)
-            listener?.onStatus("Screen Share অনুমোদিত হয়েছে; কম রেজোলিউশনের স্ক্রিন ফ্রেম Live Voice-এ পাঠানো হচ্ছে। বন্ধ করতে বললেই বন্ধ হবে।", "listening")
-        } catch (error: Exception) {
-            val failedCapture = screenCapture
-            screenCapture = null
-            failedCapture?.stop()
-            restoreMicrophoneForegroundType()
-            listener?.onStatus("Screen Share চালু করা যায়নি: ${error.message ?: error.javaClass.simpleName}", "stopped")
-        }
-    }
-
-    private fun stopScreenShare(message: String) {
-        val capture = screenCapture
-        screenCapture = null
-        capture?.stop()
-        if (capture != null) {
-            restoreMicrophoneForegroundType()
-            listener?.onStatus(message, "listening")
-        }
-    }
-
-    private fun restoreMicrophoneForegroundType() {
-        if (!requestedStop && liveSession != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                startForeground(
-                    NOTIFICATION_ID,
-                    buildNotification(),
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                )
-            } catch (_: Exception) {}
-        }
-    }
-
-    fun isScreenShareActive(): Boolean = screenCapture != null
-
-    fun isLiveVoiceReady(): Boolean = liveSession?.isReady() == true
 
     private fun startLiveSession(key: String) {
         stopLiveSession()
@@ -216,9 +139,6 @@ class RuminLiveVoiceService : Service() {
             }, delay)
         }
     }
-
-    fun sendCameraFrame(jpeg: ByteArray): Boolean =
-        liveSession?.sendVisualFrame(jpeg) == true
 
     fun sendToolResponse(callId: String, functionName: String, response: JSONObject): Boolean =
         liveSession?.sendToolResponse(callId, functionName, response) == true
@@ -267,7 +187,6 @@ class RuminLiveVoiceService : Service() {
         requestedStop = true
         reconnectHandler.removeCallbacksAndMessages(null)
         sessionGeneration++
-        stopScreenShare("Rumin Live Voice বন্ধ হয়েছে; Screen Share-ও বন্ধ হয়েছে।")
         stopLiveSession()
         if (current === this) current = null
         super.onDestroy()
