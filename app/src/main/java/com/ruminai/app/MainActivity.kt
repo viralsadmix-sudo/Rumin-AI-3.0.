@@ -1028,6 +1028,17 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun restoreCloudMemorySnapshot(raw: String): Boolean = restoreCloudMemory(raw)
 
+        /** Cancel one queued/running native Agent task, or all active tasks when the ID is blank. */
+        @JavascriptInterface fun cancelAgentTask(taskId: String) {
+            AgentTaskCancellation.cancel(taskId)
+        }
+
+        /** Clear the durable recovery checkpoint synchronously so a cancelled task cannot resume after restart. */
+        @JavascriptInterface fun stopAgentExecution(clearCheckpoint: Boolean) {
+            AgentTaskCancellation.cancel()
+            if (clearCheckpoint) AgentTaskStore.clear(this@MainActivity)
+        }
+
         @JavascriptInterface fun saveAgentCheckpoint(checkpointJson: String): Boolean {
             val saved = AgentTaskStore.save(this@MainActivity, checkpointJson)
             if (saved) {
