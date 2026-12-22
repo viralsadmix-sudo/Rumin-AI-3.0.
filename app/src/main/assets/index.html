@@ -662,7 +662,7 @@ async function callRuminVisualTool(tool,a='',b=''){
     if(tool==='start_live_screen_share'){
       if(!N||typeof N.startLiveScreenShare!=='function')return {ok:false,message:'Android Screen Share bridge পাওয়া যায়নি।'};
       const requested=!!N.startLiveScreenShare();
-      return {ok:requested,verified:false,pending:requested?'android_consent':'blocked',message:requested?'Android-এর Screen Share permission dialog খোলা হয়েছে। অনুমতি না আসা পর্যন্ত Screen Share চালু নয়।':'Screen Share permission dialog খোলা যায়নি; আগে Live Voice চালু করুন।'};
+      return {ok:requested,verified:false,pending:requested?'android_consent':'blocked',message:requested?'Android-এর Screen Share permission চাওয়ার অনুরোধ পাঠানো হয়েছে। অনুমতি না আসা পর্যন্ত Screen Share চালু নয়।':'Screen Share permission চাওয়া যায়নি; আগে Live Voice সংযোগ করুন।'};
     }
     if(tool==='stop_live_screen_share'){
       if(!N||typeof N.stopLiveScreenShare!=='function')return {ok:false,message:'Android Screen Share bridge পাওয়া যায়নি।'};
@@ -725,15 +725,15 @@ function isDirectHomeNavigationRequest(raw){
 window.onLiveToolCall=async(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
   if(functionName==='get_rumin_visual_capabilities'){
-    let capabilities={};
-    try{capabilities=JSON.parse(N.getRuminVisualCapabilities())}catch(e){}
-    await sendLiveToolResult(callId,functionName,{ok:true,verified:true,...capabilities,message:capabilities.screenShareActive?'Screen Share বর্তমানে চালু।':capabilities.liveVoiceReady?'Live Voice সংযুক্ত; বস চাইলে Android permission দিয়ে Screen Share চালু করতে পারেন।':capabilities.liveVoiceAvailable?'Live Voice সংযোগ এখনো প্রস্তুত হচ্ছে; Screen Share পরে চালু করুন।':'Live Voice বন্ধ; আগে Live Voice চালু করতে হবে।'});
+    let capabilities={},available=false;
+    try{if(N&&typeof N.getRuminVisualCapabilities==='function'){capabilities=JSON.parse(N.getRuminVisualCapabilities());available=true}}catch(e){}
+    await sendLiveToolResult(callId,functionName,{ok:available,verified:available,...capabilities,message:!available?'Native visual capability status পাওয়া যায়নি।':capabilities.screenShareActive?'Screen Share বর্তমানে চালু।':capabilities.liveVoiceReady?'Live Voice সংযুক্ত; বস চাইলে Android permission দিয়ে Screen Share চালু করতে পারেন।':capabilities.liveVoiceAvailable?'Live Voice সংযোগ এখনো প্রস্তুত হচ্ছে; Screen Share পরে চালু করুন।':'Live Voice বন্ধ; আগে Live Voice চালু করতে হবে।'});
     return;
   }
   if(functionName==='start_live_screen_share'){
     let requested=false;
     try{requested=!!(N&&N.startLiveScreenShare&&N.startLiveScreenShare())}catch(e){}
-    await sendLiveToolResult(callId,functionName,{ok:requested,verified:false,pending:requested?'android_consent':'blocked',message:requested?'Android-এর Screen Share permission dialog খোলা হয়েছে। বসের অনুমতি না আসা পর্যন্ত Screen Share চালু নয়।':'Screen Share permission dialog খোলা যায়নি; আগে Live Voice চালু আছে কি না দেখুন।'});
+    await sendLiveToolResult(callId,functionName,{ok:requested,verified:false,pending:requested?'android_consent':'blocked',message:requested?'Android-এর Screen Share permission চাওয়ার অনুরোধ পাঠানো হয়েছে। বস অনুমতি না দেওয়া পর্যন্ত Screen Share চালু নয়।':'Screen Share permission চাওয়া যায়নি; Live Voice সংযোগ পরীক্ষা করুন।'});
     return;
   }
   if(functionName==='stop_live_screen_share'){
