@@ -15,6 +15,8 @@ const script = read('backend/apps-script-drive-broker/Code.gs');
 assert.ok(broker.includes('.put("envelope", JSONObject(envelope.toString()))'), 'Android upload must nest the encrypted payload in body.envelope');
 assert.ok(script.includes('const envelope = body.envelope;'), 'Apps Script must read the nested envelope');
 assert.ok(script.includes('const MEMORY_FILE_PREFIX = "memory-v1-device-"'), 'Apps Script must keep a separate snapshot per device');
+assert.ok(script.includes('const BROKER_BUILD_ID = "rumin-central-memory-multidevice-v2"'), 'deployed broker must expose the multi-device build identifier');
+assert.ok(script.includes('build: BROKER_BUILD_ID'), 'health endpoint must identify the exact broker build');
 assert.ok(script.includes('sha256_(auth.record.deviceId)'), 'device snapshot filenames must not expose raw device IDs');
 assert.ok(script.includes('envelopes: bounded.map(function (item) { return item.envelope; })'), 'download must return all device snapshots');
 assert.ok(script.includes('MAX_DEVICE_SNAPSHOTS = 10'), 'download must bound the number of returned snapshots');
