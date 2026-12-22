@@ -1151,15 +1151,16 @@ class MainActivity : ComponentActivity() {
                 val enabled = Settings.Secure.getInt(contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
                 val services = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
                 enabled && services.contains(packageName, ignoreCase = true) &&
-                    services.contains("RuminAccessibilityService", ignoreCase = true) &&
-                    RuminAccessibilityService.latestSnapshot() != null
+                    services.contains("RuminAccessibilityService", ignoreCase = true)
             } catch (_: Exception) { false }
+            val accessibilityConnected = RuminAccessibilityService.latestSnapshot() != null
             val notificationAccess = try {
                 Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
                     .orEmpty().contains(packageName, ignoreCase = true)
             } catch (_: Exception) { false }
             val services = JSONObject()
                 .put("accessibility", accessibilityEnabled)
+                .put("accessibilityConnected", accessibilityConnected)
                 .put("notificationAccess", notificationAccess)
                 .put("writeSettings", Settings.System.canWrite(this@MainActivity))
                 .put("liveVoice", RuminLiveVoiceService.current != null)
