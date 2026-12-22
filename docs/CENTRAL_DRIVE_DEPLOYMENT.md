@@ -10,7 +10,7 @@ Follow `backend/apps-script-drive-broker/README.md`:
 2. Copy `Code.gs` and `appsscript.json` from the repository.
 3. Run `setupRuminBroker()` once and approve Drive + external-request access.
 4. Deploy as a Web App, **execute as the administrator**, with access set to **Anyone** if available.
-5. The build reads `RUMIN_CENTRAL_BROKER_URL` from a repository variable or Actions secret, with the previously configured deployment URL as fallback. If the deployment URL changes, update the repository variable.
+5. The build reads the current `/exec` URL only from the repository variable `RUMIN_CENTRAL_BROKER_URL` (preferred) or the Actions secret of the same name. No stale URL fallback is used. If the deployment URL changes, update the repository variable.
 
 No Google password, refresh token, OAuth client secret, or service-account key is required. The script verifies the user's Google access token during enrollment, stores only SHA-256 hashes of device tokens, and stores client-encrypted memory envelopes in the administrator's Drive.
 
