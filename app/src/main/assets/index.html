@@ -681,6 +681,10 @@ async function sendLiveToolResult(callId,functionName,payload){
     if(!sent)status('Live Voice tool-এর ফল Gemini-তে ফেরত পাঠানো যায়নি।');
   }
 }
+function getAgentCapabilities(){
+  try{if(N&&typeof N.getAgentCapabilities==='function')return JSON.parse(N.getAgentCapabilities())}catch(e){}
+  return {androidSdk:null,permissions:[],services:{accessibility:false,notificationAccess:false,writeSettings:false,liveVoice:!!live,screenShare:false},availableTools:[],limitations:['Native Android capability discovery is unavailable in this build.']};
+}
 function getRuminVisualCapabilities(){
   let cameraApi=!!(navigator.mediaDevices&&typeof navigator.mediaDevices.getUserMedia==='function');
   let cameraActive=!!(ruminCameraStream&&ruminCameraStream.getTracks().some(t=>t.readyState==='live'));
@@ -1849,7 +1853,7 @@ async function agent(goal,firstAction=null,resume=null){
         const latestCall=window.__ruminLatestCallEvent;
         const wantsCallInfo=/(কল|call|কে ফোন|কে কল|শেষ কল|call history|call log)/i.test(goal);
         const callContext=wantsCallInfo&&latestCall?'\\nসর্বশেষ কল notification-এর তথ্য (এটি notification metadata, পূর্ণ Call Log নয়): '+JSON.stringify(latestCall)+'। এই তথ্য থাকলে আগে এটি ব্যবহার করে caller সম্পর্কে সৎভাবে উত্তর দাও; পূর্ণ Call Log না পড়ে সেটি পড়েছ বলে দাবি করবে না।':'';
-        o=parse(await askAgentAI([{r:'u',t:'লক্ষ্য: '+goal+'\\nএ পর্যন্ত করা ধাপ: '+(log.join(' ; ')||'কিছু না')+'\\nবর্তমান স্ক্রিনের লেখা: '+(screen||'(এখনো দেখা হয়নি)')+retryNote+callContext}],AGENT_RULES+smsContext,'planner'));
+        o=parse(await askAgentAI([{r:'u',t:'লক্ষ্য: '+goal+'\\nএ পর্যন্ত করা ধাপ: '+(log.join(' ; ')||'কিছু না')+'\\nবর্তমান স্ক্রিনের লেখা: '+(screen||'(এখনো দেখা হয়নি)')+retryNote+callContext}],AGENT_RULES+'\\nবর্তমান Android capability snapshot (এটিই বাস্তব permission/service অবস্থা; অনুপস্থিত tool ডাকবে না): '+JSON.stringify(getAgentCapabilities())+smsContext,'planner'));
       }catch(e){
         lastError=e.message||'AI Planner-এ সংযোগ ব্যর্থ';
         if(/সব সংরক্ষিত AI Provider|কোনো AI Provider এখন প্রস্তুত নেই|cooldown-এ আছে/i.test(lastError)){
