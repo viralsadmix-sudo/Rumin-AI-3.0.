@@ -14,11 +14,12 @@ const REGISTRY_FILE_NAME = "rumin-device-registry-v1.json";
 const MEMORY_FILE_NAME = "memory-v1.json.enc";
 const MEMORY_FILE_PREFIX = "memory-v1-device-";
 const MAX_DEVICE_SNAPSHOTS = 10;
+const BROKER_BUILD_ID = "rumin-central-memory-multidevice-v2";
 
 function doGet(e) {
   const route = String((e && e.parameter && e.parameter.route) || "");
   if (route === "/healthz") {
-    return json_({ ok: true, service: "rumin-central-drive-broker-apps-script", version: 1 });
+    return json_({ ok: true, service: "rumin-central-drive-broker-apps-script", version: 1, build: BROKER_BUILD_ID });
   }
   return json_({ ok: false, code: "POST_REQUIRED", message: "Use POST for Rumin broker API requests." });
 }
