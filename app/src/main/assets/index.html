@@ -667,7 +667,13 @@ async function callRuminVisualTool(tool,a='',b=''){
     if(tool==='stop_live_screen_share'){
       if(!N||typeof N.stopLiveScreenShare!=='function')return {ok:false,message:'Android Screen Share bridge পাওয়া যায়নি।'};
       const requested=!!N.stopLiveScreenShare();
-      return {ok:requested,verified:false,pending:requested?'stop_requested':'blocked',message:requested?'Screen Share বন্ধ করার অনুরোধ পাঠানো হয়েছে।':'Screen Share বন্ধ করার অনুরোধ পাঠানো যায়নি।'};
+      if(!requested)return {ok:false,verified:false,message:'Screen Share বন্ধ করার অনুরোধ পাঠানো যায়নি।'};
+      for(let attempt=0;attempt<10;attempt++){
+        await sleep(120);
+        const state=getRuminVisualCapabilities();
+        if(!state.screenShareActive)return {ok:true,verified:true,message:'Screen Share বন্ধ হয়েছে।'};
+      }
+      return {ok:true,verified:false,pending:'stop_requested',message:'Screen Share বন্ধ করার অনুরোধ পাঠানো হয়েছে; native status এখনও বন্ধ হওয়া নিশ্চিত করেনি।'};
     }
     if(tool==='start_live_camera'){
       await startRuminCamera(String(a||'environment'));const state=getRuminVisualCapabilities();
@@ -730,16 +736,9 @@ window.onLiveToolCall=async(callId,functionName,argsJson)=>{
     await sendLiveToolResult(callId,functionName,{ok:available,verified:available,...capabilities,message:!available?'Native visual capability status পাওয়া যায়নি।':capabilities.screenShareActive?'Screen Share বর্তমানে চালু।':capabilities.liveVoiceReady?'Live Voice সংযুক্ত; বস চাইলে Android permission দিয়ে Screen Share চালু করতে পারেন।':capabilities.liveVoiceAvailable?'Live Voice সংযোগ এখনো প্রস্তুত হচ্ছে; Screen Share পরে চালু করুন।':'Live Voice বন্ধ; আগে Live Voice চালু করতে হবে।'});
     return;
   }
-  if(functionName==='start_live_screen_share'){
-    let requested=false;
-    try{requested=!!(N&&N.startLiveScreenShare&&N.startLiveScreenShare())}catch(e){}
-    await sendLiveToolResult(callId,functionName,{ok:requested,verified:false,pending:requested?'android_consent':'blocked',message:requested?'Android-এর Screen Share permission চাওয়ার অনুরোধ পাঠানো হয়েছে। বস অনুমতি না দেওয়া পর্যন্ত Screen Share চালু নয়।':'Screen Share permission চাওয়া যায়নি; Live Voice সংযোগ পরীক্ষা করুন।'});
-    return;
-  }
-  if(functionName==='stop_live_screen_share'){
-    let requested=false;
-    try{requested=!!(N&&N.stopLiveScreenShare&&N.stopLiveScreenShare())}catch(e){}
-    await sendLiveToolResult(callId,functionName,{ok:requested,verified:false,pending:requested?'stop_requested':'blocked',message:requested?'Screen Share বন্ধ করার অনুরোধ পাঠানো হয়েছে।':'Screen Share বন্ধ করার অনুরোধ পাঠানো যায়নি।'});
+  if(functionName==='start_live_screen_share'||functionName==='stop_live_screen_share'){
+    const result=await callRuminVisualTool(functionName);
+    await sendLiveToolResult(callId,functionName,result);
     return;
   }
   if(functionName==='set_conversation_mode'){
@@ -2007,6 +2006,19 @@ async function agent(goal,firstAction=null,resume=null){
     const nativeTimeout=['whatsapp_voice','whatsapp_business_voice'].includes(x.tool)?40000:20000;
     const r=await callTool(x.tool,x.a||'',x.b||'',nativeTimeout);
     if(!isCurrent())return {ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'};
+    if(r&&r.pending){
+      log.push(x.tool+' → অনুমতি/কাজের ফল অপেক্ষমাণ: '+String(r.message||r.pending));
+      checkpointStep=n;
+      persistAgentCheckpoint({goal,step:checkpointStep,inFlight:false,screen,log,recipe,status:'paused',pending:r.pending,action:x.tool,first:String(x.a||''),second:String(x.b||'')});
+      if(memoryTaskId)updatePersistentTaskMemory(memoryTaskId,'blocked','Android অনুমতি বা native confirmation-এর অপেক্ষায়।',String(r.message||r.pending));
+      busy=false;agentRun=false;
+      try{if(N&&typeof N.stopAgentExecution==='function')N.stopAgentExecution(false)}catch(e){}
+      activePersistentTaskId='';
+      status(String(r.message||'অনুমতির অপেক্ষায়'));
+      reply('বস, Android-এর অনুমতি/কাজের ফল এখনো অপেক্ষমাণ। অনুমতি দিন; তারপর বললে আমি ফল যাচাই করে এগোব।','calm');
+      idle();
+      return {ok:false,pending:true,verified:false,message:String(r.message||r.pending),steps:log.length,details:log.slice(-5)};
+    }
     const actionResultDetail=(x.tool==='open_app'&&r.ok)?' '+String(r.message||''):'';
     log.push(x.tool+'('+(x.a||'')+(x.b?', '+x.b:'')+') → '+(r.ok?'সফল'+actionResultDetail:'ব্যর্থ: '+(r.message||'')));
     if(r.ok&&!['call','sms','power'].includes(x.tool))recipe.push({tool:x.tool,a:x.a||'',b:x.b||''});
