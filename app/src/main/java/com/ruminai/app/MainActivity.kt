@@ -43,7 +43,8 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
-    private val aiExecutor = Executors.newSingleThreadExecutor()
+    // Allow chat, task planning and a provider fallback to progress without a slow request serializing the queue.
+    private val aiExecutor = Executors.newFixedThreadPool(3)
     private val voiceOutputExecutor = Executors.newSingleThreadExecutor()
     private val imageAnalysisExecutor = Executors.newSingleThreadExecutor()
     private val updateExecutor = Executors.newSingleThreadExecutor()
