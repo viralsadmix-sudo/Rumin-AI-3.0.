@@ -1028,6 +1028,13 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun restoreCloudMemorySnapshot(raw: String): Boolean = restoreCloudMemory(raw)
 
+        /** Cancel a queued or in-flight provider request, disconnecting its active HTTP call when present. */
+        @JavascriptInterface fun cancelAiRequest(requestId: String) {
+            if (requestId.isBlank()) return
+            cancelledAiRequests.add(requestId)
+            activeAiConnections[requestId]?.disconnect()
+        }
+
         /** Cancel one queued/running native Agent task, or all active tasks when the ID is blank. */
         @JavascriptInterface fun cancelAgentTask(taskId: String) {
             AgentTaskCancellation.cancel(taskId)
