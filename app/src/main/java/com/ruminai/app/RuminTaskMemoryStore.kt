@@ -97,16 +97,31 @@ internal object RuminTaskMemoryStore {
                 val evidence = item.optString("evidence")
                 if (id.isBlank() || description.isBlank() || status !in ALL_STATUSES ||
                     !RuminTaskMemoryPolicy.canApplyStatus(status, evidence)) continue
-                merged[id] = JSONObject(item.toString())
+                val normalized = JSONObject(item.toString())
                     .put("description", description.take(4000))
                     .put("origin", item.optString("origin", "drive_restore").take(80))
                     .put("progress", item.optString("progress").take(2000))
                     .put("evidence", evidence.take(4000))
+                val previous = merged[id]
+                val previousUpdated = if (previous == null) Long.MIN_VALUE
+                    else previous.optLong("updatedAt", previous.optLong("createdAt", 0L))
+                val incomingUpdated = normalized.optLong("updatedAt", normalized.optLong("createdAt", 0L))
+                if (previous == null || incomingUpdated >= previousUpdated) merged[id] = normalized
             }
             for (i in 0 until current.length()) {
                 val item = current.optJSONObject(i) ?: continue
                 val id = item.optString("id")
-                if (id.isNotBlank()) merged[id] = JSONObject(item.toString())
+                if (id.isNotBlank()) {
+                    val previous = merged[id]
+                    val currentUpdated = item.optLong("updatedAt", item.optLong("createdAt", 0L))
+                    val previousUpdated = if (previous == null) Long.MIN_VALUE
+                        else previous.optLong("updatedAt", previous.optLong("createdAt", 0L))
+                    // Keep local state on a timestamp tie; otherwise retain whichever
+                    // device has the latest task transition.
+                    if (previous == null || currentUpdated >= previousUpdated) {
+                        merged[id] = JSONObject(item.toString())
+                    }
+                }
             }
             val result = JSONArray()
             merged.values.toList().takeLast(MAX_TASKS).forEach { result.put(it) }
