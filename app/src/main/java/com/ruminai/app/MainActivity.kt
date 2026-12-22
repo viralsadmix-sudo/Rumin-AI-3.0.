@@ -1044,7 +1044,7 @@ class MainActivity : ComponentActivity() {
 
         /** Hand the selected media to its official app; this does not publish or upload it. */
         @JavascriptInterface fun shareSelectedSocialMedia(platform: String, caption: String): Boolean =
-            shareSelectedSocialMedia(platform, caption)
+            this@MainActivity.shareSelectedSocialMedia(platform, caption)
 
         /** Persist a platform- and target-bound Social Agent draft; never publishes it. */
         @JavascriptInterface fun saveSocialDraftForPlatform(platform: String, type: String, content: String, target: String): String {
