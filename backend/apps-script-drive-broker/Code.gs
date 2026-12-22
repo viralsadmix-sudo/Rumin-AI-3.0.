@@ -19,7 +19,19 @@ const BROKER_BUILD_ID = "rumin-central-memory-multidevice-v2";
 function doGet(e) {
   const route = String((e && e.parameter && e.parameter.route) || "");
   if (route === "/healthz") {
-    return json_({ ok: true, service: "rumin-central-drive-broker-apps-script", version: 1, build: BROKER_BUILD_ID });
+    const rootId = PropertiesService.getScriptProperties().getProperty("RUMIN_DRIVE_ROOT_FOLDER_ID");
+    let storageReady = false;
+    if (rootId) {
+      try { storageReady = DriveApp.getFolderById(rootId).getId() === rootId; }
+      catch (_) { storageReady = false; }
+    }
+    return json_({
+      ok: storageReady,
+      service: "rumin-central-drive-broker-apps-script",
+      version: 1,
+      build: BROKER_BUILD_ID,
+      storageReady: storageReady
+    });
   }
   return json_({ ok: false, code: "POST_REQUIRED", message: "Use POST for Rumin broker API requests." });
 }
