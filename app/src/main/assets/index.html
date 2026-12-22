@@ -727,7 +727,7 @@ window.onLiveToolCall=async(callId,functionName,argsJson)=>{
   if(functionName==='get_rumin_visual_capabilities'){
     let capabilities={};
     try{capabilities=JSON.parse(N.getRuminVisualCapabilities())}catch(e){}
-    await sendLiveToolResult(callId,functionName,{ok:true,verified:true,...capabilities,message:capabilities.screenShareActive?'Screen Share বর্তমানে চালু।':capabilities.liveVoiceAvailable?'Live Voice চালু; Screen Share চালু করতে Android permission দরকার।':'Live Voice বন্ধ; আগে Live Voice চালু করতে হবে।'});
+    await sendLiveToolResult(callId,functionName,{ok:true,verified:true,...capabilities,message:capabilities.screenShareActive?'Screen Share বর্তমানে চালু।':capabilities.liveVoiceReady?'Live Voice সংযুক্ত; বস চাইলে Android permission দিয়ে Screen Share চালু করতে পারেন।':capabilities.liveVoiceAvailable?'Live Voice সংযোগ এখনো প্রস্তুত হচ্ছে; Screen Share পরে চালু করুন।':'Live Voice বন্ধ; আগে Live Voice চালু করতে হবে।'});
     return;
   }
   if(functionName==='start_live_screen_share'){
