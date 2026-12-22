@@ -156,3 +156,62 @@ if (!serviceSource.includes("EXTRA_MODE_INSTRUCTION") || !activitySource.include
 process.stdout.write("Passed conversation mode, daily greeting, YouTube ordinal playback routing, and Live Voice mode bridge checks.\n");
 
 process.stdout.write(`Passed ${utterances.length} semantic-routing gate cases, direct Home variants, and Live Voice bypass checks.\n`);
+
+
+// Cross-app text entry must be routed to the screen-aware Agent before the chat classifier.
+const textEntryStart = html.indexOf("function isCrossAppTextEntryRequest(raw){");
+const textEntryEnd = html.indexOf("// Direct messages in Messenger/IMO", textEntryStart);
+if (textEntryStart < 0 || textEntryEnd <= textEntryStart) {
+  throw new Error("Cross-app text-entry intent detector not found");
+}
+const textEntryContext = {};
+vm.runInNewContext(
+  html.slice(textEntryStart, textEntryEnd) + "\nthis.detect = isCrossAppTextEntryRequest;",
+  textEntryContext
+);
+for (const input of [
+  "WhatsApp-এ লিখে দাও হ্যালো",
+  "Messenger-এ এই কথাটা টাইপ করো",
+  "ChatGPT-তে paste করো",
+  "এই অ্যাপের ভেতরে লিখে দাও",
+  "এই লেখাটা এখানে বসাও",
+  "এই লেখাটা এখানে বসিয়ে দাও",
+]) {
+  if (!textEntryContext.detect(input)) {
+    throw new Error("Cross-app text-entry request was not recognized: " + input);
+  }
+}
+for (const input of [
+  "একটা মেসেজ লিখে দাও",
+  "WhatsApp খুলে দাও",
+  "কীভাবে ChatGPT-তে লিখব?",
+]) {
+  if (textEntryContext.detect(input)) {
+    throw new Error("Ordinary writing, app launch, or how-to question was misrouted: " + input);
+  }
+}
+const thinkStart = html.indexOf("async function think(text,hidden){");
+const thinkEnd = html.indexOf("/* ---------- Agent: multi-step phone tasks ---------- */", thinkStart);
+const thinkBody = html.slice(thinkStart, thinkEnd);
+const textEntryRoute = thinkBody.indexOf("if(isCrossAppTextEntryRequest(text))");
+const intentClassifier = thinkBody.indexOf("const intentRules = `");
+if (textEntryRoute < 0 || intentClassifier < 0 || textEntryRoute > intentClassifier ||
+    !thinkBody.slice(textEntryRoute, intentClassifier).includes("agent(text,{tool:'inspect_screen'})")) {
+  throw new Error("Cross-app text entry must enter the screen-aware Agent before the cloud intent classifier");
+}
+const accessibilitySource = fs.readFileSync("app/src/main/java/com/ruminai/app/RuminAccessibilityService.kt", "utf8");
+const nativeTypeStart = accessibilitySource.indexOf('"type_text" -> {');
+const nativeTypeEnd = accessibilitySource.indexOf('"scroll_down", "scroll_up"', nativeTypeStart);
+const nativeTypeBody = accessibilitySource.slice(nativeTypeStart, nativeTypeEnd);
+for (const required of [
+  "AccessibilityNodeInfo.ACTION_SET_TEXT",
+  "getInputMethod()?.currentInputConnection",
+  "pasteTextIntoField(target, value)",
+  "fieldHasExactText(verifyField)",
+  "SENSITIVE_FIELD_BLOCKED",
+]) {
+  if (!nativeTypeBody.includes(required)) {
+    throw new Error("Native text entry must retain verified safe fallback: " + required);
+  }
+}
+process.stdout.write("Passed Bengali/English cross-app text-entry routing and native exact-text verification contract checks.\\n");

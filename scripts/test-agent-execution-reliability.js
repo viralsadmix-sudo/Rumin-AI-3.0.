@@ -157,7 +157,7 @@ assert.match(live, /সাধারণত এক বা দুইটি ছো�
 assert.match(live, /অপ্রয়োজনীয় ভূমিকা, পুনরাবৃত্তি, তালিকা, বুলেট, নম্বর, তারকা বা ইমোজি মুখে বলবে না/);
 assert.ok(live.includes('.put("silenceDurationMs", 500)'), 'Live Voice end-of-turn silence should stay responsive');
 assert.ok(live.includes('.put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")'), 'Live Voice should detect end of speech promptly');
-assert.ok(live.includes('Screen Share সম্পূর্ণ বন্ধ; কোনো screen frame পাঠানো হয় না।'), 'Live Voice prompt must not describe Screen Share as available');
+assert.ok(live.includes('Screen Share এই সংস্করণে সমর্থিত নয়; স্ক্রিনের লেখা পড়তে Accessibility-এর inspect_screen ব্যবহার করবে।'), 'Live Voice prompt must clearly state that Screen Share is unavailable and direct screen reading to Accessibility');
 
 // Planner responses must be normalized and validated; malformed schemas get one bounded
 // same-provider repair attempt, then fail over rather than being accepted as completion.
@@ -192,8 +192,11 @@ assert.match(html, /ব্যবহারকারী স্পষ্টভা�
 assert.match(html, /function cancelAgentTask\([\s\S]*?agentGeneration\+\+/);
 const cancelImplementation = html.slice(html.indexOf('function cancelAgentTask('), html.indexOf('window.onGeminiImageAnalysis='));
 assert.ok(cancelImplementation.includes("N.stopAgentExecution(true)"), 'explicit cancellation must request native checkpoint removal');
-const stopExecution = native.slice(native.indexOf('@JavascriptInterface fun stopAgentExecution'), native.indexOf('@JavascriptInterface fun checkForAppUpdate'));
-assert.ok(stopExecution.indexOf('AgentTaskStore.clear(this@MainActivity)') < stopExecution.indexOf('runOnUiThread'), 'durable checkpoint must be cleared synchronously before asynchronous service shutdown');
+const stopExecution = native.slice(native.indexOf('@JavascriptInterface fun stopAgentExecution'), native.indexOf('@JavascriptInterface fun saveAgentCheckpoint'));
+assert.ok(stopExecution.includes('AgentTaskCancellation.cancel()'), 'native cancellation must invalidate all active task IDs');
+assert.ok(stopExecution.includes('if (clearCheckpoint) AgentTaskStore.clear(this@MainActivity)'), 'durable checkpoint must be cleared synchronously before the bridge returns');
+assert.ok(native.includes('@JavascriptInterface fun cancelAgentTask(taskId: String)'), 'JavaScript cancellation must reach the native task cancellation registry');
+assert.ok(native.includes('@JavascriptInterface fun cancelAiRequest(requestId: String)') && native.includes('activeAiConnections[requestId]?.disconnect()'), 'JavaScript cancellation must abort queued and active provider HTTP requests');
 assert.match(html, /if\(!isCurrent\(\)\)return \{ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'\}/);
 assert.match(native, /if \(AgentTaskCancellation\.isCancelled\(taskId\)\)/);
 assert.match(native, /if \(AgentTaskCancellation\.isCancelled\(taskId\)\) \{/);
@@ -468,7 +471,7 @@ assert.match(liveService, /reconnectAttempt >= 3/, 'reconnect must stop after th
 assert.match(liveService, /reconnectHandler\.removeCallbacksAndMessages\(null\)/, 'manual stop/service destroy must cancel pending reconnects');
 assert.match(liveService, /failedGeneration == sessionGeneration/, 'stale socket callbacks must not restart an obsolete session');
 assert.match(liveService, /30_000L/, 'retry budget must reset only after a stable connected period');
-assert.match(native, /allowedFemaleVoices = setOf\("Sulafat", "Zephyr", "Achernar", "Vindemiatrix", "Pulcherrima"\)/, 'Live Voice selection must be restricted to the female voice choices');
+assert.ok(live.includes('.takeIf { it in setOf("Sulafat", "Zephyr", "Achernar", "Vindemiatrix", "Pulcherrima") }'), 'Live Voice selection must be restricted to the approved female voice choices');
 
 
 assert.match(html, /async function startRuminCamera\(facingMode='environment'\)/, 'camera start must accept an explicit front/rear facing choice');

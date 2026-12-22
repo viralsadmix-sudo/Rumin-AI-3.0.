@@ -24,7 +24,7 @@ assert.doesNotMatch(html, /start_screen_share|stop_screen_share|MediaProjection|
   'Screen Share must be absent from UI, tools, and task recovery');
 assert.match(html, /inspect_screen/,
   'ordinary screen understanding must continue through Accessibility/OCR');
-assert.match(html, /Screen Share সম্পূর্ণ বন্ধ/,
-  'Agent planner must know Screen Share is intentionally disabled');
+assert.match(html, /এই সংস্করণে Screen Share উপলভ্য নয়। স্ক্রিনের দৃশ্যমান লেখা পড়তে Android Accessibility\/OCR-এর inspect_screen ব্যবহার করতে হবে।/,
+  'Agent planner must state that Screen Share is unavailable and direct screen reading to Accessibility/OCR');
 
 console.log('Screen Share disabled and Gemini Live Voice contract checks passed.');

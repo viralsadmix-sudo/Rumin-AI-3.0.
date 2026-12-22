@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private var continuousListening = false
     private var pendingLiveKey: String? = null
     @Volatile private var pendingUpdateInstallFile: File? = null
+    @Volatile private var latestUpdateAssetUrl: String? = null
     @Volatile private var waitingForInstallPermission = false
     @Volatile private var assistantInvocationPending = false
     private var pendingFingerprintAction: String? = null
@@ -1026,7 +1027,227 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        @JavascriptInterface fun checkForAppUpdate() {
+            updateExecutor.execute {
+                var ok = false
+                var available = false
+                var version = ""
+                var notes = ""
+                var message = ""
+                try {
+                    val connection = (URL("https://api.github.com/repos/viralsadmix-sudo/Rumin-AI-3.0./releases/latest").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 15000
+                        readTimeout = 20000
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                        setRequestProperty("User-Agent", "Rumin-AI-Android-Updater")
+                    }
+                    val payload = try {
+                        if (connection.responseCode !in 200..299) throw IllegalStateException("GitHub Release API HTTP ${connection.responseCode}")
+                        JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                    } finally { connection.disconnect() }
+                    val tag = payload.optString("tag_name").removePrefix("v")
+                    val parts = tag.split(".")
+                    val runNumber = parts.lastOrNull()?.toIntOrNull()
+                        ?: throw IllegalStateException("Latest release tag is not a supported Rumin version: $tag")
+                    if (parts.size < 3 || parts[0] != "3" || parts[1] != "0") {
+                        throw IllegalStateException("Latest release is not a Rumin AI 3.0 build.")
+                    }
+                    version = tag
+                    notes = payload.optString("body")
+                    val asset = payload.optJSONArray("assets")?.let { assets ->
+                        (0 until assets.length()).map { assets.optJSONObject(it) }.firstOrNull {
+                            it?.optString("name") == "app-release.apk"
+                        }
+                    }
+                    val assetUrl = asset?.optString("browser_download_url").orEmpty()
+                    if (assetUrl.isBlank()) throw IllegalStateException("Latest release does not contain app-release.apk.")
+                    latestUpdateAssetUrl = assetUrl
+                    val latestCode = 5000 + runNumber
+                    available = latestCode > BuildConfig.VERSION_CODE
+                    ok = true
+                    message = if (available) "নতুন সংস্করণ $version পাওয়া গেছে।" else "আপনার Rumin AI সর্বশেষ সংস্করণে আছে।"
+                } catch (error: Exception) {
+                    latestUpdateAssetUrl = null
+                    message = "আপডেট পরীক্ষা করা যায়নি: ${error.message ?: "নেটওয়ার্ক সমস্যা"}"
+                }
+                val script = "window.onRuminUpdateCheck && window.onRuminUpdateCheck($ok,$available,${JSONObject.quote(version)},${JSONObject.quote(notes)},${JSONObject.quote(message)})"
+                runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(script, null) }
+            }
+        }
+
+        @JavascriptInterface fun downloadAndInstallUpdate() {
+            val assetUrl = latestUpdateAssetUrl
+            if (assetUrl.isNullOrBlank()) {
+                if (::webView.isInitialized) webView.evaluateJavascript(
+                    "window.onRuminUpdateDownload && window.onRuminUpdateDownload(false, 'আগে আপডেট পরীক্ষা করুন।')", null
+                )
+                return
+            }
+            updateExecutor.execute {
+                var success = false
+                var message = ""
+                try {
+                    val directory = File(filesDir, "updates")
+                    if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("আপডেট ফোল্ডার তৈরি করা যায়নি।")
+                    val apk = File(directory, "rumin-update.apk")
+                    val connection = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 20000
+                        readTimeout = 60000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "Rumin-AI-Android-Updater")
+                    }
+                    try {
+                        if (connection.responseCode !in 200..299) throw IllegalStateException("APK download HTTP ${connection.responseCode}")
+                        connection.inputStream.use { input -> apk.outputStream().use { output -> input.copyTo(output) } }
+                    } finally { connection.disconnect() }
+                    if (!apk.isFile || apk.length() < 1024L) throw IllegalStateException("ডাউনলোড করা APK খালি বা অসম্পূর্ণ।")
+                    val flags = if (android.os.Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+                    val archive = packageManager.getPackageArchiveInfo(apk.absolutePath, flags)
+                        ?: throw IllegalStateException("ডাউনলোড করা ফাইলটি বৈধ APK নয়।")
+                    val installed = packageManager.getPackageInfo(packageName, flags)
+                    if (archive.packageName != packageName) throw IllegalStateException("APK package name বর্তমান Rumin-এর সঙ্গে মেলে না।")
+                    val newCode = archive.longVersionCodeCompat()
+                    val oldCode = installed.longVersionCodeCompat()
+                    if (newCode <= oldCode) throw IllegalStateException("পুরোনো বা একই version-এর APK install করা যাবে না।")
+                    if (signerDigests(installed) != signerDigests(archive)) throw IllegalStateException("APK signing certificate বর্তমান ইনস্টল করা অ্যাপের সঙ্গে মেলে না।")
+                    pendingUpdateInstallFile = apk
+                    success = true
+                    message = "APK ডাউনলোড হয়েছে; package, version ও signing certificate যাচাই সফল। Installer প্রস্তুত হচ্ছে।"
+                } catch (error: Exception) {
+                    message = "আপডেট ডাউনলোড/যাচাই ব্যর্থ: ${error.message ?: "অজানা সমস্যা"}"
+                }
+                val script = "window.onRuminUpdateDownload && window.onRuminUpdateDownload($success,${JSONObject.quote(message)})"
+                runOnUiThread {
+                    if (::webView.isInitialized) webView.evaluateJavascript(script, null)
+                    if (success) installDownloadedUpdate()
+                }
+            }
+        }
+
         @JavascriptInterface fun restoreCloudMemorySnapshot(raw: String): Boolean = restoreCloudMemory(raw)
+
+        /** Open the Android document picker for an explicitly selected platform/action. */
+        @JavascriptInterface fun pickSocialMedia(platform: String, type: String): Boolean =
+            launchSocialMediaPicker(platform, type)
+
+        /** Verify the currently selected media still matches the exact approved platform/action. */
+        @JavascriptInterface fun hasSelectedSocialMedia(platform: String, type: String): Boolean {
+            val p = platform.trim().lowercase()
+            val t = type.trim().lowercase()
+            val uri = selectedSocialMediaUri ?: return false
+            if (p != selectedSocialMediaPlatform || t != selectedSocialMediaType) return false
+            val mime = selectedSocialMediaMime.ifBlank { contentResolver.getType(uri).orEmpty() }
+            return RuminSocialMediaPolicy.acceptsMime(p, t, mime)
+        }
+
+        /** Hand the selected media to its official app; this does not publish or upload it. */
+        @JavascriptInterface fun shareSelectedSocialMedia(platform: String, caption: String): Boolean =
+            this@MainActivity.shareSelectedSocialMedia(platform, caption)
+
+        /** Analyze a camera still only after the UI explicitly invokes this bridge. */
+        @JavascriptInterface fun analyzeImageDataUrl(dataUrl: String, prompt: String, requestId: String): Boolean {
+            if (dataUrl.length > 18_000_000 || requestId.isBlank()) return false
+            val match = Regex("^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$").matchEntire(dataUrl)
+                ?: return false
+            val mime = match.groupValues[1]
+            val encoded = match.groupValues[2]
+            imageAnalysisExecutor.execute {
+                try {
+                    val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+                    if (bytes.size > 12 * 1024 * 1024) throw IllegalArgumentException("ছবিটি ১২ MB-এর বেশি; ছোট ছবি ব্যবহার করুন।")
+                    val key = SecureApiKeyStore.get(this@MainActivity, "rumin_gemini_key")
+                    val result = GeminiImageAnalyzer.analyze(key, bytes, mime, prompt)
+                    notifyGeminiImageAnalysis(requestId, true, result)
+                } catch (error: Exception) {
+                    notifyGeminiImageAnalysis(requestId, false, error.message ?: "ছবি বিশ্লেষণ ব্যর্থ হয়েছে।")
+                }
+            }
+            return true
+        }
+
+        /** Analyze a user-confirmed app-private screenshot URI; never uploads it automatically. */
+        @JavascriptInterface fun analyzeScreenshot(contentUri: String, prompt: String, requestId: String): Boolean {
+            if (requestId.isBlank()) return false
+            val uri = try { Uri.parse(contentUri) } catch (_: Exception) { return false }
+            if (uri.scheme != "content" || uri.authority != "$packageName.fileprovider") return false
+            imageAnalysisExecutor.execute {
+                try {
+                    val mime = contentResolver.getType(uri).orEmpty().lowercase()
+                    if (mime !in setOf("image/jpeg", "image/png", "image/webp")) {
+                        throw IllegalArgumentException("স্ক্রিনশটের ছবির ফরম্যাট সমর্থিত নয়: $mime")
+                    }
+                    val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > 12 * 1024 * 1024) throw IllegalArgumentException("স্ক্রিনশট ১২ MB-এর বেশি।")
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    } ?: throw IllegalStateException("স্ক্রিনশট ফাইল পড়া যায়নি।")
+                    val key = SecureApiKeyStore.get(this@MainActivity, "rumin_gemini_key")
+                    val result = GeminiImageAnalyzer.analyze(key, bytes, mime, prompt)
+                    notifyGeminiImageAnalysis(requestId, true, result)
+                } catch (error: Exception) {
+                    notifyGeminiImageAnalysis(requestId, false, error.message ?: "স্ক্রিনশট বিশ্লেষণ ব্যর্থ হয়েছে।")
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface fun appendChatHistory(role: String, content: String): Boolean =
+            RuminChatHistoryStore.append(this@MainActivity, role, content)
+
+        @JavascriptInterface fun loadChatHistory(limit: Int): String =
+            RuminChatHistoryStore.loadRecent(this@MainActivity, limit)
+
+        @JavascriptInterface fun clearChatHistory(): Boolean =
+            RuminChatHistoryStore.clear(this@MainActivity)
+
+        /** Persist a platform- and target-bound Social Agent draft; never publishes it. */
+        @JavascriptInterface fun saveSocialDraftForPlatform(platform: String, type: String, content: String, target: String): String {
+            val item = RuminSocialDraftStore.save(this@MainActivity, platform, type, content, target)
+            if (item != null) requestCentralMemorySnapshotFlush()
+            return item?.toString() ?: ""
+        }
+
+        @JavascriptInterface fun loadSocialDrafts(): String =
+            RuminSocialDraftStore.list(this@MainActivity).toString()
+
+        @JavascriptInterface fun updateSocialDraftStatus(id: String, status: String): Boolean {
+            val updated = RuminSocialDraftStore.updateStatus(this@MainActivity, id, status)
+            if (updated) requestCentralMemorySnapshotFlush()
+            return updated
+        }
+
+        @JavascriptInterface fun deleteSocialDraft(id: String): Boolean {
+            val deleted = RuminSocialDraftStore.delete(this@MainActivity, id)
+            if (deleted) requestCentralMemorySnapshotFlush()
+            return deleted
+        }
+
+        /** Cancel a queued or in-flight provider request, disconnecting its active HTTP call when present. */
+        @JavascriptInterface fun cancelAiRequest(requestId: String) {
+            if (requestId.isBlank()) return
+            cancelledAiRequests.add(requestId)
+            activeAiConnections[requestId]?.disconnect()
+        }
+
+        /** Cancel one queued/running native Agent task, or all active tasks when the ID is blank. */
+        @JavascriptInterface fun cancelAgentTask(taskId: String) {
+            AgentTaskCancellation.cancel(taskId)
+        }
+
+        /** Clear the durable recovery checkpoint synchronously so a cancelled task cannot resume after restart. */
+        @JavascriptInterface fun stopAgentExecution(clearCheckpoint: Boolean) {
+            AgentTaskCancellation.cancel()
+            if (clearCheckpoint) AgentTaskStore.clear(this@MainActivity)
+        }
 
         @JavascriptInterface fun saveAgentCheckpoint(checkpointJson: String): Boolean {
             val saved = AgentTaskStore.save(this@MainActivity, checkpointJson)
@@ -2722,6 +2943,27 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun notifyGeminiImageAnalysis(requestId: String, ok: Boolean, result: String) {
+        val script = "window.onGeminiImageAnalysis && window.onGeminiImageAnalysis(${JSONObject.quote(requestId)},$ok,${JSONObject.quote(result)})"
+        runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(script, null) }
+    }
+
+    private fun signerDigests(info: android.content.pm.PackageInfo): Set<String> {
+        val signatures = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners?.toList().orEmpty()
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures?.toList().orEmpty()
+        }
+        return signatures.map { signature ->
+            java.security.MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        }.toSet()
+    }
+
+    private fun android.content.pm.PackageInfo.longVersionCodeCompat(): Long =
+        if (android.os.Build.VERSION.SDK_INT >= 28) longVersionCode else @Suppress("DEPRECATION") versionCode.toLong()
 
     private fun installDownloadedUpdate() {
         val apk = pendingUpdateInstallFile ?: return
