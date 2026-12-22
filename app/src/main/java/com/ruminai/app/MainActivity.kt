@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private var continuousListening = false
     private var pendingLiveKey: String? = null
     @Volatile private var pendingUpdateInstallFile: File? = null
+    @Volatile private var latestUpdateAssetUrl: String? = null
     @Volatile private var waitingForInstallPermission = false
     @Volatile private var assistantInvocationPending = false
     private var pendingFingerprintAction: String? = null
@@ -1022,6 +1023,104 @@ class MainActivity : ComponentActivity() {
                     notifyCloudMemory(true, "এই ডিভাইসের Central Memory Sync অনুমতি বাতিল হয়েছে।")
                 } catch (error: Exception) {
                     notifyCloudMemory(false, "Sync অনুমতি বাতিল হয়নি: ${error.message ?: "নেটওয়ার্ক পরীক্ষা করুন"}")
+                }
+            }
+        }
+
+        @JavascriptInterface fun checkForAppUpdate() {
+            updateExecutor.execute {
+                var ok = false
+                var available = false
+                var version = ""
+                var notes = ""
+                var message = ""
+                try {
+                    val connection = (URL("https://api.github.com/repos/viralsadmix-sudo/Rumin-AI-3.0./releases/latest").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 15000
+                        readTimeout = 20000
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                        setRequestProperty("User-Agent", "Rumin-AI-Android-Updater")
+                    }
+                    val payload = try {
+                        if (connection.responseCode !in 200..299) throw IllegalStateException("GitHub Release API HTTP ${connection.responseCode}")
+                        JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                    } finally { connection.disconnect() }
+                    val tag = payload.optString("tag_name").removePrefix("v")
+                    val parts = tag.split(".")
+                    val runNumber = parts.lastOrNull()?.toIntOrNull()
+                        ?: throw IllegalStateException("Latest release tag is not a supported Rumin version: $tag")
+                    if (parts.size < 3 || parts[0] != "3" || parts[1] != "0") {
+                        throw IllegalStateException("Latest release is not a Rumin AI 3.0 build.")
+                    }
+                    version = tag
+                    notes = payload.optString("body")
+                    val asset = payload.optJSONArray("assets")?.let { assets ->
+                        (0 until assets.length()).map { assets.optJSONObject(it) }.firstOrNull {
+                            it?.optString("name") == "app-release.apk"
+                        }
+                    }
+                    val assetUrl = asset?.optString("browser_download_url").orEmpty()
+                    if (assetUrl.isBlank()) throw IllegalStateException("Latest release does not contain app-release.apk.")
+                    latestUpdateAssetUrl = assetUrl
+                    val latestCode = 5000 + runNumber
+                    available = latestCode > BuildConfig.VERSION_CODE
+                    ok = true
+                    message = if (available) "নতুন সংস্করণ $version পাওয়া গেছে।" else "আপনার Rumin AI সর্বশেষ সংস্করণে আছে।"
+                } catch (error: Exception) {
+                    latestUpdateAssetUrl = null
+                    message = "আপডেট পরীক্ষা করা যায়নি: ${error.message ?: "নেটওয়ার্ক সমস্যা"}"
+                }
+                val script = "window.onRuminUpdateCheck && window.onRuminUpdateCheck($ok,$available,${JSONObject.quote(version)},${JSONObject.quote(notes)},${JSONObject.quote(message)})"
+                runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(script, null) }
+            }
+        }
+
+        @JavascriptInterface fun downloadAndInstallUpdate() {
+            val assetUrl = latestUpdateAssetUrl
+            if (assetUrl.isNullOrBlank()) {
+                if (::webView.isInitialized) webView.evaluateJavascript(
+                    "window.onRuminUpdateDownload && window.onRuminUpdateDownload(false, 'আগে আপডেট পরীক্ষা করুন।')", null
+                )
+                return
+            }
+            updateExecutor.execute {
+                var success = false
+                var message = ""
+                try {
+                    val directory = File(filesDir, "updates")
+                    if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("আপডেট ফোল্ডার তৈরি করা যায়নি।")
+                    val apk = File(directory, "rumin-update.apk")
+                    val connection = (URL(assetUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 20000
+                        readTimeout = 60000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "Rumin-AI-Android-Updater")
+                    }
+                    try {
+                        if (connection.responseCode !in 200..299) throw IllegalStateException("APK download HTTP ${connection.responseCode}")
+                        connection.inputStream.use { input -> apk.outputStream().use { output -> input.copyTo(output) } }
+                    } finally { connection.disconnect() }
+                    if (!apk.isFile || apk.length() < 1024L) throw IllegalStateException("ডাউনলোড করা APK খালি বা অসম্পূর্ণ।")
+                    val flags = if (android.os.Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+                    val archive = packageManager.getPackageArchiveInfo(apk.absolutePath, flags)
+                        ?: throw IllegalStateException("ডাউনলোড করা ফাইলটি বৈধ APK নয়।")
+                    val installed = packageManager.getPackageInfo(packageName, flags)
+                    if (archive.packageName != packageName) throw IllegalStateException("APK package name বর্তমান Rumin-এর সঙ্গে মেলে না।")
+                    val newCode = archive.longVersionCodeCompat()
+                    val oldCode = installed.longVersionCodeCompat()
+                    if (newCode <= oldCode) throw IllegalStateException("পুরোনো বা একই version-এর APK install করা যাবে না।")
+                    if (signerDigests(installed) != signerDigests(archive)) throw IllegalStateException("APK signing certificate বর্তমান ইনস্টল করা অ্যাপের সঙ্গে মেলে না।")
+                    pendingUpdateInstallFile = apk
+                    success = true
+                    message = "APK ডাউনলোড হয়েছে; package, version ও signing certificate যাচাই সফল। Installer প্রস্তুত হচ্ছে।"
+                } catch (error: Exception) {
+                    message = "আপডেট ডাউনলোড/যাচাই ব্যর্থ: ${error.message ?: "অজানা সমস্যা"}"
+                }
+                val script = "window.onRuminUpdateDownload && window.onRuminUpdateDownload($success,${JSONObject.quote(message)})"
+                runOnUiThread {
+                    if (::webView.isInitialized) webView.evaluateJavascript(script, null)
+                    if (success) installDownloadedUpdate()
                 }
             }
         }
@@ -2780,6 +2879,22 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun signerDigests(info: android.content.pm.PackageInfo): Set<String> {
+        val signatures = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners?.toList().orEmpty()
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures?.toList().orEmpty()
+        }
+        return signatures.map { signature ->
+            java.security.MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        }.toSet()
+    }
+
+    private fun android.content.pm.PackageInfo.longVersionCodeCompat(): Long =
+        if (android.os.Build.VERSION.SDK_INT >= 28) longVersionCode else @Suppress("DEPRECATION") versionCode.toLong()
 
     private fun installDownloadedUpdate() {
         val apk = pendingUpdateInstallFile ?: return
