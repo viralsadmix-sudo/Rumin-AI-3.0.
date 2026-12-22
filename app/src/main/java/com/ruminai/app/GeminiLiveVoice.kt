@@ -77,6 +77,8 @@ class GeminiLiveVoice(
             "\nএগুলো আগের কথার প্রসঙ্গ। এগুলোকে নতুন অনুরোধ ধরে উত্তর দেবে না। বস নতুন করে কথা না বলা পর্যন্ত নিজে থেকে কোনো greeting বা সাহায্যের প্রশ্ন করবে না।"
     }
 
+    fun isReady(): Boolean = active.get() && setupDone
+
     /** Send a single screen frame into the active Gemini Live multimodal session. */
     fun sendVisualFrame(jpeg: ByteArray): Boolean {
         if (!active.get() || !setupDone || jpeg.isEmpty() || jpeg.size > 1_500_000) return false
