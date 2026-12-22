@@ -646,6 +646,24 @@ class MainActivity : ComponentActivity() {
             .show()
     }
 
+    /** Opens a user-controlled Android share sheet for a screenshot already saved by Accessibility. */
+    private fun shareActionReportScreenshot(uriString: String): Boolean {
+        return try {
+            val uri = Uri.parse(uriString)
+            require(uri.scheme == "content") { "Screenshot URI is not a private content URI." }
+            val share = Intent(Intent.ACTION_SEND).apply {
+                type = contentResolver.getType(uri) ?: "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = android.content.ClipData.newUri(contentResolver, "Rumin action screenshot", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(share, "স্ক্রিনশট শেয়ার করুন"))
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun deliverNativeActionResult(ok: Boolean, message: String, taskId: String = "") {
         if (taskId.isNotBlank()) AgentTaskCancellation.finish(taskId)
         val raw = JSONObject().put("ok", ok).put("message", message).toString()
