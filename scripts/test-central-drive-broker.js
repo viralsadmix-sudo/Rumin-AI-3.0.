@@ -19,6 +19,11 @@ assert.ok(script.includes('const BROKER_BUILD_ID = "rumin-central-memory-multide
 assert.ok(script.includes('build: BROKER_BUILD_ID'), 'health endpoint must identify the exact broker build');
 assert.ok(script.includes('DriveApp.getFolderById(rootId).getId() === rootId'), 'health endpoint must verify the admin Drive root folder is accessible');
 assert.ok(script.includes('storageReady: storageReady'), 'health endpoint must expose Drive storage readiness');
+assert.ok(script.includes('function verifyDriveReadWrite_(root)'), 'health endpoint must run a real Drive write/read probe');
+assert.ok(script.includes('root.createFile("rumin-health-probe-"'), 'Drive health probe must create a temporary file in the admin folder');
+assert.ok(script.includes('probe.getBlob().getDataAsString("UTF-8") === expected'), 'Drive health probe must read back and compare the written content');
+assert.ok(script.includes('probe.setTrashed(true)'), 'Drive health probe must clean up its temporary file');
+assert.ok(script.includes('storageReadWriteReady: storageReadWriteReady'), 'health endpoint must report verified Drive read/write access');
 assert.ok(script.includes('sha256_(auth.record.deviceId)'), 'device snapshot filenames must not expose raw device IDs');
 assert.ok(script.includes('envelopes: bounded.map(function (item) { return item.envelope; })'), 'download must return all device snapshots');
 assert.ok(script.includes('MAX_DEVICE_SNAPSHOTS = 10'), 'download must bound the number of returned snapshots');
