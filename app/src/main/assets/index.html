@@ -388,13 +388,36 @@ const SkillVault={
     const all=this.list(),selected=this.find(selectedName);
     const ordered=selected?[selected,...all.filter(x=>x.id!==selected.id).slice(-14)]:all.slice(-15);
     return ordered.map(x=>({name:x.name,description:x.description,steps:x.steps,selected:!!(selected&&x.id===selected.id),mode:'adaptive_guide_only'}));
+  },
+  match(goal){
+    const q=String(goal||'').toLowerCase().replace(/[।,.!?]/g,' ');
+    const exact=this.list().filter(x=>x.name&&q.includes(x.name.toLowerCase())).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
+    if(exact)return exact;
+    const stop=new Set(['আমি','তুমি','এটা','ওটা','করে','করো','করুন','দাও','দিয়ে','দিয়ে','আমার','একটা','আগের','কাজ','please','the','this','that','do','run','open']);
+    const tokens=value=>String(value||'').toLowerCase().split(/[^\\p{L}\\p{N}]+/u).filter(token=>token.length>2&&!stop.has(token));
+    const wanted=new Set(tokens(q));
+    if(!wanted.size)return null;
+    let best=null,bestScore=0;
+    for(const skill of this.list()){
+      const available=new Set(tokens(skill.name+' '+skill.description));
+      const overlap=[...wanted].filter(token=>available.has(token)).length;
+      const score=overlap/Math.max(1,Math.min(wanted.size,available.size));
+      if(score>bestScore){bestScore=score;best=skill;}
+    }
+    return bestScore>=0.34?best:null;
   }
 };
 window.__ruminSelectedSkillName=window.__ruminSelectedSkillName||'';
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল—Sabbir Rubel Tech-এর প্রতিষ্ঠাতা। আমি রুমিন AI।';
-const TOOLS=['get_rumin_visual_capabilities','start_live_camera','capture_camera_photo','analyze_camera_photo','stop_live_camera','start_live_screen_share','stop_live_screen_share','open_app','list_apps','screenshot','whatsapp_text','whatsapp_business_text','whatsapp_voice','whatsapp_business_voice','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up','schedule_reminder','cancel_reminder','list_reminders'];
+const BASE_TOOLS=['get_rumin_visual_capabilities','start_live_camera','capture_camera_photo','analyze_camera_photo','stop_live_camera','start_live_screen_share','stop_live_screen_share','open_app','list_apps','screenshot','whatsapp_text','whatsapp_business_text','whatsapp_voice','whatsapp_business_voice','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up','schedule_reminder','cancel_reminder','list_reminders'];
 const ACC=['inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
+let TOOLS=BASE_TOOLS.slice();
+function refreshAgentRegistry(caps=getAgentCapabilities()){
+  const accessibility=!!(caps&&caps.services&&caps.services.accessibility);
+  TOOLS=BASE_TOOLS.filter(tool=>!ACC.includes(tool)||accessibility);
+  return TOOLS;
+}
 let afterSpeak=null,smartMode=false,promptMode=false,pendingConfirm=null,agentRun=false,agentGeneration=0,hist=[],busy=false,live=false,pending='',counter=0,listenTimer=0;
 const pendingUserCommands=[];let queuedCommandDrainScheduled=false;
 function drainQueuedUserCommands(){if(queuedCommandDrainScheduled||agentRun||busy||!pendingUserCommands.length)return;queuedCommandDrainScheduled=true;setTimeout(()=>{queuedCommandDrainScheduled=false;if(agentRun||busy||!pendingUserCommands.length)return;const next=pendingUserCommands.shift();if(next)handle(next)},250)}
@@ -1808,6 +1831,7 @@ function hasSuccessfulNativeAction(log){
 }
 async function agent(goal,firstAction=null,resume=null){
   if(agentRun){pendingUserCommands.push(String(goal||''));return {ok:false,queued:true,verified:false,message:'আগের কাজ শেষ হলে নতুন নির্দেশটি চালানো হবে; এখনো শুরু হয়নি।'};}
+  refreshAgentRegistry(getAgentCapabilities());
   const runId=++agentGeneration;
   const isCurrent=()=>agentGeneration===runId;
   agentRun=true;busy=true;
@@ -1853,7 +1877,7 @@ async function agent(goal,firstAction=null,resume=null){
         const latestCall=window.__ruminLatestCallEvent;
         const wantsCallInfo=/(কল|call|কে ফোন|কে কল|শেষ কল|call history|call log)/i.test(goal);
         const callContext=wantsCallInfo&&latestCall?'\\nসর্বশেষ কল notification-এর তথ্য (এটি notification metadata, পূর্ণ Call Log নয়): '+JSON.stringify(latestCall)+'। এই তথ্য থাকলে আগে এটি ব্যবহার করে caller সম্পর্কে সৎভাবে উত্তর দাও; পূর্ণ Call Log না পড়ে সেটি পড়েছ বলে দাবি করবে না।':'';
-        o=parse(await askAgentAI([{r:'u',t:'লক্ষ্য: '+goal+'\\nএ পর্যন্ত করা ধাপ: '+(log.join(' ; ')||'কিছু না')+'\\nবর্তমান স্ক্রিনের লেখা: '+(screen||'(এখনো দেখা হয়নি)')+retryNote+callContext}],AGENT_RULES+'\\nবর্তমান Android capability snapshot (এটিই বাস্তব permission/service অবস্থা; অনুপস্থিত tool ডাকবে না): '+JSON.stringify(getAgentCapabilities())+smsContext,'planner'));
+        o=parse(await askAgentAI([{r:'u',t:'লক্ষ্য: '+goal+'\\nপ্রাসঙ্গিক সংরক্ষিত Skill: '+JSON.stringify(SkillVault.match(goal))+'\\nএ পর্যন্ত করা ধাপ: '+(log.join(' ; ')||'কিছু না')+'\\nবর্তমান স্ক্রিনের লেখা: '+(screen||'(এখনো দেখা হয়নি)')+retryNote+callContext}],AGENT_RULES+'\\nবর্তমান উপলভ্য tool: '+TOOLS.join(', ')+'। বর্তমান Android capability snapshot (এটিই বাস্তব permission/service অবস্থা; অনুপস্থিত tool ডাকবে না): '+JSON.stringify(getAgentCapabilities())+smsContext,'planner'));
       }catch(e){
         lastError=e.message||'AI Planner-এ সংযোগ ব্যর্থ';
         if(/সব সংরক্ষিত AI Provider|কোনো AI Provider এখন প্রস্তুত নেই|cooldown-এ আছে/i.test(lastError)){
