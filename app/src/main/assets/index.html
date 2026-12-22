@@ -680,7 +680,7 @@ async function callRuminVisualTool(tool,a='',b=''){
   }catch(e){return {ok:false,message:e&&e.message?e.message:'Visual tool চালাতে সমস্যা হয়েছে।'};}
 }
 function callTool(tool,a='',b='',ms=9000){
-  if(['get_rumin_visual_capabilities','start_live_camera','capture_camera_photo','analyze_camera_photo','stop_live_camera','start_live_screen_share','stop_live_screen_share'].includes(tool))return callRuminVisualTool(tool,a,b);
+  if(['get_rumin_visual_capabilities','start_live_camera','capture_camera_photo','analyze_camera_photo','stop_live_camera'].includes(tool))return callRuminVisualTool(tool,a,b);
   return new Promise(res=>{
     const id='ui-'+Date.now()+'-'+(++counter);
     const t=setTimeout(()=>{delete waiters[id];try{if(N&&typeof N.cancelAgentTask==='function')N.cancelAgentTask(id)}catch(e){}res({ok:false,message:'সময়সীমার মধ্যে Native action-এর উত্তর আসেনি; বাকি queued action বাতিল করা হয়েছে'})},ms);
