@@ -1124,6 +1124,72 @@ class MainActivity : ComponentActivity() {
             .put("cameraPermissionGranted", ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
             .toString()
 
+        /** Reports live Android permissions and services so the planner never assumes a capability. */
+        @JavascriptInterface fun getAgentCapabilities(): String {
+            val permissions = JSONArray()
+            val runtimePermissions = mutableListOf(
+                Manifest.permission.RECORD_AUDIO,
+                Manifest.permission.CAMERA,
+                Manifest.permission.READ_CONTACTS,
+                Manifest.permission.WRITE_CONTACTS,
+                Manifest.permission.READ_SMS,
+                Manifest.permission.SEND_SMS,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            )
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                runtimePermissions.add(Manifest.permission.BLUETOOTH_CONNECT)
+                runtimePermissions.add(Manifest.permission.BLUETOOTH_SCAN)
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 33) runtimePermissions.add(Manifest.permission.POST_NOTIFICATIONS)
+            runtimePermissions.distinct().forEach { permission ->
+                permissions.put(JSONObject()
+                    .put("name", permission)
+                    .put("granted", ContextCompat.checkSelfPermission(this@MainActivity, permission) == PackageManager.PERMISSION_GRANTED))
+            }
+            val accessibilityEnabled = try {
+                val enabled = Settings.Secure.getInt(contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
+                val services = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+                enabled && services.contains(packageName, ignoreCase = true) &&
+                    services.contains("RuminAccessibilityService", ignoreCase = true) &&
+                    RuminAccessibilityService.latestSnapshot() != null
+            } catch (_: Exception) { false }
+            val notificationAccess = try {
+                Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+                    .orEmpty().contains(packageName, ignoreCase = true)
+            } catch (_: Exception) { false }
+            val services = JSONObject()
+                .put("accessibility", accessibilityEnabled)
+                .put("notificationAccess", notificationAccess)
+                .put("writeSettings", Settings.System.canWrite(this@MainActivity))
+                .put("liveVoice", RuminLiveVoiceService.current != null)
+                .put("screenShare", RuminLiveVoiceService.current?.isScreenShareActive() == true)
+            val availableTools = JSONArray()
+                .put("open_app").put("list_apps").put("screenshot")
+                .put("alarm").put("timer").put("showalarms").put("showtimers")
+                .put("schedule_reminder").put("cancel_reminder").put("list_reminders")
+                .put("whatsapp_text").put("whatsapp_business_text")
+                .put("whatsapp_voice").put("whatsapp_business_voice")
+                .put("get_rumin_visual_capabilities").put("start_live_screen_share").put("stop_live_screen_share")
+            if (accessibilityEnabled) {
+                listOf("inspect_screen", "click_text", "tap", "long_press", "type_text", "swipe",
+                    "scroll_down", "scroll_up", "home", "back", "recents", "notifications", "quicksettings")
+                    .forEach { availableTools.put(it) }
+            }
+            if (notificationAccess) listOf("list_notifications", "recent_calls", "reply_sms").forEach { availableTools.put(it) }
+            return JSONObject()
+                .put("androidSdk", android.os.Build.VERSION.SDK_INT)
+                .put("permissions", permissions)
+                .put("services", services)
+                .put("availableTools", availableTools)
+                .put("limitations", JSONArray()
+                    .put("SMS and messaging sends require recipient/content confirmation.")
+                    .put("Calls open the dialer; the user confirms the call.")
+                    .put("Screen Share requires a fresh Android MediaProjection consent.")
+                    .put("Accessibility and Notification Access require manual enablement in Android Settings."))
+                .toString()
+        }
+
         @JavascriptInterface fun analyzeImageDataUrl(dataUrl: String, prompt: String, requestId: String): Boolean {
             val comma = dataUrl.indexOf(',')
             if (comma < 0 || dataUrl.length > 8_500_000) return false
