@@ -157,7 +157,7 @@ assert.match(live, /সাধারণত এক বা দুইটি ছো�
 assert.match(live, /অপ্রয়োজনীয় ভূমিকা, পুনরাবৃত্তি, তালিকা, বুলেট, নম্বর, তারকা বা ইমোজি মুখে বলবে না/);
 assert.ok(live.includes('.put("silenceDurationMs", 500)'), 'Live Voice end-of-turn silence should stay responsive');
 assert.ok(live.includes('.put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")'), 'Live Voice should detect end of speech promptly');
-assert.ok(live.includes('Screen Share সম্পূর্ণ বন্ধ; কোনো screen frame পাঠানো হয় না।'), 'Live Voice prompt must not describe Screen Share as available');
+assert.ok(live.includes('Screen Share এই সংস্করণে সমর্থিত নয়; স্ক্রিনের লেখা পড়তে Accessibility-এর inspect_screen ব্যবহার করবে।'), 'Live Voice prompt must clearly state that Screen Share is unavailable and direct screen reading to Accessibility');
 
 // Planner responses must be normalized and validated; malformed schemas get one bounded
 // same-provider repair attempt, then fail over rather than being accepted as completion.
