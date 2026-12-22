@@ -66,6 +66,13 @@ jobs:
           node scripts/test-screen-share-contract.js
           node scripts/test-central-drive-broker.js
 
+      - name: Run Android JVM regression tests before release
+        if: github.event_name != 'pull_request'
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.9"
+          arguments: testDebugUnitTest
+
       - name: Verify deployed Central Drive broker build
         shell: bash
         run: |
@@ -94,13 +101,6 @@ jobs:
           printf '%s' "$HEALTH" | grep -F '"service":"rumin-central-drive-broker-apps-script"' >/dev/null
           printf '%s' "$HEALTH" | grep -F '"build":"rumin-central-memory-multidevice-v2"' >/dev/null
           echo "PASS: the live Central Drive broker, admin Drive folder and expected multi-device build are verified."
-
-      - name: Run Android JVM regression tests before release
-        if: github.event_name != 'pull_request'
-        uses: gradle/gradle-build-action@v3
-        with:
-          gradle-version: "8.9"
-          arguments: testDebugUnitTest
 
       - name: Validate and prepare existing release keystore
         if: github.event_name != 'pull_request'
