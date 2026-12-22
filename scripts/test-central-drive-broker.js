@@ -57,4 +57,10 @@ assert.ok(html.includes("syncState==='retrying'"), 'Settings must show retry sta
 assert.ok(html.includes("syncState==='failed'"), 'Settings must show terminal failure');
 assert.ok(html.includes("mergeableArrays=new Set(['rumin_text_history','rumin_voice_history'"), 'restore must merge remote text and voice histories instead of ignoring them when local keys already exist');
 
+
+const workflow = read('.github/workflows/build-apk.yml');
+assert.ok(workflow.includes('vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL'), 'APK workflow must use only the configured current broker URL');
+assert.ok(!workflow.includes('AKfycbxh6kktc7YgiMNKhOD3BJ4Q_OiSgpF_XPPHCRRVR1ptJH6LVBxZ6ChnhHrpqawiln4J'), 'APK workflow must not retain the stale broker deployment URL');
+assert.ok(workflow.includes('must be the current Google Apps Script Web App URL ending exactly in /exec'), 'APK workflow must validate the configured deployment URL');
+
 console.log('Central Drive broker contract and honest sync-state regression tests passed.');
