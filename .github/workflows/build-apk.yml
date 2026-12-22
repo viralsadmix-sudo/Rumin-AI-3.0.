@@ -64,6 +64,7 @@ jobs:
           node scripts/test-screen-agent-contract.js
           node scripts/test-agent-intent-routing.js
           node scripts/test-screen-share-contract.js
+          node scripts/test-central-drive-broker.js
 
       - name: Run Android JVM regression tests before release
         if: github.event_name != 'pull_request'
