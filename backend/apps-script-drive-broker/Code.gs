@@ -16,21 +16,46 @@ const MEMORY_FILE_PREFIX = "memory-v1-device-";
 const MAX_DEVICE_SNAPSHOTS = 10;
 const BROKER_BUILD_ID = "rumin-central-memory-multidevice-v2";
 
+function verifyDriveReadWrite_(root) {
+  let probe = null;
+  try {
+    const expected = "rumin-drive-health-" + Utilities.getUuid();
+    probe = root.createFile("rumin-health-probe-" + Utilities.getUuid() + ".txt", expected, MimeType.PLAIN_TEXT);
+    return probe.getBlob().getDataAsString("UTF-8") === expected;
+  } catch (_) {
+    return false;
+  } finally {
+    if (probe) {
+      try { probe.setTrashed(true); } catch (_) { /* leave no effect on health response */ }
+    }
+  }
+}
+
 function doGet(e) {
   const route = String((e && e.parameter && e.parameter.route) || "");
   if (route === "/healthz") {
     const rootId = PropertiesService.getScriptProperties().getProperty("RUMIN_DRIVE_ROOT_FOLDER_ID");
     let storageReady = false;
+    let storageReadWriteReady = false;
     if (rootId) {
-      try { storageReady = DriveApp.getFolderById(rootId).getId() === rootId; }
-      catch (_) { storageReady = false; }
+      try {
+        const root = DriveApp.getFolderById(rootId);
+        const registry = JSON.parse(getRegistryFile_(root).getBlob().getDataAsString("UTF-8") || "{}");
+        const registryReady = !!registry && typeof registry === "object" && !Array.isArray(registry);
+        storageReadWriteReady = registryReady && verifyDriveReadWrite_(root);
+        storageReady = root.getId() === rootId && registryReady && storageReadWriteReady;
+      } catch (_) {
+        storageReady = false;
+        storageReadWriteReady = false;
+      }
     }
     return json_({
       ok: storageReady,
       service: "rumin-central-drive-broker-apps-script",
       version: 1,
       build: BROKER_BUILD_ID,
-      storageReady: storageReady
+      storageReady: storageReady,
+      storageReadWriteReady: storageReadWriteReady
     });
   }
   return json_({ ok: false, code: "POST_REQUIRED", message: "Use POST for Rumin broker API requests." });
