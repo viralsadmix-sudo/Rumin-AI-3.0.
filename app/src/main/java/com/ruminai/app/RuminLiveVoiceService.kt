@@ -82,8 +82,15 @@ class RuminLiveVoiceService : Service() {
                 reconnectHandler.removeCallbacksAndMessages(null)
                 startLiveSession(key)
             }
-            ACTION_START_SCREEN_SHARE -> startScreenShare(intent)
-            ACTION_STOP_SCREEN_SHARE -> stopScreenShare("Screen Share বন্ধ করা হয়েছে।")
+            ACTION_START_SCREEN_SHARE -> {
+                // The MediaProjection consent token is one-use; never redeliver it after process death.
+                startScreenShare(intent)
+                return START_NOT_STICKY
+            }
+            ACTION_STOP_SCREEN_SHARE -> {
+                stopScreenShare("Screen Share বন্ধ করা হয়েছে।")
+                return START_NOT_STICKY
+            }
         }
         return START_REDELIVER_INTENT
     }
