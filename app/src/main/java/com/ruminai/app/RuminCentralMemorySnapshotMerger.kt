@@ -43,7 +43,11 @@ internal object RuminCentralMemorySnapshotMerger {
             val localValue = localNative.optString(key, "")
             val remoteValue = remoteNative.optString(key, "")
             if (localValue.isNotEmpty() || remoteValue.isNotEmpty()) {
-                native.put(key, mergeArrayStrings(remoteValue, localValue, if (key == "chatHistory") 500 else 1000))
+                native.put(
+                    key,
+                    if (key == "tasks") mergeTasksById(remoteValue, localValue, 1000)
+                    else mergeArrayStrings(remoteValue, localValue, if (key == "chatHistory") 500 else 1000)
+                )
             }
         }
         listOf("savedSummary", "checkpoint").forEach { key ->
@@ -55,6 +59,42 @@ internal object RuminCentralMemorySnapshotMerger {
         val localCreated = local.optString("createdAt", "")
         val remoteCreated = remote.optString("createdAt", "")
         merged.put("createdAt", if (localCreated >= remoteCreated) localCreated else remoteCreated)
+        return merged.toString()
+    }
+
+    private fun mergeTasksById(remoteRaw: String, localRaw: String, limit: Int): String {
+        val remote = try { if (remoteRaw.isBlank()) JSONArray() else JSONArray(remoteRaw) } catch (_: Exception) { JSONArray() }
+        val local = try { if (localRaw.isBlank()) JSONArray() else JSONArray(localRaw) } catch (_: Exception) { JSONArray() }
+        val byId = LinkedHashMap<String, JSONObject>()
+        val unkeyed = LinkedHashMap<String, Any?>()
+
+        fun append(array: JSONArray) {
+            for (index in 0 until array.length()) {
+                val item = array.opt(index) ?: continue
+                val task = item as? JSONObject
+                val id = task?.optString("id")?.trim().orEmpty()
+                if (task == null || id.isBlank()) {
+                    unkeyed.putIfAbsent(item.toString(), item)
+                    continue
+                }
+                val previous = byId[id]
+                val nextUpdated = task.optLong("updatedAt", task.optLong("createdAt", 0L))
+                val previousUpdated = previous?.optLong("updatedAt", previous.optLong("createdAt", 0L)) ?: Long.MIN_VALUE
+                // Remote is appended first and local second: a timestamp tie deliberately
+                // prefers the local copy, while a newer remote state is retained.
+                if (previous == null || nextUpdated >= previousUpdated) {
+                    byId[id] = JSONObject(task.toString())
+                }
+            }
+        }
+        append(remote)
+        append(local)
+
+        val merged = JSONArray()
+        val records = byId.values.toList().sortedBy { it.optLong("updatedAt", it.optLong("createdAt", 0L)) }
+        val bounded = records.takeLast(limit)
+        bounded.forEach { merged.put(it) }
+        unkeyed.values.forEach { merged.put(it) }
         return merged.toString()
     }
 
