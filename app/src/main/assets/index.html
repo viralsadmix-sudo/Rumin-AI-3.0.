@@ -410,7 +410,7 @@ const SkillVault={
 window.__ruminSelectedSkillName=window.__ruminSelectedSkillName||'';
 const MOODS={calm:'#4c6ef5',happy:'#f59f00',sad:'#6c7a9c',angry:'#e03131',thinking:'#9c36b5',listening:'#12b886'};
 const DEV='আমার নির্মাতা ও ডেভেলপার সাব্বির আহমেদ রুবেল—Sabbir Rubel Tech-এর প্রতিষ্ঠাতা। আমি রুমিন AI।';
-const BASE_TOOLS=['get_rumin_visual_capabilities','start_live_camera','capture_camera_photo','analyze_camera_photo','stop_live_camera','start_live_screen_share','stop_live_screen_share','open_app','list_apps','screenshot','whatsapp_text','whatsapp_business_text','whatsapp_voice','whatsapp_business_voice','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up','schedule_reminder','cancel_reminder','list_reminders'];
+const BASE_TOOLS=['get_rumin_visual_capabilities','start_live_camera','capture_camera_photo','analyze_camera_photo','stop_live_camera','open_app','list_apps','screenshot','whatsapp_text','whatsapp_business_text','whatsapp_voice','whatsapp_business_voice','home','back','recents','notifications','quicksettings','power','volumeup','volumedown','volumemute','volumeunmute','alarm','timer','showalarms','showtimers','call','sms','reply_sms','recent_calls','list_notifications','dialer','accessibility','notificationaccess','apppermissions','ttssettings','writesettings','settings','wifi','bluetooth','display','sound','camera','contacts','browser','youtube','facebook','whatsapp','instagram','gmail','playstore','maps','chatgpt','inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up','schedule_reminder','cancel_reminder','list_reminders'];
 const ACC=['inspect_screen','click_text','tap','long_press','type_text','swipe','scroll_down','scroll_up'];
 let TOOLS=BASE_TOOLS.slice();
 function refreshAgentRegistry(caps=getAgentCapabilities()){
@@ -733,17 +733,6 @@ function isDirectHomeNavigationRequest(raw){
 }
 window.onLiveToolCall=async(callId,functionName,argsJson)=>{
   let args={};try{args=JSON.parse(argsJson||'{}')}catch(e){}
-  if(functionName==='get_rumin_visual_capabilities'){
-    let capabilities={},available=false;
-    try{if(N&&typeof N.getRuminVisualCapabilities==='function'){capabilities=JSON.parse(N.getRuminVisualCapabilities());available=true}}catch(e){}
-    await sendLiveToolResult(callId,functionName,{ok:available,verified:available,...capabilities,message:!available?'Native visual capability status পাওয়া যায়নি।':capabilities.screenShareActive?'Screen Share বর্তমানে চালু।':capabilities.liveVoiceReady?'Live Voice সংযুক্ত; বস চাইলে Android permission দিয়ে Screen Share চালু করতে পারেন।':capabilities.liveVoiceAvailable?'Live Voice সংযোগ এখনো প্রস্তুত হচ্ছে; Screen Share পরে চালু করুন।':'Live Voice বন্ধ; আগে Live Voice চালু করতে হবে।'});
-    return;
-  }
-  if(functionName==='start_live_screen_share'||functionName==='stop_live_screen_share'){
-    const result=await callRuminVisualTool(functionName);
-    await sendLiveToolResult(callId,functionName,result);
-    return;
-  }
   if(functionName==='set_conversation_mode'){
     const requested=String(args.mode||'').toLowerCase();
     const command=requested==='girlfriend'?'আমার সাথে গার্লফ্রেন্ডের মতো আচরণ করো':requested==='default'?'স্বাভাবিক হও':'';
