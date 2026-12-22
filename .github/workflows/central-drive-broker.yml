@@ -11,6 +11,7 @@ on:
       - "app/src/main/java/com/ruminai/app/MainActivity.kt"
       - "app/src/main/assets/index.html"
       - "scripts/test-central-drive-broker.js"
+      - "scripts/test-central-drive-broker.js"
   push:
     branches:
       - main
