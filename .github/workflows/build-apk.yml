@@ -53,6 +53,25 @@ jobs:
           test -s app/libs/sherpa-onnx-2.0.3.aar
           ls -lh app/libs/sherpa-onnx-2.0.3.aar
 
+      - name: Set up Node for source regression tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run Rumin voice, screen and intent contract regressions
+        run: |
+          node scripts/test-livevoice-context-and-greeting.js
+          node scripts/test-screen-agent-contract.js
+          node scripts/test-agent-intent-routing.js
+          node scripts/test-screen-share-contract.js
+
+      - name: Run Android JVM regression tests before release
+        if: github.event_name != 'pull_request'
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.9"
+          arguments: testDebugUnitTest
+
       - name: Validate and prepare existing release keystore
         if: github.event_name != 'pull_request'
         shell: bash
