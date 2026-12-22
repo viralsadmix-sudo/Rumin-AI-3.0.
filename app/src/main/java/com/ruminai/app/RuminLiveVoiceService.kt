@@ -147,7 +147,18 @@ class RuminLiveVoiceService : Service() {
         val capture = screenCapture
         screenCapture = null
         capture?.stop()
-        if (capture != null) listener?.onStatus(message, "listening")
+        if (capture != null) {
+            if (!requestedStop && liveSession != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                try {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        buildNotification(),
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                    )
+                } catch (_: Exception) {}
+            }
+            listener?.onStatus(message, "listening")
+        }
     }
 
     fun isScreenShareActive(): Boolean = screenCapture != null
