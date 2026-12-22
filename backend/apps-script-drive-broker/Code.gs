@@ -18,15 +18,25 @@ const BROKER_BUILD_ID = "rumin-central-memory-multidevice-v2";
 
 function verifyDriveReadWrite_(root) {
   let probe = null;
+  let contentVerified = false;
+  let cleanupVerified = false;
   try {
     const expected = "rumin-drive-health-" + Utilities.getUuid();
     probe = root.createFile("rumin-health-probe-" + Utilities.getUuid() + ".txt", expected, MimeType.PLAIN_TEXT);
-    return probe.getBlob().getDataAsString("UTF-8") === expected;
+    contentVerified = probe.getBlob().getDataAsString("UTF-8") === expected;
+    if (!contentVerified) return false;
+    probe.setTrashed(true);
+    cleanupVerified = probe.isTrashed() === true;
+    return cleanupVerified;
   } catch (_) {
     return false;
   } finally {
-    if (probe) {
-      try { probe.setTrashed(true); } catch (_) { /* leave no effect on health response */ }
+    // A failed trash operation must make the probe fail, not silently report healthy storage.
+    if (probe && !cleanupVerified) {
+      try {
+        probe.setTrashed(true);
+        cleanupVerified = probe.isTrashed() === true;
+      } catch (_) { /* health remains false */ }
     }
   }
 }
