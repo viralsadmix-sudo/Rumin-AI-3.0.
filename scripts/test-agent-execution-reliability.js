@@ -196,6 +196,7 @@ const stopExecution = native.slice(native.indexOf('@JavascriptInterface fun stop
 assert.ok(stopExecution.includes('AgentTaskCancellation.cancel()'), 'native cancellation must invalidate all active task IDs');
 assert.ok(stopExecution.includes('if (clearCheckpoint) AgentTaskStore.clear(this@MainActivity)'), 'durable checkpoint must be cleared synchronously before the bridge returns');
 assert.ok(native.includes('@JavascriptInterface fun cancelAgentTask(taskId: String)'), 'JavaScript cancellation must reach the native task cancellation registry');
+assert.ok(native.includes('@JavascriptInterface fun cancelAiRequest(requestId: String)') && native.includes('activeAiConnections[requestId]?.disconnect()'), 'JavaScript cancellation must abort queued and active provider HTTP requests');
 assert.match(html, /if\(!isCurrent\(\)\)return \{ok:false,cancelled:true,message:'কাজ বাতিল করা হয়েছে।'\}/);
 assert.match(native, /if \(AgentTaskCancellation\.isCancelled\(taskId\)\)/);
 assert.match(native, /if \(AgentTaskCancellation\.isCancelled\(taskId\)\) \{/);
