@@ -1827,7 +1827,7 @@ async function agent(goal,firstAction=null,resume=null){
   }
   persistAgentCheckpoint({goal,step:Number(resume?.step||0),inFlight:!!resume?.inFlight,screen,log,recipe,memoryTaskId});
   // Rumin takes a fresh on-device screen/OCR snapshot before planning EVERY command.
-  // Screen Share requires explicit Android MediaProjection consent; Accessibility/OCR remains available for UI reading.
+  // Screen Share is disabled in this build; Accessibility/OCR remains available for UI reading.
   {
     status('কমান্ডের আগে বর্তমান স্ক্রিন ও লেখা পড়ছি…');
     const initial=await callTool('inspect_screen','smart','',25000);
