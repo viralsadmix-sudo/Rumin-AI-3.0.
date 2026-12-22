@@ -154,7 +154,6 @@ class GeminiLiveVoice(
                                     .put("properties", JSONObject())
                                 )
                         ).put(
-put(
                             JSONObject()
                                 .put("name", "start_live_camera")
                                 .put("description", "Rumin-এর visual companion mode বস চালু করতে বললে, অথবা বসের বর্তমান অনুরোধ বুঝতে ক্যামেরার দৃশ্য সত্যিই দরকার হলে ক্যামেরা চালু করো; আগে থেকে Android camera permission থাকলে নতুন করে বোতাম চাইবে না, permission না থাকলে system prompt দেখাও। Live Voice সক্রিয় থাকলে live frame stream চালু হবে। সামনের ক্যামেরা চাইলে facing_mode=user, পেছনের ক্যামেরার জন্য environment দাও। অ্যাপ খোলামাত্র বা অকারণে ক্যামেরা চালু করবে না; সক্রিয় companion session-এ প্রাসঙ্গিক দৃশ্য দেখে নিজে থেকে সংক্ষিপ্তভাবে কথা শুরু করতে পারো।")
