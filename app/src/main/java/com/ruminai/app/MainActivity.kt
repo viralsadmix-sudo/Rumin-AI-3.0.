@@ -1,6 +1,7 @@
 package com.ruminai.app
 
 import android.Manifest
+import android.media.projection.MediaProjectionManager
 import androidx.core.content.FileProvider
 import java.io.File
 import android.app.AlertDialog
@@ -125,6 +126,33 @@ class MainActivity : ComponentActivity() {
         if (::webView.isInitialized) webView.evaluateJavascript(
             "window.onRuminCameraPermission && window.onRuminCameraPermission($granted)", null
         )
+    }
+
+    @Volatile private var screenShareConsentPending = false
+    private val screenShareConsentLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val wasPending = screenShareConsentPending
+        screenShareConsentPending = false
+        if (!wasPending) return@registerForActivityResult
+        val data = result.data
+        if (result.resultCode != android.app.Activity.RESULT_OK || data == null) {
+            reportLiveVoice("Screen Share-এর Android অনুমতি দেওয়া হয়নি।", "stopped")
+            return@registerForActivityResult
+        }
+        if (RuminLiveVoiceService.current == null) {
+            reportLiveVoice("Live Voice বন্ধ হয়ে গেছে; Screen Share শুরু করা হয়নি।", "stopped")
+            return@registerForActivityResult
+        }
+        try {
+            val serviceIntent = Intent(this, RuminLiveVoiceService::class.java).apply {
+                action = RuminLiveVoiceService.ACTION_START_SCREEN_SHARE
+                putExtra(RuminLiveVoiceService.EXTRA_SCREEN_SHARE_RESULT_CODE, result.resultCode)
+                putExtra(RuminLiveVoiceService.EXTRA_SCREEN_SHARE_RESULT_DATA, data)
+            }
+            ContextCompat.startForegroundService(this, serviceIntent)
+            reportLiveVoice("Android অনুমতি পাওয়া গেছে; Screen Share সংযোগ স্থাপন করছি…", "connecting")
+        } catch (error: Exception) {
+            reportLiveVoice("Screen Share Service চালু করা যায়নি: ${error.message ?: error.javaClass.simpleName}", "stopped")
+        }
     }
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -1056,6 +1084,46 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun isLiveVoiceConnected(): Boolean =
             RuminLiveVoiceService.current != null
 
+        /** Opens Android's one-time MediaProjection consent dialog after an explicit user request. */
+        @JavascriptInterface fun startLiveScreenShare(): Boolean {
+            if (RuminLiveVoiceService.current == null) {
+                reportLiveVoice("আগে Live Voice চালু করুন, তারপর Screen Share অনুমতি দিন।", "stopped")
+                return false
+            }
+            if (RuminLiveVoiceService.current?.isScreenShareActive() == true || screenShareConsentPending) return true
+            runOnUiThread {
+                try {
+                    val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                    screenShareConsentPending = true
+                    screenShareConsentLauncher.launch(manager.createScreenCaptureIntent())
+                } catch (error: Exception) {
+                    screenShareConsentPending = false
+                    reportLiveVoice("Android Screen Share অনুমতি চাওয়া যায়নি: ${error.message ?: error.javaClass.simpleName}", "stopped")
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface fun stopLiveScreenShare(): Boolean {
+            screenShareConsentPending = false
+            val service = RuminLiveVoiceService.current ?: return false
+            if (!service.isScreenShareActive()) return true
+            runOnUiThread {
+                startService(Intent(this@MainActivity, RuminLiveVoiceService::class.java).apply {
+                    action = RuminLiveVoiceService.ACTION_STOP_SCREEN_SHARE
+                })
+            }
+            return true
+        }
+
+        @JavascriptInterface fun getRuminVisualCapabilities(): String = JSONObject()
+            .put("liveVoiceAvailable", RuminLiveVoiceService.current != null)
+            .put("screenShareSupported", android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP)
+            .put("screenShareActive", RuminLiveVoiceService.current?.isScreenShareActive() == true)
+            .put("screenShareConsentPending", screenShareConsentPending)
+            .put("cameraPermissionGranted", ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+            .toString()
+
         @JavascriptInterface fun analyzeImageDataUrl(dataUrl: String, prompt: String, requestId: String): Boolean {
             val comma = dataUrl.indexOf(',')
             if (comma < 0 || dataUrl.length > 8_500_000) return false
@@ -1490,6 +1558,7 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun stopLiveVoice() {
+            screenShareConsentPending = false
             runOnUiThread {
                 val intent = Intent(this@MainActivity, RuminLiveVoiceService::class.java).apply { action = RuminLiveVoiceService.ACTION_STOP }
                 startService(intent)
