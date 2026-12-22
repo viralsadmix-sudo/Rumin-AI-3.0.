@@ -30,7 +30,7 @@ assert.match(live, /"start_live_screen_share", "stop_live_screen_share"/, 'Gemin
 assert.match(live, /fun isReady\(\): Boolean = active\.get\(\) && setupDone/, 'Live Voice readiness must be verifiable');
 assert.match(html, /functionName==='start_live_screen_share'\|\|functionName==='stop_live_screen_share'/, 'Live Voice tool calls must reach the native screen-share bridge');
 assert.match(html, /if\(r&&r\.pending\)/, 'Agent execution must pause while Android consent is pending');
-assert.match(html, /pending:'android_consent'/, 'Consent request must be reported as pending, not completed');
+assert.match(html, /pending:requested\?'android_consent'/, 'Consent request must be reported as pending, not completed');
 assert.match(policyTest, /throttlesFramesToConfiguredInterval/, 'Frame throttling must have a JVM regression test');
 
 process.stdout.write('PASS: Android consent, MediaProjection lifecycle, Live Voice wiring, bounded frames and Agent pending-state contract.\n');
