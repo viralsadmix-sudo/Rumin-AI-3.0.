@@ -172,9 +172,10 @@ vm.runInNewContext(
 for (const input of [
   "WhatsApp-এ লিখে দাও হ্যালো",
   "Messenger-এ এই কথাটা টাইপ করো",
-  "ChatGPT chat box-এ paste করো",
+  "ChatGPT-তে paste করো",
   "এই অ্যাপের ভেতরে লিখে দাও",
   "এই লেখাটা এখানে বসাও",
+  "এই লেখাটা এখানে বসিয়ে দাও",
 ]) {
   if (!textEntryContext.detect(input)) {
     throw new Error("Cross-app text-entry request was not recognized: " + input);
