@@ -82,6 +82,8 @@ internal class RuminScreenShareCapture(
         if (stopped.get()) return
         val now = SystemClock.elapsedRealtime()
         if (!RuminScreenSharePolicy.shouldSendFrame(now, lastFrameAt, FRAME_INTERVAL_MS)) return
+        // Throttle capture attempts too, including frames skipped while Live Voice reconnects.
+        lastFrameAt = now
         var image: Image? = null
         var bitmap: Bitmap? = null
         var cropped: Bitmap? = null
