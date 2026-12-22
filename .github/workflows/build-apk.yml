@@ -71,11 +71,12 @@ jobs:
         run: |
           set -euo pipefail
           HEALTH="$(curl --fail --location --silent --show-error --retry 3 --retry-delay 2 "$RUMIN_CENTRAL_BROKER_URL?route=%2Fhealthz")"
-          if printf '%s' "$HEALTH" | grep -Eiq '<!doctype html|accounts\.google\.com'; then
-            echo "::error::Central Drive Broker redirected to Google Sign-In. Deploy the Apps Script Web App as 'Execute as me' with 'Who has access: Anyone', then update RUMIN_CENTRAL_BROKER_URL if the deployment URL changed."
-            exit 1
-          fi
-          printf '%s\n' "$HEALTH"
+          case "$HEALTH" in
+            *'<!doctype html'*|*'accounts.google.com'*)
+              echo "::error::Central Drive Broker redirected to Google Sign-In. Deploy the Apps Script Web App as 'Execute as me' with 'Who has access: Anyone', then update RUMIN_CENTRAL_BROKER_URL if the deployment URL changed."
+              exit 1
+              ;;
+          esac
           if ! printf '%s' "$HEALTH" | grep -F '"ok":true' >/dev/null ||
              ! printf '%s' "$HEALTH" | grep -F '"storageReady":true' >/dev/null; then
             echo "::error::Central Drive storage is not initialized or the admin Drive folder is inaccessible. Run setupRuminBroker() once as the administrator, then redeploy the Web App."
