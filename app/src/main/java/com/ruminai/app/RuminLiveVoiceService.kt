@@ -100,8 +100,8 @@ class RuminLiveVoiceService : Service() {
     }
 
     private fun startScreenShare(intent: Intent) {
-        if (requestedStop || liveSession == null) {
-            listener?.onStatus("আগে Live Voice চালু ও সংযুক্ত করুন, তারপর Screen Share দিন।", "stopped")
+        if (requestedStop || liveSession?.isReady() != true) {
+            listener?.onStatus("Live Voice এখনো সংযুক্ত হয়নি। সংযোগ সম্পন্ন হলে Screen Share চালু করুন।", "stopped")
             return
         }
         if (screenCapture != null) {
@@ -165,6 +165,8 @@ class RuminLiveVoiceService : Service() {
     }
 
     fun isScreenShareActive(): Boolean = screenCapture != null
+
+    fun isLiveVoiceReady(): Boolean = liveSession?.isReady() == true
 
     private fun startLiveSession(key: String) {
         stopLiveSession()
