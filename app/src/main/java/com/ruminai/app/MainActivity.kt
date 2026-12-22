@@ -1145,6 +1145,61 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun shareSelectedSocialMedia(platform: String, caption: String): Boolean =
             this@MainActivity.shareSelectedSocialMedia(platform, caption)
 
+        /** Analyze a camera still only after the UI explicitly invokes this bridge. */
+        @JavascriptInterface fun analyzeImageDataUrl(dataUrl: String, prompt: String, requestId: String): Boolean {
+            if (dataUrl.length > 18_000_000 || requestId.isBlank()) return false
+            val match = Regex("^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$").matchEntire(dataUrl)
+                ?: return false
+            val mime = match.groupValues[1]
+            val encoded = match.groupValues[2]
+            imageAnalysisExecutor.execute {
+                try {
+                    val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+                    if (bytes.size > 12 * 1024 * 1024) throw IllegalArgumentException("ছবিটি ১২ MB-এর বেশি; ছোট ছবি ব্যবহার করুন।")
+                    val key = SecureApiKeyStore.get(this@MainActivity, "rumin_gemini_key")
+                    val result = GeminiImageAnalyzer.analyze(key, bytes, mime, prompt)
+                    notifyGeminiImageAnalysis(requestId, true, result)
+                } catch (error: Exception) {
+                    notifyGeminiImageAnalysis(requestId, false, error.message ?: "ছবি বিশ্লেষণ ব্যর্থ হয়েছে।")
+                }
+            }
+            return true
+        }
+
+        /** Analyze a user-confirmed app-private screenshot URI; never uploads it automatically. */
+        @JavascriptInterface fun analyzeScreenshot(contentUri: String, prompt: String, requestId: String): Boolean {
+            if (requestId.isBlank()) return false
+            val uri = try { Uri.parse(contentUri) } catch (_: Exception) { return false }
+            if (uri.scheme != "content" || uri.authority != "$packageName.fileprovider") return false
+            imageAnalysisExecutor.execute {
+                try {
+                    val mime = contentResolver.getType(uri).orEmpty().lowercase()
+                    if (mime !in setOf("image/jpeg", "image/png", "image/webp")) {
+                        throw IllegalArgumentException("স্ক্রিনশটের ছবির ফরম্যাট সমর্থিত নয়: $mime")
+                    }
+                    val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > 12 * 1024 * 1024) throw IllegalArgumentException("স্ক্রিনশট ১২ MB-এর বেশি।")
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    } ?: throw IllegalStateException("স্ক্রিনশট ফাইল পড়া যায়নি।")
+                    val key = SecureApiKeyStore.get(this@MainActivity, "rumin_gemini_key")
+                    val result = GeminiImageAnalyzer.analyze(key, bytes, mime, prompt)
+                    notifyGeminiImageAnalysis(requestId, true, result)
+                } catch (error: Exception) {
+                    notifyGeminiImageAnalysis(requestId, false, error.message ?: "স্ক্রিনশট বিশ্লেষণ ব্যর্থ হয়েছে।")
+                }
+            }
+            return true
+        }
+
         @JavascriptInterface fun appendChatHistory(role: String, content: String): Boolean =
             RuminChatHistoryStore.append(this@MainActivity, role, content)
 
@@ -2887,6 +2942,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun notifyGeminiImageAnalysis(requestId: String, ok: Boolean, result: String) {
+        val script = "window.onGeminiImageAnalysis && window.onGeminiImageAnalysis(${JSONObject.quote(requestId)},$ok,${JSONObject.quote(result)})"
+        runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(script, null) }
     }
 
     private fun signerDigests(info: android.content.pm.PackageInfo): Set<String> {
