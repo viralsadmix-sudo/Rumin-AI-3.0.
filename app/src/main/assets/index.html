@@ -2811,7 +2811,22 @@ window.onRuminDriveMemoryRestored=(raw)=>{
     if(!backup||backup.format!=='rumin-ai-backup'||backup.version!==1)throw new Error('Backup format সঠিক নয়');
     if(!N||typeof N.restoreCloudMemorySnapshot!=='function'||!N.restoreCloudMemorySnapshot(raw))throw new Error('Native Memory restore সম্পূর্ণ হয়নি');
     const remote=backup.webStorage||{};
-    Object.keys(remote).forEach(key=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,remote[key])});
+    const mergeableArrays=new Set(['rumin_text_history','rumin_voice_history','rumin_saved_facts','rumin_agent_skills_v1']);
+    Object.keys(remote).forEach(key=>{
+      const current=localStorage.getItem(key);
+      if(current===null){localStorage.setItem(key,remote[key]);return}
+      if(!mergeableArrays.has(key))return;
+      try{
+        const incoming=JSON.parse(remote[key]||'[]'),existing=JSON.parse(current||'[]');
+        if(!Array.isArray(incoming)||!Array.isArray(existing))return;
+        const merged=[],seen=new Set();
+        [...incoming,...existing].forEach(item=>{
+          const signature=JSON.stringify(item);
+          if(!seen.has(signature)){seen.add(signature);merged.push(item)}
+        });
+        localStorage.setItem(key,JSON.stringify(merged.slice(-500)));
+      }catch(e){}
+    });
     window.__ruminGmailArchive=backup.gmail||null;
     $('cloudMemoryStatus').textContent='Drive Memory Restore হয়েছে। সংরক্ষিত তথ্য ও ইতিহাস যাচাই করে অ্যাপ রিফ্রেশ হচ্ছে…';
     setTimeout(()=>location.reload(),900);
