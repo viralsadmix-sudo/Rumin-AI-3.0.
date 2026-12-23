@@ -2426,9 +2426,13 @@ function opt(b,label,fn){const o=document.createElement('button');o.className='o
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeSheet()});
 function updatePhoneAwarenessSettings(){
   if(!N)return;
-  const access=N.hasPhoneNotificationAccess();
-  const auto=N.isPhoneAwarenessAutoRead();
-  $('phoneAccess').textContent=access?'নোটিফিকেশন অ্যাক্সেস চালু আছে':'নোটিফিকেশন অ্যাক্সেস চালু করুন';
+  // Older/native bridge builds may not expose optional phone-awareness methods.
+  // Never let a missing optional bridge method break the rest of the WebView UI.
+  const hasAccess=typeof N.hasPhoneNotificationAccess==='function';
+  const hasAutoRead=typeof N.isPhoneAwarenessAutoRead==='function';
+  const access=hasAccess?!!N.hasPhoneNotificationAccess():false;
+  const auto=hasAutoRead?!!N.isPhoneAwarenessAutoRead():false;
+  $('phoneAccess').textContent=hasAccess?(access?'নোটিফিকেশন অ্যাক্সেস চালু আছে':'নোটিফিকেশন অ্যাক্সেস চালু করুন'):'এই APK-তে Notification Access status bridge নেই';
   $('phoneAutoRead').textContent='Auto Read: '+(auto?'চালু':'বন্ধ');
 }
 function openSettings(){
