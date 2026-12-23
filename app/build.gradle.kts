@@ -96,6 +96,13 @@ tasks.configureEach {
     }
 }
 
+// Robolectric fetches Android framework jars at test runtime. Use Maven Central's
+// canonical endpoint instead of repo1.maven.org to avoid runner-side TLS/HTTP fetch failures.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    systemProperty("robolectric.dependency.repo.id", "central")
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
