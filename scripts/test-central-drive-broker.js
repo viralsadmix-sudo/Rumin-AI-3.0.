@@ -65,6 +65,12 @@ assert.ok(html.includes('window.flushRuminCentralMemorySnapshot&&window.flushRum
 assert.ok(html.includes("syncState==='retrying'"), 'Settings must show retry state');
 assert.ok(html.includes("syncState==='failed'"), 'Settings must show terminal failure');
 assert.ok(html.includes("mergeableArrays=new Set(['rumin_text_history','rumin_voice_history'"), 'restore must merge remote text and voice histories instead of ignoring them when local keys already exist');
+assert.match(html, /N\.startDriveMemoryBackup\(buildRuminCloudSnapshot\(\),password\);\s*\$\('cloudMemoryPassword'\)\.value='';/, 'Drive backup must clear the password input immediately after native handoff');
+assert.match(html, /N\.startDriveMemoryRestore\(password\);\s*\$\('cloudMemoryPassword'\)\.value='';/, 'Drive restore must clear the password input immediately after native handoff');
+assert.match(html, /N\.startCentralMemorySync\(buildRuminCloudSnapshot\(\),password\);\s*\$\('cloudMemoryPassword'\)\.value='';/, 'Central Memory enrollment must clear the password input immediately after native handoff');
+assert.match(html, /N\.startCentralMemoryRestore\(password\);\s*\$\('cloudMemoryPassword'\)\.value='';/, 'Central Memory restore must clear the password input immediately after native handoff');
+assert.match(html, /N\.startGmailMemorySync\(buildRuminCloudSnapshot\(\),query,password\);\s*\$\('cloudMemoryPassword'\)\.value='';/, 'Gmail metadata sync must clear the password input immediately after native handoff');
+
 
 
 const workflow = read('.github/workflows/build-apk.yml');

@@ -96,6 +96,16 @@ tasks.configureEach {
     }
 }
 
+// Robolectric fetches Android framework jars at test runtime. Prefer the
+// Google-hosted Maven Central mirror to avoid shared-runner Central 429 throttling.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    systemProperty(
+        "robolectric.dependency.repo.url",
+        "https://maven-central.storage-download.googleapis.com/maven2"
+    )
+    systemProperty("robolectric.dependency.repo.id", "google-central-mirror")
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
