@@ -75,6 +75,7 @@ assert.match(html, /N\.startGmailMemorySync\(buildRuminCloudSnapshot\(\),query,p
 
 const workflow = read('.github/workflows/build-apk.yml');
 assert.ok(workflow.includes('vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL'), 'APK workflow must use only the configured current broker URL');
+assert.ok(workflow.indexOf('inputs.broker_url || vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL ||') >= 0, 'manual input and configured repository variable/secret must take priority over the baked-in fallback URL');
 assert.ok(workflow.includes('https://script.google.com/macros/s/AKfycbwrZgb7YOq883sdQBZA2fqFja8jFut0fgVVpTpMkVaw-QGNu90tFddVTCt_yMWpN4UZ8A/exec'), 'APK workflow must use the newly health-checked Central Drive deployment URL');
 assert.ok(!workflow.includes('https://script.google.com/macros/s/AKfycby1jiIYkoXW_Lg8kYW2fhNgDaIWjITc8ZLj7LXEoJbEdcQJ5Xzqv9nMTBWEQIUZkLwrYg/exec'), 'APK workflow must not retain the previous approved broker URL');
 assert.ok(!workflow.includes('AKfycbxh6kktc7YgiMNKhOD3BJ4Q_OiSgpF_XPPHCRRVR1ptJH6LVBxZ6ChnhHrpqawiln4J'), 'APK workflow must not retain the stale broker deployment URL');
