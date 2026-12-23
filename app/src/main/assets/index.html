@@ -2852,12 +2852,14 @@ on('driveMemoryBackup',()=>{
   if(!N||typeof N.startDriveMemoryBackup!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Drive Memory সুবিধা নেই।';return}
   $('cloudMemoryStatus').textContent='Memory snapshot তৈরি করে Google Drive-এ এনক্রিপ্টেড Backup হচ্ছে…';
   N.startDriveMemoryBackup(buildRuminCloudSnapshot(),password);
+   $('cloudMemoryPassword').value='';
 });
 on('driveMemoryRestore',()=>{
   const password=$('cloudMemoryPassword').value||'';
   if(password.length<10){$('cloudMemoryStatus').textContent='Backup করার সময় ব্যবহৃত Password দিন।';return}
   if(!N||typeof N.startDriveMemoryRestore!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Drive Restore সুবিধা নেই।';return}
   $('cloudMemoryStatus').textContent='Google Drive থেকে সর্বশেষ Backup খোঁজা হচ্ছে…';N.startDriveMemoryRestore(password);
+   $('cloudMemoryPassword').value='';
 });
 on('centralMemoryEnable',()=>{
   const password=$('cloudMemoryPassword').value||'';
@@ -2865,6 +2867,7 @@ on('centralMemoryEnable',()=>{
   if(!N||typeof N.startCentralMemorySync!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Central Memory Broker সুবিধা নেই।';return}
   $('cloudMemoryStatus').textContent='Google Account যাচাই করে Admin Central Drive-এ Automatic Sync চালু হচ্ছে…';
   N.startCentralMemorySync(buildRuminCloudSnapshot(),password);
+   $('cloudMemoryPassword').value='';
 });
 on('centralMemoryRestore',()=>{
   const password=$('cloudMemoryPassword').value||'';
@@ -2872,6 +2875,7 @@ on('centralMemoryRestore',()=>{
   if(!N||typeof N.startCentralMemoryRestore!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Central Restore সুবিধা নেই।';return}
   $('cloudMemoryStatus').textContent='Google Account যাচাই করে Admin Central Drive থেকে Memory Restore হচ্ছে…';
   N.startCentralMemoryRestore(password);
+   $('cloudMemoryPassword').value='';
 });
 on('centralMemoryRevoke',()=>{
   if(!N||typeof N.revokeCentralMemorySync!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Central Sync বন্ধ করার সুবিধা নেই।';return}
@@ -2888,6 +2892,7 @@ on('gmailMemorySync',()=>{
   if(!N||typeof N.startGmailMemorySync!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Gmail Memory সুবিধা নেই।';return}
   $('cloudMemoryStatus').textContent='Gmail অনুমতি নিয়ে নির্বাচিত Query-এর ইমেইল metadata পড়া হচ্ছে এবং Drive-এ এনক্রিপ্টেড সংরক্ষণ হচ্ছে…';
   N.startGmailMemorySync(buildRuminCloudSnapshot(),query,password);
+   $('cloudMemoryPassword').value='';
 });
 on('clr',()=>{const ok=N&&typeof N.clearChatHistory==='function'&&N.clearChatHistory();if(!ok){status('সংরক্ষিত ইতিহাস মুছতে সমস্যা হয়েছে');return}hist=[];LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');$('log').innerHTML='';$('set').classList.remove('open');status('সংরক্ষিত কথোপকথন মুছে ফেলা হয়েছে')});
 on('perm',()=>{$('set').classList.remove('open');if(!N||typeof N.performCommand!=='function'){status('Native permission bridge পাওয়া যায়নি।');return}try{N.performCommand('requestpermissions','','','');setTimeout(()=>{try{if(N&&typeof N.performCommand==='function')N.performCommand('accessibility','','','')}catch(e){status('Accessibility Settings খোলা যায়নি। ফোনের Settings থেকে RUMIN AI চালু করুন।')}},7000)}catch(e){status('অনুমতির অনুরোধ পাঠানো যায়নি: '+(e.message||'অজানা সমস্যা'))}});
