@@ -315,6 +315,9 @@ class GeminiLiveVoice(
                             val encoded = inline.optString("data")
                             if (encoded.isNotBlank() && !canonicalAgentReplyPending) {
                                 try {
+                                    if (!turnHadAudio && player?.state == AudioTrack.STATE_INITIALIZED && player?.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                                        audioPlaybackFailed = false
+                                    }
                                     assistantSpeaking = true
                                     playbackQueue.put(Base64.decode(encoded, Base64.DEFAULT))
                                     turnHadAudio = true
