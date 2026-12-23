@@ -184,8 +184,8 @@ class GeminiLiveVoice(
                         .put("generationConfig", JSONObject()
                             .put("responseModalities", JSONArray().put("AUDIO"))
                             .apply {
-                                // Keep Gemini Live's native streaming audio enabled. A post-turn TTS
-                                // request adds a network round trip and delays every spoken response.
+                                // Keep Gemini Live's native streaming audio enabled. A separate speech fallback
+                                // can overlap the native stream and is intentionally disabled.
                                 put("speechConfig", JSONObject().put("voiceConfig",
                                     JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName",
                                         appContext.getSharedPreferences("rumin_voice_preferences", Context.MODE_PRIVATE)
@@ -249,7 +249,7 @@ class GeminiLiveVoice(
                                     } else {
                                         // Rumin Agent owns the final spoken result for phone tasks.
                                         // Stop any speculative Gemini audio immediately so it cannot
-                                        // overlap the authoritative Android TTS fallback after the tool returns.
+                                        // overlap a second Android speech output after the tool returns.
                                         // The Agent runs asynchronously; allow Gemini Live to keep talking/listening.
                                         // Final task status remains authoritative and is enforced when the result returns.
                                         canonicalAgentReplyPending = false
@@ -426,7 +426,7 @@ class GeminiLiveVoice(
             val outMin = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
             if (outMin <= 0) {
                 audioPlaybackFailed = true
-                onStatus("ফোনের অডিও আউটপুট প্রস্তুত নয়; বাংলা TTS বিকল্প ব্যবহার করা হবে।", "speaking")
+                onStatus("ফোনের অডিও আউটপুট প্রস্তুত নয়; Gemini Live-এর উত্তর শোনা নাও যেতে পারে।", "stopped")
             } else {
                 try {
                     val format = AudioFormat.Builder()
@@ -454,7 +454,7 @@ class GeminiLiveVoice(
                 } catch (audioError: Exception) {
                     audioPlaybackFailed = true
                     player = null
-                    onStatus("ফোনের অডিও আউটপুট চালু হয়নি; বাংলা TTS বিকল্প ব্যবহার করা হবে। " + (audioError.message ?: ""), "speaking")
+                    onStatus("ফোনের অডিও আউটপুট চালু হয়নি। " + (audioError.message ?: ""), "stopped")
                 }
             }
             Thread {
@@ -463,7 +463,7 @@ class GeminiLiveVoice(
                         val chunk = playbackQueue.take()
                         if (chunk.isEmpty()) {
                             assistantSpeaking = false
-                            if (audioPlaybackFailed) onStatus("Live অডিও বাজেনি; বাংলা TTS বিকল্প চালু করা হচ্ছে।", "speaking")
+                            if (audioPlaybackFailed) onStatus("Live অডিও বাজেনি; অন্য কণ্ঠ চালু করা হয়নি।", "stopped")
                             else onStatus("বস, আমি শুনছি—আবার বলুন", "listening")
                             continue
                         }
