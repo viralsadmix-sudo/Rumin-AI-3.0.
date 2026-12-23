@@ -29,7 +29,7 @@ jobs:
       RUMIN_KEY_ALIAS: ${{ secrets.RUMIN_KEY_ALIAS || secrets.RUMIN_KEYSTORE_ALIAS || secrets.KEY_ALIAS }}
       RUMIN_KEY_PASSWORD: ${{ secrets.RUMIN_KEY_PASSWORD || secrets.RUMIN_KEYSTORE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
       RUMIN_EXPECTED_SIGNING_CERT_SHA256: ${{ secrets.RUMIN_EXPECTED_SIGNING_CERT_SHA256 }}
-      RUMIN_CENTRAL_BROKER_URL: ${{ inputs.broker_url || 'https://script.google.com/macros/s/AKfycby1jiIYkoXW_Lg8kYW2fhNgDaIWjITc8ZLj7LXEoJbEdcQJ5Xzqv9nMTBWEQIUZkLwrYg/exec' || vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL }}
+      RUMIN_CENTRAL_BROKER_URL: ${{ inputs.broker_url || 'https://script.google.com/macros/s/AKfycbwrZgb7YOq883sdQBZA2fqFja8jFut0fgVVpTpMkVaw-QGNu90tFddVTCt_yMWpN4UZ8A/exec' || vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
