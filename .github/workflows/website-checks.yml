@@ -6,12 +6,14 @@ on:
     paths:
       - "site/**"
       - "backend/web-platform-node/**"
+      - "backend/web-platform-node/**"
       - "scripts/check_site.py"
       - ".github/workflows/website-checks.yml"
   push:
     branches: [main, "feat/rumin-web-assistant-recovery"]
     paths:
       - "site/**"
+      - "backend/web-platform-node/**"
       - "scripts/check_site.py"
       - ".github/workflows/website-checks.yml"
   workflow_dispatch:
