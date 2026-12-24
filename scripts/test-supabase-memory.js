@@ -1,0 +1,56 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '..');
+const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+
+const broker = read('app/src/main/java/com/ruminai/app/RuminSupabaseMemoryBroker.kt');
+const worker = read('app/src/main/java/com/ruminai/app/RuminCentralMemorySyncWorker.kt');
+const activity = read('app/src/main/java/com/ruminai/app/MainActivity.kt');
+const store = read('app/src/main/java/com/ruminai/app/RuminCentralSyncStore.kt');
+const crypto = read('app/src/main/java/com/ruminai/app/RuminCentralMemoryCrypto.kt');
+const gradle = read('app/build.gradle.kts');
+const workflow = read('.github/workflows/build-apk.yml');
+const html = read('app/src/main/assets/index.html');
+const schema = read('docs/SUPABASE_RUMIN_MEMORY_SCHEMA.sql');
+
+assert.ok(broker.includes('/auth/v1/signup'), 'first use must create a Supabase anonymous session');
+assert.ok(broker.includes('/auth/v1/token?grant_type=refresh_token'), 'background sync must refresh expiring sessions');
+assert.ok(broker.includes('/auth/v1/user'), 'memory rows must use the authenticated Supabase user ID');
+assert.ok(broker.includes('/rest/v1/rumin_app_memory?on_conflict=user_id'), 'memory must be upserted into the private per-user row');
+assert.ok(broker.includes('setRequestProperty("apikey", publishableKey())'), 'requests must include the public publishable key');
+assert.ok(broker.includes('setRequestProperty("Authorization", "Bearer $accessToken")'), 'database requests must use the user's Supabase JWT');
+assert.ok(broker.includes('RuminCentralSyncStore.saveToken(context, rotatedRefresh)'), 'rotated refresh tokens must be persisted encrypted');
+assert.ok(broker.includes('MEMORY_NOT_FOUND'), 'first-use empty memory must be distinguished from a network/auth failure');
+assert.ok(broker.includes('validateEnvelope(envelope)'), 'only the expected encrypted memory envelope may be uploaded');
+assert.doesNotMatch(broker, /service[_-]?role|SUPABASE_SERVICE_ROLE/i, 'service-role credentials must never be embedded in the app');
+
+assert.ok(worker.includes('RuminSupabaseMemoryBroker.download(applicationContext, token)'), 'background worker must read from Supabase');
+assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, token, encrypted)'), 'background worker must write encrypted snapshots to Supabase');
+assert.ok(worker.includes('RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, remote)'), 'remote and local memory must be merged before upload');
+assert.ok(worker.includes('markSynced(applicationContext, mergedSnapshot)'), 'success status must be recorded only after upload succeeds');
+
+assert.ok(activity.includes('executeSupabaseCentralMemoryOperation("central_enroll"'), 'Connect action must use Supabase directly without Google OAuth');
+assert.ok(activity.includes('executeSupabaseCentralMemoryOperation("central_restore"'), 'Restore action must use Supabase directly');
+assert.ok(activity.includes('RuminSupabaseMemoryBroker.revoke(this@MainActivity, token)'), 'disconnect must revoke the Supabase session');
+assert.ok(activity.includes('RuminCentralMemoryCrypto.decryptSnapshot(this@MainActivity, download.getJSONObject("envelope"), password)'), 'existing remote memory must be unlocked before enrollment is saved');
+assert.ok(activity.includes('RuminCentralSyncStore.saveToken(this@MainActivity, refreshToken)'), 'refresh token must be saved only after the memory password has unlocked the archive');
+
+assert.ok(store.includes('RuminCentralMemoryCrypto.sealLocal'), 'refresh token must be protected by Android Keystore encryption');
+assert.ok(crypto.includes('AES/GCM/NoPadding') && crypto.includes('PBKDF2WithHmacSHA256'), 'cloud memory must remain client-side AES-GCM encrypted with a passphrase-wrapped key');
+assert.ok(gradle.includes('https://jzhrngxneitdbzqtxbdn.supabase.co'), 'app must point at the existing private Supabase project');
+assert.ok(gradle.includes('sb_publishable_GP3dDb7FxN9we15tRGTvvg_O3bYH_Vx'), 'app must use the project's publishable key');
+assert.doesNotMatch(gradle, /service[_-]?role|SUPABASE_SERVICE_ROLE/i, 'Gradle must not contain a service-role key');
+assert.ok(workflow.includes('node scripts/test-supabase-memory.js'), 'APK workflow must run the Supabase memory contract test');
+assert.ok(!workflow.includes('RUMIN_CENTRAL_BROKER_URL') && !workflow.includes('Verify deployed Central Drive broker build'), 'APK build must not depend on the old Apps Script broker health check');
+assert.ok(html.includes('Private Supabase Memory — Automatic Sync'), 'Settings must identify the private Supabase memory backend');
+assert.ok(html.includes('Supabase Memory Restore'), 'Settings must expose a Supabase restore action');
+assert.ok(!html.includes('Google Account যাচাই করে Admin Central Drive-এ Automatic Sync'), 'Supabase sync must not require Google OAuth');
+
+assert.ok(schema.includes('enable row level security'), 'memory table must have RLS enabled');
+assert.ok(schema.includes('auth.uid()'), 'RLS must scope rows to the authenticated user');
+assert.ok(schema.includes("auth.jwt()->>'is_anonymous'"), 'only this private anonymous-app identity may access the memory table');
+assert.ok(schema.includes('revoke all on table public.rumin_app_memory from anon, authenticated'), 'default client grants must be revoked before least-privilege grants');
+assert.ok(schema.includes('grant select, insert, update, delete on table public.rumin_app_memory to authenticated'), 'authenticated user gets only required table operations');
+
+console.log('Supabase private encrypted memory contract checks passed.');
