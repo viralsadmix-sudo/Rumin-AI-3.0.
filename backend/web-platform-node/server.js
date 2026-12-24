@@ -35,7 +35,7 @@ function fail(res,status,code,message){return res.status(status).json({ok:false,
 function drive(){
   if(!drivePromise){
     const id=process.env.RUMIN_ADMIN_OAUTH_CLIENT_ID, secret=process.env.RUMIN_ADMIN_OAUTH_CLIENT_SECRET, refresh=process.env.RUMIN_ADMIN_DRIVE_REFRESH_TOKEN;
-    if(!id||!secret||!refresh||!ROOT_ID) throw new Error("Admin Drive credentials are not configured.");
+    if(!id||!secret||!refresh) throw new Error("Admin Drive credentials are not configured.");
     const auth=new google.auth.OAuth2(id,secret);auth.setCredentials({refresh_token:refresh});
     drivePromise=Promise.resolve(google.drive({version:"v3",auth}));
   }
