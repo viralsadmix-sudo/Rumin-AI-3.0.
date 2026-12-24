@@ -16,7 +16,11 @@ internal class RuminCentralMemorySyncWorker(
     appContext: Context,
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = synchronized(SYNC_LOCK) {
+        performSync()
+    }
+
+    private fun performSync(): Result {
         if (!RuminSupabaseMemoryBroker.isConfigured()) {
             RuminCentralSyncStore.markSyncFailed(applicationContext, "Supabase Memory URL/Publishable Key is not configured.")
             return Result.failure()
@@ -97,6 +101,10 @@ internal class RuminCentralMemorySyncWorker(
                 Result.retry()
             }
         }
+    }
+
+    private companion object {
+        val SYNC_LOCK = Any()
     }
 }
 
