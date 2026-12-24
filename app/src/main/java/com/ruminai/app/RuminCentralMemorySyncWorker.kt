@@ -39,6 +39,7 @@ internal class RuminCentralMemorySyncWorker(
             // Auth refresh rotates refresh tokens; use the new token returned by the read
             // when performing the following upsert in this same worker run.
             val activeToken = download.optString("syncToken").ifBlank { token }
+            val activeAccessToken = download.optString("accessToken")
             var mergedSnapshot: String = snapshot
             if (download.optBoolean("ok")) {
                 val envelopes = download.optJSONArray("envelopes")
@@ -71,7 +72,7 @@ internal class RuminCentralMemorySyncWorker(
                 return Result.success()
             }
             val encrypted = RuminCentralMemoryCrypto.encryptSnapshot(applicationContext, mergedSnapshot)
-            val response = RuminSupabaseMemoryBroker.upload(applicationContext, activeToken, encrypted)
+            val response = RuminSupabaseMemoryBroker.upload(applicationContext, activeToken, encrypted, activeAccessToken)
             if (!response.optBoolean("ok")) {
                 val code = response.optString("code")
                 val message = response.optString("message").ifBlank { "Central Memory upload was rejected." }
