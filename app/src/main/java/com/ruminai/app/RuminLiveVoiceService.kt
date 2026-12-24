@@ -13,6 +13,11 @@ import android.os.Looper
 import android.os.IBinder
 import org.json.JSONObject
 
+internal object LiveVoiceOutputPolicy {
+    /** Device TTS/ElevenLabs must stay silent while Gemini Live owns the audio session. */
+    fun shouldSuppressDeviceSpeech(liveSessionActive: Boolean): Boolean = liveSessionActive
+}
+
 class RuminLiveVoiceService : Service() {
     interface Listener {
         fun onStatus(message: String, state: String)
@@ -130,6 +135,8 @@ class RuminLiveVoiceService : Service() {
             }, delay)
         }
     }
+
+    fun isLiveVoiceActive(): Boolean = !requestedStop && liveSession != null
 
     /** Camera frames remain supported; Screen Share is disabled. */
     fun isLiveVoiceReady(): Boolean = liveSession?.isReady() == true

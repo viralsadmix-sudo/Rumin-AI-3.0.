@@ -27,4 +27,12 @@ class RuminLiveVoiceProfileTest {
         assertTrue(guidance.contains("আবেগকে নিশ্চিত সত্য"))
         assertTrue(guidance.contains("বানানো শতাংশ বা সময়সীমা"))
     }
+    @Test fun suppressesDeviceSpeechWhileGeminiLiveOwnsAudio() {
+        assertTrue(LiveVoiceOutputPolicy.shouldSuppressDeviceSpeech(liveSessionActive = true))
+    }
+
+    @Test fun allowsDeviceSpeechWhenGeminiLiveIsInactive() {
+        assertFalse(LiveVoiceOutputPolicy.shouldSuppressDeviceSpeech(liveSessionActive = false))
+    }
+
 }
