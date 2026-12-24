@@ -265,7 +265,7 @@ class MainActivity : ComponentActivity() {
         // Refresh the administrator-owned Drive archive on app entry. The worker decrypts,
         // merges and imports it before later AI requests consult the local archive mirror.
         try {
-            if (RuminCentralSyncStore.hasToken(this)) {
+            if (RuminCentralSyncStore.hasSupabaseToken(this)) {
                 RuminCentralMemorySyncScheduler.schedule(this)
                 RuminCentralMemorySyncScheduler.syncNow(this)
             }
@@ -729,7 +729,7 @@ class MainActivity : ComponentActivity() {
                     }
                     RuminCentralSyncStore.cacheSnapshot(this@MainActivity, mergedSnapshot)
                     // Store the refresh token only after the remote archive has been unlocked.
-                    RuminCentralSyncStore.saveToken(this@MainActivity, refreshToken)
+                    RuminCentralSyncStore.saveSupabaseToken(this@MainActivity, refreshToken)
                     RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
                     RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
                     notifyCloudMemory(true, "Supabase Central Memory সংযুক্ত হয়েছে। Encrypted Memory Sync queue-তে দেওয়া হয়েছে; আপলোড সম্পন্ন হলে Status-এ দেখাবে।")
@@ -1078,7 +1078,7 @@ class MainActivity : ComponentActivity() {
             RuminCentralSyncStore.lastSyncError(this@MainActivity)
 
         @JavascriptInterface fun isCentralMemorySyncEnabled(): Boolean =
-            try { RuminCentralSyncStore.hasToken(this@MainActivity) } catch (_: Exception) { false }
+            try { RuminCentralSyncStore.hasSupabaseToken(this@MainActivity) } catch (_: Exception) { false }
 
         @JavascriptInterface fun cacheCentralMemorySnapshot(snapshotJson: String): Boolean {
             return try {
@@ -1091,7 +1091,7 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun revokeCentralMemorySync() {
-            val token = try { RuminCentralSyncStore.loadToken(this@MainActivity) } catch (_: Exception) { null }
+            val token = try { RuminCentralSyncStore.loadSupabaseToken(this@MainActivity) } catch (_: Exception) { null }
             if (token.isNullOrBlank()) {
                 notifyCloudMemory(true, "এই ডিভাইসে Central Memory Sync চালু নেই।")
                 return
@@ -1101,7 +1101,7 @@ class MainActivity : ComponentActivity() {
                     val result = RuminSupabaseMemoryBroker.revoke(this@MainActivity, token)
                     if (!result.optBoolean("revoked")) throw IllegalStateException("Supabase Auth অনুমতি বাতিল নিশ্চিত করেনি।")
                     RuminCentralMemorySyncScheduler.cancel(this@MainActivity)
-                    RuminCentralSyncStore.clear(this@MainActivity)
+                    RuminCentralSyncStore.clearSupabaseToken(this@MainActivity)
                     notifyCloudMemory(true, "এই ডিভাইসের Central Memory Sync অনুমতি বাতিল হয়েছে।")
                 } catch (error: Exception) {
                     notifyCloudMemory(false, "Sync অনুমতি বাতিল হয়নি: ${error.message ?: "নেটওয়ার্ক পরীক্ষা করুন"}")
