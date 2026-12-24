@@ -10,7 +10,7 @@ app.use(express.json({limit:"10mb"}));
 const allowedOrigins=(process.env.RUMIN_WEB_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);
 app.use((req,res,next)=>{
   const origin=req.headers.origin;
-  if(origin && (allowedOrigins.includes(origin)||allowedOrigins.includes("*"))){
+  if(origin && allowedOrigins.includes(origin)){
     res.setHeader("Access-Control-Allow-Origin",origin);
     res.setHeader("Vary","Origin");
     res.setHeader("Access-Control-Allow-Headers","Authorization,Content-Type");
@@ -92,7 +92,7 @@ function validWebEnvelope(v){
 app.get("/healthz",(_req,res)=>{
   const driveReady=!!process.env.RUMIN_ADMIN_OAUTH_CLIENT_ID&&!!process.env.RUMIN_ADMIN_OAUTH_CLIENT_SECRET&&!!process.env.RUMIN_ADMIN_DRIVE_REFRESH_TOKEN;
   const googleReady=!!CLIENT_ID,aiReady=!!GEMINI_KEY;
-  res.status(googleReady&&aiReady&&driveReady?200:503).json({ok:googleReady&&aiReady&&driveReady,service:"rumin-web-platform-api",googleConfigured:googleReady,aiConfigured:aiReady,driveConfigured:driveReady});
+  res.status(googleReady&&aiReady&&driveReady?200:503).json({ok:googleReady&&aiReady&&driveReady,service:"rumin-web-platform-api",googleConfigured:googleReady,aiConfigured:aiReady,driveConfigured:driveReady,ownerConfigured:OWNER_EMAILS.length>0});
 });
 app.post("/v1/auth/google",async(req,res)=>{
   try{
@@ -111,9 +111,14 @@ app.post("/v1/chat",auth,async(req,res)=>{
     if(!prompt||prompt.length>8000)return fail(res,400,"PROMPT_INVALID","Message must be 1–8,000 characters.");
     if(!GEMINI_KEY)return fail(res,503,"AI_NOT_CONFIGURED","AI Provider is not configured yet.");
     const countRef=db.collection("rumin_web_usage").doc(req.user.userHash+"-"+new Date().toISOString().slice(0,10));
-    const countSnap=await countRef.get(), used=countSnap.exists?Number(countSnap.data().count||0):0;
-    if(used>=60)return fail(res,429,"RATE_LIMIT","Daily chat limit reached.");
-    await countRef.set({count:used+1,updatedAt:FieldValue.serverTimestamp()},{merge:true});
+    const usage=await db.runTransaction(async tx=>{
+      const snap=await tx.get(countRef), used=snap.exists?Number(snap.data().count||0):0;
+      if(used>=60)return {limited:true,used};
+      tx.set(countRef,{count:used+1,updatedAt:FieldValue.serverTimestamp()},{merge:true});
+      return {limited:false,used};
+    });
+    if(usage.limited)return fail(res,429,"RATE_LIMIT","Daily chat limit reached.");
+    const used=usage.used;
     const configSnap=await db.collection("rumin_web_config").doc("global").get();
     const configuredModel=configSnap.exists?configSnap.data().model:MODELS[0];
     const model=MODELS.includes(configuredModel)?configuredModel:MODELS[0];
@@ -149,7 +154,7 @@ app.post("/v1/memory",auth,async(req,res)=>{
       const downloaded=await d.files.get({fileId:file.id,alt:"media"},{responseType:"stream"});
       const chunks=[];let size=0;for await(const chunk of downloaded.data){size+=chunk.length;if(size>8*1024*1024)return fail(res,413,"MEMORY_TOO_LARGE","Stored memory is too large.");chunks.push(Buffer.from(chunk));}
       const envelope=JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      if(envelope.format!=="rumin-web-memory-encrypted"||envelope.version!==1)return fail(res,500,"MEMORY_INVALID","Stored memory format is invalid.");
+      if(!validWebEnvelope(envelope))return fail(res,500,"MEMORY_INVALID","Stored encrypted memory format is invalid.");
       return res.json({ok:true,envelope,modifiedTime:file.modifiedTime});
     }
     fail(res,400,"OPERATION_INVALID","Operation must be save or load.");
@@ -165,7 +170,7 @@ app.post("/v1/admin/config",auth,async(req,res)=>{
     return res.json({ok:true,model});
   }
   const snap=await ref.get();
-  res.json({ok:true,models:MODELS,defaultModel:snap.exists&&MODELS.includes(snap.data().model)?snap.data().model:MODELS[0],aiConfigured:!!GEMINI_KEY,driveConfigured:!!ROOT_ID});
+  res.json({ok:true,models:MODELS,defaultModel:snap.exists&&MODELS.includes(snap.data().model)?snap.data().model:MODELS[0],aiConfigured:!!GEMINI_KEY,driveConfigured:!!process.env.RUMIN_ADMIN_OAUTH_CLIENT_ID&&!!process.env.RUMIN_ADMIN_OAUTH_CLIENT_SECRET&&!!process.env.RUMIN_ADMIN_DRIVE_REFRESH_TOKEN});
 });
 app.use((err,_req,res,_next)=>{console.error("request error",err.message);fail(res,400,"BAD_REQUEST","Request could not be processed.");});
 app.listen(PORT,"0.0.0.0",()=>console.log("Rumin Web Platform API listening on "+PORT));
