@@ -60,11 +60,12 @@ internal object RuminChatHistoryStore {
                     }
                     val content = item.optString("t").trim().take(20000)
                     if (content.isBlank()) continue
+                    val hasTimestamp = item.has("at")
                     val createdAt = item.optLong("at", System.currentTimeMillis() + i)
+                    val selection = if (hasTimestamp) "role=? AND content=? AND created_at=?" else "role=? AND content=?"
+                    val selectionArgs = if (hasTimestamp) arrayOf(role, content, createdAt.toString()) else arrayOf(role, content)
                     val alreadyPresent = db.query(
-                        TABLE, arrayOf("id"),
-                        "role=? AND content=? AND created_at=?",
-                        arrayOf(role, content, createdAt.toString()),
+                        TABLE, arrayOf("id"), selection, selectionArgs,
                         null, null, "id DESC", "1"
                     ).use { it.moveToFirst() }
                     if (alreadyPresent) continue
