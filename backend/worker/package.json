@@ -1,0 +1,1 @@
+{"name":"rumin-ai-gateway","private":true,"type":"module","scripts":{"test":"node --test test/*.test.js","check":"node --check src/index.js"}}
