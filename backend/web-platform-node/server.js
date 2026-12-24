@@ -79,7 +79,11 @@ function validWebEnvelope(v){
     return iv.length===12&&cipher.length>=16&&cipher.length<=8*1024*1024&&salt.length===16&&wrapIv.length===12&&wrapped.length===48;
   }catch(_){return false;}
 }
-app.get("/healthz",(_req,res)=>res.json({ok:true,service:"rumin-web-platform-api",googleConfigured:!!CLIENT_ID,aiConfigured:!!GEMINI_KEY,driveConfigured:!!ROOT_ID&&!!process.env.RUMIN_ADMIN_DRIVE_REFRESH_TOKEN}));
+app.get("/healthz",(_req,res)=>{
+  const driveReady=!!ROOT_ID&&!!process.env.RUMIN_ADMIN_OAUTH_CLIENT_ID&&!!process.env.RUMIN_ADMIN_OAUTH_CLIENT_SECRET&&!!process.env.RUMIN_ADMIN_DRIVE_REFRESH_TOKEN;
+  const googleReady=!!CLIENT_ID,aiReady=!!GEMINI_KEY;
+  res.status(googleReady&&aiReady&&driveReady?200:503).json({ok:googleReady&&aiReady&&driveReady,service:"rumin-web-platform-api",googleConfigured:googleReady,aiConfigured:aiReady,driveConfigured:driveReady});
+});
 app.post("/v1/auth/google",async(req,res)=>{
   try{
     if(!CLIENT_ID)return fail(res,503,"GOOGLE_NOT_CONFIGURED","Google Login is not configured by the administrator.");
@@ -100,7 +104,9 @@ app.post("/v1/chat",auth,async(req,res)=>{
     const countSnap=await countRef.get(), used=countSnap.exists?Number(countSnap.data().count||0):0;
     if(used>=60)return fail(res,429,"RATE_LIMIT","Daily chat limit reached.");
     await countRef.set({count:used+1,updatedAt:FieldValue.serverTimestamp()},{merge:true});
-    const model=MODELS.includes(req.body?.model)?req.body.model:MODELS[0];
+    const configSnap=await db.collection("rumin_web_config").doc("global").get();
+    const configuredModel=configSnap.exists?configSnap.data().model:MODELS[0];
+    const model=MODELS.includes(configuredModel)?configuredModel:MODELS[0];
     const history=Array.isArray(req.body?.history)?req.body.history.slice(-10).filter(m=>m&&["user","model"].includes(m.role)&&typeof m.text==="string").map(m=>({role:m.role,parts:[{text:m.text.slice(0,4000)}]})):[];
     history.push({role:"user",parts:[{text:prompt}]});
     const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(GEMINI_KEY)}`,{
@@ -141,7 +147,15 @@ app.post("/v1/memory",auth,async(req,res)=>{
 });
 app.post("/v1/admin/config",auth,async(req,res)=>{
   if(req.user.role!=="owner")return fail(res,403,"OWNER_REQUIRED","Owner access is required.");
-  res.json({ok:true,models:MODELS,defaultModel:MODELS[0],aiConfigured:!!GEMINI_KEY,driveConfigured:!!ROOT_ID});
+  const ref=db.collection("rumin_web_config").doc("global");
+  if(req.body?.action==="set-model"){
+    const model=String(req.body.model||"");
+    if(!MODELS.includes(model))return fail(res,400,"MODEL_NOT_ALLOWED","That model is not on the approved list.");
+    await ref.set({model,updatedAt:FieldValue.serverTimestamp(),updatedBy:req.user.email},{merge:true});
+    return res.json({ok:true,model});
+  }
+  const snap=await ref.get();
+  res.json({ok:true,models:MODELS,defaultModel:snap.exists&&MODELS.includes(snap.data().model)?snap.data().model:MODELS[0],aiConfigured:!!GEMINI_KEY,driveConfigured:!!ROOT_ID});
 });
 app.use((err,_req,res,_next)=>{console.error("request error",err.message);fail(res,400,"BAD_REQUEST","Request could not be processed.");});
 app.listen(PORT,"0.0.0.0",()=>console.log("Rumin Web Platform API listening on "+PORT));
