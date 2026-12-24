@@ -58,24 +58,45 @@ assert.equal(context.validate({ done: false, action: { tool: 'not_a_real_tool' }
 assert.equal(context.validate({ done: false, action: 'open_app' }), false);
 assert.equal(context.validate({ reply: 'not JSON', _parseFailed: true }), false);
 
-// Conversation archive questions must be answered from the native archive, not sent to a provider.
-const archiveIntentLine = html.split("\n").find(line => line.includes("const chatArchiveIntent=") || line.includes("const chatArchiveIntent ="));
-assert.ok(archiveIntentLine, "deterministic conversation archive intent must exist");
-const archivePatternSource = archiveIntentLine.slice(archiveIntentLine.indexOf("=") + 1).replace(/\.test\(raw\);?$/, "").trim();
-const archiveMatches = (raw) => vm.runInNewContext("const rawInput = " + JSON.stringify(raw) + "; const raw = rawInput; " + archivePatternSource + ".test(raw);", {});
+// Conversation archive questions must be answered before pending/active agent work or provider routing.
+const archiveStart = html.indexOf('function answerChatArchiveQuestion(raw){');
+const archiveEnd = html.indexOf('function local(raw){', archiveStart);
+assert.ok(archiveStart >= 0 && archiveEnd > archiveStart, 'standalone deterministic archive responder must exist');
+const archiveSource = html.slice(archiveStart, archiveEnd) + '\\nthis.answer = answerChatArchiveQuestion;';
+let archiveReply = '';
+const archiveContext = {
+  N: {
+    getChatHistoryStats: () => JSON.stringify({ count: 42 }),
+    isCentralMemorySyncEnabled: () => false
+  },
+  reply: (message) => { archiveReply = message; },
+  Number, JSON
+};
+vm.runInNewContext(archiveSource, archiveContext);
 for (const phrase of [
-  "আমাদের কথোপকথনগুলো কি দীর্ঘমেয়াদী সংরক্ষণ করার উপায় আছে",
-  "পুরোনো চ্যাট কি সেভ থাকে",
-  "আমাদের chat history কোথায়",
-  "conversation archive কি আছে",
-]) assert.equal(archiveMatches(phrase), true, "archive question not recognized: " + phrase);
-assert.ok(html.includes("getChatHistoryStats") && html.includes("সর্বশেষ ২০০টি বার্তাই অন্তর্ভুক্ত"),
-  "archive answer must use native counts and disclose cloud snapshot bounds");
-assert.ok(native.includes("RuminChatHistoryStore.stats(this@MainActivity)") &&
-  native.includes("if (saved) requestCentralMemorySnapshotFlush()"),
-  "native chat append must expose archive stats and queue a cloud snapshot");
-assert.ok(html.includes("window.queueRuminCentralMemorySnapshotFlush=queue"),
-  "native chat append must use the debounced central sync queue");
+  'আমাদের কথোপকথনগুলো কি দীর্ঘমেয়াদী সংরক্ষণ করার উপায় আছে',
+  'আমাদের কথোপকথন সংরক্ষণ করে রাখার কোনো উপায় আছে কি না?',
+  'পুরোনো চ্যাট কি সেভ থাকে',
+  'আমাদের chat history কোথায়',
+  'conversation archive কি আছে'
+]) {
+  archiveReply = '';
+  assert.equal(archiveContext.answer(phrase), true, 'archive question not handled: ' + phrase);
+  assert.match(archiveReply, /৪২|42/, 'archive answer must report native archive count');
+}
+assert.equal(archiveContext.answer('আজ আবহাওয়া কেমন'), false, 'ordinary questions must not be intercepted');
+const handleIndex = html.indexOf('function handle(text){');
+const earlyArchiveIndex = html.indexOf('if(answerChatArchiveQuestion(text))', handleIndex);
+const busyIndex = html.indexOf('if(agentRun||busy)', handleIndex);
+assert.ok(earlyArchiveIndex > handleIndex && earlyArchiveIndex < busyIndex,
+  'archive questions must bypass pending/active agent work before busy queueing');
+assert.ok(html.includes('সর্বশেষ ২০০টি বার্তাই অন্তর্ভুক্ত'),
+  'archive answer must disclose cloud snapshot bounds');
+assert.ok(native.includes('RuminChatHistoryStore.stats(this@MainActivity)') &&
+  native.includes('if (saved) requestCentralMemorySnapshotFlush()'),
+  'native chat append must expose archive stats and queue a cloud snapshot');
+assert.ok(html.includes('window.queueRuminCentralMemorySnapshotFlush=queue'),
+  'native chat append must use the debounced central sync queue');
 
 // A Planner's done:true claim must be backed by a successful native action,
 // not merely by the initial screen inspection or another inspect_screen call.
