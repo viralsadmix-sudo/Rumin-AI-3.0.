@@ -125,6 +125,50 @@ internal object RuminChatHistoryStore {
         } catch (_: Exception) { "[]" }
     }
 
+    /** Searches the full local mirror of the encrypted Drive archive for relevant older turns. */
+    @Synchronized fun searchRelevant(context: Context, query: String, requestedLimit: Int): String {
+        return try {
+            val stopWords = setOf("আমি", "আমার", "আপনি", "তুমি", "এটা", "সেটা", "করে", "করো", "কী", "কি", "হবে", "হয়", "হয়", "একটা", "the", "and", "for", "with", "that", "this", "what", "when", "where", "how")
+            val terms = Regex("[\\p{L}\\p{N}]{2,}")
+                .findAll(query.lowercase())
+                .map { it.value }
+                .filter { it !in stopWords }
+                .distinct()
+                .take(8)
+                .toList()
+            if (terms.isEmpty()) return "[]"
+            val where = terms.joinToString(" OR ") { "content LIKE ?" }
+            val args = terms.map { "%$it%" }.toTypedArray()
+            data class Match(val role: String, val content: String, val at: Long, val score: Int)
+            val matches = ArrayList<Match>()
+            database(context).rawQuery(
+                "SELECT role, content, created_at FROM $TABLE WHERE $where ORDER BY created_at DESC LIMIT 400",
+                args
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val content = cursor.getString(1)
+                    val lower = content.lowercase()
+                    val score = terms.sumOf { term ->
+                        Regex(Regex.escape(term)).findAll(lower).count()
+                    }
+                    if (score > 0) matches.add(Match(cursor.getString(0), content, cursor.getLong(2), score))
+                }
+            }
+            val selected = matches.sortedWith(compareByDescending<Match> { it.score }.thenByDescending { it.at })
+                .take(requestedLimit.coerceIn(1, 12))
+                .sortedBy { it.at }
+            val result = JSONArray()
+            selected.forEach { item ->
+                result.put(JSONObject()
+                    .put("r", if (item.role == "user") "u" else "b")
+                    .put("t", item.content.take(1800))
+                    .put("at", item.at)
+                    .put("score", item.score))
+            }
+            result.toString()
+        } catch (_: Exception) { "[]" }
+    }
+
     /** Exports the complete append-only archive for encrypted Drive backup/sync, not AI context. */
     @Synchronized fun loadAll(context: Context): String {
         return try {
