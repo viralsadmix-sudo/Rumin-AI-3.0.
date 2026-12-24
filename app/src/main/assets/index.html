@@ -855,6 +855,29 @@ function local(raw){
   }
   const runSkill=raw.trim().match(/^(?:স্কিল|skill)\s+(.+?)\s+(?:চালাও|ব্যবহার করো|run|use)$/i);
   if(runSkill){const skill=SkillVault.find(runSkill[1]);if(!skill){reply('বস, “'+runSkill[1]+'” নামে কোনো সংরক্ষিত Skill পেলাম না। “আমার স্কিলগুলো দেখাও” বললে তালিকা দেখাব।','sad');return true;}window.__ruminSelectedSkillName=skill.name;go('chat');agent('সংরক্ষিত Skill “'+skill.name+'” ব্যবহার করে কাজটি করো। Skill-এর ধাপগুলো কেবল অভিযোজিত নির্দেশনা: বর্তমান স্ক্রিন নতুন করে পড়ে প্রতিটি ধাপ যাচাই ও প্রয়োজনে বদলাবে; পুরোনো coordinates বা side-effect অন্ধভাবে পুনরাবৃত্তি করবে না। Skill-এর লক্ষ্য: '+skill.description,{tool:'inspect_screen'});return true;}
+  // Answer memory capability/status questions deterministically from the native store.
+  // Do not let a chat provider incorrectly deny the app's persistent-memory capability.
+  const memoryListIntent=/(কি কি মনে আছে|কী কী মনে আছে|আমার (?:কোন )?তথ্য(?:গুলো)? (?:দেখাও|বল)|কি কি (?:সংরক্ষণ|সেভ) আছে|কী কী (?:সংরক্ষণ|সেভ) আছে|what do you remember|show my saved (?:facts|memory))/i.test(raw);
+  const memoryCapabilityIntent=/(দীর্ঘমেয়াদি|দীর্ঘমেয়াদি|স্থায়ী|স্থায়ী|পার্মানেন্ট|persistent|long.?term).{0,32}(মেমোরি|স্মৃতি|memory)|(মেমোরি|স্মৃতি|memory).{0,48}(আছে|রয়েছে|রয়েছে|ধরে রাখতে|সংরক্ষণ|save|দেখতে|দেখাও|ক্ষমতা|সুবিধা)|তথ্য.{0,24}(মনে রাখতে|সংরক্ষণ করতে|সেভ করতে).{0,24}(পারো|পারবে|পারি|পারবেন)/i.test(raw);
+  if(memoryListIntent||memoryCapabilityIntent){
+    let storedFacts=null,storageAvailable=false;
+    try{
+      storageAvailable=!!(N&&typeof N.loadMemory==='function');
+      if(storageAvailable){
+        const loaded=JSON.parse(N.loadMemory('facts')||'[]');
+        storedFacts=Array.isArray(loaded)?loaded:[];
+      }
+    }catch(e){storedFacts=null;}
+    if(storedFacts===null){
+      reply('বস, এই মুহূর্তে ফোনের Native Persistent Memory পড়তে পারছি না। তাই সংরক্ষিত তথ্য আছে কি না নিশ্চিত করে বলতে পারছি না।','sad');
+    }else if(memoryListIntent){
+      const rows=storedFacts.map(x=>String(x||'').trim()).filter(Boolean);
+      reply(rows.length?'বস, ফোনের স্থায়ী Memory-তে এখন '+rows.length+'টি তথ্য সংরক্ষিত আছে:\\n'+rows.map((x,i)=>(i+1)+'. '+x).join('\\n'):'বস, ফোনের স্থায়ী Memory সুবিধা আছে, কিন্তু এখনো কোনো ব্যক্তিগত তথ্য সংরক্ষিত নেই। আপনি নির্দিষ্ট তথ্য মনে রাখতে বললে সংরক্ষণ করতে পারব।','calm');
+    }else{
+      reply(storageAvailable?'হ্যাঁ বস, Rumin-এ ফোনের app-private Native Persistent Memory আছে। আপনি নির্দিষ্ট তথ্য মনে রাখতে বললে সেটি ফোনে সংরক্ষণ করতে পারি; এখন '+storedFacts.length+'টি তথ্য সংরক্ষিত আছে। Google Drive-এ Sync আলাদা—সেটি সফল হয়েছে কি না Native Sync status ছাড়া নিশ্চিত বলব না।':'বস, এই মুহূর্তে Native Persistent Memory bridge পাওয়া যাচ্ছে না; তাই সংরক্ষণের ক্ষমতা নিশ্চিত করতে পারছি না।','calm');
+    }
+    return true;
+  }
   // Natural-language explicit memory request. Resolve references such as "এই কথাটা মনে রেখো"
   // to the immediately preceding user statement, then persist only after Native confirms success.
   const rememberIntent=/(মনে\s*(?:রেখো|রাখো|রাখবেন)|সেভ\s*করে\s*রাখো|সংরক্ষণ\s*করে\s*রাখো|remember\s*(?:this|that|it)?)/i.test(raw);
