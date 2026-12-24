@@ -103,7 +103,7 @@
           state.accessToken=token.access_token;
           const result=await api("/v1/auth/google",{googleAccessToken:state.accessToken},false);
           state.sessionToken=result.sessionToken;state.user=result.user;
-          sessionStorage.setItem("rumin-web-session",JSON.stringify({sessionToken:state.sessionToken,user:state.user}));
+          sessionStorage.setItem("rumin-web-session",JSON.stringify({sessionToken:state.sessionToken,user:state.user,expiresAt:result.expiresAt}));
           loadChats();updateAccount();
           status.textContent="নিরাপদে লগইন হয়েছে।";
         }catch(e){status.textContent="লগইন হয়নি: "+e.message;}
@@ -181,7 +181,7 @@
   if(SR&&start){state.recognition=new SR();state.recognition.lang="bn-BD";state.recognition.interimResults=false;state.recognition.onstart=()=>{status.textContent="শুনছি…";start.disabled=true;stop.disabled=false;};state.recognition.onresult=e=>{input.value=e.results[0][0].transcript;submit(input.value);};state.recognition.onerror=e=>{status.textContent="ভয়েস ইনপুট: "+e.error;};state.recognition.onend=()=>{start.disabled=false;stop.disabled=true;};start.addEventListener("click",()=>{try{state.recognition.start();}catch(_){status.textContent="মাইক্রোফোন ইতিমধ্যে চালু আছে।";}});stop?.addEventListener("click",()=>state.recognition.stop());}
   else if(start){start.disabled=true;start.title="এই ব্রাউজারে ভয়েস ইনপুট সমর্থিত নয়";}
   stop?.addEventListener("click",()=>window.speechSynthesis?.cancel());
-  try{const saved=JSON.parse(sessionStorage.getItem("rumin-web-session")||"null");if(saved?.sessionToken&&saved?.user){state.sessionToken=saved.sessionToken;state.user=saved.user;loadChats();}}catch(_){}
+  try{const saved=JSON.parse(sessionStorage.getItem("rumin-web-session")||"null");if(saved?.sessionToken&&saved?.user&&saved?.expiresAt&&Date.parse(saved.expiresAt)>Date.now()){state.sessionToken=saved.sessionToken;state.user=saved.user;loadChats();}else{sessionStorage.removeItem("rumin-web-session");}}catch(_){sessionStorage.removeItem("rumin-web-session");}
   if(!state.user){loadChats();}
   updateAccount();
   if(!configured)status.textContent="সেটআপ বাকি: Google OAuth Client ID ও Cloud Run API URL config.js-এ যোগ করতে হবে।";
