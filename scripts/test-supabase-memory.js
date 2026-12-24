@@ -68,6 +68,8 @@ assert.ok(workflow.includes('node scripts/test-supabase-memory.js'), 'APK workfl
 assert.ok(!workflow.includes('RUMIN_CENTRAL_BROKER_URL') && !workflow.includes('Verify deployed Central Drive broker build'), 'APK build must not depend on the old Apps Script broker health check');
 assert.ok(html.includes('Private Supabase Memory — Automatic Sync'), 'Settings must identify the private Supabase memory backend');
 assert.ok(html.includes('Supabase Memory Restore'), 'Settings must expose a Supabase restore action');
+assert.ok(html.includes('(মেমোরি|স্মৃতি|memory).{0,48}(?:এখন\\\\s*)?(আছে|নাই|নেই|না|রয়েছে|রয়েছে'), 'natural Bengali questions saying memory is or is not available must be answered by the deterministic local memory handler');
+assert.ok(html.includes('হ্যাঁ বস, Rumin-এ ফোনের app-private Native Persistent Memory আছে।'), 'memory capability answers must describe the actual local persistent memory instead of blanket-denying memory');
 assert.ok(!html.includes('Google Account যাচাই করে Admin Central Drive-এ Automatic Sync'), 'Supabase sync must not require Google OAuth');
 
 assert.ok(schema.includes('enable row level security'), 'memory table must have RLS enabled');
