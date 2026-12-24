@@ -1,4 +1,4 @@
-# Rumin AI 3.0 — Google Drive + Gmail Memory (implementation stage 1)
+# Rumin AI 3.0 — Google Drive + Gmail Memory
 
 ## User-approved storage policy
 
@@ -13,8 +13,8 @@
 
 1. Add Google Identity authorization dependency and Android 7.0/API 24 minimum required by that dependency.
 2. Add encrypted Drive backup/restore using `drive.file` scope and a visible `Rumin AI Backups` folder.
-3. Include native saved facts, compact summary, chat history, persistent tasks, agent checkpoint/audit log, and selected legacy WebView memory values in the backup snapshot.
-4. Restore native facts/summary and merge task memory without overwriting same-ID local tasks; restore chat history only when the local archive is empty; restore checkpoint only when no local checkpoint exists; merge bounded audit events.
+3. Include native saved facts, compact summary, the **complete SQLite chat archive** (not just the newest 200 messages), persistent tasks, agent checkpoint/audit log, and selected legacy WebView memory values in the backup snapshot.
+4. Restore native facts/summary and merge task memory without overwriting same-ID local tasks; merge timestamped chat-history rows into an existing local archive without duplicates; restore checkpoint only when no local checkpoint exists; merge bounded audit events.
 5. Add a separate Gmail read-only authorization path using `gmail.readonly`, bounded to 20 recent search results per user action.
 6. Store Gmail metadata in the same encrypted Drive archive and show the retrieved metadata in Settings.
 
@@ -27,13 +27,13 @@
 5. Add the SHA-1 fingerprint for the exact signing certificate used by the APK (debug and permanent release fingerprints if both are used).
 6. For wider public distribution, complete the applicable Google OAuth verification requirements for the Gmail read-only scope. Do not put a Web OAuth client secret in the APK.
 
-## Explicit limitations — not yet production complete
+## Current implementation boundaries
 
-- This stage writes encrypted archives into the currently authorized user's own Google Drive. It is **not yet** the previously proposed single administrator-owned central Drive shared across all Rumin users.
+- Manual backup writes encrypted archives into the currently authorized user's own Google Drive. A separate enrolled Central Drive Broker path supports per-device encrypted snapshots in the administrator-owned Drive.
 - Central admin Drive requires a small authenticated broker/service that protects the administrator's OAuth refresh token, enforces device enrollment/tenant isolation/consent, and issues short-lived authorized operations. The admin refresh token must never be shipped in the Android APK.
-- Automatic background synchronization is not included. The current Google Identity authorization flow is user-initiated; durable background refresh requires the broker or a separately approved secure token lifecycle.
+- Central background synchronization requires a device enrollment token and WorkManager; the user-initiated Google Identity flow is needed to enroll or restore. A snapshot larger than the 8 MB local encrypted-cache limit is rejected rather than silently truncated.
 - Gmail import is metadata/snippet-only. It does not automatically turn email content into saved facts; users must decide what should become long-term memory.
-- No OAuth project/client, signing SHA-1, live Drive upload/restore, Gmail API request, or Redmi Note 8 device test is claimed by this source change. CI and configured-device validation are required.
+- Gmail metadata does not automatically become saved facts; users must decide what should become long-term semantic memory. The complete conversation archive and semantic saved facts are distinct stores.
 
 ## Device acceptance checklist
 
