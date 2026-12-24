@@ -62,7 +62,7 @@ assert.equal(context.validate({ reply: 'not JSON', _parseFailed: true }), false)
 const archiveStart = html.indexOf('function answerChatArchiveQuestion(raw){');
 const archiveEnd = html.indexOf('function local(raw){', archiveStart);
 assert.ok(archiveStart >= 0 && archiveEnd > archiveStart, 'standalone deterministic archive responder must exist');
-const archiveSource = html.slice(archiveStart, archiveEnd) + '\\nthis.answer = answerChatArchiveQuestion;';
+const archiveSource = html.slice(archiveStart, archiveEnd) + '\nthis.answer = answerChatArchiveQuestion;';
 let archiveReply = '';
 const archiveContext = {
   N: {
