@@ -8,7 +8,7 @@ This is a private, app-only memory backend for the current Rumin Android testing
 - Project ref: `jzhrngxneitdbzqtxbdn`
 - Region: `eu-west-1`
 - Organization plan: Free
-- Database quota discussed for this project: 500 MB
+- Database quota discussed for this Free project: 500 MB, shared with the existing Rumin Wi-Fi SaaS tables (not a separate 500 MB allocation)\n- Database size when this memory table was created: about 13 MB; the new memory table was 16 kB and had 0 rows
 - API URL and publishable key are supplied to the Android build as public client configuration. No service-role key is present in the app.
 
 ## Storage and access model
