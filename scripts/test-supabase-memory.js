@@ -7,7 +7,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const broker = read('app/src/main/java/com/ruminai/app/RuminSupabaseMemoryBroker.kt');
 const worker = read('app/src/main/java/com/ruminai/app/RuminCentralMemorySyncWorker.kt');
 const activity = read('app/src/main/java/com/ruminai/app/MainActivity.kt');
-const store = read('app/src/main/java/com/ruminai/app/RuminCentralSyncStore.kt');
+const store = read('app/src/main/java/com/ruminai/app/RuminCentralSyncStore.kt');\nconst restorer = read('app/src/main/java/com/ruminai/app/RuminCentralMemorySnapshotRestorer.kt');
 const crypto = read('app/src/main/java/com/ruminai/app/RuminCentralMemoryCrypto.kt');
 const gradle = read('app/build.gradle.kts');
 const workflow = read('.github/workflows/build-apk.yml');
@@ -32,6 +32,9 @@ assert.ok(worker.includes('RuminSupabaseMemoryBroker.download(applicationContext
 assert.ok(worker.includes('RuminCentralSyncStore.loadSupabaseToken(applicationContext)'), 'background worker must not reuse a legacy Drive broker token');
 assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, activeToken, encrypted, activeAccessToken)'), 'background worker must write encrypted snapshots to Supabase');
 assert.ok(worker.includes('RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, remote)'), 'remote and local memory must be merged before upload');
+assert.ok(worker.includes('RuminCentralMemorySnapshotRestorer.restore(applicationContext, mergedSnapshot)'), 'background sync must restore all merged native memory domains locally');
+assert.ok(activity.includes('RuminCentralMemorySnapshotRestorer.restore(this@MainActivity, mergedSnapshot)'), 'first connect must restore previously saved remote memory locally');
+assert.ok(restorer.includes('RuminSavedMemoryStore.save') && restorer.includes('RuminChatHistoryStore.importLegacy') && restorer.includes('RuminTaskMemoryStore.restoreMerge') && restorer.includes('AgentTaskStore.restoreIfEmpty'), 'snapshot restore must include facts, chat history, tasks and agent checkpoint');
 assert.ok(worker.includes('val activeToken = download.optString("syncToken").ifBlank { token }'), 'worker must use the rotated refresh token returned by download');
 assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, activeToken, encrypted, activeAccessToken)'), 'upload must reuse the access token from the same refresh cycle');
 assert.ok(worker.includes('message.contains("refresh token", ignoreCase = true)'), 'invalid refresh tokens must stop retrying instead of looping forever');
