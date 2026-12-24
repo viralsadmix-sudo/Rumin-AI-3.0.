@@ -78,6 +78,22 @@ def main():
     for name in ("server.js", "package.json", "README.md"):
         if not (BACKEND / name).exists():
             failures.append("missing web API backend file: " + name)
+    if (BACKEND / "server.js").exists():
+        server = (BACKEND / "server.js").read_text(encoding="utf-8")
+        for marker in (
+            "allowedOrigins.includes(origin)",
+            "db.runTransaction(async tx=>",
+            "validWebEnvelope(envelope)",
+            "ownerConfigured:OWNER_EMAILS.length>0",
+        ):
+            if marker not in server:
+                failures.append("server.js missing hardening marker: " + marker)
+        if 'allowedOrigins.includes("*")' in server:
+            failures.append("server.js must not allow wildcard CORS origins")
+    if js.exists():
+        for marker in ("saved?.expiresAt", "Date.parse(saved.expiresAt)>Date.now()"):
+            if marker not in source:
+                failures.append("assistant.js missing session-expiry check: " + marker)
     try:
         package = json.loads((BACKEND / "package.json").read_text(encoding="utf-8"))
         if package.get("name") != "rumin-web-platform-api" or "start" not in package.get("scripts", {}):
