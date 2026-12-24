@@ -1223,6 +1223,9 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun loadChatHistory(limit: Int): String =
             RuminChatHistoryStore.loadRecent(this@MainActivity, limit)
 
+        @JavascriptInterface fun loadAllChatHistory(): String =
+            RuminChatHistoryStore.loadAll(this@MainActivity)
+
         @JavascriptInterface fun getChatHistoryStats(): String =
             RuminChatHistoryStore.stats(this@MainActivity)
 
