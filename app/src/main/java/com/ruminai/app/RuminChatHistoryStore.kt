@@ -82,6 +82,23 @@ internal object RuminChatHistoryStore {
         database(context).delete(TABLE, null, null) >= 0
     } catch (_: Exception) { false }
 
+    /** Returns archive metadata without exposing conversation contents. */
+    @Synchronized fun stats(context: Context): String {
+        return try {
+            val db = database(context)
+            val count = db.rawQuery("SELECT COUNT(*) FROM $TABLE", null).use { cursor ->
+                cursor.moveToFirst()
+                cursor.getLong(0)
+            }
+            val latestAt = db.rawQuery("SELECT MAX(created_at) FROM $TABLE", null).use { cursor ->
+                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else 0L
+            }
+            JSONObject().put("count", count).put("latestAt", latestAt).toString()
+        } catch (_: Exception) {
+            JSONObject().put("count", -1).put("latestAt", 0).toString()
+        }
+    }
+
     /** Returns newest entries in chronological order for current AI context. */
     @Synchronized fun loadRecent(context: Context, requestedLimit: Int): String {
         val limit = requestedLimit.coerceIn(1, 200)
