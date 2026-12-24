@@ -18,7 +18,7 @@ const schema = read('supabase/migrations/20261224133915_rumin_app_memory_private
 assert.ok(broker.includes('/auth/v1/signup'), 'first use must create a Supabase anonymous session');
 assert.ok(broker.includes('/auth/v1/token?grant_type=refresh_token'), 'background sync must refresh expiring sessions');
 assert.ok(broker.includes('/auth/v1/user'), 'memory rows must use the authenticated Supabase user ID');
-assert.ok(broker.includes('/rest/v1/rumin_app_memory?on_conflict=user_id'), 'memory must be upserted into the private per-user row');
+assert.ok(broker.includes('/rest/v1/$TABLE?on_conflict=user_id') && broker.includes('private const val TABLE = "rumin_app_memory"'), 'memory must be upserted into the private per-user row');
 assert.ok(broker.includes('setRequestProperty("apikey", publishableKey())'), 'requests must include the public publishable key');
 assert.ok(broker.includes('setRequestProperty("Authorization", "Bearer $accessToken")'), 'database requests must use the Supabase user JWT');
 assert.ok(broker.includes('RuminCentralSyncStore.saveSupabaseToken(context, rotatedRefresh)'), 'rotated refresh tokens must be persisted encrypted');
