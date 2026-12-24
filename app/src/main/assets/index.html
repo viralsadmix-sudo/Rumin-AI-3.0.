@@ -2500,7 +2500,7 @@ function getModeInstruction(){
   return style+' ভয়েস কথোপকথনে নিজে থেকে কোনো সম্ভাষণ বা greeting বলবে না—“নমস্কার”, “আসসালামু আলাইকুম” বা “হ্যালো” দিয়ে উত্তর শুরু করবে না। ব্যবহারকারী সম্ভাষণ করলে সংক্ষিপ্তভাবে উত্তর দিতে পারো, তারপর সরাসরি প্রসঙ্গে যাবে। ব্যবহারকারী স্পষ্টভাবে “আমার সাথে গার্লফ্রেন্ডের মতো আচরণ করো” বললেই শুধু girlfriend mode চালু করবে। “স্বাভাবিক হও” বা “আগের মতো কথা বলো” বললে default mode-এ ফিরবে। শুধু মোড নিয়ে আলোচনা করলেই মোড বদলাবে না।';
 }
 function afterReply(){
-  LS.set('ruminGreetDate',new Date().toDateString());
+  // Voice mode no longer tracks or emits daily greetings.
 }
 function checkModeCommand(text){
   const t=String(text||'').normalize('NFC').replace(/\s+/g,'').replace(/[।,.!?！？]/g,'').toLocaleLowerCase();
