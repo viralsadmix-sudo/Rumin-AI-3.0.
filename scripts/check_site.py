@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 BACKEND = ROOT / "backend" / "web-platform-node"
 REQUIRED = {
-    "index.html": ['id="messages"', 'id="chat-form"', 'id="chat-input"', 'id="voice-start"', "control-center.html", "google-login", "memory-save", "file-input"],
+    "index.html": ['id="messages"', 'id="chat-form"', 'id="chat-input"', 'id="voice-start"', "control-center.html", "google-login", "memory-save", "file-input", "new-chat", "chat-select"],
     "control-center.html": ["Google Login & User Accounts", "Owner / Developer Admin", "Google Drive Memory"],
     "privacy.html": ["Privacy Policy", "viralsadmix@gmail.com"],
     "security.html": ["Report a vulnerability"],
