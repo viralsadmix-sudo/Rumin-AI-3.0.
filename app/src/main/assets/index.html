@@ -835,7 +835,7 @@ function answerChatArchiveQuestion(raw){
       const syncError=centralEnabled&&N&&typeof N.getCentralMemorySyncError==='function'?String(N.getCentralMemorySyncError()||''):'';
       const syncText=syncState==='synced'?'Central Memory Sync-এর সর্বশেষ অবস্থা সফল।':syncState==='pending'||syncState==='syncing'||syncState==='retrying'?'Central Memory Sync-এর অবস্থা '+syncState+'; আপলোড সম্পন্ন হয়েছে বলে এখনো নিশ্চিত করছি না।':syncState==='failed'?'Central Memory Sync ব্যর্থ হয়েছে'+(syncError?': '+syncError:'')+'.':'Central Memory Sync-এর অবস্থা এখনো নিশ্চিত নয়।';
       const cloudText=centralEnabled?syncText:'এই ডিভাইসে Central Memory Sync সংযুক্ত নেই। Settings-এর Google Drive Backup/Restore আলাদা ম্যানুয়াল ব্যবস্থা।';
-      reply('হ্যাঁ বস, Rumin-এর কথোপকথন ফোনের app-private SQLite Archive-এ স্বয়ংক্রিয়ভাবে জমা হয়। বর্তমানে মোট '+total+'টি বার্তার রেকর্ড আছে। Chat স্ক্রিনে সর্বশেষ ১০০টি দেখানো হয়। '+cloudText+' গুরুত্বপূর্ণ সীমাবদ্ধতা: বর্তমান Cloud Snapshot-এ সর্বশেষ ২০০টি বার্তাই অন্তর্ভুক্ত হয়; তাই পুরো পুরোনো Archive Drive-এ আছে—এমন দাবি করছি না।','calm');
+      reply('হ্যাঁ বস, Rumin-এর কথোপকথন ফোনের app-private SQLite Archive-এ স্বয়ংক্রিয়ভাবে জমা হয়। বর্তমানে মোট '+total+'টি বার্তার রেকর্ড আছে। Chat স্ক্রিনে সর্বশেষ ১০০টি দেখানো হয়। '+cloudText+' Cloud Snapshot-এ এখন সম্পূর্ণ SQLite কথোপকথন Archive অন্তর্ভুক্ত হয়; Snapshot-এর ৮ MB নিরাপত্তা-সীমা ছাড়ালে Sync সফল দেখানো হবে না।','calm');
     }
     return true;
   }
@@ -2837,7 +2837,7 @@ function buildRuminCloudSnapshot(){
   const native={
     savedFacts:N&&typeof N.loadMemory==='function'?N.loadMemory('facts'):'[]',
     savedSummary:N&&typeof N.loadMemory==='function'?N.loadMemory('summary'):'null',
-    chatHistory:N&&typeof N.loadChatHistory==='function'?N.loadChatHistory(200):'[]',
+    chatHistory:N&&typeof N.loadAllChatHistory==='function'?N.loadAllChatHistory():(N&&typeof N.loadChatHistory==='function'?N.loadChatHistory(200):'[]'),
     tasks:N&&typeof N.listPersistentTasks==='function'?N.listPersistentTasks(false):'[]',
     checkpoint:N&&typeof N.loadAgentCheckpoint==='function'?N.loadAgentCheckpoint():'',
     auditLog:N&&typeof N.loadAgentAuditLog==='function'?N.loadAgentAuditLog():'[]'
