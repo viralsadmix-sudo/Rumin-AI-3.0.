@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     @Volatile private var elevenLabsAudioTrack: android.media.AudioTrack? = null
     @Volatile private var elevenLabsSynthesisCall: okhttp3.Call? = null
     @Volatile private var elevenLabsRequestGeneration: Long = 0L
+    @Volatile private var liveVoiceOutputSuppressed: Boolean = false
     private var ttsReady = false
     private var pendingPermissionRequest: PermissionRequest? = null
     private var pendingNativeSpeech = false
@@ -307,7 +308,9 @@ class MainActivity : ComponentActivity() {
             isBusy = { textToSpeech?.isSpeaking == true || RuminLiveVoiceService.current != null },
             speak = { message ->
                 runOnUiThread {
-                    if (ttsReady) textToSpeech?.speak(message, TextToSpeech.QUEUE_ADD, null, "rumin_proactive_companion")
+                    if (ttsReady && !shouldSuppressDeviceSpeech()) {
+                        textToSpeech?.speak(message, TextToSpeech.QUEUE_ADD, null, "rumin_proactive_companion")
+                    }
                 }
             }
         )
@@ -1296,7 +1299,14 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun describeCurrentScreen(): Boolean {
             ScreenReader.describeCurrentScreen { description ->
                 runOnUiThread {
-                    if (ttsReady) textToSpeech?.speak(description, TextToSpeech.QUEUE_ADD, null, "rumin_screen_reader")
+                    if (shouldSuppressDeviceSpeech()) {
+                        val sent = RuminLiveVoiceService.current?.sendContextText(
+                            "বর্তমান ফোনের স্ক্রিনের পাঠযোগ্য বিবরণ: $description"
+                        ) == true
+                        if (!sent) reportLiveVoice("স্ক্রিনের লেখা পাওয়া গেছে, কিন্তু সক্রিয় Live session-এ পাঠানো যায়নি।", "listening")
+                    } else if (ttsReady) {
+                        textToSpeech?.speak(description, TextToSpeech.QUEUE_ADD, null, "rumin_screen_reader")
+                    }
                     if (::webView.isInitialized) webView.evaluateJavascript(
                         "window.onRuminScreenRead && window.onRuminScreenRead(${JSONObject.quote(description)})", null
                     )
@@ -1325,6 +1335,7 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun stopLiveVoice() {
             runOnUiThread {
+                liveVoiceOutputSuppressed = false
                 val intent = Intent(this@MainActivity, RuminLiveVoiceService::class.java).apply { action = RuminLiveVoiceService.ACTION_STOP }
                 startService(intent)
                 reportLiveVoice("লাইভ ভয়েস বন্ধ করা হয়েছে", "stopped")
@@ -1753,6 +1764,8 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun speakText(text: String) {
             runOnUiThread {
+                // Live Voice owns the microphone/speaker path; never let phone TTS overlap it.
+                if (shouldSuppressDeviceSpeech()) return@runOnUiThread
                 val tts = textToSpeech
                 if (tts == null || !ttsReady) {
                     webView.evaluateJavascript("window.onNativeTtsError && window.onNativeTtsError('ফোনের বাংলা Text-to-Speech প্রস্তুত নয়। Settings থেকে Bengali voice data ইনস্টল করুন।')", null)
@@ -1796,6 +1809,8 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun speakElevenLabs(text: String): Boolean {
+            // Do not start a second speech engine during a Live session.
+            if (shouldSuppressDeviceSpeech()) return false
             val spoken = text.trim().take(4000)
             if (spoken.isBlank()) return false
             val key = SecureApiKeyStore.get(this@MainActivity, "rumin_elevenlabs_key")
@@ -1829,7 +1844,7 @@ class MainActivity : ComponentActivity() {
                             if (elevenLabsSynthesisCall === synthesisCall) elevenLabsSynthesisCall = null
                         }
                     }
-                    if (requestGeneration != elevenLabsRequestGeneration) return@execute
+                    if (requestGeneration != elevenLabsRequestGeneration || shouldSuppressDeviceSpeech()) return@execute
                     val minBuffer = android.media.AudioTrack.getMinBufferSize(
                         24000,
                         android.media.AudioFormat.CHANNEL_OUT_MONO,
@@ -1895,6 +1910,7 @@ class MainActivity : ComponentActivity() {
                     try { track?.pause(); track?.flush(); track?.stop(); track?.release() } catch (_: Exception) {}
                     if (requestGeneration != elevenLabsRequestGeneration) return@execute
                     runOnUiThread {
+                        if (shouldSuppressDeviceSpeech()) return@runOnUiThread
                         if (ttsReady) {
                             textToSpeech?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "rumin_elevenlabs_fallback")
                             if (::webView.isInitialized) webView.evaluateJavascript(
@@ -2874,6 +2890,26 @@ class MainActivity : ComponentActivity() {
     }
 
 
+    private fun shouldSuppressDeviceSpeech(): Boolean =
+        LiveVoiceOutputPolicy.shouldSuppressDeviceSpeech(
+            liveVoiceOutputSuppressed || RuminLiveVoiceService.current?.isLiveVoiceActive() == true
+        )
+
+    /** Cancel every already-started non-Live speech path before Live takes audio ownership. */
+    private fun stopNonLiveSpeechForLiveVoice() {
+        textToSpeech?.stop()
+        synchronized(this) {
+            elevenLabsRequestGeneration += 1L
+            elevenLabsSynthesisCall?.cancel()
+            elevenLabsSynthesisCall = null
+            elevenLabsAudioTrack?.let { track ->
+                elevenLabsAudioTrack = null
+                try { track.pause(); track.flush(); track.stop() } catch (_: Exception) {}
+                try { track.release() } catch (_: Exception) {}
+            }
+        }
+    }
+
     private fun reportLiveVoice(message: String, state: String) {
         if (!::webView.isInitialized) return
         runOnUiThread {
@@ -2882,6 +2918,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startLiveVoiceInternal(key: String) {
+        liveVoiceOutputSuppressed = true
+        stopNonLiveSpeechForLiveVoice()
         val launchWithMode: (String) -> Unit = { modeInstruction ->
             try {
                 val intent = Intent(this, RuminLiveVoiceService::class.java).apply {
@@ -2897,6 +2935,7 @@ class MainActivity : ComponentActivity() {
                 androidx.core.content.ContextCompat.startForegroundService(this, intent)
                 reportLiveVoice("ব্যাকগ্রাউন্ড Live Voice Service চালু হচ্ছে…", "connecting")
             } catch (e: Exception) {
+                liveVoiceOutputSuppressed = false
                 reportLiveVoice("Background Voice Service চালু করা যায়নি: ${e.message ?: "Android অনুমতি/সার্ভিস পরীক্ষা করুন"}", "stopped")
             }
         }
@@ -2916,6 +2955,7 @@ class MainActivity : ComponentActivity() {
                 launchWithMode("")
             }
         } catch (e: Exception) {
+            liveVoiceOutputSuppressed = false
             reportLiveVoice("Live Voice-এর কথোপকথন মোড পড়া যায়নি: ${e.message ?: "অজানা সমস্যা"}", "stopped")
         }
     }
