@@ -2493,19 +2493,14 @@ if(LS.get('ruminGfModePolicyVersion','')!==RUMIN_MODE_POLICY_VERSION){
   LS.set('ruminGfModePolicyVersion',RUMIN_MODE_POLICY_VERSION);
 }
 function getModeInstruction(){
-  const today=new Date().toDateString();
-  const greeted=LS.get('ruminGreetDate','')===today;
   const girlfriendMode=LS.get('ruminGfMode','0')==='1';
   const style=girlfriendMode
     ? 'বর্তমান মোড: গার্লফ্রেন্ড মোড স্পষ্টভাবে চালু। স্বাভাবিক ও আন্তরিকভাবে তুমি/তোমার ব্যবহার করতে পারো; বাবু/সোনা/জান-এর মতো আদুরে সম্বোধন মাঝে মাঝে, প্রসঙ্গ অনুযায়ী ব্যবহার করবে—প্রতি বাক্যে নয়।'
     : 'বর্তমান মোড: ডিফল্ট সম্মানসূচক। সবসময় আপনি/আপনার ব্যবহার করবে; তুমি/তোমার, বাবু/সোনা/জান/পাগল বা রোমান্টিক সম্বোধন করবে না।';
-  const greeting=greeted
-    ? 'আজ greeting ইতিমধ্যে দেওয়া হয়েছে; আজ আর greeting দেবে না।'
-    : 'আজ greeting এখনো দেওয়া হয়নি। অ্যাপ চালু বা reconnect হলে নিজে থেকে কথা শুরু করবে না; ব্যবহারকারী প্রথমে কথা বললে উত্তরের শুরুতে একবার “আসসালামু আলাইকুম, বস! আমি রুমিন।” বলতে পারো।';
-  return style+' '+greeting+' ব্যবহারকারী স্পষ্টভাবে “আমার সাথে গার্লফ্রেন্ডের মতো আচরণ করো” বললেই শুধু girlfriend mode চালু করবে। “স্বাভাবিক হও” বা “আগের মতো কথা বলো” বললে default mode-এ ফিরবে। শুধু মোড নিয়ে আলোচনা করলেই মোড বদলাবে না।';
+  return style+' ভয়েস কথোপকথনে নিজে থেকে কোনো সম্ভাষণ বা greeting বলবে না—“নমস্কার”, “আসসালামু আলাইকুম” বা “হ্যালো” দিয়ে উত্তর শুরু করবে না। ব্যবহারকারী সম্ভাষণ করলে সংক্ষিপ্তভাবে উত্তর দিতে পারো, তারপর সরাসরি প্রসঙ্গে যাবে। ব্যবহারকারী স্পষ্টভাবে “আমার সাথে গার্লফ্রেন্ডের মতো আচরণ করো” বললেই শুধু girlfriend mode চালু করবে। “স্বাভাবিক হও” বা “আগের মতো কথা বলো” বললে default mode-এ ফিরবে। শুধু মোড নিয়ে আলোচনা করলেই মোড বদলাবে না।';
 }
 function afterReply(){
-  LS.set('ruminGreetDate',new Date().toDateString());
+  // Voice mode no longer tracks or emits daily greetings.
 }
 function checkModeCommand(text){
   const t=String(text||'').normalize('NFC').replace(/\s+/g,'').replace(/[।,.!?！？]/g,'').toLocaleLowerCase();
@@ -2817,6 +2812,9 @@ window.flushRuminCentralMemorySnapshot=()=>{
 })();
 window.onRuminCloudMemoryStatus=(ok,message)=>{
   const el=$('cloudMemoryStatus');if(el)el.textContent=message|| (ok?'Google Memory কাজ সম্পন্ন':'Google Memory কাজ ব্যর্থ');
+  // Keep the password available for retry after authorization, recovery-key or network errors.
+  // Clear it only after the requested operation has reported success.
+  if(ok){const passwordField=$('cloudMemoryPassword');if(passwordField)passwordField.value='';}
   const account=N&&typeof N.getGoogleAccountEmail==='function'?N.getGoogleAccountEmail():'';
   if(account)$('googleMemoryAccount').textContent='সংযুক্ত Google Account: '+account;
 };
@@ -2882,7 +2880,6 @@ on('centralMemoryEnable',()=>{
   if(!N||typeof N.startCentralMemorySync!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Central Memory Broker সুবিধা নেই।';return}
   $('cloudMemoryStatus').textContent='Google Account যাচাই করে Admin Central Drive-এ Automatic Sync চালু হচ্ছে…';
   N.startCentralMemorySync(buildRuminCloudSnapshot(),password);
-   $('cloudMemoryPassword').value='';
 });
 on('centralMemoryRestore',()=>{
   const password=$('cloudMemoryPassword').value||'';
@@ -2890,7 +2887,6 @@ on('centralMemoryRestore',()=>{
   if(!N||typeof N.startCentralMemoryRestore!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Central Restore সুবিধা নেই।';return}
   $('cloudMemoryStatus').textContent='Google Account যাচাই করে Admin Central Drive থেকে Memory Restore হচ্ছে…';
   N.startCentralMemoryRestore(password);
-   $('cloudMemoryPassword').value='';
 });
 on('centralMemoryRevoke',()=>{
   if(!N||typeof N.revokeCentralMemorySync!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Central Sync বন্ধ করার সুবিধা নেই।';return}
@@ -2907,7 +2903,6 @@ on('gmailMemorySync',()=>{
   if(!N||typeof N.startGmailMemorySync!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Gmail Memory সুবিধা নেই।';return}
   $('cloudMemoryStatus').textContent='Gmail অনুমতি নিয়ে নির্বাচিত Query-এর ইমেইল metadata পড়া হচ্ছে এবং Drive-এ এনক্রিপ্টেড সংরক্ষণ হচ্ছে…';
   N.startGmailMemorySync(buildRuminCloudSnapshot(),query,password);
-   $('cloudMemoryPassword').value='';
 });
 on('clr',()=>{const ok=N&&typeof N.clearChatHistory==='function'&&N.clearChatHistory();if(!ok){status('সংরক্ষিত ইতিহাস মুছতে সমস্যা হয়েছে');return}hist=[];LS.set('rumin_text_history','[]');LS.set('rumin_voice_history','[]');$('log').innerHTML='';$('set').classList.remove('open');status('সংরক্ষিত কথোপকথন মুছে ফেলা হয়েছে')});
 on('perm',()=>{$('set').classList.remove('open');if(!N||typeof N.performCommand!=='function'){status('Native permission bridge পাওয়া যায়নি।');return}try{N.performCommand('requestpermissions','','','');setTimeout(()=>{try{if(N&&typeof N.performCommand==='function')N.performCommand('accessibility','','','')}catch(e){status('Accessibility Settings খোলা যায়নি। ফোনের Settings থেকে RUMIN AI চালু করুন।')}},7000)}catch(e){status('অনুমতির অনুরোধ পাঠানো যায়নি: '+(e.message||'অজানা সমস্যা'))}});

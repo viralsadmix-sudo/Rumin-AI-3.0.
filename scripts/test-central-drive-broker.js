@@ -67,9 +67,13 @@ assert.ok(html.includes("syncState==='failed'"), 'Settings must show terminal fa
 assert.ok(html.includes("mergeableArrays=new Set(['rumin_text_history','rumin_voice_history'"), 'restore must merge remote text and voice histories instead of ignoring them when local keys already exist');
 assert.match(html, /N\.startDriveMemoryBackup\(buildRuminCloudSnapshot\(\),password\);\s*\$\('cloudMemoryPassword'\)\.value='';/, 'Drive backup must clear the password input immediately after native handoff');
 assert.match(html, /N\.startDriveMemoryRestore\(password\);\s*\$\('cloudMemoryPassword'\)\.value='';/, 'Drive restore must clear the password input immediately after native handoff');
-assert.match(html, /N\.startCentralMemorySync\(buildRuminCloudSnapshot\(\),password\);\s*\$\('cloudMemoryPassword'\)\.value='';/, 'Central Memory enrollment must clear the password input immediately after native handoff');
-assert.match(html, /N\.startCentralMemoryRestore\(password\);\s*\$\('cloudMemoryPassword'\)\.value='';/, 'Central Memory restore must clear the password input immediately after native handoff');
-assert.match(html, /N\.startGmailMemorySync\(buildRuminCloudSnapshot\(\),query,password\);\s*\$\('cloudMemoryPassword'\)\.value='';/, 'Gmail metadata sync must clear the password input immediately after native handoff');
+assert.match(html, /N\.startCentralMemorySync\(buildRuminCloudSnapshot\(\),password\);/, 'Central Memory enrollment must hand off the password to native authorization');
+assert.doesNotMatch(html, /N\.startCentralMemorySync\(buildRuminCloudSnapshot\(\),password\);\s*\$\('cloudMemoryPassword'\)\.value='';/, 'Central Memory enrollment must retain the password until the result is known');
+assert.match(html, /N\.startCentralMemoryRestore\(password\);/, 'Central Memory restore must hand off the password to native authorization');
+assert.doesNotMatch(html, /N\.startCentralMemoryRestore\(password\);\s*\$\('cloudMemoryPassword'\)\.value='';/, 'Central Memory restore must retain the password until the result is known');
+assert.match(html, /N\.startGmailMemorySync\(buildRuminCloudSnapshot\(\),query,password\);/, 'Gmail metadata sync must hand off the password to native authorization');
+assert.doesNotMatch(html, /N\.startGmailMemorySync\(buildRuminCloudSnapshot\(\),query,password\);\s*\$\('cloudMemoryPassword'\)\.value='';/, 'Gmail metadata sync must retain the password until the result is known');
+assert.match(html, /if\(ok\)\{const passwordField=\$\('cloudMemoryPassword'\);if\(passwordField\)passwordField\.value='';\}/, 'Memory password should be cleared only after a successful native result');
 
 
 

@@ -50,13 +50,16 @@ requireMatch(service, /EXTRA_MODE_INSTRUCTION/,'Live Voice service must retain t
 requireMatch(live, /conversationModeInstruction/,'Gemini Live system instruction must receive the selected conversation mode.');
 requireMatch(live, /set_conversation_mode/,'Live Voice must expose an explicit mode-switch tool.');
 requireMatch(html, /function getModeInstruction\(\)/,'WebView must build the current language-mode instruction.');
+requireMatch(html, /ভয়েস কথোপকথনে নিজে থেকে কোনো সম্ভাষণ বা greeting বলবে না/,'Voice mode instruction must prohibit greetings.');
 requireMatch(html, /function checkModeCommand\(text\)/,'WebView must only change mode on explicit natural-language commands.');
 requireMatch(html, /function afterReply\(\)/,'WebView must persist the daily greeting after an assistant reply.');
 requireMatch(live, /ডিফল্টে সম্মানসূচক “আপনি\/আপনার” ব্যবহার করবে/,'Live Voice default must use respectful address.');
+requireMatch(live, /ভয়েস কথোপকথনে নিজে থেকে কোনো greeting বা সম্ভাষণ বলবে না/,'Live Voice must never initiate a greeting.');
 forbidMatch(live, /রোমান্টিক ও আদুরে কথার ধরন/,'Live Voice must not default to romantic/affectionate mode.');
 forbidMatch(live, /ঠিক আছে সোনা, করছি/,'Live Voice action acknowledgements must not use affectionate terms by default.');
 
-requireMatch(live, /নিজে থেকে কথা শুরু করবে না[\s\S]{0,400}কীভাবে সাহায্য করতে পারি/,'Live Voice system instruction must prohibit unsolicited greetings and generic help prompts.');
+requireMatch(live, /নিজে থেকে কথা শুরু করবে না[\s\S]{0,400}কীভাবে সাহায্য করতে পারি/,'Live Voice system instruction must prohibit unsolicited speech and generic help prompts.');
+forbidMatch(live, /আজ greeting বাকি থাকলে[\s\S]{0,120}একবার সংক্ষিপ্ত greeting দিতে পারবে/,'Live Voice must not offer a once-per-day greeting.');
 requireMatch(live, /rows\.length\(\) - 20/,'Live Voice should restore a useful recent history window.');
 requireMatch(store, /ORDER BY id DESC LIMIT \?/,'Conversation archive must retrieve the most recent persisted turns.');
 console.log('PASS: no repeated startup greeting; Live Voice restores durable recent conversation context.');
@@ -103,3 +106,18 @@ requireMatch(centralCrypto, /Android Keystore দিয়ে Memory key খো�
 requireMatch(centralCrypto, /encrypted snapshot যাচাই করা যায়নি/,
   'Central snapshot authentication failure must be distinct from a wrong password.');
 console.log('PASS: explicit-only affectionate mode and readable encrypted-memory recovery errors.');
+
+// Memory UI must retain the password while an operation is pending or fails, clearing it only on success.
+const gmailHandler = html.slice(html.indexOf("on('gmailMemorySync'"), html.indexOf("on('clr'", html.indexOf("on('gmailMemorySync'")));
+assert(gmailHandler.includes('N.startGmailMemorySync(buildRuminCloudSnapshot(),query,password);'), 'Gmail sync must invoke the native operation.');
+assert(!gmailHandler.includes("$('cloudMemoryPassword').value='';"), 'Gmail sync must not clear the password before a result.');
+const centralHandler = html.slice(html.indexOf("on('centralMemoryEnable'"), html.indexOf("on('centralMemoryRevoke'", html.indexOf("on('centralMemoryEnable'")));
+assert(!centralHandler.includes("$('cloudMemoryPassword').value='';"), 'Central enrollment must not clear the password before a result.');
+requireMatch(html, /if\(ok\)\{const passwordField=\$\('cloudMemoryPassword'\);if\(passwordField\)passwordField\.value='';\}/, 'Memory password should clear only after success.');
+const enrollStart = main.indexOf('"central_enroll" -> {');
+const enrollEnd = main.indexOf('"central_restore" -> {', enrollStart);
+const enrollFlow = main.slice(enrollStart, enrollEnd);
+assert.ok(enrollStart >= 0 && enrollEnd > enrollStart, 'Central enrollment flow must remain present.');
+assert.ok(enrollFlow.indexOf('RuminCentralMemoryCrypto.decryptSnapshot') >= 0, 'Central enrollment must authenticate an existing envelope.');
+assert.ok(enrollFlow.indexOf('RuminCentralSyncStore.saveToken') > enrollFlow.indexOf('RuminCentralMemoryCrypto.decryptSnapshot'), 'Central enrollment token must be saved only after successful decryption.');
+console.log('PASS: Gmail/Central Memory preserve password on failure and defer Central enrollment token until authentication.');

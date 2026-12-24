@@ -768,7 +768,6 @@ class MainActivity : ComponentActivity() {
                     "central_enroll" -> {
                         val enrollment = RuminCentralMemoryBroker.enroll(accessToken, RuminCentralSyncStore.deviceId(this@MainActivity))
                         val syncToken = enrollment.getString("syncToken")
-                        RuminCentralSyncStore.saveToken(this@MainActivity, syncToken)
                         val download = RuminCentralMemoryBroker.download(syncToken)
                         var mergedSnapshot = snapshot
                         if (download.optBoolean("ok")) {
@@ -794,6 +793,9 @@ class MainActivity : ComponentActivity() {
                             throw IllegalStateException(download.optString("message").ifBlank { "Central Memory enrollment could not read existing memory." })
                         }
                         RuminCentralSyncStore.cacheSnapshot(this@MainActivity, mergedSnapshot)
+                        // Persist the device token only after the existing central envelope has
+                        // been unlocked (or a first-time recovery key has been initialized).
+                        RuminCentralSyncStore.saveToken(this@MainActivity, syncToken)
                         RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
                         RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
                         notifyCloudMemory(true, "Google অনুমোদন সফল ($email)। সব ডিভাইসের Memory মিলিয়ে encrypted Sync queue-তে রাখা হয়েছে।")
@@ -801,7 +803,6 @@ class MainActivity : ComponentActivity() {
                     "central_restore" -> {
                         val enrollment = RuminCentralMemoryBroker.enroll(accessToken, RuminCentralSyncStore.deviceId(this@MainActivity))
                         val syncToken = enrollment.getString("syncToken")
-                        RuminCentralSyncStore.saveToken(this@MainActivity, syncToken)
                         val download = RuminCentralMemoryBroker.download(syncToken)
                         require(download.optBoolean("ok")) {
                             download.optString("message").ifBlank { "Admin Central Drive-এ কোনো Memory পাওয়া যায়নি।" }
@@ -829,6 +830,9 @@ class MainActivity : ComponentActivity() {
                             "Central Memory backup-এর format সঠিক নয়।"
                         }
                         RuminCentralSyncStore.cacheSnapshot(this@MainActivity, restored)
+                        // Do not mark this device as enrolled until the remote memory has
+                        // been authenticated with the supplied recovery password.
+                        RuminCentralSyncStore.saveToken(this@MainActivity, syncToken)
                         RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
                         RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
                         runOnUiThread {

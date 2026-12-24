@@ -86,8 +86,9 @@ if (!modeContext.getModeInstruction().includes("গার্লফ্রেন�
 if (modeContext.checkModeCommand("আগের মতো কথা বলো") !== "default") throw new Error("Natural-language reset command was not recognized");
 if (modeStore.get("ruminGfMode") !== "0") throw new Error("Default mode was not persisted");
 modeContext.afterReply();
-if (modeStore.get("ruminGreetDate") !== new Date().toDateString()) throw new Error("Daily greeting date was not persisted after reply");
-if (!modeContext.getModeInstruction().includes("আজ greeting ইতিমধ্যে দেওয়া হয়েছে")) throw new Error("Daily greeting suppression is missing");
+if (modeStore.has("ruminGreetDate")) throw new Error("Voice replies must not persist a daily greeting state");
+if (!modeContext.getModeInstruction().includes("ভয়েস কথোপকথনে নিজে থেকে কোনো সম্ভাষণ")) throw new Error("Voice greeting prohibition is missing");
+if (modeContext.getModeInstruction().includes("আজ greeting")) throw new Error("Daily greeting prompt must be removed from voice mode");
 
 // A follow-up request to play a numbered video after opening YouTube must reach the screen Agent.
 const ytStart = html.indexOf("function isYouTubePlaybackRequest(raw){");
