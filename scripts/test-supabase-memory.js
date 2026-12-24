@@ -13,7 +13,8 @@ const crypto = read('app/src/main/java/com/ruminai/app/RuminCentralMemoryCrypto.
 const gradle = read('app/build.gradle.kts');
 const workflow = read('.github/workflows/build-apk.yml');
 const html = read('app/src/main/assets/index.html');
-const schema = read('supabase/migrations/20261224133915_rumin_app_memory_private_encrypted.sql');\nconst restrictiveSchema = read('supabase/migrations/20261224135232_rumin_app_memory_anonymous_restrictive_policy.sql');
+const schema = read('supabase/migrations/20261224133915_rumin_app_memory_private_encrypted.sql');
+const restrictiveSchema = read('supabase/migrations/20261224135232_rumin_app_memory_anonymous_restrictive_policy.sql');
 
 assert.ok(broker.includes('/auth/v1/signup'), 'first use must create a Supabase anonymous session');
 assert.ok(broker.includes('/auth/v1/token?grant_type=refresh_token'), 'background sync must refresh expiring sessions');
