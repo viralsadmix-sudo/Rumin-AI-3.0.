@@ -17,8 +17,8 @@ internal class RuminCentralMemorySyncWorker(
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        if (!RuminCentralMemoryBroker.isConfigured()) {
-            RuminCentralSyncStore.markSyncFailed(applicationContext, "Central Drive Broker URL is not configured.")
+        if (!RuminSupabaseMemoryBroker.isConfigured()) {
+            RuminCentralSyncStore.markSyncFailed(applicationContext, "Supabase Memory URL/Publishable Key is not configured.")
             return Result.failure()
         }
         val token = try { RuminCentralSyncStore.loadToken(applicationContext) } catch (_: Exception) { null }
@@ -35,7 +35,7 @@ internal class RuminCentralMemorySyncWorker(
         return try {
             // Pull every device snapshot before uploading. The broker stores one file per
             // installation, so a stale device cannot overwrite another device's memory.
-            val download = RuminCentralMemoryBroker.download(token)
+            val download = RuminSupabaseMemoryBroker.download(applicationContext, token)
             var mergedSnapshot: String = snapshot
             if (download.optBoolean("ok")) {
                 val envelopes = download.optJSONArray("envelopes")
@@ -68,7 +68,7 @@ internal class RuminCentralMemorySyncWorker(
                 return Result.success()
             }
             val encrypted = RuminCentralMemoryCrypto.encryptSnapshot(applicationContext, mergedSnapshot)
-            val response = RuminCentralMemoryBroker.upload(token, encrypted)
+            val response = RuminSupabaseMemoryBroker.upload(applicationContext, token, encrypted)
             if (!response.optBoolean("ok")) {
                 val code = response.optString("code")
                 val message = response.optString("message").ifBlank { "Central Memory upload was rejected." }
@@ -82,7 +82,7 @@ internal class RuminCentralMemorySyncWorker(
             RuminCentralSyncStore.markSynced(applicationContext, mergedSnapshot)
             Result.success()
         } catch (error: Exception) {
-            val message = error.message ?: "Central Memory upload failed."
+            val message = error.message ?: "Supabase Memory upload failed."
             if (message.contains("401") || message.contains("revoked", ignoreCase = true) ||
                 message.contains("enrolled", ignoreCase = true)) {
                 RuminCentralSyncStore.markSyncFailed(applicationContext, message)
