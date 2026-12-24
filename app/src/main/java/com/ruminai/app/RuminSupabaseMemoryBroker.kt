@@ -42,10 +42,10 @@ internal object RuminSupabaseMemoryBroker {
         }
 
         val response = try {
-            request(
+            JSONObject(request(
                 "POST", "/auth/v1/signup",
                 body = JSONObject().put("data", JSONObject().put("device_id", deviceId))
-            )
+            ))
         } catch (error: Exception) {
             val detail = error.message.orEmpty()
             if (detail.contains("anonymous", true) || detail.contains("disabled", true)) {
@@ -118,10 +118,10 @@ internal object RuminSupabaseMemoryBroker {
         val storedToken = try { RuminCentralSyncStore.loadSupabaseToken(context) } catch (_: Exception) { null }
         val currentRefreshToken = storedToken?.takeIf { it.isNotBlank() } ?: refreshToken
         require(currentRefreshToken.isNotBlank()) { "Supabase Memory session পাওয়া যায়নি। আবার Connect করুন।" }
-        val response = request(
+        val response = JSONObject(request(
             "POST", "/auth/v1/token?grant_type=refresh_token",
             body = JSONObject().put("refresh_token", currentRefreshToken)
-        )
+        ))
         val access = response.optString("access_token")
         val rotatedRefresh = response.optString("refresh_token").ifBlank { refreshToken }
         val userId = response.optJSONObject("user")?.optString("id")
