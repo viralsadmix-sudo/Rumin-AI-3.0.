@@ -46,7 +46,7 @@ internal object RuminCentralMemorySnapshotMerger {
                 native.put(
                     key,
                     if (key == "tasks") mergeTasksById(remoteValue, localValue, 1000)
-                    else mergeArrayStrings(remoteValue, localValue, if (key == "chatHistory") 500 else 1000)
+                    else mergeArrayStrings(remoteValue, localValue, if (key == "chatHistory") Int.MAX_VALUE else 1000)
                 )
             }
         }
