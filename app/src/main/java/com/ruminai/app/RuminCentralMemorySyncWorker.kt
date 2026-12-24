@@ -21,7 +21,7 @@ internal class RuminCentralMemorySyncWorker(
             RuminCentralSyncStore.markSyncFailed(applicationContext, "Supabase Memory URL/Publishable Key is not configured.")
             return Result.failure()
         }
-        val token = try { RuminCentralSyncStore.loadToken(applicationContext) } catch (_: Exception) { null }
+        val token = try { RuminCentralSyncStore.loadSupabaseToken(applicationContext) } catch (_: Exception) { null }
         if (token.isNullOrBlank()) {
             RuminCentralSyncStore.markSyncFailed(applicationContext, "This device is not enrolled in Central Memory.")
             return Result.failure()
