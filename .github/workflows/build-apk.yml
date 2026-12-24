@@ -3,7 +3,7 @@ name: Build Rumin AI 3.0 APK
 on:
   workflow_dispatch:
   push:
-    branches: ["main", "integration/rumin-agent-release-2026-12-09"]
+    branches: ["main", "integration/rumin-agent-release-2026-12-09", "feature/rumin-supabase-memory-temporary"]
   pull_request:
     branches: ["main", "feature/drive-memory-gmail-oauth-v1"]
 
