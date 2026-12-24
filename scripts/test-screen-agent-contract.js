@@ -30,7 +30,11 @@ const readerEnd = html.indexOf("let liveToolCallHandled", readerStart);
 const reader = html.slice(readerStart, readerEnd);
 assert.match(reader, /callTool\('inspect_screen','','',60000\)/, "first-run language model download needs a bounded 60-second inspection timeout");
 assert.match(reader, /result\.appLabel/, "unknown app package names must resolve to the Android application label");
-assert.match(reader, /else speak\(message\)/, "non-Live voice mode must speak the OCR result");
+assert.match(reader, /if\(!fromLive\)\{reply\(message,emotion\);return;\}/, "non-Live screen reading must keep the normal reply path");
+const replyStart = html.indexOf("function reply(text,emotion){");
+const replyEnd = html.indexOf("/* ---------- Phone Awareness", replyStart);
+assert.ok(replyStart >= 0 && replyEnd > replyStart, "normal reply function must exist");
+assert.match(html.slice(replyStart, replyEnd), /if\(voiceMode&&!live\)[\s\S]*?speak\(text\)/, "non-Live voice mode must continue speaking through the normal reply function");
 assert.match(reader, /if\(!result\|\|\(!result\.packageName&&!result\.ocrText&&!\(result\.items\|\|\[\]\)\.length\)\)/, "OCR text must remain readable even if Accessibility cannot identify the package");
 assert.match(reader, /slice\(0,50\)/, "reader should return a useful bounded set of visible labels");
 

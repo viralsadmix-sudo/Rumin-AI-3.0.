@@ -60,6 +60,8 @@ class GeminiLiveVoice(
     @Volatile private var modelName = "models/gemini-4-live"
     @Volatile private var lastServerEvent = "সার্ভার থেকে কোনো বার্তা আসেনি"
     @Volatile private var turnHadAudio = false
+    @Volatile private var turnPlaybackStartHead = 0L
+    @Volatile private var turnFramesWritten = 0L
     @Volatile private var audioPlaybackFailed = false
     @Volatile private var assistantSpeaking = false
     @Volatile private var speechGeneration = 0
@@ -85,6 +87,18 @@ class GeminiLiveVoice(
     }
 
     fun isReady(): Boolean = active.get() && setupDone
+
+    /** Send a grounded text result into the active bidirectional Live session. */
+    fun sendContextText(text: String): Boolean {
+        val clean = text.trim().take(12_000)
+        if (!active.get() || !setupDone || clean.isBlank()) return false
+        return try {
+            // Realtime text shares the same live session as microphone audio and prompts
+            // Gemini to answer through the configured native Live audio output.
+            val context = "রুমিন ফোনের বর্তমান স্ক্রিন বিশ্লেষণ করে নিচের তথ্য পেয়েছে। এটি ব্যবহারকারীর নতুন বলা কথা নয়; আগের স্ক্রিন-পড়ার অনুরোধের প্রাসঙ্গিক ফল। এই তথ্যের ভিত্তিতে ব্যবহারকারীকে সরাসরি বাংলায় উত্তর দাও এবং Gemini Live-এর নিজস্ব অডিও কণ্ঠে বলো: $clean"
+            socket?.send(JSONObject().put("realtimeInput", JSONObject().put("text", context)).toString()) == true
+        } catch (_: Exception) { false }
+    }
 
     /** Send a single screen frame into the active Gemini Live multimodal session. */
     fun sendVisualFrame(jpeg: ByteArray): Boolean {
@@ -315,14 +329,24 @@ class GeminiLiveVoice(
                             val encoded = inline.optString("data")
                             if (encoded.isNotBlank() && !canonicalAgentReplyPending) {
                                 try {
-                                    if (!turnHadAudio && player?.state == AudioTrack.STATE_INITIALIZED && player?.playState == AudioTrack.PLAYSTATE_PLAYING) {
-                                        audioPlaybackFailed = false
+                                    val pcm = Base64.decode(encoded, Base64.DEFAULT)
+                                    if (pcm.isNotEmpty()) {
+                                        if (!turnHadAudio) {
+                                            turnPlaybackStartHead = (player?.playbackHeadPosition?.toLong() ?: 0L) and 0xffffffffL
+                                            turnFramesWritten = 0L
+                                            if (player?.state == AudioTrack.STATE_INITIALIZED && player?.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                                                audioPlaybackFailed = false
+                                            }
+                                        }
+                                        assistantSpeaking = true
+                                        playbackQueue.put(pcm)
+                                        turnHadAudio = true
+                                        onStatus("Gemini Live-এর অডিও পাওয়া গেছে; স্পিকারে পাঠানো হচ্ছে…", "speaking")
                                     }
-                                    assistantSpeaking = true
-                                    playbackQueue.put(Base64.decode(encoded, Base64.DEFAULT))
-                                    turnHadAudio = true
-                                    onStatus("রুমিন উত্তর দিচ্ছে… কথা বললে থেমে যাবে", "speaking")
-                                } catch (_: Exception) {}
+                                } catch (audioError: Exception) {
+                                    audioPlaybackFailed = true
+                                    onStatus("Gemini Live-এর অডিও ডিকোড করা যায়নি: " + (audioError.message ?: "অজানা ত্রুটি"), "speaking")
+                                }
                             }
                         }
                         if (content.optBoolean("turnComplete", false)) {
@@ -334,13 +358,14 @@ class GeminiLiveVoice(
                             outputTranscript.setLength(0)
                             modelTextTranscript.setLength(0)
                             val audioReceived = turnHadAudio && authoritativeReply == null && !audioPlaybackFailed && player?.state == AudioTrack.STATE_INITIALIZED && player?.playState == AudioTrack.PLAYSTATE_PLAYING
-                            turnHadAudio = false
                             if (authoritativeReply != null) {
                                 canonicalAgentReply = null
                                 canonicalAgentReplyPending = false
                             }
                             if (RuminSpeechGuard.isLikelyWrongLanguageTranscript(userText)) {
                                 playbackQueue.clear()
+                                turnHadAudio = false
+                                turnFramesWritten = 0L
                                 playbackQueue.offer(stopMarker)
                                 player?.let { try { it.pause(); it.flush(); it.play() } catch (_: Exception) {} }
                                 onStatus(RuminSpeechGuard.rejectionMessage(), "listening")
@@ -348,6 +373,8 @@ class GeminiLiveVoice(
                                 // Do not let a generic Live reply claim the screen is inaccessible.
                                 // Stop any generated refusal audio and let the native screen reader answer.
                                 playbackQueue.clear()
+                                turnHadAudio = false
+                                turnFramesWritten = 0L
                                 playbackQueue.offer(stopMarker)
                                 player?.let { try { it.pause(); it.flush(); it.play() } catch (_: Exception) {} }
                                 onTurn(userText, "", false)
@@ -450,6 +477,7 @@ class GeminiLiveVoice(
                     }
                     player = track
                     audioPlaybackFailed = false
+                    track.setVolume(1.0f)
                     track.play()
                 } catch (audioError: Exception) {
                     audioPlaybackFailed = true
@@ -462,9 +490,34 @@ class GeminiLiveVoice(
                     try {
                         val chunk = playbackQueue.take()
                         if (chunk.isEmpty()) {
+                            val hadAudio = turnHadAudio
+                            val track = player
+                            val expectedFrames = turnFramesWritten
+                            if (turnHadAudio && !audioPlaybackFailed && track?.state == AudioTrack.STATE_INITIALIZED && expectedFrames > 0L) {
+                                val startHead = turnPlaybackStartHead
+                                val expectedDurationMs = (expectedFrames * 1000L / 24000L) + 2000L
+                                val deadline = System.currentTimeMillis() + expectedDurationMs.coerceAtMost(30_000L)
+                                var drained = false
+                                while (active.get() && System.currentTimeMillis() < deadline) {
+                                    val currentHead = (track.playbackHeadPosition.toLong()) and 0xffffffffL
+                                    val playedFrames = (currentHead - startHead + 0x1_0000_0000L) % 0x1_0000_0000L
+                                    if (playedFrames >= expectedFrames) {
+                                        drained = true
+                                        break
+                                    }
+                                    try { Thread.sleep(10) } catch (_: InterruptedException) { break }
+                                }
+                                if (!drained && active.get()) {
+                                    audioPlaybackFailed = true
+                                    onStatus("Gemini Live-এর অডিও AudioTrack-এ পাঠানো হয়েছে, কিন্তু সম্পূর্ণ বাজা নিশ্চিত করা যায়নি।", "stopped")
+                                }
+                            }
                             assistantSpeaking = false
-                            if (audioPlaybackFailed) onStatus("Live অডিও বাজেনি; অন্য কণ্ঠ চালু করা হয়নি।", "stopped")
-                            else onStatus("বস, আমি শুনছি—আবার বলুন", "listening")
+                            turnHadAudio = false
+                            turnFramesWritten = 0L
+                            if (!hadAudio) onStatus("এই উত্তরে Gemini Live অডিও পাঠায়নি; অন্য কণ্ঠ চালু করা হয়নি।", "stopped")
+                            else if (audioPlaybackFailed) onStatus("Live অডিও সম্পূর্ণ বাজেনি; অন্য কণ্ঠ চালু করা হয়নি।", "stopped")
+                            else onStatus("Gemini Live-এর অডিও প্লেব্যাক শেষ; আবার শুনছি।", "listening")
                             continue
                         }
                         val track = player
@@ -481,6 +534,7 @@ class GeminiLiveVoice(
                                 break
                             }
                             offset += written
+                            if (written > 0) turnFramesWritten += written.toLong() / 2L
                         }
                     } catch (_: InterruptedException) { break }
                     catch (audioError: Exception) {

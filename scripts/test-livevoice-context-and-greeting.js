@@ -22,6 +22,18 @@ requireMatch(main, /RuminChatHistoryStore\.loadRecent\(this@MainActivity, 30\)/,
 requireMatch(main, /EXTRA_CONVERSATION_HISTORY/,'MainActivity must pass archived history to the Live Voice service.');
 requireMatch(service, /conversationHistory = intent\.getStringExtra\(EXTRA_CONVERSATION_HISTORY\)/,'Live Voice service must retain the restored conversation context.');
 requireMatch(service, /conversationHistory\s*,\s*conversationModeInstruction/,'Live Voice session and reconnects must receive both archived context and selected language mode.');
+requireMatch(main, /fun sendLiveContextText\(text: String\): Boolean/,'MainActivity must expose a native bridge for returning screen context to Gemini Live.');
+requireMatch(service, /fun sendContextText\(text: String\): Boolean/,'Foreground Live Voice service must route screen context to its active Gemini session.');
+requireMatch(live, /fun sendContextText\(text: String\): Boolean[\s\S]{0,900}realtimeInput[\s\S]{0,180}put\("text"/,'Screen context must be sent as realtime text into the active bidirectional Gemini Live session.');
+const screenReadStart = html.indexOf('async function readCurrentScreen(');
+const screenReadEnd = html.indexOf('let liveToolCallHandled', screenReadStart);
+assert(screenReadStart >= 0 && screenReadEnd > screenReadStart, 'Live screen-reader function must remain present.');
+const screenReadFlow = html.slice(screenReadStart, screenReadEnd);
+forbidMatch(screenReadFlow, /N\.speakText|speechSynthesis/,'Live-origin screen reading must never fall back to Android or Web Speech TTS.');
+requireMatch(screenReadFlow, /sendLiveContextText\(message\)/,'Live-origin screen-reading results must return to Gemini Live for native audio response.');
+requireMatch(live, /turnPlaybackStartHead/,'Live playback must capture the start playback-head position for each assistant turn.');
+requireMatch(live, /playbackHeadPosition/,'Live microphone must remain muted until queued assistant audio drains from AudioTrack.');
+requireMatch(live, /turnFramesWritten/,'Live playback drain must be measured from PCM frames successfully written to AudioTrack.');
 requireMatch(live, /initialConversationHistory/,'Gemini Live must accept persisted conversation context.');
 requireMatch(live, /recentConversationContext\(\)/,'Gemini Live setup must inject recent conversation context.');
 requireMatch(main, /EXTRA_MODE_INSTRUCTION/,'MainActivity must pass the selected conversation mode to Live Voice.');
