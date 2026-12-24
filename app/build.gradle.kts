@@ -10,7 +10,7 @@ val ruminSupabaseUrl = providers.gradleProperty("ruminSupabaseUrl")
     .get()
 val ruminSupabasePublishableKey = providers.gradleProperty("ruminSupabasePublishableKey")
     .orElse(providers.environmentVariable("RUMIN_SUPABASE_PUBLISHABLE_KEY"))
-    .orElse("sb_publishable_GP3dDb7FxN9we15tRGTvvg_O3bYH_Vx3bYH_Vx")
+    .orElse("sb_publishable_GP3dDb7FxN9we15tRGTvvg_O3bYH_Vx")
     .get()
 
 android {
