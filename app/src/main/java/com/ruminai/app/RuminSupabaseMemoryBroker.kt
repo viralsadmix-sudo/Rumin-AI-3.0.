@@ -41,10 +41,21 @@ internal object RuminSupabaseMemoryBroker {
                 .put("existing", true)
         }
 
-        val response = request(
-            "POST", "/auth/v1/signup",
-            body = JSONObject().put("data", JSONObject().put("device_id", deviceId))
-        )
+        val response = try {
+            request(
+                "POST", "/auth/v1/signup",
+                body = JSONObject().put("data", JSONObject().put("device_id", deviceId))
+            )
+        } catch (error: Exception) {
+            val detail = error.message.orEmpty()
+            if (detail.contains("anonymous", true) || detail.contains("disabled", true)) {
+                throw IllegalStateException(
+                    "Supabase Auth-এ Anonymous Sign-Ins চালু নেই। Dashboard → Authentication → Sign In / Providers → Anonymous সক্রিয় করুন।",
+                    error
+                )
+            }
+            throw error
+        }
         val access = response.optString("access_token")
         val refresh = response.optString("refresh_token")
         val userId = response.optJSONObject("user")?.optString("id").orEmpty()
