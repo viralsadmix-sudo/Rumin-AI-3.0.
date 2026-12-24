@@ -46,6 +46,8 @@ assert.ok(activity.includes('executeSupabaseCentralMemoryOperation("central_rest
 assert.ok(activity.includes('RuminSupabaseMemoryBroker.revoke(this@MainActivity, token)'), 'disconnect must revoke the Supabase session');
 assert.ok(activity.includes('download.getJSONObject("envelope"), password'), 'existing remote memory must be unlocked before enrollment is saved');
 assert.ok(activity.includes('RuminCentralSyncStore.saveSupabaseToken(this@MainActivity, refreshToken)'), 'refresh token must be saved only after the memory password has unlocked the archive');
+assert.ok(!activity.includes('RuminCentralSyncStore.saveToken(this@MainActivity, refreshToken)'), 'Supabase must never write its refresh token into the legacy Drive token slot');
+assert.ok(activity.includes('window.onRuminDriveMemoryRestored && window.onRuminDriveMemoryRestored('), 'both connect and restore must hydrate browser memory from the saved snapshot');
 
 assert.ok(store.includes('RuminCentralMemoryCrypto.sealLocal'), 'refresh token must be protected by Android Keystore encryption');
 assert.ok(store.includes('SUPABASE_TOKEN = "supabase_refresh_token"'), 'Supabase refresh token must have a dedicated storage slot');
