@@ -1207,6 +1207,13 @@ class MainActivity : ComponentActivity() {
             return true
         }
 
+        /** Read/write explicit saved facts and compact summary in app-private durable storage. */
+        @JavascriptInterface fun loadMemory(key: String): String =
+            RuminSavedMemoryStore.load(this@MainActivity, key)
+
+        @JavascriptInterface fun saveMemory(key: String, data: String): Boolean =
+            RuminSavedMemoryStore.save(this@MainActivity, key, data)
+
         @JavascriptInterface fun appendChatHistory(role: String, content: String): Boolean =
             RuminChatHistoryStore.append(this@MainActivity, role, content)
 
