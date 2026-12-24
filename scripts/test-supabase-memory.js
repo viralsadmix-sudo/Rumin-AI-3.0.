@@ -22,6 +22,7 @@ assert.ok(broker.includes('setRequestProperty("apikey", publishableKey())'), 're
 assert.ok(broker.includes('setRequestProperty("Authorization", "Bearer $accessToken")'), 'database requests must use the Supabase user JWT');
 assert.ok(broker.includes('RuminCentralSyncStore.saveSupabaseToken(context, rotatedRefresh)'), 'rotated refresh tokens must be persisted encrypted');
 assert.ok(broker.includes('MEMORY_NOT_FOUND'), 'first-use empty memory must be distinguished from a network/auth failure');
+assert.ok(broker.includes('.put("syncToken", session.refreshToken)'), 'memory reads must return any rotated refresh token to the worker');
 assert.ok(broker.includes('validateEnvelope(envelope)'), 'only the expected encrypted memory envelope may be uploaded');
 assert.doesNotMatch(broker, /service[_-]?role|SUPABASE_SERVICE_ROLE/i, 'service-role credentials must never be embedded in the app');
 
@@ -29,6 +30,8 @@ assert.ok(worker.includes('RuminSupabaseMemoryBroker.download(applicationContext
 assert.ok(worker.includes('RuminCentralSyncStore.loadSupabaseToken(applicationContext)'), 'background worker must not reuse a legacy Drive broker token');
 assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, token, encrypted)'), 'background worker must write encrypted snapshots to Supabase');
 assert.ok(worker.includes('RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, remote)'), 'remote and local memory must be merged before upload');
+assert.ok(worker.includes('val activeToken = download.optString("syncToken").ifBlank { token }'), 'worker must use the rotated refresh token returned by download');
+assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, activeToken, encrypted)'), 'upload must use the current refresh token, not the stale token from before download');
 assert.ok(worker.includes('markSynced(applicationContext, mergedSnapshot)'), 'success status must be recorded only after upload succeeds');
 
 assert.ok(activity.includes('executeSupabaseCentralMemoryOperation("central_enroll"'), 'Connect action must use Supabase directly without Google OAuth');
