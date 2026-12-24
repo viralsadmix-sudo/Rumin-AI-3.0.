@@ -71,8 +71,8 @@ for (const phrase of [
 ]) assert.equal(archiveMatches(phrase), true, "archive question not recognized: " + phrase);
 assert.ok(html.includes("getChatHistoryStats") && html.includes("সর্বশেষ ২০০টি বার্তাই অন্তর্ভুক্ত"),
   "archive answer must use native counts and disclose cloud snapshot bounds");
-assert.ok(activity.includes("RuminChatHistoryStore.stats(this@MainActivity)") &&
-  activity.includes("if (saved) requestCentralMemorySnapshotFlush()"),
+assert.ok(native.includes("RuminChatHistoryStore.stats(this@MainActivity)") &&
+  native.includes("if (saved) requestCentralMemorySnapshotFlush()"),
   "native chat append must expose archive stats and queue a cloud snapshot");
 assert.ok(html.includes("window.queueRuminCentralMemorySnapshotFlush=queue"),
   "native chat append must use the debounced central sync queue");
@@ -153,6 +153,9 @@ assert.equal(appTargetContext.target('open WhatsApp', []), 'whatsapp');
 assert.equal(appTargetContext.target('Chat GPT', []), 'chatgpt');
 assert.equal(appTargetContext.target('চ্যাট জিপিটি', []), 'chatgpt');
 assert.equal(appTargetContext.target('open Chat GPT', []), 'chatgpt');
+assert.equal(appTargetContext.target('Open Facebook', []), 'facebook');
+assert.equal(appTargetContext.target('Facebook অ্যাপ খোলো', []), 'facebook');
+assert.equal(appTargetContext.target('ফেসবুক ওপেন করো', []), 'facebook');
 assert.equal(appTargetContext.target('CCTV 2 খোলো, তারপর অসমাপ্ত কাজ শেষ করো', []), 'cctv 2');
 assert.equal(appTargetContext.target('WhatsApp', []), '');
 
