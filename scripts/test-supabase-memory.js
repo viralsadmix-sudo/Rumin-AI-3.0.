@@ -19,7 +19,7 @@ assert.ok(broker.includes('/auth/v1/token?grant_type=refresh_token'), 'backgroun
 assert.ok(broker.includes('/auth/v1/user'), 'memory rows must use the authenticated Supabase user ID');
 assert.ok(broker.includes('/rest/v1/rumin_app_memory?on_conflict=user_id'), 'memory must be upserted into the private per-user row');
 assert.ok(broker.includes('setRequestProperty("apikey", publishableKey())'), 'requests must include the public publishable key');
-assert.ok(broker.includes('setRequestProperty("Authorization", "Bearer $accessToken")'), 'database requests must use the user's Supabase JWT');
+assert.ok(broker.includes('setRequestProperty("Authorization", "Bearer $accessToken")'), 'database requests must use the Supabase user JWT');
 assert.ok(broker.includes('RuminCentralSyncStore.saveToken(context, rotatedRefresh)'), 'rotated refresh tokens must be persisted encrypted');
 assert.ok(broker.includes('MEMORY_NOT_FOUND'), 'first-use empty memory must be distinguished from a network/auth failure');
 assert.ok(broker.includes('validateEnvelope(envelope)'), 'only the expected encrypted memory envelope may be uploaded');
