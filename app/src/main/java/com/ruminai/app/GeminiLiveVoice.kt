@@ -364,6 +364,8 @@ class GeminiLiveVoice(
                             }
                             if (RuminSpeechGuard.isLikelyWrongLanguageTranscript(userText)) {
                                 playbackQueue.clear()
+                                turnHadAudio = false
+                                turnFramesWritten = 0L
                                 playbackQueue.offer(stopMarker)
                                 player?.let { try { it.pause(); it.flush(); it.play() } catch (_: Exception) {} }
                                 onStatus(RuminSpeechGuard.rejectionMessage(), "listening")
@@ -371,6 +373,8 @@ class GeminiLiveVoice(
                                 // Do not let a generic Live reply claim the screen is inaccessible.
                                 // Stop any generated refusal audio and let the native screen reader answer.
                                 playbackQueue.clear()
+                                turnHadAudio = false
+                                turnFramesWritten = 0L
                                 playbackQueue.offer(stopMarker)
                                 player?.let { try { it.pause(); it.flush(); it.play() } catch (_: Exception) {} }
                                 onTurn(userText, "", false)
