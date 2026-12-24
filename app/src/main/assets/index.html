@@ -855,15 +855,26 @@ function local(raw){
   }
   const runSkill=raw.trim().match(/^(?:স্কিল|skill)\s+(.+?)\s+(?:চালাও|ব্যবহার করো|run|use)$/i);
   if(runSkill){const skill=SkillVault.find(runSkill[1]);if(!skill){reply('বস, “'+runSkill[1]+'” নামে কোনো সংরক্ষিত Skill পেলাম না। “আমার স্কিলগুলো দেখাও” বললে তালিকা দেখাব।','sad');return true;}window.__ruminSelectedSkillName=skill.name;go('chat');agent('সংরক্ষিত Skill “'+skill.name+'” ব্যবহার করে কাজটি করো। Skill-এর ধাপগুলো কেবল অভিযোজিত নির্দেশনা: বর্তমান স্ক্রিন নতুন করে পড়ে প্রতিটি ধাপ যাচাই ও প্রয়োজনে বদলাবে; পুরোনো coordinates বা side-effect অন্ধভাবে পুনরাবৃত্তি করবে না। Skill-এর লক্ষ্য: '+skill.description,{tool:'inspect_screen'});return true;}
-  const mem=raw.trim().match(/^(মনে রেখো|মনে রাখো|এটা মনে রেখো|remember)\s+(.+)/i);
-  if(mem){
-    const f=(()=>{try{return JSON.parse(N&&N.loadMemory?N.loadMemory('facts'):'[]')}catch(e){return []}})();
-    if(!Array.isArray(f)){reply('বস, সংরক্ষিত তথ্য পড়া যায়নি।','sad');return true;}
-    f.push(mem[2].trim());
-    const payload=JSON.stringify(f.slice(-40));
-    const saved=!!(N&&typeof N.saveMemory==='function'&&N.saveMemory('facts',payload));
-    if(saved)reply('ঠিক আছে বস, ফোনের স্থায়ী Memory-তে মনে রাখলাম: '+mem[2],'happy');
-    else reply('বস, তথ্যটি স্থায়ী Memory-তে সংরক্ষণ করা যায়নি।','sad');
+  // Natural-language explicit memory request. Resolve references such as "এই কথাটা মনে রেখো"
+  // to the immediately preceding user statement, then persist only after Native confirms success.
+  const rememberIntent=/(মনে\s*(?:রেখো|রাখো|রাখবেন)|সেভ\s*করে\s*রাখো|সংরক্ষণ\s*করে\s*রাখো|remember\s*(?:this|that|it)?)/i.test(raw);
+  if(rememberIntent){
+    const tailMatch=raw.match(/(?:মনে\s*(?:রেখো|রাখো|রাখবেন)|সেভ\s*করে\s*রাখো|সংরক্ষণ\s*করে\s*রাখো|remember\s*(?:this|that|it)?)\s*[:：-]?\s*(.*)$/i);
+    let fact=(tailMatch&&tailMatch[1]||'').trim().replace(/^(?:এটা|এই তথ্যটা|এই কথাটা|ওটা|সেটা)\s*/,'').trim();
+    if(!fact||/^(?:এটা|এই তথ্যটা|এই কথাটা|ওটা|সেটা|এই বিষয়টা)?$/i.test(fact)){
+      const previousUser=[...hist].reverse().find(item=>item&&item.r==='u'&&String(item.t||'').trim()&&!/(?:দাঁড়াও|দাঁড়াও|শোনো|শুনো|একটু অপেক্ষা|wait a moment)/i.test(String(item.t)));
+      fact=previousUser?String(previousUser.t).trim():'';
+    }
+    if(!fact){reply('বস, কোন তথ্যটি সংরক্ষণ করব তা বুঝতে পারিনি। তথ্যটি আরেকবার বলুন।','calm');return true;}
+    const f=(()=>{try{return JSON.parse(N&&N.loadMemory?N.loadMemory('facts'):'[]')}catch(e){return null}})();
+    if(!Array.isArray(f)){reply('বস, সংরক্ষিত তথ্য পড়া যায়নি; তাই নতুন তথ্য যোগ করিনি।','sad');return true;}
+    const normalized=f.map(x=>String(x).trim());
+    if(!normalized.includes(fact))normalized.push(fact);
+    const saved=!!(N&&typeof N.saveMemory==='function'&&N.saveMemory('facts',JSON.stringify(normalized.slice(-40))));
+    if(saved){
+      try{if(typeof window.flushRuminCentralMemorySnapshot==='function')window.flushRuminCentralMemorySnapshot()}catch(e){}
+      reply('ঠিক আছে বস, Native স্থায়ী Memory-তে সংরক্ষণ করেছি: '+fact+'। Google Drive-এ সিঙ্ক হবে কেবল Central Sync সফল থাকলে।','happy');
+    }else reply('বস, তথ্যটি স্থায়ী Memory-তে সংরক্ষণ করা যায়নি।','sad');
     return true;
   }
   // Native fast lane: reversible, one-step phone controls never spend an AI request.
@@ -1041,7 +1052,7 @@ ${getModeInstruction()}
 - বস স্বাভাবিক ভাষায়, অসম্পূর্ণ বাক্যে, কথ্য বাংলা, আঞ্চলিক উচ্চারণ, ভুল উচ্চারণ, বিরতি বা অতিরিক্ত শব্দসহ যা বলবেন তার উদ্দেশ্য বুঝবে। কোনো নির্দিষ্ট command phrase, মুখস্থ syntax, exact keyword বা নির্দিষ্ট শব্দক্রম দাবি করবে না। আগের কথার প্রসঙ্গ ধরে সর্বনাম/ইঙ্গিতের অর্থ বুঝবে; অস্পষ্ট হলে একটিমাত্র পরিষ্কার প্রশ্ন করবে।
 - স্পষ্ট, এক-ধাপের, নিরাপদ ও reversible ফোন-কাজ থাকলে আগে Native fast lane ব্যবহার করবে; এতে AI Planner-এর অতিরিক্ত round-trip লাগবে না। স্ক্রিন বোঝা, একাধিক ধাপ, অস্পষ্ট target, cross-app লেখা/সার্চ বা ঝুঁকিপূর্ণ কাজ হলে agent:true দেবে এবং goal-এ ব্যবহারকারীর আসল উদ্দেশ্য রাখবে। কোনো third-party app-এ লেখা/টাইপ/পেস্ট করতে বললে সেটিও অবশ্যই ফোনের কাজ: “আমি ওই অ্যাপে লিখতে পারি না” বলে প্রত্যাখ্যান করবে না; inspect_screen → নির্দিষ্ট composer নির্বাচন → type_text → আবার inspect_screen দিয়ে exact text যাচাই করবে। Text লেখা ও Send করা আলাদা কাজ; শুধু লেখার নির্দেশে Send করবে না।
 - ব্যবহারকারী শুধু প্রশ্ন করলে বা গল্প করতে চাইলে agent:false রাখবে এবং স্বাভাবিক বাংলায় উত্তর দেবে।
-- স্মৃতি ও ইতিহাসের সত্যতা: কথোপকথনের আর্কাইভ, ব্যবহারকারীর স্পষ্টভাবে “মনে রেখো” বলে সংরক্ষিত facts এবং স্থায়ী Task Memory—তিনটি আলাদা। “ব্যবহারকারীর সংরক্ষিত তথ্য” অংশে যে facts দেওয়া আছে শুধু সেগুলোকেই সংরক্ষিত ব্যক্তিগত তথ্য বলবে। “Rumin-এর স্থায়ী অসমাপ্ত কাজের তালিকা” শুধু কাজের তালিকা, ব্যক্তিগত স্মৃতি নয়। পুরো কথোপকথন বা সব পুরোনো চ্যাট অর্থসহ মনে আছে দাবি করবে না; কোনো তথ্য context/store-এ না থাকলে “আমি জানি না/এখন এই তথ্যটি সংরক্ষিত নেই” বলবে। এই সংস্করণে Chat History ফোনে স্থানীয়ভাবে সংরক্ষিত; Google Drive/Cloud semantic memory যুক্ত আছে দাবি করবে না।
+- স্মৃতি ও ইতিহাসের সত্যতা: কথোপকথনের আর্কাইভ, ব্যবহারকারীর স্পষ্টভাবে সংরক্ষণ করতে বলা ব্যক্তিগত facts, স্থায়ী Task Memory এবং Google Drive backup/sync—এগুলো আলাদা। “ব্যবহারকারীর সংরক্ষিত তথ্য” অংশে যে facts দেওয়া আছে শুধু সেগুলোকেই লোড করা সংরক্ষিত তথ্য বলবে। Native Memory-তে স্পষ্টভাবে “মনে রেখো/মনে রাখো” বলা তথ্য সংরক্ষিত হতে পারে; সফল save callback/ফল ছাড়া সেভ হয়েছে বলবে না। Google Drive Backup/Restore ও Central Memory Sync সুবিধা অ্যাপে আছে, কিন্তু Drive-এ তথ্য সত্যিই পৌঁছেছে/Restore হয়েছে কেবল Native status সফল জানালে বলবে। Drive backup/sync থাকা মানেই Drive-এর সব ফাইল/চ্যাট semanticভাবে খুঁজে পড়তে পারা নয়। কোনো তথ্য context/store-এ না থাকলে “আমি জানি না/এখন এই তথ্যটি সংরক্ষিত নেই” বলবে; স্থায়ী Memory বা Google Drive সুবিধা নেই—এমন blanket denial করবে না।
 ${role==='planner' ? '- Agent Planner mode: এই অনুরোধে শুধু Agent Planner schema অনুসরণ করবে; Intent Router-এর actions/agent/goal/first_action schema ব্যবহার করবে না। নিচের AGENT_RULES-এ নির্দিষ্ট done/action/reply/verified schema-ই একমাত্র output contract।' : '- শুধু JSON দেবে: {"reply":"সংক্ষিপ্ত বাংলা প্রতিক্রিয়া","emotion":"calm|happy|sad|angry|thinking","actions":[],"agent":true,"goal":"ব্যবহারকারীর কাজের উদ্দেশ্য","first_action":{"tool":"inspect_screen","a":"","b":""}}। ফোনের কাজের ক্ষেত্রে first_action অবশ্যই inspect_screen হবে; এতে প্রথম AI উত্তরেই ফোনের কাজ শনাক্ত করে Agent-কে স্ক্রিন পড়তে বলা হবে। এরপর Agent Planner স্ক্রিনের বাস্তব তথ্য দেখে পরবর্তী সব পদক্ষেপ ঠিক করবে। সাধারণ প্রশ্নে agent:false এবং first_action বাদ দেবে।'}
 - Agent-কে কোনো নির্দিষ্ট phrase বা অ্যাপের তালিকা মুখস্থ করিয়ে দেবে না। ব্যবহারকারীর উদ্দেশ্য থেকে নিজে পরবর্তী পদক্ষেপ তৈরি করবে।
 - অনুমোদিত Native tool ছাড়া কোনো কাজ হয়েছে বলে দাবি করবে না। স্ক্রিনের তথ্য না দেখে UI-তে থাকা বোতাম/লেখা কল্পনা করবে না।
