@@ -2059,6 +2059,56 @@ class MainActivity : ComponentActivity() {
             } finally { connection?.disconnect() }
         }
 
+        @JavascriptInterface fun requestResearch(accessToken: String, gatewayUrl: String, question: String, requestId: String) {
+            val endpoint = gatewayUrl.trim().trimEnd('/')
+            val query = question.trim()
+            if (accessToken.isBlank() || !endpoint.startsWith("https://") || query.isBlank() || query.length > 1000) {
+                deliverAiResult(requestId, false, "Research সেটিংস বা প্রশ্ন সঠিক নয়")
+                return
+            }
+            aiExecutor.execute {
+                var connection: HttpURLConnection? = null
+                try {
+                    if (cancelledAiRequests.contains(requestId)) {
+                        deliverAiResult(requestId, false, "Research অনুরোধ বাতিল করা হয়েছে")
+                        return@execute
+                    }
+                    connection = (URL("$endpoint/v1/research").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 12000
+                        readTimeout = 65000
+                        doOutput = true
+                        setRequestProperty("Authorization", "Bearer $accessToken")
+                        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    }
+                    val body = JSONObject().put("question", query).toString().toByteArray(Charsets.UTF_8)
+                    connection.outputStream.use { it.write(body) }
+                    val status = connection.responseCode
+                    val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                    val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    val payload = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+                    if (status !in 200..299 || !payload.optBoolean("ok", false)) {
+                        val detail = payload.optString("detail").ifBlank { payload.optString("error") }.ifBlank { "HTTP $status" }
+                        deliverAiResult(requestId, false, "Web Research ব্যর্থ: $detail")
+                        return@execute
+                    }
+                    val answer = payload.optString("answer").trim()
+                    val sources = payload.optJSONArray("sources") ?: JSONArray()
+                    val sourceLines = mutableListOf<String>()
+                    for (i in 0 until sources.length()) {
+                        val source = sources.optJSONObject(i) ?: continue
+                        val title = source.optString("title").trim()
+                        val link = source.optString("url").trim()
+                        if (title.isNotBlank() && link.startsWith("https://")) sourceLines.add("• $title\n$link")
+                    }
+                    val result = answer + if (sourceLines.isEmpty()) "" else "\n\nউৎস:\n" + sourceLines.joinToString("\n")
+                    deliverAiResult(requestId, true, result)
+                } catch (e: Exception) {
+                    deliverAiResult(requestId, false, "Web Research সংযোগ ব্যর্থ: ${e.message ?: e.javaClass.simpleName}")
+                } finally { connection?.disconnect() }
+            }
+        }
+
         @JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String, role: String) {
             // Request IDs are unique. Do not clear a cancellation token here:
             // cancelAiRequest may run after enqueue but before this executor starts.
