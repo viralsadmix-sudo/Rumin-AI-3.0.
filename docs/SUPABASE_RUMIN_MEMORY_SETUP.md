@@ -50,4 +50,4 @@ This does not make the memory table public. Anonymous Auth users receive the `au
 
 ## Schema reference
 
-The matching SQL is in [SUPABASE_RUMIN_MEMORY_SCHEMA.sql](SUPABASE_RUMIN_MEMORY_SCHEMA.sql). The live table and four RLS policies were applied to the existing project and checked through Supabase database metadata.
+The matching SQL is in [Applied Supabase migration](../supabase/migrations/20261224133915_rumin_app_memory_private_encrypted.sql). The live table and four RLS policies were applied to the existing project and checked through Supabase database metadata.
