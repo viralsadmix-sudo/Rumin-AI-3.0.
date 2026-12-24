@@ -19,7 +19,7 @@ This is a private, app-only memory backend for the current Rumin Android testing
 - The app encrypts the complete memory snapshot locally using AES-256-GCM. Its random data key is wrapped with PBKDF2-HMAC-SHA256 (210,000 iterations) using the user's Memory Password.
 - The Supabase refresh token is encrypted with Android Keystore before it is saved on the device.
 - RLS is enabled. Only the authenticated anonymous user whose `auth.uid()` matches `user_id` can select, insert, update, or delete its own row. The unauthenticated `anon` database role has no table grants.
-- The app merges the remote encrypted snapshot with its local snapshot before uploading. WorkManager retries network failures and syncs periodically.
+- The app merges the remote encrypted snapshot with its local snapshot before uploading. Restore applies saved facts, summary, chat history, persistent tasks, agent checkpoint/audit log and supported browser storage back into the app. WorkManager retries network failures and syncs periodically.
 - The app snapshot limit is 8 MB; the database envelope limit is 15 MB.
 
 ## One-time dashboard setting
