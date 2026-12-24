@@ -2517,7 +2517,7 @@ window.getRuminConversationModeInstruction=getModeInstruction;
 function modeExtra(){return promptMode?'এখন প্রম্পট-লেখক মোড: ব্যবহারকারী যা চায় তার জন্য একটি পেশাদার, স্পষ্ট AI প্রম্পট (ইংরেজিতে) লিখে reply-তে দাও, সাথে এক লাইনে বাংলা ব্যাখ্যা। actions খালি রাখো।':''}
 function startVoice(){
   go('home');hist=JSON.parse(LS.get('rumin_voice_history','[]'));stopSpeaking();stopListening();voiceMode=false;
-  const key=apiKey('gemini');
+  const key=LS.get('rumin_gemini_key','');
   if(!key){status('প্রথমে Settings-এ Gemini API Key দিন');openSettings();return}
   if(N&&typeof N.startLiveVoice==='function'){
     live=true;status('Gemini Live-এ সংযোগ করছি…');mood('thinking',true);$('mic').classList.add('on');
