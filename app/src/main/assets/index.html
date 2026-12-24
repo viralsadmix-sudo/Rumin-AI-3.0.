@@ -862,7 +862,7 @@ function local(raw){
     const tailMatch=raw.match(/(?:মনে\s*(?:রেখো|রাখো|রাখবেন)|সেভ\s*করে\s*রাখো|সংরক্ষণ\s*করে\s*রাখো|remember\s*(?:this|that|it)?)\s*[:：-]?\s*(.*)$/i);
     let fact=(tailMatch&&tailMatch[1]||'').trim().replace(/^(?:এটা|এই তথ্যটা|এই কথাটা|ওটা|সেটা)\s*/,'').trim();
     if(!fact||/^(?:এটা|এই তথ্যটা|এই কথাটা|ওটা|সেটা|এই বিষয়টা)?$/i.test(fact)){
-      const previousUser=[...hist].reverse().find(item=>item&&item.r==='u'&&String(item.t||'').trim());
+      const previousUser=[...hist].reverse().find(item=>item&&item.r==='u'&&String(item.t||'').trim()&&!/(?:দাঁড়াও|দাঁড়াও|শোনো|শুনো|একটু অপেক্ষা|wait a moment)/i.test(String(item.t)));
       fact=previousUser?String(previousUser.t).trim():'';
     }
     if(!fact){reply('বস, কোন তথ্যটি সংরক্ষণ করব তা বুঝতে পারিনি। তথ্যটি আরেকবার বলুন।','calm');return true;}
