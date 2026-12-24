@@ -156,6 +156,9 @@ assert.equal(appTargetContext.target('open Chat GPT', []), 'chatgpt');
 assert.equal(appTargetContext.target('Open Facebook', []), 'facebook');
 assert.equal(appTargetContext.target('Facebook অ্যাপ খোলো', []), 'facebook');
 assert.equal(appTargetContext.target('ফেসবুক ওপেন করো', []), 'facebook');
+assert.equal(appTargetContext.target('Open Facebook', []), 'facebook');
+assert.equal(appTargetContext.target('Facebook অ্যাপ খোলো', []), 'facebook');
+assert.equal(appTargetContext.target('ফেসবুক ওপেন করো', []), 'facebook');
 assert.equal(appTargetContext.target('CCTV 2 খোলো, তারপর অসমাপ্ত কাজ শেষ করো', []), 'cctv 2');
 assert.equal(appTargetContext.target('WhatsApp', []), '');
 
