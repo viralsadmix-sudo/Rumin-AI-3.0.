@@ -857,10 +857,10 @@ function local(raw){
   if(runSkill){const skill=SkillVault.find(runSkill[1]);if(!skill){reply('বস, “'+runSkill[1]+'” নামে কোনো সংরক্ষিত Skill পেলাম না। “আমার স্কিলগুলো দেখাও” বললে তালিকা দেখাব।','sad');return true;}window.__ruminSelectedSkillName=skill.name;go('chat');agent('সংরক্ষিত Skill “'+skill.name+'” ব্যবহার করে কাজটি করো। Skill-এর ধাপগুলো কেবল অভিযোজিত নির্দেশনা: বর্তমান স্ক্রিন নতুন করে পড়ে প্রতিটি ধাপ যাচাই ও প্রয়োজনে বদলাবে; পুরোনো coordinates বা side-effect অন্ধভাবে পুনরাবৃত্তি করবে না। Skill-এর লক্ষ্য: '+skill.description,{tool:'inspect_screen'});return true;}
   // Natural-language explicit memory request. Resolve references such as "এই কথাটা মনে রেখো"
   // to the immediately preceding user statement, then persist only after Native confirms success.
-  const rememberIntent=/(মনে\\s*(?:রেখো|রাখো|রাখবেন)|সেভ\\s*করে\\s*রাখো|সংরক্ষণ\\s*করে\\s*রাখো|remember\\s*(?:this|that|it)?)/i.test(raw);
+  const rememberIntent=/(মনে\s*(?:রেখো|রাখো|রাখবেন)|সেভ\s*করে\s*রাখো|সংরক্ষণ\s*করে\s*রাখো|remember\s*(?:this|that|it)?)/i.test(raw);
   if(rememberIntent){
-    const tailMatch=raw.match(/(?:মনে\\s*(?:রেখো|রাখো|রাখবেন)|সেভ\\s*করে\\s*রাখো|সংরক্ষণ\\s*করে\\s*রাখো|remember\\s*(?:this|that|it)?)\\s*[:：-]?\\s*(.*)$/i);
-    let fact=(tailMatch&&tailMatch[1]||'').trim().replace(/^(?:এটা|এই তথ্যটা|এই কথাটা|ওটা|সেটা)\\s*/,'').trim();
+    const tailMatch=raw.match(/(?:মনে\s*(?:রেখো|রাখো|রাখবেন)|সেভ\s*করে\s*রাখো|সংরক্ষণ\s*করে\s*রাখো|remember\s*(?:this|that|it)?)\s*[:：-]?\s*(.*)$/i);
+    let fact=(tailMatch&&tailMatch[1]||'').trim().replace(/^(?:এটা|এই তথ্যটা|এই কথাটা|ওটা|সেটা)\s*/,'').trim();
     if(!fact||/^(?:এটা|এই তথ্যটা|এই কথাটা|ওটা|সেটা|এই বিষয়টা)?$/i.test(fact)){
       const previousUser=[...hist].reverse().find(item=>item&&item.r==='u'&&String(item.t||'').trim());
       fact=previousUser?String(previousUser.t).trim():'';
