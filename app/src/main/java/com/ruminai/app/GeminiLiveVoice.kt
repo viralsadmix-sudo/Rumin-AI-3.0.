@@ -86,6 +86,17 @@ class GeminiLiveVoice(
 
     fun isReady(): Boolean = active.get() && setupDone
 
+    /** Send a grounded text result into the active bidirectional Live session. */
+    fun sendContextText(text: String): Boolean {
+        val clean = text.trim().take(12_000)
+        if (!active.get() || !setupDone || clean.isBlank()) return false
+        return try {
+            // Realtime text shares the same live session as microphone audio and prompts
+            // Gemini to answer through the configured native Live audio output.
+            socket?.send(JSONObject().put("realtimeInput", JSONObject().put("text", clean)).toString()) == true
+        } catch (_: Exception) { false }
+    }
+
     /** Send a single screen frame into the active Gemini Live multimodal session. */
     fun sendVisualFrame(jpeg: ByteArray): Boolean {
         if (!active.get() || !setupDone || jpeg.isEmpty() || jpeg.size > 1_500_000) return false
