@@ -2868,7 +2868,7 @@ window.flushRuminCentralMemorySnapshot=()=>{
   setInterval(()=>window.flushRuminCentralMemorySnapshot(),300000);
 })();
 window.onRuminCloudMemoryStatus=(ok,message)=>{
-  const el=$('cloudMemoryStatus');if(el)el.textContent=message|| (ok?'Google Memory কাজ সম্পন্ন':'Google Memory কাজ ব্যর্থ');
+  const el=$('cloudMemoryStatus');if(el)el.textContent=message|| (ok?'Cloud Memory কাজ সম্পন্ন':'Cloud Memory কাজ ব্যর্থ');
   // Keep the password available for retry after authorization, recovery-key or network errors.
   // Clear it only after the requested operation has reported success.
   if(ok){const passwordField=$('cloudMemoryPassword');if(passwordField)passwordField.value='';}
@@ -2898,7 +2898,7 @@ window.onRuminDriveMemoryRestored=(raw)=>{
       }catch(e){}
     });
     window.__ruminGmailArchive=backup.gmail||null;
-    $('cloudMemoryStatus').textContent='Drive Memory Restore হয়েছে। সংরক্ষিত তথ্য ও ইতিহাস যাচাই করে অ্যাপ রিফ্রেশ হচ্ছে…';
+    $('cloudMemoryStatus').textContent='Encrypted Memory Restore হয়েছে। সংরক্ষিত তথ্য ও ইতিহাস যাচাই করে অ্যাপ রিফ্রেশ হচ্ছে…';
     setTimeout(()=>location.reload(),900);
   }catch(e){$('cloudMemoryStatus').textContent='Restore ব্যর্থ: '+(e.message||'অজানা সমস্যা')}
 };
