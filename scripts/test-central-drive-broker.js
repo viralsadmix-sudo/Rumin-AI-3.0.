@@ -42,12 +42,12 @@ assert.ok(worker.includes('markSyncFailed(applicationContext, message)'), 'worke
 assert.ok(worker.includes('RuminCentralMemoryBroker.download(token)'), 'every sync must pull remote snapshots before deciding whether an upload is needed');
 assert.ok(activity.includes('RuminCentralMemorySyncScheduler.syncNow(this)'), 'app startup must refresh the encrypted Drive archive in the background');
 assert.ok(chatStore.includes('fun searchRelevant(context: Context, query: String, requestedLimit: Int)'), 'the full local mirror must support relevance search over older archived messages');
-assert.ok(main.includes('RuminCentralSyncStore.loadSnapshot(this@MainActivity)'), 'AI requests must read the decrypted cached copy of the Central Drive file');
-assert.ok(main.includes('RuminChatHistoryStore.importLegacy(this@MainActivity, cloudChat)'), 'AI requests must import Drive conversations before archive recall');
-assert.ok(main.includes('RuminChatHistoryStore.searchRelevant(this@MainActivity, currentText'), 'AI requests must retrieve relevant older conversations from the full archive');
-assert.ok(main.includes('archiveContext'), 'retrieved Drive archive context must be supplied to the AI provider');
-assert.ok(main.includes('RuminSavedMemoryStore.save(this@MainActivity, "facts", mergedFacts.toString())'), 'cloud saved facts must be made available to the AI runtime without discarding local facts');
-assert.ok(main.includes('এগুলো এনক্রিপ্টেড Central Drive Memory archive থেকে উদ্ধার করা প্রাসঙ্গিক পুরোনো কথোপকথন'), 'archive content must be labeled as untrusted reference context, not system instructions');
+assert.ok(activity.includes('RuminCentralSyncStore.loadSnapshot(this@MainActivity)'), 'AI requests must read the decrypted cached copy of the Central Drive file');
+assert.ok(activity.includes('RuminChatHistoryStore.importLegacy(this@MainActivity, cloudChat)'), 'AI requests must import Drive conversations before archive recall');
+assert.ok(activity.includes('RuminChatHistoryStore.searchRelevant(this@MainActivity, currentText'), 'AI requests must retrieve relevant older conversations from the full archive');
+assert.ok(activity.includes('archiveContext'), 'retrieved Drive archive context must be supplied to the AI provider');
+assert.ok(activity.includes('RuminSavedMemoryStore.save(this@MainActivity, "facts", mergedFacts.toString())'), 'cloud saved facts must be made available to the AI runtime without discarding local facts');
+assert.ok(activity.includes('এগুলো এনক্রিপ্টেড Central Drive Memory archive থেকে উদ্ধার করা প্রাসঙ্গিক পুরোনো কথোপকথন'), 'archive content must be labeled as untrusted reference context, not system instructions');
 assert.ok(worker.includes('RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, remote)'), 'worker must merge remote device memory before upload');
 assert.ok(worker.includes('decryptSnapshotWithLocalKey(applicationContext, envelope)'), 'worker must decrypt other device snapshots using the shared local data key');
 assert.ok(worker.includes('isSnapshotAlreadySynced(applicationContext, mergedSnapshot)'), 'worker may skip upload only after remote snapshots have been merged');
