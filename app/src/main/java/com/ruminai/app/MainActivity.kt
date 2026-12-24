@@ -2925,12 +2925,9 @@ class MainActivity : ComponentActivity() {
                 }
                 if (::webView.isInitialized) webView.evaluateJavascript("window.onLiveVoiceTurn && window.onLiveVoiceTurn(" + JSONObject.quote(userText) + ", " + JSONObject.quote(assistantText) + ")", null)
                 if (assistantText.isNotBlank() && !audioReceived) {
-                    val tts = textToSpeech
-                    if (tts != null && ttsReady) {
-                        val languageResult = tts.setLanguage(Locale("bn", "BD"))
-                        if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(Locale("bn", "IN"))
-                        tts.speak(assistantText, TextToSpeech.QUEUE_FLUSH, null, "rumin_live_fallback")
-                    } else reportLiveVoice("Gemini উত্তর দিয়েছে, কিন্তু অডিও আসেনি এবং ফোনের বাংলা Text-to-Speech প্রস্তুত নয়। TTS সেটিংসে বাংলা কণ্ঠ ইনস্টল করুন।", "stopped")
+                    // Live Voice is audio-only: never speak the same turn through device TTS.
+                    // If Gemini audio is unavailable, keep the transcript visible and report the issue.
+                    reportLiveVoice("উত্তরটি লেখা হয়েছে, কিন্তু Gemini Live অডিও পাওয়া যায়নি। অন্য কণ্ঠ চালু করা হয়নি।", "stopped")
                 }
             }
         }

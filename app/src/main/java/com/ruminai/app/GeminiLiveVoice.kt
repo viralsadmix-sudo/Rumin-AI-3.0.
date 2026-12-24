@@ -1,6 +1,7 @@
 package com.ruminai.app
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
@@ -33,7 +34,12 @@ class GeminiLiveVoice(
 ) {
     private val appContext = context.applicationContext
     private val active = AtomicBoolean(true)
-    private val client = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+    // Gemini Live manages session liveness. Avoid the client ping cadence that caused
+    // false pong timeouts on mobile networks and interrupted assistant speech.
+    private val client = OkHttpClient.Builder()
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .build()
     private var socket: WebSocket? = null
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var echoCanceler: AcousticEchoCanceler? = null
@@ -54,6 +60,7 @@ class GeminiLiveVoice(
     @Volatile private var modelName = "models/gemini-4-live"
     @Volatile private var lastServerEvent = "সার্ভার থেকে কোনো বার্তা আসেনি"
     @Volatile private var turnHadAudio = false
+    @Volatile private var audioPlaybackFailed = false
     @Volatile private var assistantSpeaking = false
     @Volatile private var speechGeneration = 0
     @Volatile private var ownerMonitor: LiveVoiceOwnerMonitor? = null
@@ -177,8 +184,8 @@ class GeminiLiveVoice(
                         .put("generationConfig", JSONObject()
                             .put("responseModalities", JSONArray().put("AUDIO"))
                             .apply {
-                                // Keep Gemini Live's native streaming audio enabled. A post-turn TTS
-                                // request adds a network round trip and delays every spoken response.
+                                // Keep Gemini Live's native streaming audio enabled. A separate speech fallback
+                                // can overlap the native stream and is intentionally disabled.
                                 put("speechConfig", JSONObject().put("voiceConfig",
                                     JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName",
                                         appContext.getSharedPreferences("rumin_voice_preferences", Context.MODE_PRIVATE)
@@ -242,7 +249,7 @@ class GeminiLiveVoice(
                                     } else {
                                         // Rumin Agent owns the final spoken result for phone tasks.
                                         // Stop any speculative Gemini audio immediately so it cannot
-                                        // overlap the authoritative Android TTS fallback after the tool returns.
+                                        // overlap a second Android speech output after the tool returns.
                                         // The Agent runs asynchronously; allow Gemini Live to keep talking/listening.
                                         // Final task status remains authoritative and is enforced when the result returns.
                                         canonicalAgentReplyPending = false
@@ -308,6 +315,9 @@ class GeminiLiveVoice(
                             val encoded = inline.optString("data")
                             if (encoded.isNotBlank() && !canonicalAgentReplyPending) {
                                 try {
+                                    if (!turnHadAudio && player?.state == AudioTrack.STATE_INITIALIZED && player?.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                                        audioPlaybackFailed = false
+                                    }
                                     assistantSpeaking = true
                                     playbackQueue.put(Base64.decode(encoded, Base64.DEFAULT))
                                     turnHadAudio = true
@@ -323,7 +333,7 @@ class GeminiLiveVoice(
                             inputTranscript.setLength(0)
                             outputTranscript.setLength(0)
                             modelTextTranscript.setLength(0)
-                            val audioReceived = turnHadAudio && authoritativeReply == null
+                            val audioReceived = turnHadAudio && authoritativeReply == null && !audioPlaybackFailed && player?.state == AudioTrack.STATE_INITIALIZED && player?.playState == AudioTrack.PLAYSTATE_PLAYING
                             turnHadAudio = false
                             if (authoritativeReply != null) {
                                 canonicalAgentReply = null
@@ -413,30 +423,70 @@ class GeminiLiveVoice(
     private fun startAudio() {
         if (!active.get() || !setupDone) return
         try {
-            val outMin = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(4096)
-            player = AudioTrack(AudioManager.STREAM_MUSIC, 24000, AudioFormat.CHANNEL_OUT_MONO,
-                AudioFormat.ENCODING_PCM_16BIT, outMin * 2, AudioTrack.MODE_STREAM)
-            player?.play()
+            val outMin = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            if (outMin <= 0) {
+                audioPlaybackFailed = true
+                onStatus("ফোনের অডিও আউটপুট প্রস্তুত নয়; Gemini Live-এর উত্তর শোনা নাও যেতে পারে।", "stopped")
+            } else {
+                try {
+                    val format = AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(24000)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                    val attributes = AudioAttributes.Builder()
+                        .setLegacyStreamType(AudioManager.STREAM_MUSIC)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                    val track = AudioTrack.Builder()
+                        .setAudioAttributes(attributes)
+                        .setAudioFormat(format)
+                        .setBufferSizeInBytes((outMin * 2).coerceAtLeast(8192))
+                        .setTransferMode(AudioTrack.MODE_STREAM)
+                        .build()
+                    if (track.state != AudioTrack.STATE_INITIALIZED) {
+                        track.release()
+                        throw IllegalStateException("AudioTrack initialization failed")
+                    }
+                    player = track
+                    audioPlaybackFailed = false
+                    track.play()
+                } catch (audioError: Exception) {
+                    audioPlaybackFailed = true
+                    player = null
+                    onStatus("ফোনের অডিও আউটপুট চালু হয়নি। " + (audioError.message ?: ""), "stopped")
+                }
+            }
             Thread {
                 while (active.get()) {
                     try {
                         val chunk = playbackQueue.take()
                         if (chunk.isEmpty()) {
                             assistantSpeaking = false
-                            onStatus("বস, আমি শুনছি—আবার বলুন", "listening")
+                            if (audioPlaybackFailed) onStatus("Live অডিও বাজেনি; অন্য কণ্ঠ চালু করা হয়নি।", "stopped")
+                            else onStatus("বস, আমি শুনছি—আবার বলুন", "listening")
                             continue
                         }
                         val track = player
-                        if (track != null) {
-                            var offset = 0
-                            while (offset < chunk.size && active.get()) {
-                                val written = track.write(chunk, offset, chunk.size - offset)
-                                if (written <= 0) break
-                                offset += written
+                        if (track == null || track.state != AudioTrack.STATE_INITIALIZED) {
+                            audioPlaybackFailed = true
+                            continue
+                        }
+                        var offset = 0
+                        while (offset < chunk.size && active.get()) {
+                            val written = track.write(chunk, offset, chunk.size - offset)
+                            if (written <= 0) {
+                                audioPlaybackFailed = true
+                                onStatus("Live অডিও ফোনে বাজানো যাচ্ছে না; অডিও আউটপুট পরীক্ষা করুন।", "speaking")
+                                break
                             }
+                            offset += written
                         }
                     } catch (_: InterruptedException) { break }
-                    catch (_: Exception) { if (active.get()) onStatus("অডিও চালাতে সমস্যা হয়েছে", "listening") }
+                    catch (audioError: Exception) {
+                        audioPlaybackFailed = true
+                        if (active.get()) onStatus("অডিও চালাতে সমস্যা হয়েছে: " + (audioError.message ?: "অজানা ত্রুটি"), "speaking")
+                    }
                 }
             }.start()
 
