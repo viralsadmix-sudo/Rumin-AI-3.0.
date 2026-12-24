@@ -33,6 +33,10 @@
 - Central admin Drive requires a small authenticated broker/service that protects the administrator's OAuth refresh token, enforces device enrollment/tenant isolation/consent, and issues short-lived authorized operations. The admin refresh token must never be shipped in the Android APK.
 - Central background synchronization requires a device enrollment token and WorkManager; the user-initiated Google Identity flow is needed to enroll or restore. A snapshot larger than the 8 MB local encrypted-cache limit is rejected rather than silently truncated.
 - Chat archive export reads every row from the append-only SQLite archive. Snapshot merge keeps the complete merged chat list, and background sync imports remote timestamped messages into the local archive; restores merge into a non-empty archive and skip already-present rows.
+- On app launch, an enrolled device queues a background pull from the administrator Drive. The worker decrypts and merges the actual stored encrypted envelope, imports other-device chat rows, caches the verified merged snapshot, and uploads the merged result.
+- Before each native AI request, Rumin reads the last verified decrypted Central Drive snapshot cache, imports its archived conversations and saved facts, and searches the complete local mirror for relevant older turns. Matching archive excerpts are supplied to the AI as reference data, explicitly not as instructions.
+- New user/assistant turns and saved-fact changes rebuild the snapshot and queue background Drive sync. A local cache write is not reported as a completed cloud write; the worker's sync state remains the source of truth.
+
 - Gmail import is metadata/snippet-only. It does not automatically turn email content into saved facts; users must decide what should become long-term memory.
 - Gmail metadata does not automatically become saved facts; users must decide what should become long-term semantic memory. The complete conversation archive and semantic saved facts are distinct stores.
 
