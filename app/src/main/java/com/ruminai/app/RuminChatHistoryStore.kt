@@ -48,11 +48,6 @@ internal object RuminChatHistoryStore {
     @Synchronized fun importLegacy(context: Context, raw: String): Boolean {
         return try {
             val db = database(context)
-            val hasRows = db.rawQuery("SELECT COUNT(*) FROM $TABLE", null).use { cursor ->
-                cursor.moveToFirst()
-                cursor.getLong(0) > 0L
-            }
-            if (hasRows) return true
             val source = JSONArray(raw)
             db.beginTransaction()
             try {
@@ -65,10 +60,18 @@ internal object RuminChatHistoryStore {
                     }
                     val content = item.optString("t").trim().take(20000)
                     if (content.isBlank()) continue
+                    val createdAt = item.optLong("at", System.currentTimeMillis() + i)
+                    val alreadyPresent = db.query(
+                        TABLE, arrayOf("id"),
+                        "role=? AND content=? AND created_at=?",
+                        arrayOf(role, content, createdAt.toString()),
+                        null, null, "id DESC", "1"
+                    ).use { it.moveToFirst() }
+                    if (alreadyPresent) continue
                     val values = ContentValues().apply {
                         put("role", role)
                         put("content", content)
-                        put("created_at", System.currentTimeMillis() + i)
+                        put("created_at", createdAt)
                     }
                     db.insertOrThrow(TABLE, null, values)
                 }
@@ -116,6 +119,25 @@ internal object RuminChatHistoryStore {
                         .put("at", cursor.getLong(2)))
                 }
                 reversed.asReversed().forEach { rows.put(it) }
+            }
+            rows.toString()
+        } catch (_: Exception) { "[]" }
+    }
+
+    /** Exports the complete append-only archive for encrypted Drive backup/sync, not AI context. */
+    @Synchronized fun loadAll(context: Context): String {
+        return try {
+            val rows = JSONArray()
+            database(context).rawQuery(
+                "SELECT role, content, created_at FROM $TABLE ORDER BY id ASC",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    rows.put(JSONObject()
+                        .put("r", if (cursor.getString(0) == "user") "u" else "b")
+                        .put("t", cursor.getString(1))
+                        .put("at", cursor.getLong(2)))
+                }
             }
             rows.toString()
         } catch (_: Exception) { "[]" }
