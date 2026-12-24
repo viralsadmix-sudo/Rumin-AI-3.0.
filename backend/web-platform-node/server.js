@@ -62,12 +62,22 @@ async function auth(req,res,next){
     req.user={...snap.data(),sessionRef:ref};next();
   }catch(e){console.error("session verification",e.message);fail(res,503,"AUTH_UNAVAILABLE","Sign-in service is temporarily unavailable.");}
 }
-async function accountFolder(userHash){
+async function rootFolderId(){
+  if(ROOT_ID)return ROOT_ID;
+  const ref=db.collection("rumin_web_config").doc("drive-root");
+  const snap=await ref.get();
+  if(snap.exists&&snap.data().folderId)return snap.data().folderId;
   const d=await drive();
-  const q=[`'${ROOT_ID.replaceAll("'","\\'")}' in parents`,"mimeType='application/vnd.google-apps.folder'","trashed=false",`name='web-u-${userHash}'`].join(" and ");
+  const created=await d.files.create({requestBody:{name:"Rumin AI Central Memory",mimeType:"application/vnd.google-apps.folder"},fields:"id"});
+  await ref.set({folderId:created.data.id,createdAt:FieldValue.serverTimestamp()},{merge:true});
+  return created.data.id;
+}
+async function accountFolder(userHash){
+  const d=await drive(),rootId=await rootFolderId();
+  const q=[`'${rootId.replaceAll("'","\\'")}' in parents`,"mimeType='application/vnd.google-apps.folder'","trashed=false",`name='web-u-${userHash}'`].join(" and ");
   const found=await d.files.list({q,pageSize:1,fields:"files(id,name)"});
   if(found.data.files?.length)return found.data.files[0].id;
-  const created=await d.files.create({requestBody:{name:"web-u-"+userHash,mimeType:"application/vnd.google-apps.folder",parents:[ROOT_ID]},fields:"id"});
+  const created=await d.files.create({requestBody:{name:"web-u-"+userHash,mimeType:"application/vnd.google-apps.folder",parents:[rootId]},fields:"id"});
   return created.data.id;
 }
 function validWebEnvelope(v){
@@ -80,7 +90,7 @@ function validWebEnvelope(v){
   }catch(_){return false;}
 }
 app.get("/healthz",(_req,res)=>{
-  const driveReady=!!ROOT_ID&&!!process.env.RUMIN_ADMIN_OAUTH_CLIENT_ID&&!!process.env.RUMIN_ADMIN_OAUTH_CLIENT_SECRET&&!!process.env.RUMIN_ADMIN_DRIVE_REFRESH_TOKEN;
+  const driveReady=!!process.env.RUMIN_ADMIN_OAUTH_CLIENT_ID&&!!process.env.RUMIN_ADMIN_OAUTH_CLIENT_SECRET&&!!process.env.RUMIN_ADMIN_DRIVE_REFRESH_TOKEN;
   const googleReady=!!CLIENT_ID,aiReady=!!GEMINI_KEY;
   res.status(googleReady&&aiReady&&driveReady?200:503).json({ok:googleReady&&aiReady&&driveReady,service:"rumin-web-platform-api",googleConfigured:googleReady,aiConfigured:aiReady,driveConfigured:driveReady});
 });
@@ -120,7 +130,7 @@ app.post("/v1/chat",auth,async(req,res)=>{
 });
 app.post("/v1/memory",auth,async(req,res)=>{
   try{
-    if(!ROOT_ID)return fail(res,503,"DRIVE_NOT_CONFIGURED","Central Drive is not configured.");
+    if(!process.env.RUMIN_ADMIN_OAUTH_CLIENT_ID||!process.env.RUMIN_ADMIN_OAUTH_CLIENT_SECRET||!process.env.RUMIN_ADMIN_DRIVE_REFRESH_TOKEN)return fail(res,503,"DRIVE_NOT_CONFIGURED","Central Drive OAuth is not configured.");
     const folderId=await accountFolder(req.user.userHash),d=await drive();
     if(req.body?.operation==="save"){
       const envelope=req.body.envelope;
