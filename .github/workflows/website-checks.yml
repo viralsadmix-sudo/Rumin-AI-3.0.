@@ -6,7 +6,6 @@ on:
     paths:
       - "site/**"
       - "backend/web-platform-node/**"
-      - "backend/web-platform-node/**"
       - "scripts/check_site.py"
       - ".github/workflows/website-checks.yml"
   push:
