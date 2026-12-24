@@ -715,7 +715,8 @@ class MainActivity : ComponentActivity() {
                 )
                 if (mode == "central_enroll") {
                     var mergedSnapshot = snapshot
-                    if (download.optBoolean("ok")) {
+                    val hadRemoteMemory = download.optBoolean("ok")
+                    if (hadRemoteMemory) {
                         val remote = RuminCentralMemoryCrypto.decryptSnapshot(
                             this@MainActivity, download.getJSONObject("envelope"), password
                         )
@@ -752,12 +753,12 @@ class MainActivity : ComponentActivity() {
                         "Supabase Memory backup-এর format সঠিক নয়।"
                     }
                     RuminCentralSyncStore.cacheSnapshot(this@MainActivity, restored)
-                    RuminCentralSyncStore.saveToken(this@MainActivity, refreshToken)
+                    RuminCentralSyncStore.saveSupabaseToken(this@MainActivity, refreshToken)
                     RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
                     RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
                     runOnUiThread {
                         webView.evaluateJavascript(
-                            "window.onRuminCentralMemoryRestored && window.onRuminCentralMemoryRestored(${JSONObject.quote(restored)})",
+                            "window.onRuminDriveMemoryRestored && window.onRuminDriveMemoryRestored(${JSONObject.quote(restored)})",
                             null
                         )
                         notifyCloudMemory(true, "Supabase থেকে Encrypted Memory Restore সম্পন্ন হয়েছে।")
