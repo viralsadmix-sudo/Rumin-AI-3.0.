@@ -2508,7 +2508,7 @@ function afterReply(){
   LS.set('ruminGreetDate',new Date().toDateString());
 }
 function checkModeCommand(text){
-  const t=String(text||'').normalize('NFC').replace(/[\\s।,.!?！？“”"']/g,'').toLocaleLowerCase();
+  const t=String(text||'').normalize('NFC').replace(/\s+/g,'').replace(/[।,.!?！？]/g,'').toLocaleLowerCase();
   // Require the complete explicit command; discussing or quoting it is not consent.
   if(t==='আমারসাথেগার্লফ্রেন্ডেরমতোআচরণকরো'){
     LS.set('ruminGfMode','1');
