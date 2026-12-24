@@ -19,28 +19,29 @@
 <h1>Rumin <span class="gradient">Control Center</span></h1>
 <p class="muted lead">ওয়েব প্ল্যাটফর্মের মডিউল, কাজের অবস্থা এবং পরবর্তী বাস্তবায়ন এক জায়গায়। এখানে “পরিকল্পিত” ফিচারকে চালু বলে দেখানো হয় না।</p>
 <div class="status-grid">
-<div class="stat"><strong>2</strong><span class="muted">আংশিকভাবে তৈরি</span></div>
+<div class="stat"><strong>8</strong><span class="muted">আংশিকভাবে তৈরি</span></div>
 <div class="stat"><strong>0</strong><span class="muted">বাস্তবায়ন সম্পন্ন</span></div>
-<div class="stat"><strong>10</strong><span class="muted">পরিকল্পিত মডিউল</span></div>
+<div class="stat"><strong>4</strong><span class="muted">পরিকল্পিত মডিউল</span></div>
 </div>
-<div class="auth-note"><strong>Owner / Developer Login — এখনো সংযুক্ত নয়</strong><p>Google OAuth client, server-side session এবং Owner email allowlist কনফিগার না হওয়া পর্যন্ত কোনো Login বাটনকে কার্যকর বলে দেখানো হচ্ছে না। Owner Gmail পরে নিরাপদ server configuration-এ যোগ হবে; ওয়েব পেজের JavaScript-এ নয়। পাসওয়ার্ড বা OTP এই সাইটে দেবেন না।</p></div>
+<div class="auth-note"><strong>Google Login ও Owner access — কোড প্রস্তুত, কনফিগারেশন বাকি</strong><p>ওয়েবসাইটে Google sign-in UI, verified identity API, ১২ ঘণ্টার server session এবং server-side Owner allowlist যোগ হয়েছে। OAuth Client ID, Cloud Run deployment ও Owner email server configuration না হওয়া পর্যন্ত এটি লাইভ নয়। Owner Gmail কখনো ওয়েব পেজের JavaScript-এ রাখা হবে না।</p></div>
 </section>
 <section class="section">
 <div class="section-heading"><div><div class="eyebrow">Implementation status</div><h2>মডিউলভিত্তিক অগ্রগতি</h2><p class="muted">অবস্থা বাস্তব কোডের ভিত্তিতে দেখানো হয়েছে; ডেমো UI মানেই ব্যাকএন্ড চালু নয়।</p></div></div>
 <div class="module-list">
 <article class="module"><span class="state progress">আংশিক তৈরি</span><h3>AI Chat & Learning</h3><p>ব্রাউজারভিত্তিক সীমিত গাইড ও চ্যাট UI আছে। Hosted AI backend নেই।</p></article>
 <article class="module"><span class="state progress">আংশিক তৈরি</span><h3>Cyber Recovery</h3><p>Google, Facebook, Instagram ও WhatsApp-এর অফিসিয়াল রিকভারি গাইড/লিংক আছে; অ্যাকাউন্ট পুনরুদ্ধার Rumin নিজে করে না।</p></article>
-<article class="module"><span class="state planned">পরিকল্পিত</span><h3>Google Login & User Accounts</h3><p>OAuth sign-in, server-side identity verification, per-user session ও account isolation প্রয়োজন।</p></article>
-<article class="module"><span class="state planned">পরিকল্পিত</span><h3>Owner / Developer Admin</h3><p>Verified Google identity + server-side Owner allowlist; admin controls শুধুমাত্র অনুমোদিত Owner-এর জন্য।</p></article>
-<article class="module"><span class="state planned">পরিকল্পিত</span><h3>Google Drive Memory</h3><p>প্রতি ব্যবহারকারীর সম্মতিতে Drive authorization, encrypted memory file, sync/restore ও disconnect controls।</p></article>
-<article class="module"><span class="state planned">পরিকল্পিত</span><h3>Provider & Model Control</h3><p>Server-side provider registry, health checks, failover, usage limits ও model selection।</p></article>
-<article class="module"><span class="state planned">পরিকল্পিত</span><h3>Live Voice</h3><p>Browser voice prototype আছে; real-time conversational voice backend এখনো নেই।</p></article>
+<article class="module"><span class="state progress">কোড তৈরি · কনফিগ বাকি</span><h3>Google Login & User Accounts</h3><p>Google OAuth UI, token verification, ১২ ঘণ্টার server session ও per-user identity isolation যুক্ত। OAuth Client ID ও API deployment বাকি।</p></article>
+<article class="module"><span class="state progress">কোড তৈরি · কনফিগ বাকি</span><h3>Owner / Developer Admin</h3><p>Verified Google identity ও server-side Owner email allowlist দিয়ে role যাচাই হয়। Owner email server environment-এ বসানো বাকি।</p></article>
+<article class="module"><span class="state progress">কোড তৈরি · deploy বাকি</span><h3>Google Drive Memory</h3><p>Browser AES-256-GCM encryption, PBKDF2 key wrapping এবং প্রতি Google account-এর আলাদা encrypted Drive file save/load যুক্ত। Cloud Run ও Drive OAuth deployment এবং restore test বাকি।</p></article>
+<article class="module"><span class="state progress">কোড তৈরি · API key বাকি</span><h3>Provider & Model Control</h3><p>Gemini server endpoint, allowlisted Gemini models, Owner-only model display ও দৈনিক request limit যুক্ত। Gemini API key ও live health check বাকি।</p></article>
+<article class="module"><span class="state progress">আংশিক তৈরি</span><h3>Live Voice</h3><p>Browser speech input/output ও বাংলার voice routing আছে। Gemini Live/real-time voice backend এখনো যুক্ত হয়নি।</p></article>
 <article class="module"><span class="state planned">পরিকল্পিত</span><h3>Screen / Browser Agent</h3><p>Browser automation ও permission boundaries দরকার; website থেকে Android control আলাদা integration ছাড়া সম্ভব নয়।</p></article>
 <article class="module"><span class="state planned">পরিকল্পিত</span><h3>Background Tasks & Resume</h3><p>Durable task queue, progress persistence, retry ও cancel API দরকার।</p></article>
-<article class="module"><span class="state planned">পরিকল্পিত</span><h3>Files, Memory & History</h3><p>Upload validation, private storage, per-user chat history, export ও delete controls দরকার।</p></article>
-<article class="module"><span class="state planned">পরিকল্পিত</span><h3>Security & Diagnostics</h3><p>Audit logs, rate limits, session revocation, secret management ও health diagnostics দরকার।</p></article>
+<article class="module"><span class="state progress">আংশিক তৈরি</span><h3>Files, Memory & History</h3><p>প্রতি account-এর local chat history, TXT/MD/CSV/JSON/LOG text file attachment এবং encrypted Drive memory save/restore যুক্ত। PDF ও cloud file library বাকি।</p></article>
+<article class="module"><span class="state planned">পরিকল্পিত</span><h3>Security & Diagnostics</h3><p>API rate limit ও short-lived session আছে; audit dashboard, session management ও automated diagnostics বাকি।</p></article>
 <article class="module"><span class="state planned">পরিকল্পিত</span><h3>Android Command Bridge</h3><p>শুধু আলাদা authenticated Android app/bridge সংযুক্ত হলে ডিভাইসের কাজ করা যাবে।</p></article>
 </div>
+<div class="auth-note"><strong>Backend deployment guide</strong><p>OAuth Client ID, Owner allowlist, Gemini API key, Drive OAuth refresh token এবং Cloud Run URL নিরাপদে সেট করতে হবে।</p><p><a href="https://github.com/viralsadmix-sudo/Rumin-AI-3.0./blob/feat/rumin-web-assistant-recovery/backend/web-platform-node/README.md">Cloud Run API deployment guide ↗</a> · <a href="https://github.com/viralsadmix-sudo/Rumin-AI-3.0./blob/feat/rumin-web-assistant-recovery/site/config.js">Website config template ↗</a></p></div>
 <a class="back" href="./index.html">← Rumin AI চ্যাটে ফিরে যান</a>
 </section>
 </main>
