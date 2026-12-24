@@ -27,7 +27,7 @@ requireMatch(main, /fun sendLiveContextText\(text: String\): Boolean/,'MainActiv
 requireMatch(main, /@JavascriptInterface fun startLiveVoice\(apiKey: String\)/,'The WebView Live Voice start call must resolve to a real NativeBridge method.');
 requireMatch(main, /pendingLiveKey = cleanKey[\s\S]{0,500}startLiveVoiceInternal\(cleanKey\)/,'Live Voice startup must pass the API key through the native microphone-permission flow into the foreground service.');
 requireMatch(main, /micPermission\.launch\(Manifest\.permission\.RECORD_AUDIO\)/,'Live Voice must request Android microphone permission before starting AudioRecord.');
-requireMatch(main, /fun isLiveVoiceActive\(\): Boolean = !requestedStop && liveSession != null/,'The service must expose whether a Gemini Live session owns audio output.');
+requireMatch(service, /fun isLiveVoiceActive\(\): Boolean = !requestedStop && liveSession != null/,'The service must expose whether a Gemini Live session owns audio output.');
 requireMatch(main, /fun shouldSuppressDeviceSpeech\(liveSessionActive: Boolean\): Boolean = liveSessionActive/,'Device speech must be suppressed while Gemini Live owns audio.');
 requireMatch(main, /if \(shouldSuppressDeviceSpeech\(\)\) return@runOnUiThread/,'The native Android TTS bridge must reject speech while Live Voice is active.');
 requireMatch(main, /sendContextText\([\s\S]{0,200}বর্তমান ফোনের স্ক্রিনের পাঠযোগ্য বিবরণ/,'Screen-reader results must be returned to Gemini Live instead of being spoken by Android TTS.');
