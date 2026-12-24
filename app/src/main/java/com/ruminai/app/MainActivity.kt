@@ -1321,6 +1321,29 @@ class MainActivity : ComponentActivity() {
             return true
         }
 
+        /** Start the real Gemini Live service; the WebView must never silently fall back to phone TTS. */
+        @JavascriptInterface fun startLiveVoice(apiKey: String) {
+            val cleanKey = apiKey.trim()
+            if (cleanKey.isBlank()) {
+                reportLiveVoice("Gemini API Key পাওয়া যায়নি। Settings-এ Key যোগ করুন।", "stopped")
+                return
+            }
+            runOnUiThread {
+                if (RuminLiveVoiceService.current?.isLiveVoiceActive() == true) {
+                    reportLiveVoice("Gemini Live Voice ইতিমধ্যে চালু আছে।", "listening")
+                    return@runOnUiThread
+                }
+                pendingLiveKey = cleanKey
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    pendingLiveKey = null
+                    startLiveVoiceInternal(cleanKey)
+                } else {
+                    reportLiveVoice("Live Voice-এর জন্য মাইক্রোফোনের অনুমতি চাওয়া হচ্ছে…", "connecting")
+                    micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }
+        }
+
         /** Accepts small JPEG frames only while the foreground Gemini Live session is active. */
         @JavascriptInterface fun sendLiveCameraFrame(base64Jpeg: String): Boolean {
             if (base64Jpeg.isBlank() || base64Jpeg.length > 1_500_000) return false
