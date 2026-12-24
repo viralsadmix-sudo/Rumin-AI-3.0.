@@ -7,12 +7,14 @@
 <meta name="theme-color" content="#080d1c">
 <title>Rumin AI — আপনার ব্যক্তিগত AI সহকারী</title>
 <link rel="stylesheet" href="./styles.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="./config.js" defer></script>
 <script src="./assistant.js" defer></script>
 </head>
 <body>
 <header class="top"><div class="wrap top-inner">
 <a class="brand" href="./" aria-label="Rumin AI Home">RUMIN <span>AI</span></a>
-<nav aria-label="প্রধান নেভিগেশন"><a href="#assistant">AI সহকারী</a><a href="#recovery">অ্যাকাউন্ট রিকভারি</a><a href="#learn">AI শিখুন</a><a href="./control-center.html">Control Center</a><a href="./security.html">নিরাপত্তা</a></nav>
+<nav aria-label="প্রধান নেভিগেশন"><a href="#assistant">AI সহকারী</a><a href="#recovery">অ্যাকাউন্ট রিকভারি</a><a href="#learn">AI শিখুন</a><a href="./control-center.html">Control Center</a><a href="./security.html">নিরাপত্তা</a></nav><div class="account-actions"><button id="google-login" class="btn small-btn" type="button">Google দিয়ে লগইন</button><span id="account-status" class="muted small" aria-live="polite">Guest</span><button id="google-logout" class="voice-btn secondary" type="button" hidden>লগআউট</button></div>
 </div></header>
 <main class="wrap">
 <section class="hero">
@@ -31,14 +33,16 @@
 <div class="messages" id="messages" aria-live="polite">
 <div class="message bot"><strong>Rumin</strong><p>আসসালামু আলাইকুম! আমি Rumin। অ্যাকাউন্ট রিকভারি, অনলাইন নিরাপত্তা অথবা AI টুল শেখা—যেকোনো বিষয়ে প্রশ্ন করতে পারেন।</p></div>
 </div>
+<div class="chat-tools"><button id="clear-chat" class="voice-btn secondary" type="button">চ্যাট মুছুন</button><button id="memory-save" class="voice-btn secondary" type="button" disabled>Drive-এ Memory সংরক্ষণ</button><button id="memory-load" class="voice-btn secondary" type="button" disabled>Drive Memory পড়ুন</button><label class="voice-btn secondary file-pick">ফাইল যোগ করুন<input id="file-input" type="file" accept=".txt,.md,.csv,.json,.log" hidden></label><span id="file-status" class="muted small" aria-live="polite"></span></div>
 <div class="quick-prompts"><button type="button" data-prompt="আমার Gmail হ্যাক হয়েছে, কী করব?">Gmail হ্যাক হয়েছে</button><button type="button" data-prompt="আমার Facebook অ্যাকাউন্ট হ্যাক হয়েছে">Facebook হ্যাক হয়েছে</button><button type="button" data-prompt="আমি ChatGPT ব্যবহার শিখতে চাই">AI শিখতে চাই</button></div>
 <form id="chat-form" class="composer">
 <label class="sr-only" for="chat-input">আপনার প্রশ্ন লিখুন</label>
 <input id="chat-input" name="message" autocomplete="off" placeholder="বাংলায় আপনার প্রশ্ন লিখুন..." required>
+<select id="model-select" aria-label="AI model" hidden><option value="gemini-2.5-flash">Gemini 2.5 Flash</option><option value="gemini-2.0-flash">Gemini 2.0 Flash</option></select>
 <button class="send-btn" type="submit">পাঠান</button>
 </form>
 <div class="voice-row"><button id="voice-start" class="voice-btn" type="button">🎙️ ভয়েসে বলুন</button><button id="voice-stop" class="voice-btn secondary" type="button" disabled>থামুন</button><label class="toggle"><input id="speak-replies" type="checkbox" checked> উত্তর পড়ে শোনান</label></div>
-<p class="fine-print">ভয়েস সুবিধা আপনার ব্রাউজারের Speech Recognition ও Speech Synthesis সমর্থনের ওপর নির্ভর করে। এই সংস্করণে AI সার্ভার সংযুক্ত না থাকলে উত্তর আসে ওয়েবসাইটের নিরাপদ সহায়তা-জ্ঞানভান্ডার থেকে।</p>
+<p class="fine-print">ভয়েস সুবিধা আপনার ব্রাউজারের Speech Recognition ও Speech Synthesis সমর্থনের ওপর নির্ভর করে। এই সংস্করণে Google Login ও AI API সেটআপ না হওয়া পর্যন্ত সীমিত স্থানীয় গাইড কাজ করবে। চ্যাট ইতিহাস এই ব্রাউজারে থাকে; Drive Memory চালু করতে সাইন-ইন ও Drive Memory Password প্রয়োজন।</p>
 </div>
 <aside class="side-stack">
 <div class="panel side-card"><div class="side-icon">🛡️</div><h3>নিরাপদ অ্যাকাউন্ট রিকভারি</h3><p class="muted">শুধু অফিসিয়াল রিকভারি পেজ ও যাচাইকৃত ধাপ অনুসরণ করুন।</p><a href="#recovery">রিকভারি গাইড দেখুন →</a></div>
