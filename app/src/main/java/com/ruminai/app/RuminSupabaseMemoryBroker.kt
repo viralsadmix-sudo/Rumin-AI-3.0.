@@ -78,15 +78,22 @@ internal object RuminSupabaseMemoryBroker {
         } else refreshSession(context, refreshToken)
         val path = "/rest/v1/$TABLE?select=envelope&user_id=eq.${session.userId}&limit=1"
         val rows = JSONArray(request("GET", path, accessToken = session.accessToken))
-        if (rows.length() == 0) return JSONObject().put("ok", false).put("code", "MEMORY_NOT_FOUND").put("syncToken", session.refreshToken)
+        if (rows.length() == 0) return JSONObject().put("ok", false).put("code", "MEMORY_NOT_FOUND").put("syncToken", session.refreshToken).put("accessToken", session.accessToken)
         val envelope = rows.optJSONObject(0)?.optJSONObject("envelope")
             ?: throw IllegalStateException("Supabase Memory row-এ encrypted envelope পাওয়া যায়নি।")
-        return JSONObject().put("ok", true).put("envelope", envelope).put("syncToken", session.refreshToken)
+        return JSONObject().put("ok", true).put("envelope", envelope).put("syncToken", session.refreshToken).put("accessToken", session.accessToken)
     }
 
-    fun upload(context: Context, refreshToken: String, envelope: JSONObject): JSONObject {
+    fun upload(
+        context: Context,
+        refreshToken: String,
+        envelope: JSONObject,
+        initialAccessToken: String = ""
+    ): JSONObject {
         validateEnvelope(envelope)
-        val session = refreshSession(context, refreshToken)
+        val session = if (initialAccessToken.isNotBlank()) {
+            Session(initialAccessToken, refreshToken, currentUserId(initialAccessToken))
+        } else refreshSession(context, refreshToken)
         val row = JSONObject().put("user_id", session.userId)
             .put("envelope", JSONObject(envelope.toString()))
             .put("updated_at", utcNow())
@@ -106,11 +113,14 @@ internal object RuminSupabaseMemoryBroker {
         return JSONObject().put("revoked", true)
     }
 
+    @Synchronized
     private fun refreshSession(context: Context, refreshToken: String): Session {
-        require(refreshToken.isNotBlank()) { "Supabase Memory session পাওয়া যায়নি। আবার Connect করুন।" }
+        val storedToken = try { RuminCentralSyncStore.loadSupabaseToken(context) } catch (_: Exception) { null }
+        val currentRefreshToken = storedToken?.takeIf { it.isNotBlank() } ?: refreshToken
+        require(currentRefreshToken.isNotBlank()) { "Supabase Memory session পাওয়া যায়নি। আবার Connect করুন।" }
         val response = request(
             "POST", "/auth/v1/token?grant_type=refresh_token",
-            body = JSONObject().put("refresh_token", refreshToken)
+            body = JSONObject().put("refresh_token", currentRefreshToken)
         )
         val access = response.optString("access_token")
         val rotatedRefresh = response.optString("refresh_token").ifBlank { refreshToken }
@@ -119,7 +129,7 @@ internal object RuminSupabaseMemoryBroker {
         require(access.isNotBlank() && userId.isNotBlank()) {
             "Supabase session refresh সফল হলেও user identity পাওয়া যায়নি।"
         }
-        if (rotatedRefresh != refreshToken) RuminCentralSyncStore.saveSupabaseToken(context, rotatedRefresh)
+        if (rotatedRefresh != currentRefreshToken) RuminCentralSyncStore.saveSupabaseToken(context, rotatedRefresh)
         return Session(access, rotatedRefresh, userId)
     }
 
