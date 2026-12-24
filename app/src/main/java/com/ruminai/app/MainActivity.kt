@@ -2085,7 +2085,7 @@ class MainActivity : ComponentActivity() {
                     }
                     val history = JSONArray(historyJson)
                     // Read the last verified, decrypted mirror of the actual Central Drive file.
-                    // The background worker refreshes that mirror from Drive and merges other devices.
+                    // Startup/turn-write workers refresh it from Drive and merge other devices before recall.
                     var archiveContext = ""
                     try {
                         val cachedSnapshot = RuminCentralSyncStore.loadSnapshot(this@MainActivity)
