@@ -93,6 +93,7 @@ forbidMatch(html, /t\.includes\('আমারসাথেগার্লফ্�
   'Mentioning or quoting the girlfriend-mode phrase must not enable it.');
 const driveBackup = read('app/src/main/java/com/ruminai/app/DriveBackupManager.kt');
 const centralCrypto = read('app/src/main/java/com/ruminai/app/RuminCentralMemoryCrypto.kt');
+requireMatch(driveBackup, /pageSize=25[\s\S]{0,700}recent backups without modifying them/, 'Restore must search recent backups instead of failing only because the newest backup used another password.');
 requireMatch(driveBackup, /Backup-এর Memory Password মিলছে না/,
   'Drive restore must show a readable password/authentication failure instead of a raw crypto error.');
 requireMatch(centralCrypto, /Central Memory Password এই recovery key-এর সঙ্গে মিলছে না/,
