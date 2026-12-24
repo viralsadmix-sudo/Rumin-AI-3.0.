@@ -736,6 +736,15 @@ class MainActivity : ComponentActivity() {
                     RuminCentralSyncStore.saveSupabaseToken(this@MainActivity, refreshToken)
                     RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
                     RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
+                    if (hadRemoteMemory) {
+                        val restoredJson = JSONObject.quote(mergedSnapshot)
+                        runOnUiThread {
+                            webView.evaluateJavascript(
+                                "window.onRuminDriveMemoryRestored && window.onRuminDriveMemoryRestored($restoredJson)",
+                                null
+                            )
+                        }
+                    }
                     notifyCloudMemory(true, "Supabase Central Memory সংযুক্ত হয়েছে। Encrypted Memory Sync queue-তে দেওয়া হয়েছে; আপলোড সম্পন্ন হলে Status-এ দেখাবে।")
                 } else if (mode == "central_restore") {
                     require(download.optBoolean("ok")) {
