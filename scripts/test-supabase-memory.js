@@ -30,6 +30,7 @@ assert.ok(broker.includes('@Synchronized\n    private fun refreshSession'), 'con
 assert.ok(broker.includes('validateEnvelope(envelope)'), 'only the expected encrypted memory envelope may be uploaded');
 assert.doesNotMatch(broker, /service[_-]?role|SUPABASE_SERVICE_ROLE/i, 'service-role credentials must never be embedded in the app');
 
+assert.ok(worker.includes('synchronized(SYNC_LOCK)') && worker.includes('private fun performSync(): Result'), 'periodic and immediate workers must not race and overwrite newer snapshots');
 assert.ok(worker.includes('RuminSupabaseMemoryBroker.download(applicationContext, token)'), 'background worker must read from Supabase');
 assert.ok(worker.includes('RuminCentralSyncStore.loadSupabaseToken(applicationContext)'), 'background worker must not reuse a legacy Drive broker token');
 assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, activeToken, encrypted, activeAccessToken)'), 'background worker must write encrypted snapshots to Supabase');
