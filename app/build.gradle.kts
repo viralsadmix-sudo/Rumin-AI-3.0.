@@ -42,6 +42,8 @@ android {
         versionName = System.getenv("RUMIN_VERSION_NAME") ?: "3.0.34"
         buildConfigField("String", "RUMIN_SUPABASE_URL", "\"${ruminSupabaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "RUMIN_SUPABASE_PUBLISHABLE_KEY", "\"${ruminSupabasePublishableKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        // Legacy Apps Script Central Drive broker is disabled while Supabase is the temporary app memory backend.
+        buildConfigField("String", "RUMIN_CENTRAL_BROKER_URL", "\"\"\"\"")
     }
 
     // Configure a release signer only when the protected keystore is present.
