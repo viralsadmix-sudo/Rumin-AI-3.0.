@@ -30,6 +30,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Check JavaScript syntax
-        run: node --check site/assistant.js
+        run: |
+          node --check site/assistant.js
+          node --check backend/web-platform-node/server.js
       - name: Check HTML, local links and safety markers
         run: python3 scripts/check_site.py
