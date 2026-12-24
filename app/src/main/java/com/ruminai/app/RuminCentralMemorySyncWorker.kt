@@ -36,6 +36,9 @@ internal class RuminCentralMemorySyncWorker(
             // Pull every device snapshot before uploading. The broker stores one file per
             // installation, so a stale device cannot overwrite another device's memory.
             val download = RuminSupabaseMemoryBroker.download(applicationContext, token)
+            // Auth refresh rotates refresh tokens; use the new token returned by the read
+            // when performing the following upsert in this same worker run.
+            val activeToken = download.optString("syncToken").ifBlank { token }
             var mergedSnapshot: String = snapshot
             if (download.optBoolean("ok")) {
                 val envelopes = download.optJSONArray("envelopes")
@@ -68,7 +71,7 @@ internal class RuminCentralMemorySyncWorker(
                 return Result.success()
             }
             val encrypted = RuminCentralMemoryCrypto.encryptSnapshot(applicationContext, mergedSnapshot)
-            val response = RuminSupabaseMemoryBroker.upload(applicationContext, token, encrypted)
+            val response = RuminSupabaseMemoryBroker.upload(applicationContext, activeToken, encrypted)
             if (!response.optBoolean("ok")) {
                 val code = response.optString("code")
                 val message = response.optString("message").ifBlank { "Central Memory upload was rejected." }
