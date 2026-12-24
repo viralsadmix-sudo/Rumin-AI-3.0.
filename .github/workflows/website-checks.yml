@@ -8,7 +8,7 @@ on:
       - "scripts/check_site.py"
       - ".github/workflows/website-checks.yml"
   push:
-    branches: [main]
+    branches: [main, "feat/rumin-web-assistant-recovery"]
     paths:
       - "site/**"
       - "scripts/check_site.py"
