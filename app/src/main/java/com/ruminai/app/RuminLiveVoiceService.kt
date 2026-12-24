@@ -1,5 +1,10 @@
 package com.ruminai.app
 
+internal object LiveVoiceOutputPolicy {
+    /** Device TTS/ElevenLabs must stay silent while Gemini Live owns the audio session. */
+    fun shouldSuppressDeviceSpeech(liveSessionActive: Boolean): Boolean = liveSessionActive
+}
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -130,6 +135,8 @@ class RuminLiveVoiceService : Service() {
             }, delay)
         }
     }
+
+    fun isLiveVoiceActive(): Boolean = !requestedStop && liveSession != null
 
     /** Camera frames remain supported; Screen Share is disabled. */
     fun isLiveVoiceReady(): Boolean = liveSession?.isReady() == true
