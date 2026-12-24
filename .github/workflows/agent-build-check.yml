@@ -10,7 +10,7 @@ on:
       - "settings.gradle.kts"
       - ".github/workflows/agent-build-check.yml"
   push:
-    branches: ["feature/drive-memory-gmail-oauth-v1", "feature/central-drive-broker-autosync-v1", "feature/agent-reliability-four-core", "fix/whatsapp-business-agent-reliability-2026-12-08"]
+    branches: ["main", "feature/drive-memory-gmail-oauth-v1", "feature/central-drive-broker-autosync-v1", "feature/agent-reliability-four-core", "fix/whatsapp-business-agent-reliability-2026-12-08"]
 
 concurrency:
   group: rumin-agent-apk-${{ github.workflow }}-${{ github.ref }}
