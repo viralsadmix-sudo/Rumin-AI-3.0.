@@ -87,7 +87,10 @@ internal class RuminCentralMemorySyncWorker(
         } catch (error: Exception) {
             val message = error.message ?: "Supabase Memory upload failed."
             if (message.contains("401") || message.contains("revoked", ignoreCase = true) ||
-                message.contains("enrolled", ignoreCase = true)) {
+                message.contains("enrolled", ignoreCase = true) ||
+                message.contains("refresh token", ignoreCase = true) ||
+                message.contains("session not found", ignoreCase = true) ||
+                message.contains("anonymous sign-ins are disabled", ignoreCase = true)) {
                 RuminCentralSyncStore.markSyncFailed(applicationContext, message)
                 Result.failure()
             } else {
