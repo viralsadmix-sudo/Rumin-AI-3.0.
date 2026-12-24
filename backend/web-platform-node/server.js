@@ -46,7 +46,7 @@ async function identity(accessToken){
   const info=await fetch("https://oauth2.googleapis.com/tokeninfo?access_token="+encodeURIComponent(accessToken),{signal:AbortSignal.timeout(10000)});
   if(!info.ok) throw new Error("Google token is invalid or expired.");
   const token=await info.json();
-  if(CLIENT_ID && token.aud && token.aud!==CLIENT_ID && token.azp!==CLIENT_ID) throw new Error("Google OAuth client does not match.");
+  if(token.aud!==CLIENT_ID && token.azp!==CLIENT_ID) throw new Error("Google OAuth client does not match.");
   const response=await fetch("https://www.googleapis.com/oauth2/v3/userinfo",{headers:{Authorization:"Bearer "+accessToken},signal:AbortSignal.timeout(10000)});
   if(!response.ok) throw new Error("Google identity verification failed.");
   const user=await response.json();
