@@ -3,9 +3,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val ruminCentralBrokerUrl = providers.gradleProperty("ruminCentralBrokerUrl")
-    .orElse(providers.environmentVariable("RUMIN_CENTRAL_BROKER_URL"))
-    .getOrElse("")
+// Supabase URL and publishable key are public mobile-client configuration, not secrets.
+val ruminSupabaseUrl = providers.gradleProperty("ruminSupabaseUrl")
+    .orElse(providers.environmentVariable("RUMIN_SUPABASE_URL"))
+    .orElse("https://jzhrngxneitdbzqtxbdn.supabase.co")
+    .get()
+val ruminSupabasePublishableKey = providers.gradleProperty("ruminSupabasePublishableKey")
+    .orElse(providers.environmentVariable("RUMIN_SUPABASE_PUBLISHABLE_KEY"))
+    .orElse("sb_publishable_GP3dDb7FxN9we15tRGTvvg_O3bYH_Vx3bYH_Vx")
+    .get()
 
 android {
     namespace = "com.ruminai.app"
@@ -34,7 +40,8 @@ android {
         }
         versionCode = System.getenv("RUMIN_VERSION_CODE")?.toIntOrNull() ?: 34
         versionName = System.getenv("RUMIN_VERSION_NAME") ?: "3.0.34"
-        buildConfigField("String", "RUMIN_CENTRAL_BROKER_URL", "\"${ruminCentralBrokerUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "RUMIN_SUPABASE_URL", "\"${ruminSupabaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "RUMIN_SUPABASE_PUBLISHABLE_KEY", "\"${ruminSupabasePublishableKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
 
     // Configure a release signer only when the protected keystore is present.
