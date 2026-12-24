@@ -42,12 +42,15 @@ internal object RuminCentralSyncStore {
 
     /** Supabase refresh token uses a separate slot so legacy Drive broker tokens cannot be mistaken for Auth refresh tokens. */
     fun saveSupabaseToken(context: Context, token: String) {
-        require(token.length >= 32)
+        // Supabase refresh tokens are opaque: do not impose a local minimum length
+        // that the Auth provider does not guarantee. Validate presence only.
+        require(token.isNotBlank()) { "Supabase Auth refresh token খালি এসেছে; session সংরক্ষণ করা যায়নি।" }
         val sealed = RuminCentralMemoryCrypto.sealLocal(
             context, token.toByteArray(StandardCharsets.UTF_8), "supabase-refresh-token"
         )
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(SUPABASE_TOKEN, sealed).commit()
+        check(saved) { "Supabase refresh token Android-এর encrypted storage-এ সংরক্ষণ করা যায়নি।" }
     }
 
     fun loadSupabaseToken(context: Context): String? {
