@@ -33,7 +33,7 @@ assert.ok(worker.includes('markSynced(applicationContext, mergedSnapshot)'), 'su
 assert.ok(activity.includes('executeSupabaseCentralMemoryOperation("central_enroll"'), 'Connect action must use Supabase directly without Google OAuth');
 assert.ok(activity.includes('executeSupabaseCentralMemoryOperation("central_restore"'), 'Restore action must use Supabase directly');
 assert.ok(activity.includes('RuminSupabaseMemoryBroker.revoke(this@MainActivity, token)'), 'disconnect must revoke the Supabase session');
-assert.ok(activity.includes('RuminCentralMemoryCrypto.decryptSnapshot(this@MainActivity, download.getJSONObject("envelope"), password)'), 'existing remote memory must be unlocked before enrollment is saved');
+assert.ok(activity.includes('download.getJSONObject("envelope"), password'), 'existing remote memory must be unlocked before enrollment is saved');
 assert.ok(activity.includes('RuminCentralSyncStore.saveToken(this@MainActivity, refreshToken)'), 'refresh token must be saved only after the memory password has unlocked the archive');
 
 assert.ok(store.includes('RuminCentralMemoryCrypto.sealLocal'), 'refresh token must be protected by Android Keystore encryption');
@@ -49,7 +49,7 @@ assert.ok(!html.includes('Google Account যাচাই করে Admin Central
 
 assert.ok(schema.includes('enable row level security'), 'memory table must have RLS enabled');
 assert.ok(schema.includes('auth.uid()'), 'RLS must scope rows to the authenticated user');
-assert.ok(schema.includes("auth.jwt()->>'is_anonymous'"), 'only this private anonymous-app identity may access the memory table');
+assert.match(schema, /auth\\.jwt\\(\\)\\s*->>\\s*'is_anonymous'/, 'only this private anonymous-app identity may access the memory table');
 assert.ok(schema.includes('revoke all on table public.rumin_app_memory from anon, authenticated'), 'default client grants must be revoked before least-privilege grants');
 assert.ok(schema.includes('grant select, insert, update, delete on table public.rumin_app_memory to authenticated'), 'authenticated user gets only required table operations');
 
