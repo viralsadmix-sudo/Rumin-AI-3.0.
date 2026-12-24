@@ -13,7 +13,7 @@ const crypto = read('app/src/main/java/com/ruminai/app/RuminCentralMemoryCrypto.
 const gradle = read('app/build.gradle.kts');
 const workflow = read('.github/workflows/build-apk.yml');
 const html = read('app/src/main/assets/index.html');
-const schema = read('supabase/migrations/20261224133915_rumin_app_memory_private_encrypted.sql');
+const schema = read('supabase/migrations/20261224133915_rumin_app_memory_private_encrypted.sql');\nconst restrictiveSchema = read('supabase/migrations/20261224135232_rumin_app_memory_anonymous_restrictive_policy.sql');
 
 assert.ok(broker.includes('/auth/v1/signup'), 'first use must create a Supabase anonymous session');
 assert.ok(broker.includes('/auth/v1/token?grant_type=refresh_token'), 'background sync must refresh expiring sessions');
@@ -68,5 +68,6 @@ assert.ok(schema.includes('auth.uid()'), 'RLS must scope rows to the authenticat
 assert.ok(schema.includes("auth.jwt() ->> 'is_anonymous'"), 'only this private anonymous-app identity may access the memory table');
 assert.ok(schema.includes('revoke all on table public.rumin_app_memory from anon, authenticated'), 'default client grants must be revoked before least-privilege grants');
 assert.ok(schema.includes('grant select, insert, update, delete on table public.rumin_app_memory to authenticated'), 'authenticated user gets only required table operations');
+assert.ok(restrictiveSchema.includes('as restrictive') && restrictiveSchema.includes('for all') && restrictiveSchema.includes("auth.jwt() ->> 'is_anonymous'"), 'future permissive policies must not bypass the anonymous-only access guard');
 
 console.log('Supabase private encrypted memory contract checks passed.');
