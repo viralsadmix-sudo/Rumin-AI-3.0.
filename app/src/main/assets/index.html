@@ -877,7 +877,7 @@ function local(raw){
   if(runSkill){const skill=SkillVault.find(runSkill[1]);if(!skill){reply('বস, “'+runSkill[1]+'” নামে কোনো সংরক্ষিত Skill পেলাম না। “আমার স্কিলগুলো দেখাও” বললে তালিকা দেখাব।','sad');return true;}window.__ruminSelectedSkillName=skill.name;go('chat');agent('সংরক্ষিত Skill “'+skill.name+'” ব্যবহার করে কাজটি করো। Skill-এর ধাপগুলো কেবল অভিযোজিত নির্দেশনা: বর্তমান স্ক্রিন নতুন করে পড়ে প্রতিটি ধাপ যাচাই ও প্রয়োজনে বদলাবে; পুরোনো coordinates বা side-effect অন্ধভাবে পুনরাবৃত্তি করবে না। Skill-এর লক্ষ্য: '+skill.description,{tool:'inspect_screen'});return true;}
   if(answerChatArchiveQuestion(raw))return true;
   const memoryListIntent=/(কি কি মনে আছে|কী কী মনে আছে|আমার (?:কোন )?তথ্য(?:গুলো)? (?:দেখাও|বল)|কি কি (?:সংরক্ষণ|সেভ) আছে|কী কী (?:সংরক্ষণ|সেভ) আছে|what do you remember|show my saved (?:facts|memory))/i.test(raw);
-  const memoryCapabilityIntent=/(দীর্ঘমেয়াদি|দীর্ঘমেয়াদি|স্থায়ী|স্থায়ী|পার্মানেন্ট|persistent|long.?term).{0,32}(মেমোরি|স্মৃতি|memory)|(?:তোমার|তোমাদের|আমার)?\\s*(মেমোরি|স্মৃতি|memory).{0,48}(?:এখন\\s*)?(আছে|নাই|নেই|না|রয়েছে|রয়েছে|ধরে রাখতে|সংরক্ষণ|save|দেখতে|দেখাও|ক্ষমতা|সুবিধা)|তথ্য.{0,24}(মনে রাখতে|সংরক্ষণ করতে|সেভ করতে).{0,24}(পারো|পারবে|পারি|পারবেন)/i.test(raw);
+  const memoryCapabilityIntent=/(দীর্ঘমেয়াদি|দীর্ঘমেয়াদি|স্থায়ী|স্থায়ী|পার্মানেন্ট|persistent|long.?term).{0,32}(মেমোরি|স্মৃতি|memory)|(?:তোমার|তোমাদের|আমার)?\\s*(মেমোরি|স্মৃতি|memory).{0,48}(?:এখন\s*)?(আছে|নাই|নেই|না|রয়েছে|রয়েছে|ধরে রাখতে|সংরক্ষণ|save|দেখতে|দেখাও|ক্ষমতা|সুবিধা)|তথ্য.{0,24}(মনে রাখতে|সংরক্ষণ করতে|সেভ করতে).{0,24}(পারো|পারবে|পারি|পারবেন)/i.test(raw);
   if(memoryListIntent||memoryCapabilityIntent){
     let storedFacts=null,storageAvailable=false;
     try{
