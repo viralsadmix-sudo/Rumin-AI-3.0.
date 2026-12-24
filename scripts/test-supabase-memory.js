@@ -25,7 +25,8 @@ assert.ok(broker.includes('MEMORY_NOT_FOUND'), 'first-use empty memory must be d
 assert.ok(broker.includes('validateEnvelope(envelope)'), 'only the expected encrypted memory envelope may be uploaded');
 assert.doesNotMatch(broker, /service[_-]?role|SUPABASE_SERVICE_ROLE/i, 'service-role credentials must never be embedded in the app');
 
-assert.ok(worker.includes('RuminSupabaseMemoryBroker.download(applicationContext, token)'), 'background worker must read from Supabase');\nassert.ok(worker.includes('RuminCentralSyncStore.loadSupabaseToken(applicationContext)'), 'background worker must not reuse a legacy Drive broker token');
+assert.ok(worker.includes('RuminSupabaseMemoryBroker.download(applicationContext, token)'), 'background worker must read from Supabase');
+assert.ok(worker.includes('RuminCentralSyncStore.loadSupabaseToken(applicationContext)'), 'background worker must not reuse a legacy Drive broker token');
 assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, token, encrypted)'), 'background worker must write encrypted snapshots to Supabase');
 assert.ok(worker.includes('RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, remote)'), 'remote and local memory must be merged before upload');
 assert.ok(worker.includes('markSynced(applicationContext, mergedSnapshot)'), 'success status must be recorded only after upload succeeds');
@@ -52,7 +53,7 @@ assert.ok(!html.includes('Google Account যাচাই করে Admin Central
 
 assert.ok(schema.includes('enable row level security'), 'memory table must have RLS enabled');
 assert.ok(schema.includes('auth.uid()'), 'RLS must scope rows to the authenticated user');
-assert.match(schema, /auth\\.jwt\\(\\)\\s*->>\\s*'is_anonymous'/, 'only this private anonymous-app identity may access the memory table');
+assert.ok(schema.includes("auth.jwt() ->> 'is_anonymous'"), 'only this private anonymous-app identity may access the memory table');
 assert.ok(schema.includes('revoke all on table public.rumin_app_memory from anon, authenticated'), 'default client grants must be revoked before least-privilege grants');
 assert.ok(schema.includes('grant select, insert, update, delete on table public.rumin_app_memory to authenticated'), 'authenticated user gets only required table operations');
 
