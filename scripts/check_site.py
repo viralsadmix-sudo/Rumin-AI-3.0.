@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Dependency-free smoke checks for the Rumin website and web API."""
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 import sys
 from urllib.parse import urlparse
@@ -77,6 +78,12 @@ def main():
     for name in ("server.js", "package.json", "README.md"):
         if not (BACKEND / name).exists():
             failures.append("missing web API backend file: " + name)
+    try:
+        package = json.loads((BACKEND / "package.json").read_text(encoding="utf-8"))
+        if package.get("name") != "rumin-web-platform-api" or "start" not in package.get("scripts", {}):
+            failures.append("web API package.json is missing expected package metadata")
+    except Exception as exc:
+        failures.append("web API package.json is invalid: " + str(exc))
     if failures:
         print("Website checks FAILED:")
         for item in failures:
