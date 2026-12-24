@@ -58,6 +58,25 @@ assert.equal(context.validate({ done: false, action: { tool: 'not_a_real_tool' }
 assert.equal(context.validate({ done: false, action: 'open_app' }), false);
 assert.equal(context.validate({ reply: 'not JSON', _parseFailed: true }), false);
 
+// Conversation archive questions must be answered from the native archive, not sent to a provider.
+const archiveIntentLine = html.split("\n").find(line => line.includes("const chatArchiveIntent=") || line.includes("const chatArchiveIntent ="));
+assert.ok(archiveIntentLine, "deterministic conversation archive intent must exist");
+const archivePatternSource = archiveIntentLine.slice(archiveIntentLine.indexOf("=") + 1).replace(/\.test\(raw\);?$/, "").trim();
+const archiveMatches = (raw) => vm.runInNewContext("const rawInput = " + JSON.stringify(raw) + "; const raw = rawInput; " + archivePatternSource + ".test(raw);", {});
+for (const phrase of [
+  "আমাদের কথোপকথনগুলো কি দীর্ঘমেয়াদী সংরক্ষণ করার উপায় আছে",
+  "পুরোনো চ্যাট কি সেভ থাকে",
+  "আমাদের chat history কোথায়",
+  "conversation archive কি আছে",
+]) assert.equal(archiveMatches(phrase), true, "archive question not recognized: " + phrase);
+assert.ok(html.includes("getChatHistoryStats") && html.includes("সর্বশেষ ২০০টি বার্তাই অন্তর্ভুক্ত"),
+  "archive answer must use native counts and disclose cloud snapshot bounds");
+assert.ok(activity.includes("RuminChatHistoryStore.stats(this@MainActivity)") &&
+  activity.includes("if (saved) requestCentralMemorySnapshotFlush()"),
+  "native chat append must expose archive stats and queue a cloud snapshot");
+assert.ok(html.includes("window.queueRuminCentralMemorySnapshotFlush=queue"),
+  "native chat append must use the debounced central sync queue");
+
 // A Planner's done:true claim must be backed by a successful native action,
 // not merely by the initial screen inspection or another inspect_screen call.
 const actionEvidenceStart = html.indexOf('function hasSuccessfulNativeAction(');
