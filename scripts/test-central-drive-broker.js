@@ -8,6 +8,7 @@ const broker = read('app/src/main/java/com/ruminai/app/RuminCentralMemoryBroker.
 const worker = read('app/src/main/java/com/ruminai/app/RuminCentralMemorySyncWorker.kt');
 const merger = read('app/src/main/java/com/ruminai/app/RuminCentralMemorySnapshotMerger.kt');
 const store = read('app/src/main/java/com/ruminai/app/RuminCentralSyncStore.kt');
+const chatStore = read('app/src/main/java/com/ruminai/app/RuminChatHistoryStore.kt');
 const taskStore = read('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.kt');
 const activity = read('app/src/main/java/com/ruminai/app/MainActivity.kt');
 const html = read('app/src/main/assets/index.html');
@@ -39,7 +40,7 @@ assert.ok(worker.includes('markSyncStarted(applicationContext)'), 'worker must p
 assert.ok(worker.includes('markSyncRetrying(applicationContext, message)'), 'worker must persist retry state');
 assert.ok(worker.includes('markSyncFailed(applicationContext, message)'), 'worker must persist terminal failure');
 assert.ok(worker.includes('RuminCentralMemoryBroker.download(token)'), 'every sync must pull remote snapshots before deciding whether an upload is needed');
-assert.ok(main.includes('RuminCentralMemorySyncScheduler.syncNow(this)'), 'app startup must refresh the encrypted Drive archive in the background');
+assert.ok(activity.includes('RuminCentralMemorySyncScheduler.syncNow(this)'), 'app startup must refresh the encrypted Drive archive in the background');
 assert.ok(chatStore.includes('fun searchRelevant(context: Context, query: String, requestedLimit: Int)'), 'the full local mirror must support relevance search over older archived messages');
 assert.ok(main.includes('RuminCentralSyncStore.loadSnapshot(this@MainActivity)'), 'AI requests must read the decrypted cached copy of the Central Drive file');
 assert.ok(main.includes('RuminChatHistoryStore.importLegacy(this@MainActivity, cloudChat)'), 'AI requests must import Drive conversations before archive recall');
