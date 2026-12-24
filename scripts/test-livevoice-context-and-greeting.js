@@ -18,7 +18,8 @@ function forbidMatch(source, pattern, message) {
 forbidMatch(html, /add\(['"]আসসালামু আলাইকুম বস! আমি রুমিন AI[\s\S]{0,100}['"]b['"]\)/, 'App/WebView startup must not insert a repeated greeting.');
 forbidMatch(html, /কীভাবে সাহায্য করব\?/,'Greeting response must not ask the generic “how can I help?” question.');
 requireMatch(html, /reply\('হ্যালো বস, শুনছি[।.]'/,'A user-initiated hello should receive a short acknowledgement.');
-requireMatch(html, /function startVoice\(\)[\s\S]{0,180}const key=apiKey\('gemini'\)/,'Live Voice must read the Gemini API key from the current secure-key accessor, not stale localStorage.');
+requireMatch(html, /function startVoice\(\)[\s\S]{0,180}const key=LS\.get\('rumin_gemini_key',''\)/,'Live Voice must read the Gemini API key through the defined secure-key storage accessor.');
+forbidMatch(html, /apiKey\(['"]gemini['"]\)/,'Live Voice must not call an undefined apiKey helper.');
 requireMatch(main, /RuminChatHistoryStore\.loadRecent\(this@MainActivity, 30\)/,'Live Voice start must load the durable local conversation archive.');
 requireMatch(main, /EXTRA_CONVERSATION_HISTORY/,'MainActivity must pass archived history to the Live Voice service.');
 requireMatch(service, /conversationHistory = intent\.getStringExtra\(EXTRA_CONVERSATION_HISTORY\)/,'Live Voice service must retain the restored conversation context.');
