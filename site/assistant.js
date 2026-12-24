@@ -87,7 +87,7 @@
     state.sessionToken="";state.user=null;state.accessToken="";sessionStorage.removeItem("rumin-web-session");updateAccount();status.textContent="লগআউট হয়েছে।";
   }
   async function loadAdminConfig(){
-    try{const c=await api("/v1/admin/config",{});modelSelect.innerHTML="";c.models.forEach(m=>{const o=document.createElement("option");o.value=m;o.textContent=m;modelSelect.append(o);});modelSelect.value=c.defaultModel;}
+    try{const c=await api("/v1/admin/config",{});while(modelSelect.firstChild)modelSelect.removeChild(modelSelect.firstChild);c.models.forEach(m=>{const o=document.createElement("option");o.value=m;o.textContent=m;modelSelect.append(o);});modelSelect.value=c.defaultModel;}
     catch(e){status.textContent="Owner settings: "+e.message;}
   }
   async function submit(raw){
