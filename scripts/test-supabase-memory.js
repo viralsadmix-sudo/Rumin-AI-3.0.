@@ -30,7 +30,7 @@ assert.doesNotMatch(broker, /service[_-]?role|SUPABASE_SERVICE_ROLE/i, 'service-
 
 assert.ok(worker.includes('RuminSupabaseMemoryBroker.download(applicationContext, token)'), 'background worker must read from Supabase');
 assert.ok(worker.includes('RuminCentralSyncStore.loadSupabaseToken(applicationContext)'), 'background worker must not reuse a legacy Drive broker token');
-assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, token, encrypted)'), 'background worker must write encrypted snapshots to Supabase');
+assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, activeToken, encrypted, activeAccessToken)'), 'background worker must write encrypted snapshots to Supabase');
 assert.ok(worker.includes('RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, remote)'), 'remote and local memory must be merged before upload');
 assert.ok(worker.includes('val activeToken = download.optString("syncToken").ifBlank { token }'), 'worker must use the rotated refresh token returned by download');
 assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, activeToken, encrypted, activeAccessToken)'), 'upload must reuse the access token from the same refresh cycle');
