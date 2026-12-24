@@ -38,7 +38,7 @@
       if(!chat){chat={id:String(Date.now()),title:"নতুন চ্যাট",messages:[],updatedAt:new Date().toISOString()};state.chats.unshift(chat);state.activeChatId=chat.id;}
       chat.messages=state.history.slice(-100);chat.updatedAt=new Date().toISOString();
       const first=chat.messages.find(m=>m.role==="user");
-      if(first)chat.title=first.text.slice(0,34)+(first.text.length>34?"…":"");
+      if(first)chat.title=first.text.slice(0,34)+(first.text.length>34?"…":"");else chat.title="নতুন চ্যাট";
       state.chats=state.chats.slice(0,40);
       localStorage.setItem(chatsKey(),JSON.stringify(state.chats));
       updateChatSelector();
@@ -181,7 +181,7 @@
   if(SR&&start){state.recognition=new SR();state.recognition.lang="bn-BD";state.recognition.interimResults=false;state.recognition.onstart=()=>{status.textContent="শুনছি…";start.disabled=true;stop.disabled=false;};state.recognition.onresult=e=>{input.value=e.results[0][0].transcript;submit(input.value);};state.recognition.onerror=e=>{status.textContent="ভয়েস ইনপুট: "+e.error;};state.recognition.onend=()=>{start.disabled=false;stop.disabled=true;};start.addEventListener("click",()=>{try{state.recognition.start();}catch(_){status.textContent="মাইক্রোফোন ইতিমধ্যে চালু আছে।";}});stop?.addEventListener("click",()=>state.recognition.stop());}
   else if(start){start.disabled=true;start.title="এই ব্রাউজারে ভয়েস ইনপুট সমর্থিত নয়";}
   stop?.addEventListener("click",()=>window.speechSynthesis?.cancel());
-  try{const saved=JSON.parse(sessionStorage.getItem("rumin-web-session")||"null");if(saved?.sessionToken&&saved?.user){state.sessionToken=saved.sessionToken;state.user=saved.user;state.history=JSON.parse(localStorage.getItem(historyKey())||"[]");renderHistory();}}catch(_){}
+  try{const saved=JSON.parse(sessionStorage.getItem("rumin-web-session")||"null");if(saved?.sessionToken&&saved?.user){state.sessionToken=saved.sessionToken;state.user=saved.user;loadChats();}}catch(_){}
   if(!state.user){loadChats();}
   updateAccount();
   if(!configured)status.textContent="সেটআপ বাকি: Google OAuth Client ID ও Cloud Run API URL config.js-এ যোগ করতে হবে।";
