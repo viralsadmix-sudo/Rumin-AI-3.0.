@@ -56,6 +56,8 @@ assert.ok(store.includes('SUPABASE_TOKEN = "supabase_refresh_token"'), 'Supabase
 assert.ok(store.includes('fun loadSupabaseToken(context: Context)'), 'Supabase broker token must be read separately from the legacy Drive token');
 assert.ok(store.includes('fun clearSupabaseToken(context: Context)'), 'disconnect must preserve any legacy Drive broker token');
 assert.ok(crypto.includes('AES/GCM/NoPadding') && crypto.includes('PBKDF2WithHmacSHA256'), 'cloud memory must remain client-side AES-GCM encrypted with a passphrase-wrapped key');
+assert.ok(crypto.includes('fun initializeForEmptySupabase(context: Context, passphrase: String)'), 'an empty Supabase archive must recover from a stale local wrapped key without changing existing remote archives');
+assert.ok(activity.includes('RuminCentralMemoryCrypto.initializeForEmptySupabase(this@MainActivity, password)'), 'first-time Supabase enrollment must use the empty-remote key initializer');
 assert.ok(gradle.includes('https://jzhrngxneitdbzqtxbdn.supabase.co'), 'app must point at the existing private Supabase project');
 assert.ok(gradle.includes('sb_publishable_GP3dDb7FxN9we15tRGTvvg_O3bYH_Vx'), 'app must use the configured publishable key');
 assert.doesNotMatch(gradle, /service[_-]?role|SUPABASE_SERVICE_ROLE/i, 'Gradle must not contain a service-role key');
