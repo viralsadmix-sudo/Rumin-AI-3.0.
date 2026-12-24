@@ -1,10 +1,5 @@
 package com.ruminai.app
 
-internal object LiveVoiceOutputPolicy {
-    /** Device TTS/ElevenLabs must stay silent while Gemini Live owns the audio session. */
-    fun shouldSuppressDeviceSpeech(liveSessionActive: Boolean): Boolean = liveSessionActive
-}
-
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -17,6 +12,11 @@ import android.os.Handler
 import android.os.Looper
 import android.os.IBinder
 import org.json.JSONObject
+
+internal object LiveVoiceOutputPolicy {
+    /** Device TTS/ElevenLabs must stay silent while Gemini Live owns the audio session. */
+    fun shouldSuppressDeviceSpeech(liveSessionActive: Boolean): Boolean = liveSessionActive
+}
 
 class RuminLiveVoiceService : Service() {
     interface Listener {
