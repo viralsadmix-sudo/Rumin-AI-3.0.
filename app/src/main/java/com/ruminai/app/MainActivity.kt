@@ -970,23 +970,8 @@ class MainActivity : ComponentActivity() {
         runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(script, null) }
     }
 
-    private fun restoreCloudMemory(raw: String): Boolean = try {
-        val backup = JSONObject(raw)
-        require(backup.optString("format") == "rumin-ai-backup" && backup.optInt("version") == 1)
-        val native = backup.optJSONObject("native") ?: JSONObject()
-        val facts = native.optString("savedFacts", "[]")
-        val summary = native.optString("savedSummary", "null")
-        val chatHistory = native.optString("chatHistory", "[]")
-        val tasks = native.optString("tasks", "[]")
-        val checkpoint = native.optString("checkpoint", "")
-        val auditLog = native.optString("auditLog", "[]")
-        val factsOk = RuminSavedMemoryStore.save(this, "facts", facts)
-        val summaryOk = RuminSavedMemoryStore.save(this, "summary", summary)
-        val chatOk = RuminChatHistoryStore.importLegacy(this, chatHistory)
-        val tasksOk = RuminTaskMemoryStore.restoreMerge(this, tasks)
-        val checkpointOk = AgentTaskStore.restoreIfEmpty(this, checkpoint, auditLog)
-        factsOk && summaryOk && chatOk && tasksOk && checkpointOk
-    } catch (_: Exception) { false }
+    private fun restoreCloudMemory(raw: String): Boolean =
+        RuminCentralMemorySnapshotRestorer.restore(this, raw)
 
     inner class NativeBridge {
         @JavascriptInterface fun isDefaultAssistant(): Boolean {
