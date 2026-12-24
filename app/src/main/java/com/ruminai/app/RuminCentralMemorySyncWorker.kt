@@ -55,6 +55,13 @@ internal class RuminCentralMemorySyncWorker(
             } else if (download.optString("code") != "MEMORY_NOT_FOUND") {
                 throw IllegalStateException(download.optString("message").ifBlank { "Central Memory download failed." })
             }
+            // Make conversations merged from other enrolled devices available in this
+            // device's local archive and AI context as well as in the encrypted cloud snapshot.
+            val mergedNative = org.json.JSONObject(mergedSnapshot).optJSONObject("native")
+            val mergedChatHistory = mergedNative?.optString("chatHistory", "[]") ?: "[]"
+            if (!RuminChatHistoryStore.importLegacy(applicationContext, mergedChatHistory)) {
+                throw IllegalStateException("Merged Central Memory chat archive could not be imported locally.")
+            }
             RuminCentralSyncStore.cacheSnapshot(applicationContext, mergedSnapshot)
             if (RuminCentralSyncStore.isSnapshotAlreadySynced(applicationContext, mergedSnapshot)) {
                 RuminCentralSyncStore.markSnapshotAlreadySynced(applicationContext)
