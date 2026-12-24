@@ -1426,7 +1426,14 @@ async function summarizeCurrentScreen(question,result,appName,labels,ocrText){
   return {message,emotion:parsed.emotion==='sad'?'sad':'calm'};
 }
 async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
-  if(busy){const message='বস, অন্য একটি কাজ এখনো চলছে। সেটি শেষ হলে আবার স্ক্রিন পড়তে পারব; চাইলে আগে কাজটি বাতিল করতে বলুন।';reply(message,'calm');if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);else speak(message);return;}
+  const deliverScreenResult=(message,emotion='calm')=>{
+    if(!fromLive){reply(message,emotion);return;}
+    add(message,'b');hist.push({r:'b',t:message});hist=hist.slice(-30);afterReply();mood(emotion,true);
+    const vh=JSON.parse(LS.get('rumin_voice_history','[]'));vh.push({r:'b',t:message});LS.set('rumin_voice_history',JSON.stringify(vh.slice(-80)));
+    const sent=!!(N&&typeof N.sendLiveContextText==='function'&&N.sendLiveContextText(message));
+    status(sent?'স্ক্রিনের তথ্য Gemini Live-এ পাঠানো হয়েছে; উত্তর তৈরি হচ্ছে…':'স্ক্রিনের তথ্য Gemini Live-এ পাঠানো যায়নি। Live সংযোগ পরীক্ষা করুন।');
+  };
+  if(busy){const message='বস, অন্য একটি কাজ এখনো চলছে। সেটি শেষ হলে আবার স্ক্রিন পড়তে পারব; চাইলে আগে কাজটি বাতিল করতে বলুন।';deliverScreenResult(message,'calm');return;}
   busy=true;status('বর্তমান স্ক্রিনের লেখা ও UI পড়ছি…');mood('thinking',true);
   const restoreVoice=()=>{if(fromLive){status('লাইভ ভয়েসে কথা হচ্ছে…');$('mic').classList.add('on');mood('listening',true)}else idle()};
   if(!alreadyLogged)add(text,'u');
@@ -1440,8 +1447,7 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
     if(!result||(!result.packageName&&!result.ocrText&&!(result.items||[]).length)){
       busy=false;
       const message='বস, বর্তমান স্ক্রিন পড়তে পারিনি। '+((result&&result.message)||'Accessibility বা Screen Capture অনুমতি পরীক্ষা করতে হবে।');
-      reply(message,'sad');
-      if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
+      deliverScreenResult(message,'sad');
       status('স্ক্রিন পড়া যায়নি');restoreVoice();return;
     }
     const sensitivePattern=/(password|passcode|one.?time|verification|security.?code|enter.?code|otp|cvv|pin|পাসওয়ার্ড|পাসওয়ার্ড|ওটিপি|যাচাইকরণ|নিরাপত্তা কোড|পিন|কোড|যাচাই)/i;
@@ -1469,15 +1475,13 @@ async function readCurrentScreen(text,fromLive=false,alreadyLogged=false){
       }
     }
     busy=false;
-    reply(message,emotion);
-    if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
-    if(fromLive){const vh=JSON.parse(LS.get('rumin_voice_history','[]'));vh.push({r:'b',t:message});LS.set('rumin_voice_history',JSON.stringify(vh.slice(-80)));}
-    status(labels.length?'স্ক্রিন বিশ্লেষণ সম্পন্ন':'স্ক্রিনে লেখা পাওয়া যায়নি');restoreVoice();
+    deliverScreenResult(message,emotion);
+    if(!fromLive)status(labels.length?'স্ক্রিন বিশ্লেষণ সম্পন্ন':'স্ক্রিনে লেখা পাওয়া যায়নি');
+    restoreVoice();
   }catch(e){
     busy=false;
     const message='বস, স্ক্রিন পড়তে গিয়ে সমস্যা হয়েছে: '+(e.message||'অজানা সমস্যা');
-    reply(message,'sad');
-    if(fromLive&&N&&typeof N.speakText==='function')N.speakText(message);
+    deliverScreenResult(message,'sad');
     status('স্ক্রিন পড়া যায়নি');restoreVoice();
   }
 }
