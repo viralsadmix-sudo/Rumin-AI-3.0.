@@ -9,6 +9,7 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
 import javax.crypto.Cipher
+import javax.crypto.BadPaddingException
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
@@ -93,7 +94,11 @@ internal object DriveBackupManager {
         require(iterations in 100_000..1_000_000) { "Backup encryption setting অগ্রহণযোগ্য।" }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, deriveKey(passphrase, salt, iterations), GCMParameterSpec(128, iv))
-        return String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8)
+        return try {
+            String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8)
+        } catch (_: BadPaddingException) {
+            throw IllegalArgumentException("এই Backup-এর Memory Password মিলছে না, অথবা encrypted Backup ক্ষতিগ্রস্ত। পাসওয়ার্ডের বড়/ছোট অক্ষর ও স্পেস হুবহু মিলিয়ে আবার চেষ্টা করুন।")
+        }
     }
 
     private fun deriveKey(passphrase: String, salt: ByteArray, iterations: Int = PBKDF2_ITERATIONS): SecretKeySpec {
