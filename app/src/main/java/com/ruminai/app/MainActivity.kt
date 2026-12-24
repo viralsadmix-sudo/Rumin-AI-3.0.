@@ -720,6 +720,9 @@ class MainActivity : ComponentActivity() {
                             this@MainActivity, download.getJSONObject("envelope"), password
                         )
                         mergedSnapshot = RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, remote)
+                        if (!RuminCentralMemorySnapshotRestorer.restore(this@MainActivity, mergedSnapshot)) {
+                            throw IllegalStateException("Supabase থেকে আনা Memory স্থানীয় Rumin stores-এ restore করা যায়নি।")
+                        }
                     } else if (download.optString("code") == "MEMORY_NOT_FOUND") {
                         RuminCentralMemoryCrypto.initializeOrUnlock(this@MainActivity, password)
                     } else {
