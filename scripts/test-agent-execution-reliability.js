@@ -16,7 +16,8 @@ assert.ok(html.includes('“বাবু”, “সোনা”, “জান”
 const native = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
 const merger = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminCentralMemorySnapshotMerger.kt', 'utf8');
 const chatStore = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminChatHistoryStore.kt', 'utf8');
-const syncWorker = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminCentralMemorySyncWorker.kt', 'utf8');\nconst snapshotRestorer = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminCentralMemorySnapshotRestorer.kt', 'utf8');
+const syncWorker = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminCentralMemorySyncWorker.kt', 'utf8');
+const snapshotRestorer = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminCentralMemorySnapshotRestorer.kt', 'utf8');
 assert.ok(native.includes("@JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String, role: String)"),
   'native AI bridge must accept the request role');
 assert.ok(native.includes('if (role.equals("planner", ignoreCase = true))'),
