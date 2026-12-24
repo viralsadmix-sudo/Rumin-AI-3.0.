@@ -114,5 +114,10 @@ assert(!gmailHandler.includes("$('cloudMemoryPassword').value='';"), 'Gmail sync
 const centralHandler = html.slice(html.indexOf("on('centralMemoryEnable'"), html.indexOf("on('centralMemoryRevoke'", html.indexOf("on('centralMemoryEnable'")));
 assert(!centralHandler.includes("$('cloudMemoryPassword').value='';"), 'Central enrollment must not clear the password before a result.');
 requireMatch(html, /if\(ok\)\{const passwordField=\$\('cloudMemoryPassword'\);if\(passwordField\)passwordField\.value='';\}/, 'Memory password should clear only after success.');
-requireMatch(main, /decryptSnapshot\(this@MainActivity, firstEnvelope, password\)[\\s\\S]{0,1200}RuminCentralSyncStore\.saveToken/, 'Central enrollment token must be saved only after successful decryption.');
+const enrollStart = main.indexOf('"central_enroll" -> {');
+const enrollEnd = main.indexOf('"central_restore" -> {', enrollStart);
+const enrollFlow = main.slice(enrollStart, enrollEnd);
+assert.ok(enrollStart >= 0 && enrollEnd > enrollStart, 'Central enrollment flow must remain present.');
+assert.ok(enrollFlow.indexOf('RuminCentralMemoryCrypto.decryptSnapshot') >= 0, 'Central enrollment must authenticate an existing envelope.');
+assert.ok(enrollFlow.indexOf('RuminCentralSyncStore.saveToken') > enrollFlow.indexOf('RuminCentralMemoryCrypto.decryptSnapshot'), 'Central enrollment token must be saved only after successful decryption.');
 console.log('PASS: Gmail/Central Memory preserve password on failure and defer Central enrollment token until authentication.');
