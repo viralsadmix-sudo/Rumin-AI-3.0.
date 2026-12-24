@@ -725,7 +725,7 @@ class MainActivity : ComponentActivity() {
                             throw IllegalStateException("Supabase থেকে আনা Memory স্থানীয় Rumin stores-এ restore করা যায়নি।")
                         }
                     } else if (download.optString("code") == "MEMORY_NOT_FOUND") {
-                        RuminCentralMemoryCrypto.initializeOrUnlock(this@MainActivity, password)
+                        RuminCentralMemoryCrypto.initializeForEmptySupabase(this@MainActivity, password)
                     } else {
                         throw IllegalStateException(download.optString("message").ifBlank {
                             "Supabase-এ আগের Memory পড়া যায়নি।"
