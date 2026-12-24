@@ -2486,6 +2486,12 @@ function openSettings(){
   };
 })();
 
+// One-time migration: clear any affectionate mode left enabled by older builds without fresh opt-in.
+const RUMIN_MODE_POLICY_VERSION='2';
+if(LS.get('ruminGfModePolicyVersion','')!==RUMIN_MODE_POLICY_VERSION){
+  LS.set('ruminGfMode','0');
+  LS.set('ruminGfModePolicyVersion',RUMIN_MODE_POLICY_VERSION);
+}
 function getModeInstruction(){
   const today=new Date().toDateString();
   const greeted=LS.get('ruminGreetDate','')===today;
@@ -2502,12 +2508,13 @@ function afterReply(){
   LS.set('ruminGreetDate',new Date().toDateString());
 }
 function checkModeCommand(text){
-  const t=String(text||'').replace(/\s+/g,'').toLocaleLowerCase();
-  if(t.includes('আমারসাথেগার্লফ্রেন্ডেরমতোআচরণকরো')){
+  const t=String(text||'').normalize('NFC').replace(/\s+/g,'').replace(/[।,.!?！？]/g,'').toLocaleLowerCase();
+  // Require the complete explicit command; discussing or quoting it is not consent.
+  if(t==='আমারসাথেগার্লফ্রেন্ডেরমতোআচরণকরো'){
     LS.set('ruminGfMode','1');
     return 'girlfriend';
   }
-  if(t.includes('স্বাভাবিকহও')||t.includes('আগেরমতোকথাবলো')){
+  if(t==='স্বাভাবিকহও'||t==='আগেরমতোকথাবলো'){
     LS.set('ruminGfMode','0');
     return 'default';
   }

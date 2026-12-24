@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher
+import javax.crypto.BadPaddingException
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
@@ -80,7 +81,11 @@ internal object RuminCentralMemoryCrypto {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(dataKey, "AES"), GCMParameterSpec(128, iv))
         cipher.updateAAD(aadCloud)
-        val plaintext = cipher.doFinal(encrypted)
+        val plaintext = try {
+            cipher.doFinal(encrypted)
+        } catch (_: BadPaddingException) {
+            throw IllegalStateException("Central Memory-এর encrypted snapshot যাচাই করা যায়নি। Password ঠিক হলেও archive-এর key বা data ভিন্ন/ক্ষতিগ্রস্ত হতে পারে।")
+        }
         saveLocalDataKey(context, dataKey)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(REMOTE_WRAPPED_KEY, wrapped.toString()).commit()
@@ -105,7 +110,11 @@ internal object RuminCentralMemoryCrypto {
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateKeystoreKey(),
             GCMParameterSpec(128, Base64.decode(envelope.getString("iv"), Base64.NO_WRAP)))
         cipher.updateAAD("$purpose-v1".toByteArray(StandardCharsets.UTF_8))
-        return cipher.doFinal(Base64.decode(envelope.getString("ciphertext"), Base64.NO_WRAP))
+        return try {
+            cipher.doFinal(Base64.decode(envelope.getString("ciphertext"), Base64.NO_WRAP))
+        } catch (_: BadPaddingException) {
+            throw IllegalStateException("এই ডিভাইসের Android Keystore দিয়ে Memory key খোলা যাচ্ছে না। Drive Memory Password দিয়ে Central Sync আবার Unlock করুন; Drive Backup মুছবেন না।")
+        }
     }
 
     private fun saveLocalDataKey(context: Context, key: ByteArray) {
@@ -144,7 +153,11 @@ internal object RuminCentralMemoryCrypto {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, derivePassphraseKey(passphrase, salt, iterations), GCMParameterSpec(128, iv))
         cipher.updateAAD(aadCloud)
-        return cipher.doFinal(ciphertext)
+        return try {
+            cipher.doFinal(ciphertext)
+        } catch (_: BadPaddingException) {
+            throw IllegalArgumentException("Central Memory Password এই recovery key-এর সঙ্গে মিলছে না, অথবা recovery key ক্ষতিগ্রস্ত।")
+        }
     }
 
     /** Decrypts another device snapshot after this installation has unlocked the shared data key. */
@@ -163,7 +176,11 @@ internal object RuminCentralMemoryCrypto {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(dataKey, "AES"), GCMParameterSpec(128, iv))
         cipher.updateAAD(aadCloud)
-        return String(cipher.doFinal(encrypted), StandardCharsets.UTF_8)
+        return try {
+            String(cipher.doFinal(encrypted), StandardCharsets.UTF_8)
+        } catch (_: BadPaddingException) {
+            throw IllegalStateException("এই ডিভাইসের Central Memory key দিয়ে অন্য ডিভাইসের Backup খোলা যাচ্ছে না। একই Central Memory Password দিয়ে পুনরায় Unlock/Sync করুন; archive মুছবেন না।")
+        }
     }
 
     private fun derivePassphraseKey(passphrase: String, salt: ByteArray, iterations: Int = ITERATIONS): SecretKeySpec {

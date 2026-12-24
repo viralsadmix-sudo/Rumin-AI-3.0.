@@ -82,3 +82,24 @@ const unsafePlan = plannerSandbox.normalizeAgentPlan({
 });
 assert.strictEqual(plannerSandbox.isValidAgentPlan(unsafePlan), false, 'Unsupported first_action tools must fail closed');
 console.log('PASS: RuminPlanner agent/first_action compatibility and allowlist validation.');
+
+
+// Conversation-mode migration and encrypted-memory error contract.
+requireMatch(html, /RUMIN_MODE_POLICY_VERSION='2'[\s\S]{0,240}LS\.set\('ruminGfMode','0'\)/,
+  'Older builds must migrate any stale affectionate mode back to the respectful default once.');
+requireMatch(html, /function checkModeCommand\(text\)[\s\S]{0,420}t==='আমারসাথেগার্লফ্রেন্ডেরমতোআচরণকরো'/,
+  'Girlfriend mode must require the full explicit command.');
+forbidMatch(html, /t\.includes\('আমারসাথেগার্লফ্রেন্ডেরমতোআচরণকরো'\)/,
+  'Mentioning or quoting the girlfriend-mode phrase must not enable it.');
+const driveBackup = read('app/src/main/java/com/ruminai/app/DriveBackupManager.kt');
+const centralCrypto = read('app/src/main/java/com/ruminai/app/RuminCentralMemoryCrypto.kt');
+requireMatch(driveBackup, /pageSize=25[\s\S]{0,700}recent backups without modifying them/, 'Restore must search recent backups instead of failing only because the newest backup used another password.');
+requireMatch(driveBackup, /Backup-এর Memory Password মিলছে না/,
+  'Drive restore must show a readable password/authentication failure instead of a raw crypto error.');
+requireMatch(centralCrypto, /Central Memory Password এই recovery key-এর সঙ্গে মিলছে না/,
+  'Central Memory must distinguish password/recovery-key authentication failure.');
+requireMatch(centralCrypto, /Android Keystore দিয়ে Memory key খোলা যাচ্ছে না/,
+  'A damaged local Keystore-wrapped key must give a safe recovery instruction.');
+requireMatch(centralCrypto, /encrypted snapshot যাচাই করা যায়নি/,
+  'Central snapshot authentication failure must be distinct from a wrong password.');
+console.log('PASS: explicit-only affectionate mode and readable encrypted-memory recovery errors.');
