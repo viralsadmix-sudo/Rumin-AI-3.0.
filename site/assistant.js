@@ -8,7 +8,7 @@
   const fileStatus=$("file-status"), modelSelect=$("model-select");
   const cfg=window.RUMIN_CONFIG||{}, apiBase=String(cfg.apiBaseUrl||"").replace(/\/$/,"");
   const configured=apiBase.startsWith("https://")&&!apiBase.includes("PASTE_")&&String(cfg.googleClientId||"").includes(".apps.googleusercontent.com")&&!String(cfg.googleClientId).startsWith("PASTE_");
-  const state={accessToken:"",sessionToken:"",user:null,history:[],attachment:"",recognition:null};
+  const state={accessToken:"",sessionToken:"",user:null,history:[],chats:[],activeChatId:"",attachment:"",recognition:null};
   const guides=[
     {keys:["gmail","google","জিমেইল","গুগল"],title:"Google / Gmail recovery",url:"https://accounts.google.com/signin/recovery",steps:"১) আগে যে ফোন/কম্পিউটার ও নেটওয়ার্কে Gmail ব্যবহার করতেন সেটি ব্যবহার করুন।\n২) Google-এর অফিসিয়াল recovery পেজে যান এবং যতটা সম্ভব সঠিক তথ্য দিন।\n৩) অ্যাকাউন্ট ফিরে পেলে নতুন ইউনিক পাসওয়ার্ড দিন, অচেনা ডিভাইস সাইন-আউট করুন এবং 2-Step Verification চালু করুন।"},
     {keys:["facebook","ফেসবুক"],title:"Facebook hacked account",url:"https://www.facebook.com/hacked",steps:"১) Facebook-এর অফিসিয়াল hacked পেজ খুলুন।\n২) আপনার অ্যাকাউন্ট শনাক্ত করে স্ক্রিনের নির্দেশনা অনুসরণ করুন।\n৩) অ্যাকাউন্ট ফিরে পেলে ইমেইল/ফোন, লগইন সেশন ও 2FA যাচাই করুন।"},
@@ -24,8 +24,32 @@
     messages.append(item);messages.scrollTop=messages.scrollHeight;
     if(who==="bot"&&speak?.checked&&"speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=/[\u0980-\u09FF]/.test(text)?"bn-BD":"en-US";speechSynthesis.speak(u);}
   }
-  function historyKey(){return "rumin-web-chat-"+(state.user?.email||"guest");}
-  function saveHistory(){try{localStorage.setItem(historyKey(),JSON.stringify(state.history.slice(-100)));}catch(_){}}
+  function chatsKey(){return "rumin-web-chats-"+(state.user?.email||"guest");}
+  function activeChat(){return state.chats.find(c=>c.id===state.activeChatId);}
+  function updateChatSelector(){
+    const select=$("chat-select");if(!select)return;
+    while(select.firstChild)select.removeChild(select.firstChild);
+    state.chats.forEach(chat=>{const option=document.createElement("option");option.value=chat.id;option.textContent=chat.title||"নতুন চ্যাট";select.append(option);});
+    select.value=state.activeChatId;
+  }
+  function saveHistory(){
+    try{
+      let chat=activeChat();
+      if(!chat){chat={id:String(Date.now()),title:"নতুন চ্যাট",messages:[],updatedAt:new Date().toISOString()};state.chats.unshift(chat);state.activeChatId=chat.id;}
+      chat.messages=state.history.slice(-100);chat.updatedAt=new Date().toISOString();
+      const first=chat.messages.find(m=>m.role==="user");
+      if(first)chat.title=first.text.slice(0,34)+(first.text.length>34?"…":"");
+      state.chats=state.chats.slice(0,40);
+      localStorage.setItem(chatsKey(),JSON.stringify(state.chats));
+      updateChatSelector();
+    }catch(_){}
+  }
+  function loadChats(){
+    try{state.chats=JSON.parse(localStorage.getItem(chatsKey())||"[]");if(!Array.isArray(state.chats))state.chats=[];}catch(_){state.chats=[];}
+    if(!state.chats.length){state.chats=[{id:String(Date.now()),title:"নতুন চ্যাট",messages:[],updatedAt:new Date().toISOString()}];}
+    state.activeChatId=state.chats[0].id;state.history=Array.isArray(state.chats[0].messages)?state.chats[0].messages:[];
+    renderHistory();updateChatSelector();saveHistory();
+  }
   function renderHistory(){
     messages.querySelectorAll(".message:not(:first-child)").forEach(n=>n.remove());
     state.history.forEach(m=>addMessage(m.text,m.role==="user"?"user":"bot"));
@@ -33,6 +57,11 @@
   function record(text,role){
     state.history.push({role,text:String(text).slice(0,12000),time:new Date().toISOString()});
     state.history=state.history.slice(-100);saveHistory();
+  }
+  function startNewChat(){
+    saveHistory();
+    const chat={id:String(Date.now())+Math.random().toString(36).slice(2,7),title:"নতুন চ্যাট",messages:[],updatedAt:new Date().toISOString()};
+    state.chats.unshift(chat);state.activeChatId=chat.id;state.history=[];saveHistory();renderHistory();
   }
   function localAnswer(raw){
     const q=raw.toLowerCase();
@@ -75,7 +104,7 @@
           const result=await api("/v1/auth/google",{googleAccessToken:state.accessToken},false);
           state.sessionToken=result.sessionToken;state.user=result.user;
           sessionStorage.setItem("rumin-web-session",JSON.stringify({sessionToken:state.sessionToken,user:state.user}));
-          state.history=JSON.parse(localStorage.getItem(historyKey())||"[]");renderHistory();updateAccount();
+          loadChats();updateAccount();
           status.textContent="নিরাপদে লগইন হয়েছে।";
         }catch(e){status.textContent="লগইন হয়নি: "+e.message;}
       }
@@ -85,7 +114,7 @@
   async function signOut(){
     try{if(state.sessionToken)await api("/v1/auth/logout",{});}catch(_){}
     state.sessionToken="";state.user=null;state.accessToken="";sessionStorage.removeItem("rumin-web-session");
-    state.history=JSON.parse(localStorage.getItem("rumin-web-chat-guest")||"[]");renderHistory();updateAccount();status.textContent="লগআউট হয়েছে।";
+    loadChats();updateAccount();status.textContent="লগআউট হয়েছে।";
   }
   async function loadAdminConfig(){
     try{const c=await api("/v1/admin/config",{});while(modelSelect.firstChild)modelSelect.removeChild(modelSelect.firstChild);c.models.forEach(m=>{const o=document.createElement("option");o.value=m;o.textContent=m;modelSelect.append(o);});modelSelect.value=c.defaultModel;}
@@ -106,6 +135,8 @@
   document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{input.value=b.getAttribute("data-prompt");submit(input.value);}));
   login?.addEventListener("click",signIn);logout?.addEventListener("click",signOut);
   modelSelect?.addEventListener("change",async()=>{try{const result=await api("/v1/admin/config",{action:"set-model",model:modelSelect.value});status.textContent="Owner setting saved: "+result.model;}catch(e){status.textContent="Model setting save failed: "+e.message;}});
+  $("new-chat")?.addEventListener("click",startNewChat);
+  $("chat-select")?.addEventListener("change",()=>{const selected=state.chats.find(c=>c.id===$("chat-select").value);if(!selected)return;state.activeChatId=selected.id;state.history=selected.messages||[];renderHistory();updateChatSelector();});
   $("clear-chat")?.addEventListener("click",()=>{if(!confirm("এই ব্রাউজারের বর্তমান চ্যাট ইতিহাস মুছবেন?"))return;state.history=[];saveHistory();messages.querySelectorAll(".message:not(:first-child)").forEach(n=>n.remove());});
   fileInput?.addEventListener("change",async()=>{
     const f=fileInput.files?.[0];if(!f)return;
@@ -121,7 +152,7 @@
     const wrapping=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt"]);
     const rawKey=crypto.getRandomValues(new Uint8Array(32));
     const dataKey=await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},false,["encrypt","decrypt"]);
-    const plain=new TextEncoder().encode(JSON.stringify({history:state.history.slice(-100),savedAt:new Date().toISOString()}));
+    const plain=new TextEncoder().encode(JSON.stringify({chats:state.chats.slice(0,40),activeChatId:state.activeChatId,savedAt:new Date().toISOString()}));
     const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},dataKey,plain);
     const wrapped=await crypto.subtle.encrypt({name:"AES-GCM",iv:wrapIv},wrapping,rawKey);
     return {format:"rumin-web-memory-encrypted",version:1,iv:b64(iv),ciphertext:b64(ciphertext),wrappedKey:{kdf:"PBKDF2WithHmacSHA256",iterations,salt:b64(salt),iv:b64(wrapIv),ciphertext:b64(wrapped)}};
@@ -142,7 +173,7 @@
   loadBtn?.addEventListener("click",async()=>{
     const pass=prompt("Drive Memory Password দিন। এটি সার্ভারে পাঠানো হবে না:");
     if(!pass)return;if(pass.length<10){status.textContent="Drive Memory Password কমপক্ষে ১০ অক্ষরের হতে হবে।";return;}
-    try{const result=await api("/v1/memory",{operation:"load"});const restored=await decryptMemory(result.envelope,pass);if(!Array.isArray(restored.history))throw new Error("Memory format invalid");state.history=restored.history.slice(-100);saveHistory();renderHistory();status.textContent="Drive Memory পড়া ও decrypt করা হয়েছে।";}
+    try{const result=await api("/v1/memory",{operation:"load"});const restored=await decryptMemory(result.envelope,pass);if(Array.isArray(restored.chats)){state.chats=restored.chats.slice(0,40);state.activeChatId=restored.activeChatId||state.chats[0]?.id||"";const active=activeChat();state.history=active?.messages||[];}else if(Array.isArray(restored.history)){state.chats=[{id:String(Date.now()),title:"Restored memory",messages:restored.history.slice(-100),updatedAt:new Date().toISOString()}];state.activeChatId=state.chats[0].id;state.history=state.chats[0].messages;}else throw new Error("Memory format invalid");saveHistory();renderHistory();status.textContent="Drive Memory পড়া ও decrypt করা হয়েছে।";}
     catch(e){status.textContent="Drive Memory restore failed: "+e.message;}
   });
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -151,7 +182,7 @@
   else if(start){start.disabled=true;start.title="এই ব্রাউজারে ভয়েস ইনপুট সমর্থিত নয়";}
   stop?.addEventListener("click",()=>window.speechSynthesis?.cancel());
   try{const saved=JSON.parse(sessionStorage.getItem("rumin-web-session")||"null");if(saved?.sessionToken&&saved?.user){state.sessionToken=saved.sessionToken;state.user=saved.user;state.history=JSON.parse(localStorage.getItem(historyKey())||"[]");renderHistory();}}catch(_){}
-  if(!state.user){try{state.history=JSON.parse(localStorage.getItem("rumin-web-chat-guest")||"[]");renderHistory();}catch(_){}}
+  if(!state.user){loadChats();}
   updateAccount();
   if(!configured)status.textContent="সেটআপ বাকি: Google OAuth Client ID ও Cloud Run API URL config.js-এ যোগ করতে হবে।";
 })();
