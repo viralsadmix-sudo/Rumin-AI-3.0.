@@ -1336,6 +1336,14 @@ class MainActivity : ComponentActivity() {
             stopLiveVoice()
         }
 
+        @JavascriptInterface fun sendLiveContextText(text: String): Boolean {
+            val clean = text.trim().take(12_000)
+            if (clean.isBlank()) return false
+            val sent = RuminLiveVoiceService.current?.sendContextText(clean) == true
+            if (!sent) reportLiveVoice("স্ক্রিনের তথ্য Gemini Live-এ পাঠানো যায়নি। Live সংযোগ পরীক্ষা করুন।", "listening")
+            return sent
+        }
+
         @JavascriptInterface fun sendLiveToolResponse(callId: String, functionName: String, responseJson: String): Boolean {
             return try {
                 val response = JSONObject(responseJson)
