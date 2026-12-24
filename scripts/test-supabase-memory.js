@@ -54,7 +54,8 @@ assert.ok(activity.includes('window.onRuminDriveMemoryRestored && window.onRumin
 assert.ok(store.includes('RuminCentralMemoryCrypto.sealLocal'), 'refresh token must be protected by Android Keystore encryption');
 assert.ok(store.includes('SUPABASE_TOKEN = "supabase_refresh_token"'), 'Supabase refresh token must have a dedicated storage slot');
 assert.ok(store.includes('fun loadSupabaseToken(context: Context)'), 'Supabase broker token must be read separately from the legacy Drive token');
-assert.ok(store.includes('require(token.isNotBlank())') && !store.includes('require(token.length >= 32)'), 'opaque Supabase refresh tokens must not be rejected by an undocumented minimum-length assumption');
+const supabaseTokenSave = store.slice(store.indexOf('fun saveSupabaseToken'), store.indexOf('fun loadSupabaseToken'));
+assert.ok(supabaseTokenSave.includes('require(token.isNotBlank())') && !supabaseTokenSave.includes('token.length'), 'opaque Supabase refresh tokens must not be rejected by an undocumented minimum-length assumption');
 assert.ok(store.includes('check(saved) { "Supabase refresh token'), 'encrypted refresh-token persistence failures must report a useful error');
 assert.ok(store.includes('fun clearSupabaseToken(context: Context)'), 'disconnect must preserve any legacy Drive broker token');
 assert.ok(crypto.includes('AES/GCM/NoPadding') && crypto.includes('PBKDF2WithHmacSHA256'), 'cloud memory must remain client-side AES-GCM encrypted with a passphrase-wrapped key');
