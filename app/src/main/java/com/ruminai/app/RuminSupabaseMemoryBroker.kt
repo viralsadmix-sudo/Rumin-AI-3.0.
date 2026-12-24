@@ -78,10 +78,10 @@ internal object RuminSupabaseMemoryBroker {
         } else refreshSession(context, refreshToken)
         val path = "/rest/v1/$TABLE?select=envelope&user_id=eq.${session.userId}&limit=1"
         val rows = JSONArray(request("GET", path, accessToken = session.accessToken))
-        if (rows.length() == 0) return JSONObject().put("ok", false).put("code", "MEMORY_NOT_FOUND")
+        if (rows.length() == 0) return JSONObject().put("ok", false).put("code", "MEMORY_NOT_FOUND").put("syncToken", session.refreshToken)
         val envelope = rows.optJSONObject(0)?.optJSONObject("envelope")
             ?: throw IllegalStateException("Supabase Memory row-এ encrypted envelope পাওয়া যায়নি।")
-        return JSONObject().put("ok", true).put("envelope", envelope)
+        return JSONObject().put("ok", true).put("envelope", envelope).put("syncToken", session.refreshToken)
     }
 
     fun upload(context: Context, refreshToken: String, envelope: JSONObject): JSONObject {
