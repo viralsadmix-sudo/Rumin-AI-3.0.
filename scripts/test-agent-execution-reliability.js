@@ -16,6 +16,7 @@ assert.ok(html.includes('“বাবু”, “সোনা”, “জান”
 const native = fs.readFileSync('app/src/main/java/com/ruminai/app/MainActivity.kt', 'utf8');
 const merger = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminCentralMemorySnapshotMerger.kt', 'utf8');
 const chatStore = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminChatHistoryStore.kt', 'utf8');
+const syncWorker = fs.readFileSync('app/src/main/java/com/ruminai/app/RuminCentralMemorySyncWorker.kt', 'utf8');
 assert.ok(native.includes("@JavascriptInterface fun requestAi(provider: String, key: String, historyJson: String, currentText: String, requestId: String, role: String)"),
   'native AI bridge must accept the request role');
 assert.ok(native.includes('if (role.equals("planner", ignoreCase = true))'),
@@ -102,6 +103,8 @@ assert.ok(chatStore.includes('fun loadAll(context: Context): String') &&
   chatStore.includes('val createdAt = item.optLong("at", System.currentTimeMillis() + i)') &&
   !chatStore.includes('if (hasRows) return true'),
   'chat restore must merge timestamped remote rows into a non-empty local archive without duplicate rows');
+assert.ok(syncWorker.includes('RuminChatHistoryStore.importLegacy(applicationContext, mergedChatHistory)'),
+  'background central sync must import merged conversations from other devices into the local archive');
 assert.ok(native.includes('RuminChatHistoryStore.stats(this@MainActivity)') &&
   native.includes('if (saved) requestCentralMemorySnapshotFlush()'),
   'native chat append must expose archive stats and queue a cloud snapshot');
