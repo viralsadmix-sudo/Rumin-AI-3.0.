@@ -490,6 +490,7 @@ class GeminiLiveVoice(
                     try {
                         val chunk = playbackQueue.take()
                         if (chunk.isEmpty()) {
+                            val hadAudio = turnHadAudio
                             val track = player
                             val expectedFrames = turnFramesWritten
                             if (turnHadAudio && !audioPlaybackFailed && track?.state == AudioTrack.STATE_INITIALIZED && expectedFrames > 0L) {
@@ -514,7 +515,8 @@ class GeminiLiveVoice(
                             assistantSpeaking = false
                             turnHadAudio = false
                             turnFramesWritten = 0L
-                            if (audioPlaybackFailed) onStatus("Live অডিও সম্পূর্ণ বাজেনি; অন্য কণ্ঠ চালু করা হয়নি।", "stopped")
+                            if (!hadAudio) onStatus("এই উত্তরে Gemini Live অডিও পাঠায়নি; অন্য কণ্ঠ চালু করা হয়নি।", "stopped")
+                            else if (audioPlaybackFailed) onStatus("Live অডিও সম্পূর্ণ বাজেনি; অন্য কণ্ঠ চালু করা হয়নি।", "stopped")
                             else onStatus("Gemini Live-এর অডিও প্লেব্যাক শেষ; আবার শুনছি।", "listening")
                             continue
                         }
