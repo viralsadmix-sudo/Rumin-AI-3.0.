@@ -31,7 +31,7 @@ internal object RuminSupabaseMemoryBroker {
     /** Reuse this installation's anonymous identity, or create one on first use. */
     fun enroll(context: Context, deviceId: String): JSONObject {
         require(isConfigured()) { "Supabase Memory URL বা Publishable Key Build-এ কনফিগার করা নেই।" }
-        val existing = try { RuminCentralSyncStore.loadToken(context) } catch (_: Exception) { null }
+        val existing = try { RuminCentralSyncStore.loadSupabaseToken(context) } catch (_: Exception) { null }
         if (!existing.isNullOrBlank()) {
             val session = refreshSession(context, existing)
             return JSONObject().put("ok", true)
@@ -119,7 +119,7 @@ internal object RuminSupabaseMemoryBroker {
         require(access.isNotBlank() && userId.isNotBlank()) {
             "Supabase session refresh সফল হলেও user identity পাওয়া যায়নি।"
         }
-        if (rotatedRefresh != refreshToken) RuminCentralSyncStore.saveToken(context, rotatedRefresh)
+        if (rotatedRefresh != refreshToken) RuminCentralSyncStore.saveSupabaseToken(context, rotatedRefresh)
         return Session(access, rotatedRefresh, userId)
     }
 
