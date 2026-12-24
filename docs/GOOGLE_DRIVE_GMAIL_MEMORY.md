@@ -32,6 +32,7 @@
 - Manual backup writes encrypted archives into the currently authorized user's own Google Drive. A separate enrolled Central Drive Broker path supports per-device encrypted snapshots in the administrator-owned Drive.
 - Central admin Drive requires a small authenticated broker/service that protects the administrator's OAuth refresh token, enforces device enrollment/tenant isolation/consent, and issues short-lived authorized operations. The admin refresh token must never be shipped in the Android APK.
 - Central background synchronization requires a device enrollment token and WorkManager; the user-initiated Google Identity flow is needed to enroll or restore. A snapshot larger than the 8 MB local encrypted-cache limit is rejected rather than silently truncated.
+- Chat archive export reads every row from the append-only SQLite archive. Snapshot merge keeps the complete merged chat list, and background sync imports remote timestamped messages into the local archive; restores merge into a non-empty archive and skip already-present rows.
 - Gmail import is metadata/snippet-only. It does not automatically turn email content into saved facts; users must decide what should become long-term memory.
 - Gmail metadata does not automatically become saved facts; users must decide what should become long-term semantic memory. The complete conversation archive and semantic saved facts are distinct stores.
 
