@@ -32,6 +32,7 @@ assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, 
 assert.ok(worker.includes('RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, remote)'), 'remote and local memory must be merged before upload');
 assert.ok(worker.includes('val activeToken = download.optString("syncToken").ifBlank { token }'), 'worker must use the rotated refresh token returned by download');
 assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, activeToken, encrypted)'), 'upload must use the current refresh token, not the stale token from before download');
+assert.ok(worker.includes('message.contains("refresh token", ignoreCase = true)'), 'invalid refresh tokens must stop retrying instead of looping forever');
 assert.ok(worker.includes('markSynced(applicationContext, mergedSnapshot)'), 'success status must be recorded only after upload succeeds');
 
 assert.ok(activity.includes('executeSupabaseCentralMemoryOperation("central_enroll"'), 'Connect action must use Supabase directly without Google OAuth');
