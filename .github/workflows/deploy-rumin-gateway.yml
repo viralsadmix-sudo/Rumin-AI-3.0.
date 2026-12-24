@@ -1,0 +1,38 @@
+name: Deploy Rumin AI Gateway
+on:
+  push:
+    branches: ["feat/free-first-ai-gateway"]
+    paths: ["backend/worker/**", ".github/workflows/deploy-rumin-gateway.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run syntax and regression tests
+        run: |
+          npm run check
+          npm test
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+      - name: Validate Worker configuration
+        run: wrangler deploy --dry-run
+      - name: Deploy Worker
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: backend/worker
+          command: deploy
+      - name: Explain skipped deployment
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN == '' || secrets.CLOUDFLARE_ACCOUNT_ID == '' }}
+        run: echo "Tests and dry-run passed; deployment skipped because Cloudflare credentials are not configured."
