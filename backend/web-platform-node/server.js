@@ -70,6 +70,15 @@ async function accountFolder(userHash){
   const created=await d.files.create({requestBody:{name:"web-u-"+userHash,mimeType:"application/vnd.google-apps.folder",parents:[ROOT_ID]},fields:"id"});
   return created.data.id;
 }
+function validWebEnvelope(v){
+  if(!v||v.format!=="rumin-web-memory-encrypted"||v.version!==1||typeof v.iv!=="string"||typeof v.ciphertext!=="string")return false;
+  const w=v.wrappedKey||{};
+  if(w.kdf!=="PBKDF2WithHmacSHA256"||!Number.isInteger(w.iterations)||w.iterations<100000||w.iterations>1000000)return false;
+  try{
+    const iv=Buffer.from(v.iv,"base64"),cipher=Buffer.from(v.ciphertext,"base64"),salt=Buffer.from(w.salt||"","base64"),wrapIv=Buffer.from(w.iv||"","base64"),wrapped=Buffer.from(w.ciphertext||"","base64");
+    return iv.length===12&&cipher.length>=16&&cipher.length<=8*1024*1024&&salt.length===16&&wrapIv.length===12&&wrapped.length===48;
+  }catch(_){return false;}
+}
 app.get("/healthz",(_req,res)=>res.json({ok:true,service:"rumin-web-platform-api",googleConfigured:!!CLIENT_ID,aiConfigured:!!GEMINI_KEY,driveConfigured:!!ROOT_ID&&!!process.env.RUMIN_ADMIN_DRIVE_REFRESH_TOKEN}));
 app.post("/v1/auth/google",async(req,res)=>{
   try{
@@ -109,7 +118,7 @@ app.post("/v1/memory",auth,async(req,res)=>{
     const folderId=await accountFolder(req.user.userHash),d=await drive();
     if(req.body?.operation==="save"){
       const envelope=req.body.envelope;
-      if(!envelope||envelope.format!=="rumin-web-memory-encrypted"||envelope.version!==1||typeof envelope.ciphertext!=="string")return fail(res,400,"ENVELOPE_INVALID","Only encrypted memory is accepted.");
+      if(!validWebEnvelope(envelope))return fail(res,400,"ENVELOPE_INVALID","Only a valid client-encrypted memory envelope is accepted.");
       const content=JSON.stringify(envelope);
       if(Buffer.byteLength(content)>8*1024*1024)return fail(res,413,"MEMORY_TOO_LARGE","Encrypted memory is too large.");
       const found=await d.files.list({q:`'${folderId}' in parents and name='web-memory-v1.json.enc' and trashed=false`,pageSize:1,fields:"files(id)"});
