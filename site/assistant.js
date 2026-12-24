@@ -84,7 +84,8 @@
   }
   async function signOut(){
     try{if(state.sessionToken)await api("/v1/auth/logout",{});}catch(_){}
-    state.sessionToken="";state.user=null;state.accessToken="";sessionStorage.removeItem("rumin-web-session");updateAccount();status.textContent="লগআউট হয়েছে।";
+    state.sessionToken="";state.user=null;state.accessToken="";sessionStorage.removeItem("rumin-web-session");
+    state.history=JSON.parse(localStorage.getItem("rumin-web-chat-guest")||"[]");renderHistory();updateAccount();status.textContent="লগআউট হয়েছে।";
   }
   async function loadAdminConfig(){
     try{const c=await api("/v1/admin/config",{});while(modelSelect.firstChild)modelSelect.removeChild(modelSelect.firstChild);c.models.forEach(m=>{const o=document.createElement("option");o.value=m;o.textContent=m;modelSelect.append(o);});modelSelect.value=c.defaultModel;}
@@ -104,6 +105,7 @@
   form.addEventListener("submit",e=>{e.preventDefault();submit(input.value);});
   document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{input.value=b.getAttribute("data-prompt");submit(input.value);}));
   login?.addEventListener("click",signIn);logout?.addEventListener("click",signOut);
+  modelSelect?.addEventListener("change",async()=>{try{const result=await api("/v1/admin/config",{action:"set-model",model:modelSelect.value});status.textContent="Owner setting saved: "+result.model;}catch(e){status.textContent="Model setting save failed: "+e.message;}});
   $("clear-chat")?.addEventListener("click",()=>{if(!confirm("এই ব্রাউজারের বর্তমান চ্যাট ইতিহাস মুছবেন?"))return;state.history=[];saveHistory();messages.querySelectorAll(".message:not(:first-child)").forEach(n=>n.remove());});
   fileInput?.addEventListener("change",async()=>{
     const f=fileInput.files?.[0];if(!f)return;
@@ -111,7 +113,7 @@
     if(!/\.(txt|md|csv|json|log)$/i.test(f.name)){fileStatus.textContent="এই সংস্করণে শুধু TXT, MD, CSV, JSON ও LOG ফাইল পড়া যায়।";return;}
     state.attachment=await f.text();fileStatus.textContent=f.name+" যুক্ত হয়েছে ("+state.attachment.length+" অক্ষর)।";fileInput.value="";
   });
-  function b64(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes)));}
+  function b64(bytes){const a=new Uint8Array(bytes);let binary="";for(let i=0;i<a.length;i+=0x8000)binary+=String.fromCharCode(...a.subarray(i,i+0x8000));return btoa(binary);}
   function unb64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
   async function encryptMemory(passphrase){
     const salt=crypto.getRandomValues(new Uint8Array(16)),wrapIv=crypto.getRandomValues(new Uint8Array(12)),iv=crypto.getRandomValues(new Uint8Array(12)),iterations=310000;
@@ -139,7 +141,7 @@
   });
   loadBtn?.addEventListener("click",async()=>{
     const pass=prompt("Drive Memory Password দিন। এটি সার্ভারে পাঠানো হবে না:");
-    if(!pass)return;
+    if(!pass)return;if(pass.length<10){status.textContent="Drive Memory Password কমপক্ষে ১০ অক্ষরের হতে হবে।";return;}
     try{const result=await api("/v1/memory",{operation:"load"});const restored=await decryptMemory(result.envelope,pass);if(!Array.isArray(restored.history))throw new Error("Memory format invalid");state.history=restored.history.slice(-100);saveHistory();renderHistory();status.textContent="Drive Memory পড়া ও decrypt করা হয়েছে।";}
     catch(e){status.textContent="Drive Memory restore failed: "+e.message;}
   });
@@ -149,6 +151,7 @@
   else if(start){start.disabled=true;start.title="এই ব্রাউজারে ভয়েস ইনপুট সমর্থিত নয়";}
   stop?.addEventListener("click",()=>window.speechSynthesis?.cancel());
   try{const saved=JSON.parse(sessionStorage.getItem("rumin-web-session")||"null");if(saved?.sessionToken&&saved?.user){state.sessionToken=saved.sessionToken;state.user=saved.user;state.history=JSON.parse(localStorage.getItem(historyKey())||"[]");renderHistory();}}catch(_){}
+  if(!state.user){try{state.history=JSON.parse(localStorage.getItem("rumin-web-chat-guest")||"[]");renderHistory();}catch(_){}}
   updateAccount();
   if(!configured)status.textContent="সেটআপ বাকি: Google OAuth Client ID ও Cloud Run API URL config.js-এ যোগ করতে হবে।";
 })();
