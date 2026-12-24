@@ -33,8 +33,8 @@ internal class RuminCentralMemorySyncWorker(
         }
         RuminCentralSyncStore.markSyncStarted(applicationContext)
         return try {
-            // Pull every device snapshot before uploading. The broker stores one file per
-            // installation, so a stale device cannot overwrite another device's memory.
+            // Pull this installation's private Supabase row before uploading so the
+            // encrypted remote snapshot is merged with the latest local memory.
             val download = RuminSupabaseMemoryBroker.download(applicationContext, token)
             // Auth refresh rotates refresh tokens; use the new token returned by the read
             // when performing the following upsert in this same worker run.
