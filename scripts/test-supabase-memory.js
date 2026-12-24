@@ -39,7 +39,7 @@ assert.ok(activity.includes('RuminCentralSyncStore.saveToken(this@MainActivity, 
 assert.ok(store.includes('RuminCentralMemoryCrypto.sealLocal'), 'refresh token must be protected by Android Keystore encryption');
 assert.ok(crypto.includes('AES/GCM/NoPadding') && crypto.includes('PBKDF2WithHmacSHA256'), 'cloud memory must remain client-side AES-GCM encrypted with a passphrase-wrapped key');
 assert.ok(gradle.includes('https://jzhrngxneitdbzqtxbdn.supabase.co'), 'app must point at the existing private Supabase project');
-assert.ok(gradle.includes('sb_publishable_GP3dDb7FxN9we15tRGTvvg_O3bYH_Vx'), 'app must use the project's publishable key');
+assert.ok(gradle.includes('sb_publishable_GP3dDb7FxN9we15tRGTvvg_O3bYH_Vx'), 'app must use the configured publishable key');
 assert.doesNotMatch(gradle, /service[_-]?role|SUPABASE_SERVICE_ROLE/i, 'Gradle must not contain a service-role key');
 assert.ok(workflow.includes('node scripts/test-supabase-memory.js'), 'APK workflow must run the Supabase memory contract test');
 assert.ok(!workflow.includes('RUMIN_CENTRAL_BROKER_URL') && !workflow.includes('Verify deployed Central Drive broker build'), 'APK build must not depend on the old Apps Script broker health check');
