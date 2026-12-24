@@ -656,7 +656,7 @@ class MainActivity : ComponentActivity() {
         runOnUiThread {
             if (::webView.isInitialized) {
                 webView.evaluateJavascript(
-                    "window.flushRuminCentralMemorySnapshot && window.flushRuminCentralMemorySnapshot()",
+                    "window.queueRuminCentralMemorySnapshotFlush && window.queueRuminCentralMemorySnapshotFlush()",
                     null
                 )
             }
@@ -1214,11 +1214,17 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun saveMemory(key: String, data: String): Boolean =
             RuminSavedMemoryStore.save(this@MainActivity, key, data)
 
-        @JavascriptInterface fun appendChatHistory(role: String, content: String): Boolean =
-            RuminChatHistoryStore.append(this@MainActivity, role, content)
+        @JavascriptInterface fun appendChatHistory(role: String, content: String): Boolean {
+            val saved = RuminChatHistoryStore.append(this@MainActivity, role, content)
+            if (saved) requestCentralMemorySnapshotFlush()
+            return saved
+        }
 
         @JavascriptInterface fun loadChatHistory(limit: Int): String =
             RuminChatHistoryStore.loadRecent(this@MainActivity, limit)
+
+        @JavascriptInterface fun getChatHistoryStats(): String =
+            RuminChatHistoryStore.stats(this@MainActivity)
 
         @JavascriptInterface fun clearChatHistory(): Boolean =
             RuminChatHistoryStore.clear(this@MainActivity)
