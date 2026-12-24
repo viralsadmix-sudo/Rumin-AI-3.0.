@@ -90,8 +90,16 @@ const earlyArchiveIndex = html.indexOf('if(answerChatArchiveQuestion(text))', ha
 const busyIndex = html.indexOf('if(agentRun||busy)', handleIndex);
 assert.ok(earlyArchiveIndex > handleIndex && earlyArchiveIndex < busyIndex,
   'archive questions must bypass pending/active agent work before busy queueing');
-assert.ok(html.includes('সর্বশেষ ২০০টি বার্তাই অন্তর্ভুক্ত'),
-  'archive answer must disclose cloud snapshot bounds');
+assert.ok(html.includes('loadAllChatHistory()') && html.includes('সম্পূর্ণ SQLite কথোপকথন Archive'),
+  'encrypted cloud snapshots must export the complete local chat archive, not only the newest 200 messages');
+assert.ok(native.includes('fun loadAllChatHistory(): String') && native.includes('RuminChatHistoryStore.loadAll(this@MainActivity)'),
+  'native bridge must expose the complete chat archive for cloud backup');
+assert.ok(merger.includes('if (key == "chatHistory") Int.MAX_VALUE'),
+  'cross-device snapshot merge must not silently truncate chat history at 500 entries');
+assert.ok(chatStore.includes('fun loadAll(context: Context): String') &&
+  chatStore.includes('val createdAt = item.optLong("at", System.currentTimeMillis() + i)') &&
+  !chatStore.includes('if (hasRows) return true'),
+  'chat restore must merge timestamped remote rows into a non-empty local archive without duplicate rows');
 assert.ok(native.includes('RuminChatHistoryStore.stats(this@MainActivity)') &&
   native.includes('if (saved) requestCentralMemorySnapshotFlush()'),
   'native chat append must expose archive stats and queue a cloud snapshot');
