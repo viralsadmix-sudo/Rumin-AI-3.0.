@@ -76,8 +76,12 @@
     if(!configured)throw new Error("API_NOT_CONFIGURED");
     const headers={"Content-Type":"application/json"};
     if(auth&&state.sessionToken)headers.Authorization="Bearer "+state.sessionToken;
-    const response=await fetch(apiBase+path,{method:"POST",headers,body:JSON.stringify(body),mode:"cors"});
+    const response=await fetch(apiBase+path,{method:"POST",headers,body:JSON.stringify(body),mode:"cors",signal:AbortSignal.timeout(35000)});
     const data=await response.json().catch(()=>({ok:false,message:"Server response could not be read."}));
+    if(response.status===401&&auth){
+      state.sessionToken="";state.user=null;sessionStorage.removeItem("rumin-web-session");updateAccount();
+      throw new Error("আপনার লগইন সেশনের মেয়াদ শেষ হয়েছে। আবার Google দিয়ে লগইন করুন।");
+    }
     if(!response.ok||!data.ok)throw new Error(data.message||data.code||"Request failed");
     return data;
   }
