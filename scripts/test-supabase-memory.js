@@ -23,6 +23,8 @@ assert.ok(broker.includes('setRequestProperty("Authorization", "Bearer $accessTo
 assert.ok(broker.includes('RuminCentralSyncStore.saveSupabaseToken(context, rotatedRefresh)'), 'rotated refresh tokens must be persisted encrypted');
 assert.ok(broker.includes('MEMORY_NOT_FOUND'), 'first-use empty memory must be distinguished from a network/auth failure');
 assert.ok(broker.includes('.put("syncToken", session.refreshToken)'), 'memory reads must return any rotated refresh token to the worker');
+assert.ok(broker.includes('.put("accessToken", session.accessToken)'), 'memory reads must return the matching access token for the upload phase');
+assert.ok(broker.includes('@Synchronized\n    private fun refreshSession'), 'concurrent workers must serialize refresh-token rotation');
 assert.ok(broker.includes('validateEnvelope(envelope)'), 'only the expected encrypted memory envelope may be uploaded');
 assert.doesNotMatch(broker, /service[_-]?role|SUPABASE_SERVICE_ROLE/i, 'service-role credentials must never be embedded in the app');
 
@@ -31,7 +33,7 @@ assert.ok(worker.includes('RuminCentralSyncStore.loadSupabaseToken(applicationCo
 assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, token, encrypted)'), 'background worker must write encrypted snapshots to Supabase');
 assert.ok(worker.includes('RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, remote)'), 'remote and local memory must be merged before upload');
 assert.ok(worker.includes('val activeToken = download.optString("syncToken").ifBlank { token }'), 'worker must use the rotated refresh token returned by download');
-assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, activeToken, encrypted)'), 'upload must use the current refresh token, not the stale token from before download');
+assert.ok(worker.includes('RuminSupabaseMemoryBroker.upload(applicationContext, activeToken, encrypted, activeAccessToken)'), 'upload must reuse the access token from the same refresh cycle');
 assert.ok(worker.includes('message.contains("refresh token", ignoreCase = true)'), 'invalid refresh tokens must stop retrying instead of looping forever');
 assert.ok(worker.includes('markSynced(applicationContext, mergedSnapshot)'), 'success status must be recorded only after upload succeeds');
 
