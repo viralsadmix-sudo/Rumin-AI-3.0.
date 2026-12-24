@@ -44,12 +44,26 @@ internal object DriveBackupManager {
             ?: throw IllegalStateException("Google Drive-এ Rumin AI Backups ফোল্ডার পাওয়া যায়নি।")
         val q = "'$folderId' in parents and trashed=false and name contains '$BACKUP_PREFIX'"
         val url = "https://www.googleapis.com/drive/v3/files?q=" + enc(q) +
-            "&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id%2Cname%2CmodifiedTime)"
+            "&orderBy=modifiedTime%20desc&pageSize=25&fields=files(id%2Cname%2CmodifiedTime)"
         val files = JSONObject(request("GET", url, accessToken)).optJSONArray("files") ?: JSONArray()
         if (files.length() == 0) throw IllegalStateException("Drive-এ কোনো Rumin backup নেই।")
-        val fileId = files.getJSONObject(0).getString("id")
-        val encrypted = request("GET", "https://www.googleapis.com/drive/v3/files/$fileId?alt=media", accessToken)
-        return decrypt(encrypted, passphrase)
+
+        // A user may have backups created with different passwords. Never assume the newest
+        // file is the one whose password they entered; try recent backups without modifying them.
+        var lastPasswordError: IllegalArgumentException? = null
+        for (index in 0 until files.length()) {
+            val fileId = files.getJSONObject(index).getString("id")
+            val encrypted = request("GET", "https://www.googleapis.com/drive/v3/files/$fileId?alt=media", accessToken)
+            try {
+                return decrypt(encrypted, passphrase)
+            } catch (error: IllegalArgumentException) {
+                lastPasswordError = error
+            }
+        }
+        throw IllegalArgumentException(
+            "Drive-এর সর্বশেষ ${files.length()}টি Rumin Backup-এর কোনোটিই এই Password দিয়ে খোলা যায়নি। Backup করার সময়কার Password হুবহু দিন। কোনো Backup মুছে ফেলা হয়নি।",
+            lastPasswordError
+        )
     }
 
     private fun findOrCreateFolder(token: String): String {
