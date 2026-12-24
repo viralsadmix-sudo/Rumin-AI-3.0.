@@ -820,6 +820,26 @@ window.onNativeActionResult=(raw,id)=>{
 /* ---------- Fast local commands (work without internet) ---------- */
 const bn2en=s=>s.replace(/[০-৯]/g,d=>String(d.charCodeAt(0)-0x09E6));
 const APPS=[['youtube',/ইউ ?টিউব|youtube/i],['facebook',/ফে?ই?স?বুক|facebook/i],['whatsapp',/হোয়াটস|whatsapp/i],['instagram',/ইনস্টা|instagram/i],['gmail',/জি ?মেইল|gmail/i],['playstore',/প্লে ?স্টোর|play ?store/i],['maps',/ম্যাপ|maps/i],['camera',/ক্যামেরা|camera/i],['browser',/ব্রাউজার|browser/i],['settings',/সেটিংস|settings/i],['wifi',/ওয়াই ?ফাই|wifi/i],['bluetooth',/ব্লুটুথ|bluetooth/i]];
+function answerChatArchiveQuestion(raw){
+  const chatArchiveIntent=/(কথোপকথন|কথাবার্তা|চ্যাটের? ইতিহাস|পুরোনো চ্যাট|আগের কথাগুলো|conversation|chat history|chat archive).{0,90}(দীর্ঘমেয়াদি|দীর্ঘমেয়াদি|স্থায়ী|স্থায়ী|সংরক্ষণ|সেভ|রাখ|ব্যাকআপ|backup|save|history|archive|আছে|হয়|হয়|উপায়|উপায়|কোথায়|কোথায়|দেখাও|দেখতে)|(দীর্ঘমেয়াদি|দীর্ঘমেয়াদি|স্থায়ী|স্থায়ী|সংরক্ষণ|সেভ|ব্যাকআপ|backup|save|archive|history).{0,90}(কথোপকথন|কথাবার্তা|চ্যাট|conversation|chat)/i.test(raw);
+  if(!chatArchiveIntent)return false;
+  {
+    let archiveStats=null;
+    try{if(N&&typeof N.getChatHistoryStats==='function')archiveStats=JSON.parse(N.getChatHistoryStats()||'null');}catch(e){archiveStats=null;}
+    if(!archiveStats||!Number.isFinite(Number(archiveStats.count))||Number(archiveStats.count)<0){
+      reply('বস, কথোপকথনের Native Archive-এর অবস্থা এই মুহূর্তে পড়তে পারছি না। তাই কতগুলো বার্তা সংরক্ষিত আছে নিশ্চিত করে বলতে পারছি না।','sad');
+    }else{
+      const total=Number(archiveStats.count);
+      const centralEnabled=!!(N&&typeof N.isCentralMemorySyncEnabled==='function'&&N.isCentralMemorySyncEnabled());
+      const syncState=centralEnabled&&N&&typeof N.getCentralMemorySyncStatus==='function'?String(N.getCentralMemorySyncStatus()||'unknown'):'not_connected';
+      const syncError=centralEnabled&&N&&typeof N.getCentralMemorySyncError==='function'?String(N.getCentralMemorySyncError()||''):'';
+      const syncText=syncState==='synced'?'Central Memory Sync-এর সর্বশেষ অবস্থা সফল।':syncState==='pending'||syncState==='syncing'||syncState==='retrying'?'Central Memory Sync-এর অবস্থা '+syncState+'; আপলোড সম্পন্ন হয়েছে বলে এখনো নিশ্চিত করছি না।':syncState==='failed'?'Central Memory Sync ব্যর্থ হয়েছে'+(syncError?': '+syncError:'')+'.':'Central Memory Sync-এর অবস্থা এখনো নিশ্চিত নয়।';
+      const cloudText=centralEnabled?syncText:'এই ডিভাইসে Central Memory Sync সংযুক্ত নেই। Settings-এর Google Drive Backup/Restore আলাদা ম্যানুয়াল ব্যবস্থা।';
+      reply('হ্যাঁ বস, Rumin-এর কথোপকথন ফোনের app-private SQLite Archive-এ স্বয়ংক্রিয়ভাবে জমা হয়। বর্তমানে মোট '+total+'টি বার্তার রেকর্ড আছে। Chat স্ক্রিনে সর্বশেষ ১০০টি দেখানো হয়। '+cloudText+' গুরুত্বপূর্ণ সীমাবদ্ধতা: বর্তমান Cloud Snapshot-এ সর্বশেষ ২০০টি বার্তাই অন্তর্ভুক্ত হয়; তাই পুরো পুরোনো Archive Drive-এ আছে—এমন দাবি করছি না।','calm');
+    }
+    return true;
+  }
+}
 function local(raw){
   const t=bn2en(raw).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
   if(/^(থামো|থাম|চুপ করো?|চুপ|কথা বন্ধ করো?|stop|be quiet)$/.test(t)){cancelAgentTask('কাজ থামানো হয়েছে');stopSpeaking();stopListening();status('ঠিক আছে বস, থামলাম।');return true}
@@ -855,25 +875,7 @@ function local(raw){
   }
   const runSkill=raw.trim().match(/^(?:স্কিল|skill)\s+(.+?)\s+(?:চালাও|ব্যবহার করো|run|use)$/i);
   if(runSkill){const skill=SkillVault.find(runSkill[1]);if(!skill){reply('বস, “'+runSkill[1]+'” নামে কোনো সংরক্ষিত Skill পেলাম না। “আমার স্কিলগুলো দেখাও” বললে তালিকা দেখাব।','sad');return true;}window.__ruminSelectedSkillName=skill.name;go('chat');agent('সংরক্ষিত Skill “'+skill.name+'” ব্যবহার করে কাজটি করো। Skill-এর ধাপগুলো কেবল অভিযোজিত নির্দেশনা: বর্তমান স্ক্রিন নতুন করে পড়ে প্রতিটি ধাপ যাচাই ও প্রয়োজনে বদলাবে; পুরোনো coordinates বা side-effect অন্ধভাবে পুনরাবৃত্তি করবে না। Skill-এর লক্ষ্য: '+skill.description,{tool:'inspect_screen'});return true;}
-  // Answer memory capability/status questions deterministically from the native store.
-  // Do not let a chat provider incorrectly deny the app's persistent-memory capability.
-  const chatArchiveIntent=/(কথোপকথন|কথাবার্তা|চ্যাটের? ইতিহাস|পুরোনো চ্যাট|আগের কথাগুলো|conversation|chat history|chat archive).{0,90}(দীর্ঘমেয়াদি|দীর্ঘমেয়াদি|স্থায়ী|স্থায়ী|সংরক্ষণ|সেভ|রাখ|ব্যাকআপ|backup|save|history|archive|আছে|হয়|হয়|উপায়|উপায়|কোথায়|কোথায়|দেখাও|দেখতে)|(দীর্ঘমেয়াদি|দীর্ঘমেয়াদি|স্থায়ী|স্থায়ী|সংরক্ষণ|সেভ|ব্যাকআপ|backup|save|archive|history).{0,90}(কথোপকথন|কথাবার্তা|চ্যাট|conversation|chat)/i.test(raw);
-  if(chatArchiveIntent){
-    let archiveStats=null;
-    try{if(N&&typeof N.getChatHistoryStats==='function')archiveStats=JSON.parse(N.getChatHistoryStats()||'null');}catch(e){archiveStats=null;}
-    if(!archiveStats||!Number.isFinite(Number(archiveStats.count))||Number(archiveStats.count)<0){
-      reply('বস, কথোপকথনের Native Archive-এর অবস্থা এই মুহূর্তে পড়তে পারছি না। তাই কতগুলো বার্তা সংরক্ষিত আছে নিশ্চিত করে বলতে পারছি না।','sad');
-    }else{
-      const total=Number(archiveStats.count);
-      const centralEnabled=!!(N&&typeof N.isCentralMemorySyncEnabled==='function'&&N.isCentralMemorySyncEnabled());
-      const syncState=centralEnabled&&N&&typeof N.getCentralMemorySyncStatus==='function'?String(N.getCentralMemorySyncStatus()||'unknown'):'not_connected';
-      const syncError=centralEnabled&&N&&typeof N.getCentralMemorySyncError==='function'?String(N.getCentralMemorySyncError()||''):'';
-      const syncText=syncState==='synced'?'Central Memory Sync-এর সর্বশেষ অবস্থা সফল।':syncState==='pending'||syncState==='syncing'||syncState==='retrying'?'Central Memory Sync-এর অবস্থা '+syncState+'; আপলোড সম্পন্ন হয়েছে বলে এখনো নিশ্চিত করছি না।':syncState==='failed'?'Central Memory Sync ব্যর্থ হয়েছে'+(syncError?': '+syncError:'')+'.':'Central Memory Sync-এর অবস্থা এখনো নিশ্চিত নয়।';
-      const cloudText=centralEnabled?syncText:'এই ডিভাইসে Central Memory Sync সংযুক্ত নেই। Settings-এর Google Drive Backup/Restore আলাদা ম্যানুয়াল ব্যবস্থা।';
-      reply('হ্যাঁ বস, Rumin-এর কথোপকথন ফোনের app-private SQLite Archive-এ স্বয়ংক্রিয়ভাবে জমা হয়। বর্তমানে মোট '+total+'টি বার্তার রেকর্ড আছে। Chat স্ক্রিনে সর্বশেষ ১০০টি দেখানো হয়। '+cloudText+' গুরুত্বপূর্ণ সীমাবদ্ধতা: বর্তমান Cloud Snapshot-এ সর্বশেষ ২০০টি বার্তাই অন্তর্ভুক্ত হয়; তাই পুরো পুরোনো Archive Drive-এ আছে—এমন দাবি করছি না।','calm');
-    }
-    return true;
-  }
+  if(answerChatArchiveQuestion(raw))return true;
   const memoryListIntent=/(কি কি মনে আছে|কী কী মনে আছে|আমার (?:কোন )?তথ্য(?:গুলো)? (?:দেখাও|বল)|কি কি (?:সংরক্ষণ|সেভ) আছে|কী কী (?:সংরক্ষণ|সেভ) আছে|what do you remember|show my saved (?:facts|memory))/i.test(raw);
   const memoryCapabilityIntent=/(দীর্ঘমেয়াদি|দীর্ঘমেয়াদি|স্থায়ী|স্থায়ী|পার্মানেন্ট|persistent|long.?term).{0,32}(মেমোরি|স্মৃতি|memory)|(মেমোরি|স্মৃতি|memory).{0,48}(আছে|রয়েছে|রয়েছে|ধরে রাখতে|সংরক্ষণ|save|দেখতে|দেখাও|ক্ষমতা|সুবিধা)|তথ্য.{0,24}(মনে রাখতে|সংরক্ষণ করতে|সেভ করতে).{0,24}(পারো|পারবে|পারি|পারবেন)/i.test(raw);
   if(memoryListIntent||memoryCapabilityIntent){
@@ -2149,6 +2151,8 @@ function handle(text){
   const requestedMode=checkModeCommand(text);
   if(requestedMode){reply(requestedMode==='girlfriend'?'ঠিক আছে, এখন থেকে গার্লফ্রেন্ড মোডে কথা বলব।':'ঠিক আছে, এখন থেকে স্বাভাবিক সম্মানসূচক ভাষায় কথা বলব।','calm');return;}
   $('txt').value='';stopSpeaking();
+  // Memory questions must bypass pending/active agent work and every provider route.
+  if(answerChatArchiveQuestion(text)){if(live)setTimeout(()=>{if(!busy)startListening()},1800);else idle();return;}
   const normalizedCancel=bn2en(text).toLowerCase().replace(/[।,.!?]/g,' ').replace(/\s+/g,' ').trim();
   const cancelAllText=/(অসমাপ্ত|বাকি|সব|সমস্ত)[\s\S]*(কাজ|task)[\s\S]*(বাতিল|ক্যানসেল|cancel|বন্ধ)|(?:cancel|stop)[\s\S]*(all|unfinished|pending)[\s\S]*(task|work)/i.test(normalizedCancel);
   const cancelText=/^(আগের কাজ(টা|টি)?\s*)?(বাতিল|ক্যানসেল|cancel)(\s*করো|\s*করুন|\s*করে দাও)?$|^(কাজ(টা|টি)?\s*)?(থামাও|বন্ধ করো|বাতিল করো|ক্যানসেল করো)$|^(cancel|stop) (the )?(previous|current|last) task$/i.test(normalizedCancel);
