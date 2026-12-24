@@ -140,7 +140,7 @@
   $("clear-chat")?.addEventListener("click",()=>{if(!confirm("এই ব্রাউজারের বর্তমান চ্যাট ইতিহাস মুছবেন?"))return;state.history=[];saveHistory();messages.querySelectorAll(".message:not(:first-child)").forEach(n=>n.remove());});
   fileInput?.addEventListener("change",async()=>{
     const f=fileInput.files?.[0];if(!f)return;
-    if(f.size>100000) {fileStatus.textContent="ফাইল 100 KB-এর বেশি; ছোট ফাইল বেছে নিন।";return;}
+    if(f.size>6000) {fileStatus.textContent="ফাইল 6 KB-এর বেশি; ছোট ফাইল বেছে নিন।";return;}
     if(!/\.(txt|md|csv|json|log)$/i.test(f.name)){fileStatus.textContent="এই সংস্করণে শুধু TXT, MD, CSV, JSON ও LOG ফাইল পড়া যায়।";return;}
     state.attachment=await f.text();fileStatus.textContent=f.name+" যুক্ত হয়েছে ("+state.attachment.length+" অক্ষর)।";fileInput.value="";
   });
