@@ -26,20 +26,22 @@ internal class RuminCentralMemorySyncWorker(
             return Result.failure()
         }
         val token = try { RuminCentralSyncStore.loadToken(applicationContext) } catch (_: Exception) { null }
-        if (token.isNullOrBlank()) {
+        val syncToken = token?.takeIf { it.isNotBlank() }
+        if (syncToken == null) {
             RuminCentralSyncStore.markSyncFailed(applicationContext, "This device is not enrolled in Central Memory.")
             return Result.failure()
         }
         val snapshot = try { RuminCentralSyncStore.loadSnapshot(applicationContext) } catch (_: Exception) { null }
-        if (snapshot.isNullOrBlank()) {
+        val localSnapshot = snapshot?.takeIf { it.isNotBlank() }
+        if (localSnapshot == null) {
             RuminCentralSyncStore.markSyncFailed(applicationContext, "No local memory snapshot is available to sync.")
             return Result.failure()
         }
         RuminCentralSyncStore.markSyncStarted(applicationContext)
         return try {
             // Pull every per-device archive before upload so one phone cannot overwrite another phone's newer memory.
-            val download = RuminCentralMemoryBroker.download(token)
-            var mergedSnapshot = snapshot
+            val download = RuminCentralMemoryBroker.download(syncToken)
+            var mergedSnapshot: String = localSnapshot
             if (download.optBoolean("ok")) {
                 val envelopes = download.optJSONArray("envelopes")
                 if (envelopes != null) {
@@ -70,7 +72,7 @@ internal class RuminCentralMemorySyncWorker(
             }
 
             val encrypted = RuminCentralMemoryCrypto.encryptSnapshot(applicationContext, mergedSnapshot)
-            val response = RuminCentralMemoryBroker.upload(token, encrypted)
+            val response = RuminCentralMemoryBroker.upload(syncToken, encrypted)
             if (!response.optBoolean("ok")) {
                 val code = response.optString("code")
                 val message = response.optString("message").ifBlank { "Central Drive upload was rejected." }
