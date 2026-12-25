@@ -89,10 +89,28 @@ assert.match(html, /if\(ok\)\{const passwordField=\$\('cloudMemoryPassword'\);if
 const workflow = read('.github/workflows/build-apk.yml');
 assert.ok(workflow.includes('vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL'), 'APK workflow must use only the configured current broker URL');
 assert.ok(workflow.indexOf('inputs.broker_url || vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL ||') >= 0, 'manual input and configured repository variable/secret must take priority over the baked-in fallback URL');
-assert.ok(workflow.includes('https://script.google.com/macros/s/AKfycbwrZgb7YOq883sdQBZA2fqFja8jFut0fgVVpTpMkVaw-QGNu90tFddVTCt_yMWpN4UZ8A/exec'), 'APK workflow must use the newly health-checked Central Drive deployment URL');
+assert.ok(workflow.includes('https://script.google.com/macros/s/AKfycbyQNVk0YTtuD4MigUedUJfaief-6XqVnWH-cEC4lJEi_xTdUbejXF3rGN2NKfxCs8R5/exec'), 'APK workflow must use the newly health-checked Central Drive deployment URL');
 assert.ok(!workflow.includes('https://script.google.com/macros/s/AKfycby1jiIYkoXW_Lg8kYW2fhNgDaIWjITc8ZLj7LXEoJbEdcQJ5Xzqv9nMTBWEQIUZkLwrYg/exec'), 'APK workflow must not retain the previous approved broker URL');
 assert.ok(!workflow.includes('AKfycbxh6kktc7YgiMNKhOD3BJ4Q_OiSgpF_XPPHCRRVR1ptJH6LVBxZ6ChnhHrpqawiln4J'), 'APK workflow must not retain the stale broker deployment URL');
 assert.ok(workflow.includes('must be the current Google Apps Script Web App URL ending exactly in /exec'), 'APK workflow must validate the configured deployment URL');
 assert.ok(workflow.indexOf('name: Run Android JVM regression tests before release') < workflow.indexOf('name: Verify deployed Central Drive broker build'), 'Android JVM tests must run even when the live broker endpoint is not configured');
+
+
+const gradle = read('app/build.gradle.kts');
+assert.ok(activity.includes('authorizeGoogleMemory("central_enroll", snapshotJson, password)'), 'Central Drive enrollment must use Google identity authorization');
+assert.ok(activity.includes('authorizeGoogleMemory("central_restore", "", password)'), 'Central Drive restore must use Google identity authorization');
+assert.ok(activity.includes('RuminCentralMemoryBroker.revoke(token)'), 'device revoke must call the Central Drive broker');
+assert.ok(activity.includes('RuminCentralSyncStore.hasToken(this@MainActivity)'), 'sync enabled state must inspect the Drive broker token');
+assert.ok(!activity.includes('RuminSupabaseMemoryBroker') && !activity.includes('executeSupabaseCentralMemoryOperation'), 'Android memory must not use Supabase');
+assert.ok(worker.includes('RuminCentralMemorySnapshotRestorer.restore(applicationContext, mergedSnapshot)'), 'background sync must restore merged Drive data into native stores');
+assert.ok(worker.includes('RuminCentralMemoryBroker.upload(token, encrypted)'), 'background sync must upload to the Central Drive broker');
+assert.ok(!worker.includes('RuminSupabaseMemoryBroker'), 'background sync must not use Supabase');
+assert.ok(crypto.includes('fun initializeForEmptyArchive(context: Context, passphrase: String)'), 'empty Drive archive must safely initialize or reuse its recovery key');
+assert.ok(!crypto.includes('initializeForEmptySupabase'), 'crypto must not retain Supabase-specific initialization');
+assert.ok(!store.includes('saveSupabaseToken') && !store.includes('loadSupabaseToken'), 'sync store must not retain Supabase session handling');
+assert.ok(gradle.includes('RUMIN_CENTRAL_BROKER_URL') && !gradle.includes('RUMIN_SUPABASE'), 'Android BuildConfig must inject the Central Drive URL, not Supabase credentials');
+assert.ok(html.includes('Admin Central Drive — Automatic Sync') && !html.includes('Supabase'), 'Settings must identify the actual Google Drive storage backend');
+assert.ok(workflow.includes('node scripts/test-central-drive-broker.js') && !workflow.includes('test-supabase-memory'), 'APK workflow must run Central Drive storage contract tests');
+assert.ok(workflow.includes('storageReadWriteReady') && workflow.includes('rumin-central-memory-multidevice-v2'), 'release APK must be gated by a live Drive read/write health probe');
 
 console.log('Central Drive broker contract and honest sync-state regression tests passed.');
