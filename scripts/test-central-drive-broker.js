@@ -89,12 +89,13 @@ assert.match(html, /if\(ok\)\{const passwordField=\$\('cloudMemoryPassword'\);if
 
 const workflow = read('.github/workflows/build-apk.yml');
 assert.ok(workflow.includes('inputs.broker_url ||'), 'manual workflow input must be able to override the approved broker URL');
-assert.ok(!workflow.includes('vars.RUMIN_CENTRAL_BROKER_URL') && !workflow.includes('secrets.RUMIN_CENTRAL_BROKER_URL'), 'stale repository variables or secrets must not override the user-approved broker endpoint');
-assert.ok(workflow.indexOf('inputs.broker_url || \'https://script.google.com/macros/s/') >= 0, 'manual input must override the approved Apps Script URL; stale repository variables must not silently override it');
+assert.ok(workflow.includes('vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL'), 'APK workflow must use the configured current broker URL when no manual override is supplied');
+assert.ok(workflow.indexOf('inputs.broker_url || vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL ||') >= 0, 'manual input and configured repository variable/secret must take priority over the saved fallback URL');
 assert.ok(workflow.includes('https://script.google.com/macros/s/AKfycbyQNVk0YTtuD4MigUedUJfaief-6XqVnWH-cEC4lJEi_xTdUbejXF3rGN2NKfxCs8R5/exec'), 'APK workflow must use the newly health-checked Central Drive deployment URL');
 assert.ok(!workflow.includes('https://script.google.com/macros/s/AKfycby1jiIYkoXW_Lg8kYW2fhNgDaIWjITc8ZLj7LXEoJbEdcQJ5Xzqv9nMTBWEQIUZkLwrYg/exec'), 'APK workflow must not retain the previous approved broker URL');
 assert.ok(!workflow.includes('AKfycbxh6kktc7YgiMNKhOD3BJ4Q_OiSgpF_XPPHCRRVR1ptJH6LVBxZ6ChnhHrpqawiln4J'), 'APK workflow must not retain the stale broker deployment URL');
 assert.ok(workflow.includes('must be the current Google Apps Script Web App URL ending exactly in /exec'), 'APK workflow must validate the configured deployment URL');
+assert.ok(workflow.includes('must be deployed for Anyone access'), 'release gate must reject Apps Script sign-in pages and require public Web App access');
 assert.ok(workflow.indexOf('name: Run Android JVM regression tests before release') < workflow.indexOf('name: Verify deployed Central Drive broker build'), 'Android JVM tests must run even when the live broker endpoint is not configured');
 
 
