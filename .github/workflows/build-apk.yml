@@ -2,13 +2,8 @@ name: Build Rumin AI 3.0 APK
 
 on:
   workflow_dispatch:
-    inputs:
-      broker_url:
-        description: "Current deployed Apps Script /exec URL (optional; overrides repository variable)"
-        required: false
-        type: string
   push:
-    branches: ["main", "integration/rumin-agent-release-2026-12-09"]
+    branches: ["main", "integration/rumin-agent-release-2026-12-09", "feature/rumin-supabase-memory-temporary"]
   pull_request:
     branches: ["main", "feature/drive-memory-gmail-oauth-v1"]
 
@@ -29,7 +24,6 @@ jobs:
       RUMIN_KEY_ALIAS: ${{ secrets.RUMIN_KEY_ALIAS || secrets.RUMIN_KEYSTORE_ALIAS || secrets.KEY_ALIAS }}
       RUMIN_KEY_PASSWORD: ${{ secrets.RUMIN_KEY_PASSWORD || secrets.RUMIN_KEYSTORE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
       RUMIN_EXPECTED_SIGNING_CERT_SHA256: ${{ secrets.RUMIN_EXPECTED_SIGNING_CERT_SHA256 }}
-      RUMIN_CENTRAL_BROKER_URL: ${{ inputs.broker_url || vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL || 'https://script.google.com/macros/s/AKfycbwrZgb7YOq883sdQBZA2fqFja8jFut0fgVVpTpMkVaw-QGNu90tFddVTCt_yMWpN4UZ8A/exec' }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -69,7 +63,7 @@ jobs:
           node scripts/test-screen-agent-contract.js
           node scripts/test-agent-intent-routing.js
           node scripts/test-screen-share-contract.js
-          node scripts/test-central-drive-broker.js
+          node scripts/test-supabase-memory.js
 
       - name: Run Android JVM regression tests before release
         if: github.event_name != 'pull_request'
@@ -78,43 +72,17 @@ jobs:
           gradle-version: "8.9"
           arguments: testDebugUnitTest
 
-      - name: Verify deployed Central Drive broker build
-        if: github.event_name != 'pull_request'
+      - name: Verify Supabase mobile memory configuration
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "${RUMIN_CENTRAL_BROKER_URL:-}" ]]; then
-            echo "::error::Central Drive Broker URL is not configured. Set the current deployed /exec URL as repository variable RUMIN_CENTRAL_BROKER_URL (preferred) or Actions secret RUMIN_CENTRAL_BROKER_URL; no stale URL fallback is used."
+          grep -F 'https://jzhrngxneitdbzqtxbdn.supabase.co' app/build.gradle.kts >/dev/null
+          grep -F 'sb_publishable_GP3dDb7FxN9we15tRGTvvg_O3bYH_Vx' app/build.gradle.kts >/dev/null
+          if grep -Eiq 'service[_-]?role|SUPABASE_SERVICE_ROLE' app/build.gradle.kts app/src/main/java/com/ruminai/app/RuminSupabaseMemoryBroker.kt; then
+            echo "::error::A service-role credential must never be embedded in the Android app."
             exit 1
           fi
-          if [[ "$RUMIN_CENTRAL_BROKER_URL" != https://script.google.com/macros/s/*/exec ]]; then
-            echo "::error::RUMIN_CENTRAL_BROKER_URL must be the current Google Apps Script Web App URL ending exactly in /exec."
-            exit 1
-          fi
-          HEALTH="$(curl --fail --location --silent --show-error --retry 3 --retry-delay 2 "${RUMIN_CENTRAL_BROKER_URL}?route=%2Fhealthz")"
-          case "$HEALTH" in
-            *'<!doctype html'*|*'accounts.google.com'*)
-              echo "::error::Central Drive Broker URL redirected to Google Sign-In. The configured /exec URL is stale or the deployed Web App is not publicly reachable; verify the current deployment URL and its existing access settings."
-              exit 1
-              ;;
-          esac
-          echo "Central Drive health response: $HEALTH"
-          if ! node -e '
-            const h = JSON.parse(process.argv[1]);
-            if (h.service !== "rumin-central-drive-broker-apps-script") process.exit(2);
-            if (h.build !== "rumin-central-memory-multidevice-v2") process.exit(3);
-          ' "$HEALTH"; then
-            echo "::error::The configured URL is serving an unexpected or outdated broker deployment. Expected service=rumin-central-drive-broker-apps-script and build=rumin-central-memory-multidevice-v2. The exact health payload is printed above."
-            exit 1
-          fi
-          if ! node -e '
-            const h = JSON.parse(process.argv[1]);
-            if (h.ok !== true || h.storageReady !== true || h.storageReadWriteReady !== true) process.exit(1);
-          ' "$HEALTH"; then
-            echo "::error::The expected broker build is deployed, but administrator Drive registry/read-write verification failed. Inspect storageReady and storageReadWriteReady in the health payload above."
-            exit 1
-          fi
-          echo "PASS: the live Central Drive broker, admin Drive folder and expected multi-device build are verified."
+          echo "PASS: Android app is configured with the project URL and public publishable key only."
 
       - name: Validate and prepare existing release keystore
         if: github.event_name != 'pull_request'

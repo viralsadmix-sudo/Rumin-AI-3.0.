@@ -296,20 +296,20 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <p style="font-size:12px;opacity:.86">Rumin-এর সংরক্ষিত তথ্য, কথোপকথন, অসমাপ্ত কাজ ও নির্বাচিত Gmail তথ্য Google Drive-এ AES-256-GCM এনক্রিপ্ট করে রাখা হবে। Backup password Rumin সংরক্ষণ করে না।</p>
     <p id="googleMemoryAccount" style="font-size:12px;color:#a9f3ff">Google Account এখনো সংযুক্ত নয়।</p>
     <div class="row"><button class="g" id="connectGoogleMemory">Google Account সংযুক্ত / যাচাই</button></div>
-    <label for="cloudMemoryPassword">Drive Memory Password (কমপক্ষে ১০ অক্ষর)</label>
-    <input id="cloudMemoryPassword" type="password" autocomplete="new-password" placeholder="নিজের গোপন Memory Password দিন">
+    <label for="cloudMemoryPassword">Memory Password (কমপক্ষে ১০ অক্ষর)</label>
+    <input id="cloudMemoryPassword" type="password" autocomplete="new-password" placeholder="নিজের গোপন Memory Password দিন (কমপক্ষে ১০ অক্ষর)">
     <div class="row"><button class="g" id="driveMemoryBackup">Drive-এ Memory Backup</button><button class="g" id="driveMemoryRestore">Drive থেকে Restore</button></div>
     <label for="gmailMemoryQuery">Gmail Search (Gmail query)</label>
     <input id="gmailMemoryQuery" value="newer_than:30d" placeholder="যেমন: from:example@gmail.com newer_than:7d">
     <p style="font-size:11px;opacity:.75">Gmail Sync-এ শুধু Subject, প্রেরক, তারিখ ও ছোট Snippet নেওয়া হবে; ইমেইলের সম্পূর্ণ Body বা Attachment ডাউনলোড হবে না।</p>
     <div class="row"><button class="g" id="gmailMemorySync">Gmail তথ্য সংগ্রহ করে Drive-এ সংরক্ষণ</button></div>
     <hr style="border-color:#35cfff44;margin:14px 0">
-    <h4 style="margin:0 0 6px;color:#52e5ff">Admin Central Drive — Automatic Sync</h4>
-    <p style="font-size:11px;opacity:.78">একবার Google Account ও Memory Password দিয়ে চালু করলে Rumin-এর আপডেট হওয়া Memory এনক্রিপ্ট করে কেন্দ্রীয় Admin Drive-এ স্বয়ংক্রিয়ভাবে পাঠাবে। পাসওয়ার্ড ফোনে রাখা হয় না।</p>
-    <div class="row"><button class="g" id="centralMemoryEnable">Central Auto Sync চালু করুন</button><button class="g" id="centralMemoryRestore">Central Drive Restore</button></div>
+    <h4 style="margin:0 0 6px;color:#52e5ff">Private Supabase Memory — Automatic Sync</h4>
+    <p style="font-size:11px;opacity:.78">একবার Memory Password দিয়ে চালু করলে Rumin-এর কথোপকথন, Saved Facts ও Task Memory AES-256-GCM দিয়ে এনক্রিপ্ট করে আপনার ব্যক্তিগত Supabase Database-এ স্বয়ংক্রিয়ভাবে সংরক্ষণ করবে। পাসওয়ার্ড ফোনে রাখা হয় না।</p>
+    <div class="row"><button class="g" id="centralMemoryEnable">Central Auto Sync চালু করুন</button><button class="g" id="centralMemoryRestore">Supabase Memory Restore</button></div>
     <div class="row"><button class="g" id="centralMemoryRevoke">এই ডিভাইসের Sync বন্ধ করুন</button></div>
     <p id="centralMemoryLastSync" style="font-size:11px;opacity:.75">Sync চালু না থাকলে এখানে কিছু দেখাবে না।</p>
-    <p id="cloudMemoryStatus" role="status" style="font-size:12px;margin:8px 0 0">এখনো Google Memory Sync করা হয়নি।</p>
+    <p id="cloudMemoryStatus" role="status" style="font-size:12px;margin:8px 0 0">এখনো Supabase Memory Sync করা হয়নি।</p>
     <pre id="gmailMemoryResults" style="display:none;white-space:pre-wrap;max-height:180px;overflow:auto;font-size:11px;color:#d8f6ff"></pre>
   </section>
   <div class="row"><button class="g" id="clr">কথোপকথন মুছুন</button><button id="save">সেভ করুন</button></div>
@@ -877,7 +877,7 @@ function local(raw){
   if(runSkill){const skill=SkillVault.find(runSkill[1]);if(!skill){reply('বস, “'+runSkill[1]+'” নামে কোনো সংরক্ষিত Skill পেলাম না। “আমার স্কিলগুলো দেখাও” বললে তালিকা দেখাব।','sad');return true;}window.__ruminSelectedSkillName=skill.name;go('chat');agent('সংরক্ষিত Skill “'+skill.name+'” ব্যবহার করে কাজটি করো। Skill-এর ধাপগুলো কেবল অভিযোজিত নির্দেশনা: বর্তমান স্ক্রিন নতুন করে পড়ে প্রতিটি ধাপ যাচাই ও প্রয়োজনে বদলাবে; পুরোনো coordinates বা side-effect অন্ধভাবে পুনরাবৃত্তি করবে না। Skill-এর লক্ষ্য: '+skill.description,{tool:'inspect_screen'});return true;}
   if(answerChatArchiveQuestion(raw))return true;
   const memoryListIntent=/(কি কি মনে আছে|কী কী মনে আছে|আমার (?:কোন )?তথ্য(?:গুলো)? (?:দেখাও|বল)|কি কি (?:সংরক্ষণ|সেভ) আছে|কী কী (?:সংরক্ষণ|সেভ) আছে|what do you remember|show my saved (?:facts|memory))/i.test(raw);
-  const memoryCapabilityIntent=/(দীর্ঘমেয়াদি|দীর্ঘমেয়াদি|স্থায়ী|স্থায়ী|পার্মানেন্ট|persistent|long.?term).{0,32}(মেমোরি|স্মৃতি|memory)|(মেমোরি|স্মৃতি|memory).{0,48}(আছে|রয়েছে|রয়েছে|ধরে রাখতে|সংরক্ষণ|save|দেখতে|দেখাও|ক্ষমতা|সুবিধা)|তথ্য.{0,24}(মনে রাখতে|সংরক্ষণ করতে|সেভ করতে).{0,24}(পারো|পারবে|পারি|পারবেন)/i.test(raw);
+  const memoryCapabilityIntent=/(দীর্ঘমেয়াদি|দীর্ঘমেয়াদি|স্থায়ী|স্থায়ী|পার্মানেন্ট|persistent|long.?term).{0,32}(মেমোরি|স্মৃতি|memory)|(?:তোমার|তোমাদের|আমার)?\s*(মেমোরি|স্মৃতি|memory).{0,48}(?:এখন\s*)?(আছে|নাই|নেই|না|রয়েছে|রয়েছে|ধরে রাখতে|সংরক্ষণ|save|দেখতে|দেখাও|ক্ষমতা|সুবিধা)|তথ্য.{0,24}(মনে রাখতে|সংরক্ষণ করতে|সেভ করতে).{0,24}(পারো|পারবে|পারি|পারবেন)/i.test(raw);
   if(memoryListIntent||memoryCapabilityIntent){
     let storedFacts=null,storageAvailable=false;
     try{
@@ -2868,7 +2868,7 @@ window.flushRuminCentralMemorySnapshot=()=>{
   setInterval(()=>window.flushRuminCentralMemorySnapshot(),300000);
 })();
 window.onRuminCloudMemoryStatus=(ok,message)=>{
-  const el=$('cloudMemoryStatus');if(el)el.textContent=message|| (ok?'Google Memory কাজ সম্পন্ন':'Google Memory কাজ ব্যর্থ');
+  const el=$('cloudMemoryStatus');if(el)el.textContent=message|| (ok?'Cloud Memory কাজ সম্পন্ন':'Cloud Memory কাজ ব্যর্থ');
   // Keep the password available for retry after authorization, recovery-key or network errors.
   // Clear it only after the requested operation has reported success.
   if(ok){const passwordField=$('cloudMemoryPassword');if(passwordField)passwordField.value='';}
@@ -2898,7 +2898,7 @@ window.onRuminDriveMemoryRestored=(raw)=>{
       }catch(e){}
     });
     window.__ruminGmailArchive=backup.gmail||null;
-    $('cloudMemoryStatus').textContent='Drive Memory Restore হয়েছে। সংরক্ষিত তথ্য ও ইতিহাস যাচাই করে অ্যাপ রিফ্রেশ হচ্ছে…';
+    $('cloudMemoryStatus').textContent='Encrypted Memory Restore হয়েছে। সংরক্ষিত তথ্য ও ইতিহাস যাচাই করে অ্যাপ রিফ্রেশ হচ্ছে…';
     setTimeout(()=>location.reload(),900);
   }catch(e){$('cloudMemoryStatus').textContent='Restore ব্যর্থ: '+(e.message||'অজানা সমস্যা')}
 };
@@ -2933,16 +2933,16 @@ on('driveMemoryRestore',()=>{
 });
 on('centralMemoryEnable',()=>{
   const password=$('cloudMemoryPassword').value||'';
-  if(password.length<10){$('cloudMemoryStatus').textContent='Central Memory চালু করতে কমপক্ষে ১০ অক্ষরের Password দিন।';return}
-  if(!N||typeof N.startCentralMemorySync!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Central Memory Broker সুবিধা নেই।';return}
-  $('cloudMemoryStatus').textContent='Google Account যাচাই করে Admin Central Drive-এ Automatic Sync চালু হচ্ছে…';
+  if(password.length<10){$('cloudMemoryStatus').textContent='Supabase Memory চালু করতে কমপক্ষে ১০ অক্ষরের Password দিন।';return}
+  if(!N||typeof N.startCentralMemorySync!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Supabase Memory সুবিধা নেই।';return}
+  $('cloudMemoryStatus').textContent='Supabase-এ encrypted Central Memory সংযোগ ও Sync চালু হচ্ছে…';
   N.startCentralMemorySync(buildRuminCloudSnapshot(),password);
 });
 on('centralMemoryRestore',()=>{
   const password=$('cloudMemoryPassword').value||'';
-  if(password.length<10){$('cloudMemoryStatus').textContent='Central Memory Restore করতে আগের Recovery Password দিন।';return}
-  if(!N||typeof N.startCentralMemoryRestore!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Central Restore সুবিধা নেই।';return}
-  $('cloudMemoryStatus').textContent='Google Account যাচাই করে Admin Central Drive থেকে Memory Restore হচ্ছে…';
+  if(password.length<10){$('cloudMemoryStatus').textContent='Supabase Memory Restore করতে আগের Recovery Password দিন।';return}
+  if(!N||typeof N.startCentralMemoryRestore!=='function'){$('cloudMemoryStatus').textContent='এই APK-তে Supabase Restore সুবিধা নেই।';return}
+  $('cloudMemoryStatus').textContent='Supabase থেকে Encrypted Memory Restore হচ্ছে…';
   N.startCentralMemoryRestore(password);
 });
 on('centralMemoryRevoke',()=>{

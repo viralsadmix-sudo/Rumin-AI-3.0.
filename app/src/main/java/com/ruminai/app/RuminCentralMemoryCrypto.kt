@@ -48,6 +48,36 @@ internal object RuminCentralMemoryCrypto {
         return true
     }
 
+    /**
+     * Supabase has confirmed that this installation has no remote row yet.
+     * Reuse a cached recovery key only when this password unlocks it; otherwise
+     * create a fresh key for the new Supabase archive. This method must never be
+     * used when a remote envelope exists, because that archive must remain protected
+     * by its original recovery password.
+     */
+    @Synchronized
+    fun initializeForEmptySupabase(context: Context, passphrase: String): Boolean {
+        require(passphrase.length >= 10) { "Memory password কমপক্ষে ১০ অক্ষরের হতে হবে।" }
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val cachedWrapped = prefs.getString(REMOTE_WRAPPED_KEY, null)
+        val unlockedCachedKey = cachedWrapped?.let { encoded ->
+            try {
+                unwrapDataKey(JSONObject(encoded), passphrase)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val dataKey = unlockedCachedKey ?: ByteArray(32).also(SecureRandom()::nextBytes)
+        val wrapped = if (unlockedCachedKey != null) {
+            JSONObject(cachedWrapped!!)
+        } else {
+            wrapDataKey(dataKey, passphrase)
+        }
+        saveLocalDataKey(context, dataKey)
+        prefs.edit().putString(REMOTE_WRAPPED_KEY, wrapped.toString()).commit()
+        return true
+    }
+
     @Synchronized
     fun encryptSnapshot(context: Context, plaintextJson: String): JSONObject {
         val dataKey = loadLocalDataKey(context) ?: throw IllegalStateException("Central Memory Password দিয়ে একবার Sync চালু করুন।")

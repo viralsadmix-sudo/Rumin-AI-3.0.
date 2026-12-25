@@ -11,6 +11,7 @@ import java.util.UUID
 internal object RuminCentralSyncStore {
     private const val PREFS = "rumin_central_sync_v1"
     private const val TOKEN = "sync_token"
+    private const val SUPABASE_TOKEN = "supabase_refresh_token"
     private const val DEVICE_ID = "device_id"
     private const val LAST_SYNC = "last_sync_at"
     private const val LAST_SYNC_HASH = "last_sync_hash"
@@ -38,6 +39,36 @@ internal object RuminCentralSyncStore {
     }
 
     fun hasToken(context: Context): Boolean = !loadToken(context).isNullOrBlank()
+
+    /** Supabase refresh token uses a separate slot so legacy Drive broker tokens cannot be mistaken for Auth refresh tokens. */
+    fun saveSupabaseToken(context: Context, token: String) {
+        // Supabase refresh tokens are opaque: do not impose a local minimum length
+        // that the Auth provider does not guarantee. Validate presence only.
+        require(token.isNotBlank()) { "Supabase Auth refresh token খালি এসেছে; session সংরক্ষণ করা যায়নি।" }
+        val sealed = RuminCentralMemoryCrypto.sealLocal(
+            context, token.toByteArray(StandardCharsets.UTF_8), "supabase-refresh-token"
+        )
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(SUPABASE_TOKEN, sealed).commit()
+        check(saved) { "Supabase refresh token Android-এর encrypted storage-এ সংরক্ষণ করা যায়নি।" }
+    }
+
+    fun loadSupabaseToken(context: Context): String? {
+        val sealed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(SUPABASE_TOKEN, null) ?: return null
+        return String(
+            RuminCentralMemoryCrypto.openLocal(context, sealed, "supabase-refresh-token"),
+            StandardCharsets.UTF_8
+        )
+    }
+
+    fun hasSupabaseToken(context: Context): Boolean =
+        !loadSupabaseToken(context).isNullOrBlank()
+
+    fun clearSupabaseToken(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(SUPABASE_TOKEN).commit()
+    }
 
     fun cacheSnapshot(context: Context, snapshot: String) {
         require(snapshot.toByteArray(StandardCharsets.UTF_8).size <= 8 * 1024 * 1024) { "Memory snapshot 8 MB-এর বেশি।" }
@@ -121,7 +152,7 @@ internal object RuminCentralSyncStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(LAST_SYNC, 0L)
 
     fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(TOKEN).remove(DEVICE_ID).remove(LAST_SYNC).remove(LAST_SYNC_HASH)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(TOKEN).remove(SUPABASE_TOKEN).remove(DEVICE_ID).remove(LAST_SYNC).remove(LAST_SYNC_HASH)
             .remove(SYNC_STATUS).remove(SYNC_ERROR).commit()
         File(context.filesDir, SNAPSHOT_FILE).delete()
     }

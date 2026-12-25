@@ -265,7 +265,7 @@ class MainActivity : ComponentActivity() {
         // Refresh the administrator-owned Drive archive on app entry. The worker decrypts,
         // merges and imports it before later AI requests consult the local archive mirror.
         try {
-            if (RuminCentralSyncStore.hasToken(this)) {
+            if (RuminCentralSyncStore.hasSupabaseToken(this)) {
                 RuminCentralMemorySyncScheduler.schedule(this)
                 RuminCentralMemorySyncScheduler.syncNow(this)
             }
@@ -701,6 +701,86 @@ class MainActivity : ComponentActivity() {
     }
 
 
+    private fun executeSupabaseCentralMemoryOperation(mode: String, snapshot: String, password: String) {
+        cloudMemoryExecutor.execute {
+            try {
+                val enrollment = RuminSupabaseMemoryBroker.enroll(
+                    this@MainActivity,
+                    RuminCentralSyncStore.deviceId(this@MainActivity)
+                )
+                val refreshToken = enrollment.getString("syncToken")
+                val initialAccessToken = enrollment.optString("accessToken")
+                val download = RuminSupabaseMemoryBroker.download(
+                    this@MainActivity, refreshToken, initialAccessToken
+                )
+                if (mode == "central_enroll") {
+                    var mergedSnapshot = snapshot
+                    val hadRemoteMemory = download.optBoolean("ok")
+                    if (hadRemoteMemory) {
+                        val remote = RuminCentralMemoryCrypto.decryptSnapshot(
+                            this@MainActivity, download.getJSONObject("envelope"), password
+                        )
+                        mergedSnapshot = RuminCentralMemorySnapshotMerger.merge(mergedSnapshot, remote)
+                        if (!RuminCentralMemorySnapshotRestorer.restore(this@MainActivity, mergedSnapshot)) {
+                            throw IllegalStateException("Supabase থেকে আনা Memory স্থানীয় Rumin stores-এ restore করা যায়নি।")
+                        }
+                    } else if (download.optString("code") == "MEMORY_NOT_FOUND") {
+                        RuminCentralMemoryCrypto.initializeForEmptySupabase(this@MainActivity, password)
+                    } else {
+                        throw IllegalStateException(download.optString("message").ifBlank {
+                            "Supabase-এ আগের Memory পড়া যায়নি।"
+                        })
+                    }
+                    RuminCentralSyncStore.cacheSnapshot(this@MainActivity, mergedSnapshot)
+                    // Store the refresh token only after the remote archive has been unlocked.
+                    RuminCentralSyncStore.saveSupabaseToken(this@MainActivity, refreshToken)
+                    RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
+                    RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
+                    if (hadRemoteMemory) {
+                        val restoredJson = JSONObject.quote(mergedSnapshot)
+                        runOnUiThread {
+                            webView.evaluateJavascript(
+                                "window.onRuminDriveMemoryRestored && window.onRuminDriveMemoryRestored($restoredJson)",
+                                null
+                            )
+                        }
+                    }
+                    notifyCloudMemory(true, "Supabase Central Memory সংযুক্ত হয়েছে। Encrypted Memory Sync queue-তে দেওয়া হয়েছে; আপলোড সম্পন্ন হলে Status-এ দেখাবে।")
+                } else if (mode == "central_restore") {
+                    require(download.optBoolean("ok")) {
+                        "Supabase-এ এখনো কোনো Memory সংরক্ষিত নেই। আগে Central Memory Sync চালু করুন।"
+                    }
+                    var restored = RuminCentralMemoryCrypto.decryptSnapshot(
+                        this@MainActivity, download.getJSONObject("envelope"), password
+                    )
+                    val localSnapshot = RuminCentralSyncStore.loadSnapshot(this@MainActivity)
+                    if (!localSnapshot.isNullOrBlank()) {
+                        restored = RuminCentralMemorySnapshotMerger.merge(localSnapshot, restored)
+                    }
+                    val parsed = JSONObject(restored)
+                    require(parsed.optString("format") == "rumin-ai-backup" && parsed.optInt("version") == 1) {
+                        "Supabase Memory backup-এর format সঠিক নয়।"
+                    }
+                    RuminCentralSyncStore.cacheSnapshot(this@MainActivity, restored)
+                    RuminCentralSyncStore.saveSupabaseToken(this@MainActivity, refreshToken)
+                    RuminCentralMemorySyncScheduler.schedule(this@MainActivity)
+                    RuminCentralMemorySyncScheduler.syncNow(this@MainActivity)
+                    runOnUiThread {
+                        webView.evaluateJavascript(
+                            "window.onRuminDriveMemoryRestored && window.onRuminDriveMemoryRestored(${JSONObject.quote(restored)})",
+                            null
+                        )
+                        notifyCloudMemory(true, "Supabase থেকে Encrypted Memory Restore সম্পন্ন হয়েছে।")
+                    }
+                } else {
+                    throw IllegalArgumentException("Unknown Supabase Memory operation.")
+                }
+            } catch (error: Exception) {
+                notifyCloudMemory(false, "Supabase Memory কাজ ব্যর্থ: ${error.message ?: "নেটওয়ার্ক পরীক্ষা করুন"}")
+            }
+        }
+    }
+
     private fun authorizeGoogleMemory(mode: String, snapshot: String = "", password: String = "", gmailQuery: String = "") {
         runOnUiThread {
             pendingCloudMode = mode
@@ -903,23 +983,8 @@ class MainActivity : ComponentActivity() {
         runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(script, null) }
     }
 
-    private fun restoreCloudMemory(raw: String): Boolean = try {
-        val backup = JSONObject(raw)
-        require(backup.optString("format") == "rumin-ai-backup" && backup.optInt("version") == 1)
-        val native = backup.optJSONObject("native") ?: JSONObject()
-        val facts = native.optString("savedFacts", "[]")
-        val summary = native.optString("savedSummary", "null")
-        val chatHistory = native.optString("chatHistory", "[]")
-        val tasks = native.optString("tasks", "[]")
-        val checkpoint = native.optString("checkpoint", "")
-        val auditLog = native.optString("auditLog", "[]")
-        val factsOk = RuminSavedMemoryStore.save(this, "facts", facts)
-        val summaryOk = RuminSavedMemoryStore.save(this, "summary", summary)
-        val chatOk = RuminChatHistoryStore.importLegacy(this, chatHistory)
-        val tasksOk = RuminTaskMemoryStore.restoreMerge(this, tasks)
-        val checkpointOk = AgentTaskStore.restoreIfEmpty(this, checkpoint, auditLog)
-        factsOk && summaryOk && chatOk && tasksOk && checkpointOk
-    } catch (_: Exception) { false }
+    private fun restoreCloudMemory(raw: String): Boolean =
+        RuminCentralMemorySnapshotRestorer.restore(this, raw)
 
     inner class NativeBridge {
         @JavascriptInterface fun isDefaultAssistant(): Boolean {
@@ -972,8 +1037,8 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun startCentralMemorySync(snapshotJson: String, password: String) {
-            if (!RuminCentralMemoryBroker.isConfigured()) {
-                notifyCloudMemory(false, "Central Drive Broker URL এখনো কনফিগার করা হয়নি।")
+            if (!RuminSupabaseMemoryBroker.isConfigured()) {
+                notifyCloudMemory(false, "Supabase Memory URL বা Publishable Key কনফিগার করা নেই।")
                 return
             }
             if (password.length < 10) {
@@ -983,22 +1048,22 @@ class MainActivity : ComponentActivity() {
             try {
                 JSONObject(snapshotJson)
                 RuminCentralSyncStore.cacheSnapshot(this@MainActivity, snapshotJson)
-                authorizeGoogleMemory("central_enroll", snapshotJson, password)
+                executeSupabaseCentralMemoryOperation("central_enroll", snapshotJson, password)
             } catch (error: Exception) {
-                notifyCloudMemory(false, "Central Memory চালু করা যায়নি: ${error.message ?: "অজানা সমস্যা"}")
+                notifyCloudMemory(false, "Supabase Memory চালু করা যায়নি: ${error.message ?: "অজানা সমস্যা"}")
             }
         }
 
         @JavascriptInterface fun startCentralMemoryRestore(password: String) {
-            if (!RuminCentralMemoryBroker.isConfigured()) {
-                notifyCloudMemory(false, "Central Drive Broker URL এখনো কনফিগার করা হয়নি।")
+            if (!RuminSupabaseMemoryBroker.isConfigured()) {
+                notifyCloudMemory(false, "Supabase Memory URL বা Publishable Key কনফিগার করা নেই।")
                 return
             }
             if (password.length < 10) {
                 notifyCloudMemory(false, "Central Memory Recovery Password কমপক্ষে ১০ অক্ষরের হতে হবে।")
                 return
             }
-            authorizeGoogleMemory("central_restore", "", password)
+            executeSupabaseCentralMemoryOperation("central_restore", "", password)
         }
 
         @JavascriptInterface fun getCentralMemoryLastSync(): Long =
@@ -1011,7 +1076,7 @@ class MainActivity : ComponentActivity() {
             RuminCentralSyncStore.lastSyncError(this@MainActivity)
 
         @JavascriptInterface fun isCentralMemorySyncEnabled(): Boolean =
-            try { RuminCentralSyncStore.hasToken(this@MainActivity) } catch (_: Exception) { false }
+            try { RuminCentralSyncStore.hasSupabaseToken(this@MainActivity) } catch (_: Exception) { false }
 
         @JavascriptInterface fun cacheCentralMemorySnapshot(snapshotJson: String): Boolean {
             return try {
@@ -1024,17 +1089,17 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun revokeCentralMemorySync() {
-            val token = try { RuminCentralSyncStore.loadToken(this@MainActivity) } catch (_: Exception) { null }
+            val token = try { RuminCentralSyncStore.loadSupabaseToken(this@MainActivity) } catch (_: Exception) { null }
             if (token.isNullOrBlank()) {
                 notifyCloudMemory(true, "এই ডিভাইসে Central Memory Sync চালু নেই।")
                 return
             }
             cloudMemoryExecutor.execute {
                 try {
-                    val result = RuminCentralMemoryBroker.revoke(token)
-                    if (!result.optBoolean("revoked")) throw IllegalStateException("সার্ভার অনুমতি বাতিল নিশ্চিত করেনি।")
+                    val result = RuminSupabaseMemoryBroker.revoke(this@MainActivity, token)
+                    if (!result.optBoolean("revoked")) throw IllegalStateException("Supabase Auth অনুমতি বাতিল নিশ্চিত করেনি।")
                     RuminCentralMemorySyncScheduler.cancel(this@MainActivity)
-                    RuminCentralSyncStore.clear(this@MainActivity)
+                    RuminCentralSyncStore.clearSupabaseToken(this@MainActivity)
                     notifyCloudMemory(true, "এই ডিভাইসের Central Memory Sync অনুমতি বাতিল হয়েছে।")
                 } catch (error: Exception) {
                     notifyCloudMemory(false, "Sync অনুমতি বাতিল হয়নি: ${error.message ?: "নেটওয়ার্ক পরীক্ষা করুন"}")

@@ -6,12 +6,6 @@ on:
       - "backend/central-drive-broker/**"
       - "backend/apps-script-drive-broker/**"
       - ".github/workflows/central-drive-broker.yml"
-      - "app/src/main/java/com/ruminai/app/RuminCentralMemory*.kt"
-      - "app/src/main/java/com/ruminai/app/RuminCentralSyncStore.kt"
-      - "app/src/main/java/com/ruminai/app/MainActivity.kt"
-      - "app/src/main/assets/index.html"
-      - "scripts/test-central-drive-broker.js"
-      - "scripts/test-central-drive-broker.js"
   push:
     branches:
       - main
@@ -39,7 +33,5 @@ jobs:
         run: node --check server.js
       - name: Check Apps Script syntax
         run: node --check < ../apps-script-drive-broker/Code.gs
-      - name: Test Android and Apps Script upload contract
-        run: node ../../scripts/test-central-drive-broker.js
       - name: Run encrypted envelope tests
         run: npm test

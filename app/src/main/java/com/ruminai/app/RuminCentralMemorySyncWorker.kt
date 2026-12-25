@@ -16,12 +16,16 @@ internal class RuminCentralMemorySyncWorker(
     appContext: Context,
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
-    override suspend fun doWork(): Result {
-        if (!RuminCentralMemoryBroker.isConfigured()) {
-            RuminCentralSyncStore.markSyncFailed(applicationContext, "Central Drive Broker URL is not configured.")
+    override suspend fun doWork(): Result = synchronized(SYNC_LOCK) {
+        performSync()
+    }
+
+    private fun performSync(): Result {
+        if (!RuminSupabaseMemoryBroker.isConfigured()) {
+            RuminCentralSyncStore.markSyncFailed(applicationContext, "Supabase Memory URL/Publishable Key is not configured.")
             return Result.failure()
         }
-        val token = try { RuminCentralSyncStore.loadToken(applicationContext) } catch (_: Exception) { null }
+        val token = try { RuminCentralSyncStore.loadSupabaseToken(applicationContext) } catch (_: Exception) { null }
         if (token.isNullOrBlank()) {
             RuminCentralSyncStore.markSyncFailed(applicationContext, "This device is not enrolled in Central Memory.")
             return Result.failure()
@@ -33,9 +37,13 @@ internal class RuminCentralMemorySyncWorker(
         }
         RuminCentralSyncStore.markSyncStarted(applicationContext)
         return try {
-            // Pull every device snapshot before uploading. The broker stores one file per
-            // installation, so a stale device cannot overwrite another device's memory.
-            val download = RuminCentralMemoryBroker.download(token)
+            // Pull this installation's private Supabase row before uploading so the
+            // encrypted remote snapshot is merged with the latest local memory.
+            val download = RuminSupabaseMemoryBroker.download(applicationContext, token)
+            // Auth refresh rotates refresh tokens; use the new token returned by the read
+            // when performing the following upsert in this same worker run.
+            val activeToken = download.optString("syncToken").ifBlank { token }
+            val activeAccessToken = download.optString("accessToken")
             var mergedSnapshot: String = snapshot
             if (download.optBoolean("ok")) {
                 val envelopes = download.optJSONArray("envelopes")
@@ -55,12 +63,10 @@ internal class RuminCentralMemorySyncWorker(
             } else if (download.optString("code") != "MEMORY_NOT_FOUND") {
                 throw IllegalStateException(download.optString("message").ifBlank { "Central Memory download failed." })
             }
-            // Make conversations merged from other enrolled devices available in this
-            // device's local archive and AI context as well as in the encrypted cloud snapshot.
-            val mergedNative = org.json.JSONObject(mergedSnapshot).optJSONObject("native")
-            val mergedChatHistory = mergedNative?.optString("chatHistory", "[]") ?: "[]"
-            if (!RuminChatHistoryStore.importLegacy(applicationContext, mergedChatHistory)) {
-                throw IllegalStateException("Merged Central Memory chat archive could not be imported locally.")
+            // Apply the merged remote/local archive to every native memory domain before
+            // marking the encrypted snapshot as synchronized.
+            if (!RuminCentralMemorySnapshotRestorer.restore(applicationContext, mergedSnapshot)) {
+                throw IllegalStateException("Merged Supabase Memory could not be restored into local Rumin stores.")
             }
             RuminCentralSyncStore.cacheSnapshot(applicationContext, mergedSnapshot)
             if (RuminCentralSyncStore.isSnapshotAlreadySynced(applicationContext, mergedSnapshot)) {
@@ -68,7 +74,7 @@ internal class RuminCentralMemorySyncWorker(
                 return Result.success()
             }
             val encrypted = RuminCentralMemoryCrypto.encryptSnapshot(applicationContext, mergedSnapshot)
-            val response = RuminCentralMemoryBroker.upload(token, encrypted)
+            val response = RuminSupabaseMemoryBroker.upload(applicationContext, activeToken, encrypted, activeAccessToken)
             if (!response.optBoolean("ok")) {
                 val code = response.optString("code")
                 val message = response.optString("message").ifBlank { "Central Memory upload was rejected." }
@@ -82,9 +88,12 @@ internal class RuminCentralMemorySyncWorker(
             RuminCentralSyncStore.markSynced(applicationContext, mergedSnapshot)
             Result.success()
         } catch (error: Exception) {
-            val message = error.message ?: "Central Memory upload failed."
+            val message = error.message ?: "Supabase Memory upload failed."
             if (message.contains("401") || message.contains("revoked", ignoreCase = true) ||
-                message.contains("enrolled", ignoreCase = true)) {
+                message.contains("enrolled", ignoreCase = true) ||
+                message.contains("refresh token", ignoreCase = true) ||
+                message.contains("session not found", ignoreCase = true) ||
+                message.contains("anonymous sign-ins are disabled", ignoreCase = true)) {
                 RuminCentralSyncStore.markSyncFailed(applicationContext, message)
                 Result.failure()
             } else {
@@ -92,6 +101,10 @@ internal class RuminCentralMemorySyncWorker(
                 Result.retry()
             }
         }
+    }
+
+    private companion object {
+        val SYNC_LOCK = Any()
     }
 }
 
