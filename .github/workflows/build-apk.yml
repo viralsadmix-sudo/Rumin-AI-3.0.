@@ -2,8 +2,13 @@ name: Build Rumin AI 3.0 APK
 
 on:
   workflow_dispatch:
+    inputs:
+      broker_url:
+        description: "Current deployed Apps Script /exec URL (optional; overrides repository variable)"
+        required: false
+        type: string
   push:
-    branches: ["main", "integration/rumin-agent-release-2026-12-09", "feature/rumin-supabase-memory-temporary"]
+    branches: ["main", "integration/rumin-agent-release-2026-12-09"]
   pull_request:
     branches: ["main", "feature/drive-memory-gmail-oauth-v1"]
 
@@ -24,6 +29,7 @@ jobs:
       RUMIN_KEY_ALIAS: ${{ secrets.RUMIN_KEY_ALIAS || secrets.RUMIN_KEYSTORE_ALIAS || secrets.KEY_ALIAS }}
       RUMIN_KEY_PASSWORD: ${{ secrets.RUMIN_KEY_PASSWORD || secrets.RUMIN_KEYSTORE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
       RUMIN_EXPECTED_SIGNING_CERT_SHA256: ${{ secrets.RUMIN_EXPECTED_SIGNING_CERT_SHA256 }}
+      RUMIN_CENTRAL_BROKER_URL: ${{ inputs.broker_url || vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL || 'https://script.google.com/macros/s/AKfycbyQNVk0YTtuD4MigUedUJfaief-6XqVnWH-cEC4lJEi_xTdUbejXF3rGN2NKfxCs8R5/exec' }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -63,7 +69,7 @@ jobs:
           node scripts/test-screen-agent-contract.js
           node scripts/test-agent-intent-routing.js
           node scripts/test-screen-share-contract.js
-          node scripts/test-supabase-memory.js
+          node scripts/test-central-drive-broker.js
 
       - name: Run Android JVM regression tests before release
         if: github.event_name != 'pull_request'
@@ -72,18 +78,26 @@ jobs:
           gradle-version: "8.9"
           arguments: testDebugUnitTest
 
-      - name: Verify Supabase mobile memory configuration
+      - name: Verify deployed Central Drive broker build
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
-          grep -F 'https://jzhrngxneitdbzqtxbdn.supabase.co' app/build.gradle.kts >/dev/null
-          grep -F 'sb_publishable_GP3dDb7FxN9we15tRGTvvg_O3bYH_Vx' app/build.gradle.kts >/dev/null
-          if grep -Eiq 'service[_-]?role|SUPABASE_SERVICE_ROLE' app/build.gradle.kts app/src/main/java/com/ruminai/app/RuminSupabaseMemoryBroker.kt; then
-            echo "::error::A service-role credential must never be embedded in the Android app."
+          # This must be the current Google Apps Script Web App URL ending exactly in /exec.
+          [[ "$RUMIN_CENTRAL_BROKER_URL" =~ ^https://script\.google\.com/macros/s/[^/]+/exec$ ]] || {
+            echo "::error::A valid Central Drive Apps Script /exec URL is required."
             exit 1
-          fi
-          echo "PASS: Android app is configured with the project URL and public publishable key only."
-
+          }
+          HEALTH_JSON="$(curl --fail --silent --show-error --location --retry 2 --retry-delay 2 --max-time 45 "$RUMIN_CENTRAL_BROKER_URL?route=%2Fhealthz")"
+          printf "%s\n" "$HEALTH_JSON"
+          HEALTH_JSON="$HEALTH_JSON" node -e '
+            const health = JSON.parse(process.env.HEALTH_JSON || "{}");
+            if (health.ok !== true || health.storageReady !== true || health.storageReadWriteReady !== true || health.build !== "rumin-central-memory-multidevice-v2") {
+              console.error("::error::Central Drive storage is not ready or the deployed broker is outdated.");
+              process.exit(1);
+            }
+            console.log("PASS: Admin Google Drive read/write probe and current broker build verified.");
+          '
       - name: Validate and prepare existing release keystore
         if: github.event_name != 'pull_request'
         shell: bash
