@@ -195,7 +195,8 @@ assert.equal(appTargetContext.target('ফেসবুক ওপেন করো'
 assert.equal(appTargetContext.target('Open Facebook', []), 'facebook');
 assert.equal(appTargetContext.target('Facebook অ্যাপ খোলো', []), 'facebook');
 assert.equal(appTargetContext.target('ফেসবুক ওপেন করো', []), 'facebook');
-assert.equal(appTargetContext.target('CCTV 2 খোলো, তারপর অসমাপ্ত কাজ শেষ করো', []), 'cctv 2');
+// A launch followed by another task must bypass the one-step fast-launch path and reach the Agent planner.
+assert.equal(appTargetContext.target('CCTV 2 খোলো, তারপর অসমাপ্ত কাজ শেষ করো', []), '');
 assert.equal(appTargetContext.target('WhatsApp', []), '');
 
 const screenStart = html.indexOf('function isScreenReadRequest(raw)');
