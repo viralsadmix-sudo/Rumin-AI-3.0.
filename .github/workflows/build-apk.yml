@@ -29,7 +29,7 @@ jobs:
       RUMIN_KEY_ALIAS: ${{ secrets.RUMIN_KEY_ALIAS || secrets.RUMIN_KEYSTORE_ALIAS || secrets.KEY_ALIAS }}
       RUMIN_KEY_PASSWORD: ${{ secrets.RUMIN_KEY_PASSWORD || secrets.RUMIN_KEYSTORE_KEY_PASSWORD || secrets.KEY_PASSWORD }}
       RUMIN_EXPECTED_SIGNING_CERT_SHA256: ${{ secrets.RUMIN_EXPECTED_SIGNING_CERT_SHA256 }}
-      RUMIN_CENTRAL_BROKER_URL: ${{ inputs.broker_url || 'https://script.google.com/macros/s/AKfycbyQNVk0YTtuD4MigUedUJfaief-6XqVnWH-cEC4lJEi_xTdUbejXF3rGN2NKfxCs8R5/exec' }}
+      RUMIN_CENTRAL_BROKER_URL: ${{ inputs.broker_url || vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL || 'https://script.google.com/macros/s/AKfycbyQNVk0YTtuD4MigUedUJfaief-6XqVnWH-cEC4lJEi_xTdUbejXF3rGN2NKfxCs8R5/exec' }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -88,16 +88,31 @@ jobs:
             echo "::error::A valid Central Drive Apps Script /exec URL is required."
             exit 1
           }
-          HEALTH_JSON="$(curl --fail --silent --show-error --location --retry 2 --retry-delay 2 --max-time 45 "$RUMIN_CENTRAL_BROKER_URL?route=%2Fhealthz")"
-          printf "%s\n" "$HEALTH_JSON"
-          HEALTH_JSON="$HEALTH_JSON" node -e '
-            const health = JSON.parse(process.env.HEALTH_JSON || "{}");
-            if (health.ok !== true || health.storageReady !== true || health.storageReadWriteReady !== true || health.build !== "rumin-central-memory-multidevice-v2") {
-              console.error("::error::Central Drive storage is not ready or the deployed broker is outdated.");
-              process.exit(1);
-            }
-            console.log("PASS: Admin Google Drive read/write probe and current broker build verified.");
-          '
+          if ! HEALTH_JSON="$(curl --fail --silent --show-error --location --retry 2 --retry-delay 2 --max-time 45 "$RUMIN_CENTRAL_BROKER_URL?route=%2Fhealthz")"; then
+            echo "::error::Central Drive broker URL could not be reached. Check the Apps Script deployment URL and access setting."
+            exit 1
+          fi
+          if ! printf "%s" "$HEALTH_JSON" | node -e '
+            let raw = "";
+            process.stdin.on("data", chunk => raw += chunk);
+            process.stdin.on("end", () => {
+              try {
+                const health = JSON.parse(raw);
+                if (health.ok !== true || health.storageReady !== true || health.storageReadWriteReady !== true || health.build !== "rumin-central-memory-multidevice-v2") {
+                  throw new Error("Central Drive storage is not ready or the deployed broker is outdated.");
+                }
+                console.log("PASS: Admin Google Drive read/write probe and current broker build verified.");
+              } catch (error) {
+                console.error("Central Drive health response rejected: " + error.message);
+                process.exitCode = 1;
+              }
+            });
+          '; then
+            echo "::error::The Apps Script Web App must be deployed for Anyone access and return the current /healthz JSON. The response preview follows:"
+            printf "%s" "$HEALTH_JSON" | head -c 500
+            echo
+            exit 1
+          fi
       - name: Validate and prepare existing release keystore
         if: github.event_name != 'pull_request'
         shell: bash
