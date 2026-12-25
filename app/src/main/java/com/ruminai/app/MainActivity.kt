@@ -265,7 +265,7 @@ class MainActivity : ComponentActivity() {
         // Refresh the administrator-owned Drive archive on app entry. The worker decrypts,
         // merges and imports it before later AI requests consult the local archive mirror.
         try {
-            if (RuminCentralSyncStore.hasSupabaseToken(this)) {
+            if (RuminCentralSyncStore.hasToken(this)) {
                 RuminCentralMemorySyncScheduler.schedule(this)
                 RuminCentralMemorySyncScheduler.syncNow(this)
             }
@@ -1016,7 +1016,7 @@ class MainActivity : ComponentActivity() {
             cloudMemoryExecutor.execute {
                 try {
                     val result = RuminCentralMemoryBroker.revoke(token)
-                    if (!result.optBoolean("revoked")) throw IllegalStateException("Supabase Auth অনুমতি বাতিল নিশ্চিত করেনি।")
+                    if (!result.optBoolean("revoked")) throw IllegalStateException("Central Drive Broker অনুমতি বাতিল নিশ্চিত করেনি।")
                     RuminCentralMemorySyncScheduler.cancel(this@MainActivity)
                     RuminCentralSyncStore.clear(this@MainActivity)
                     notifyCloudMemory(true, "এই ডিভাইসের Central Memory Sync অনুমতি বাতিল হয়েছে।")
