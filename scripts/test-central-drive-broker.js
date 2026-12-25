@@ -40,7 +40,7 @@ assert.ok(worker.includes('TOKEN_INVALID", "TOKEN_REVOKED'), 'invalid/revoked de
 assert.ok(worker.includes('markSyncStarted(applicationContext)'), 'worker must persist active state');
 assert.ok(worker.includes('markSyncRetrying(applicationContext, message)'), 'worker must persist retry state');
 assert.ok(worker.includes('markSyncFailed(applicationContext, message)'), 'worker must persist terminal failure');
-assert.ok(worker.includes('RuminCentralMemoryBroker.download(token)'), 'every sync must pull remote snapshots before deciding whether an upload is needed');
+assert.ok(worker.includes('RuminCentralMemoryBroker.download(syncToken)'), 'every sync must pull remote snapshots before deciding whether an upload is needed');
 assert.ok(activity.includes('RuminCentralMemorySyncScheduler.syncNow(this)'), 'app startup must refresh the encrypted Drive archive in the background');
 assert.ok(chatStore.includes('fun searchRelevant(context: Context, query: String, requestedLimit: Int)'), 'the full local mirror must support relevance search over older archived messages');
 assert.ok(activity.includes('RuminCentralSyncStore.loadSnapshot(this@MainActivity)'), 'AI requests must read the decrypted cached copy of the Central Drive file');
@@ -105,7 +105,7 @@ assert.ok(activity.includes('RuminCentralMemoryBroker.revoke(token)'), 'device r
 assert.ok(activity.includes('RuminCentralSyncStore.hasToken(this@MainActivity)'), 'sync enabled state must inspect the Drive broker token');
 assert.ok(!activity.includes('RuminSupabaseMemoryBroker') && !activity.includes('executeSupabaseCentralMemoryOperation'), 'Android memory must not use Supabase');
 assert.ok(worker.includes('RuminCentralMemorySnapshotRestorer.restore(applicationContext, mergedSnapshot)'), 'background sync must restore merged Drive data into native stores');
-assert.ok(worker.includes('RuminCentralMemoryBroker.upload(token, encrypted)'), 'background sync must upload to the Central Drive broker');
+assert.ok(worker.includes('RuminCentralMemoryBroker.upload(syncToken, encrypted)'), 'background sync must upload to the Central Drive broker');
 assert.ok(!worker.includes('RuminSupabaseMemoryBroker'), 'background sync must not use Supabase');
 assert.ok(cryptoSource.includes('fun initializeForEmptyArchive(context: Context, passphrase: String)'), 'empty Drive archive must safely initialize or reuse its recovery key');
 assert.ok(!cryptoSource.includes('initializeForEmptySupabase'), 'crypto must not retain Supabase-specific initialization');
