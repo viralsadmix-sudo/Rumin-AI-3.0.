@@ -968,7 +968,7 @@ function local(raw){
   // Fast lane: a clear YouTube launch can bypass remote planning.
   // Live Voice continues through its tool-calling Agent path.
   const wantsYoutube=/(ইউ ?টিউব|youtube)/i.test(t) && /(খোলো|খুলো|খুলে দাও|চালু করো?|open|launch|দেখাও)/i.test(t);
-  if(wantsYoutube && !live){
+  if(wantsYoutube && !live && !hasMoreWork(t)){
     runVerifiedFastApp('youtube','com.google.android.youtube','YouTube');
     return true;
   }
@@ -1361,7 +1361,7 @@ function normalizeAgentPlan(value){
       if(mappedTool){
         const mapped={tool:mappedTool};
         if(kind==='open_app')mapped.a=app||target;
-        else if(kind==='type'){mapped.a=target;mapped.b=textValue;}
+        else if(kind==='type'){mapped.a=textValue;}
         else if(kind==='tap')mapped.a=target;
         else if(kind==='scroll')mapped.a='';
         else if(kind==='screenshot'||kind==='read_screen')mapped.a='';
@@ -1563,9 +1563,13 @@ const APP_ALIASES=[
  ['spotify','spotify','স্পটিফাই'],['telegram','telegram','টেলিগ্রাম'],['imo','imo','ইমো'],
  ['messages','messages','message','মেসেজ'],['chatgpt','chatgpt','chat gpt','চ্যাটজিপিটি','চ্যাট জিপিটি']
 ];
+function hasMoreWork(s){
+ return /সার্চ|খুঁজ|খোঁজ|search|পাঠা|লিখ|ভিডিও|video|তারপর|এরপর| আর | এবং | and | then |ফাই|wifi|ব্লুটুথ|bluetooth|হটস্পট|hotspot/i.test(s);
+}
 function appLaunchTarget(raw,history){
  const s=String(raw||'').toLowerCase().replace(/[؟?!.,،।]/g,' ').replace(/\s+/g,' ').trim();
  if(!s||/কীভাবে|কিভাবে|how to|কেন|why/.test(s))return '';
+ if(hasMoreWork(s))return '';
  // Treat a standalone, exact ChatGPT name as an explicit app-launch command.
  if(/^(chat\s*gpt|chatgpt|চ্যাট\s*জিপিটি|চ্যাটজিপিটি)$/.test(s))return 'chatgpt';
  const launch=/খোলো|খুলে দাও|ওপেন|চালু করো|লঞ্চ করো|open|launch|start|khol|kholo|karo|koro|dhuk(?:e|o|ao)|ghuso|jao|enter|go\s+to|mein\\s+jao/i.test(s);
@@ -2164,7 +2168,8 @@ function handle(text){
   }
   if(cancelText){pendingConfirm=null;cancelAgentTask();reply('ঠিক আছে বস, আগের কাজটি বাতিল করেছি। এখন নতুন নির্দেশ দিতে পারেন।','calm');return}
   if(/^(হ্যালো|হ্যালো রুমিন|হাই|নমস্কার|hello|hi|hey)( রুমিন)?[।,.!? ]*$/i.test(text.trim())){reply('হ্যালো বস, শুনছি।','calm');if(live)setTimeout(()=>{if(!busy)startListening()},500);return}
-  const smsMatch=text.match(/^(.+?)কে\s+(?:একটা\s+)?(?:এসএমএস|sms|মেসেজ)\s+(?:পাঠাও|দাও|করো)\s*(?:যে\s*)?(.+)$/i);
+  const otherApp=/টসঅ্যাপ|whatsapp|মেসেঞ্জার|messenger|ইমোতে|\bimo\b|টেলিগ্রাম|telegram|ফেসবুক|facebook|ইনস্টা|instagram/i.test(text);
+  const smsMatch=otherApp?null:text.match(/^(.+?)কে\s+(?:একটা\s+)?(?:এসএমএস|sms|মেসেজ)\s+(?:পাঠাও|দাও|করো)\s*(?:যে\s*)?(.+)$/i);
   if(smsMatch){
     if(!N||typeof N.sendSmsToRecipient!=='function'){reply('এই সংস্করণে সরাসরি SMS পাঠানোর Native সেবা নেই।','sad');return}
     status('কন্ট্যাক্ট খুঁজছি এবং SMS পাঠানোর অনুমতি চাইব…');
