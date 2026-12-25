@@ -89,6 +89,7 @@ assert.match(html, /if\(ok\)\{const passwordField=\$\('cloudMemoryPassword'\);if
 
 const workflow = read('.github/workflows/build-apk.yml');
 assert.ok(workflow.includes('inputs.broker_url ||'), 'manual workflow input must be able to override the approved broker URL');
+assert.ok(!workflow.includes('vars.RUMIN_CENTRAL_BROKER_URL') && !workflow.includes('secrets.RUMIN_CENTRAL_BROKER_URL'), 'stale repository variables or secrets must not override the user-approved broker endpoint');
 assert.ok(workflow.indexOf('inputs.broker_url || \'https://script.google.com/macros/s/') >= 0, 'manual input must override the approved Apps Script URL; stale repository variables must not silently override it');
 assert.ok(workflow.includes('https://script.google.com/macros/s/AKfycbyQNVk0YTtuD4MigUedUJfaief-6XqVnWH-cEC4lJEi_xTdUbejXF3rGN2NKfxCs8R5/exec'), 'APK workflow must use the newly health-checked Central Drive deployment URL');
 assert.ok(!workflow.includes('https://script.google.com/macros/s/AKfycby1jiIYkoXW_Lg8kYW2fhNgDaIWjITc8ZLj7LXEoJbEdcQJ5Xzqv9nMTBWEQIUZkLwrYg/exec'), 'APK workflow must not retain the previous approved broker URL');
