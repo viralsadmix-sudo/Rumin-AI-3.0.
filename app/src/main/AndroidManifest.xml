@@ -26,12 +26,17 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
     <application android:allowBackup="false" android:label="Rumin AI 3.0" android:icon="@drawable/ic_rumin_launcher" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
         <receiver android:name=".RuminReminderReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
         <service android:name=".AgentExecutionService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="dataSync" />
         <service android:name=".RuminLiveVoiceService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="microphone" />
         <service android:name=".RuminAccessibilityService" android:label="RUMIN AI ফোন নিয়ন্ত্রণ" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/rumin_accessibility_service" /></service>
+        <service android:name=".RuminAgentService" android:label="RUMIN AI Agent Control" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/rumin_agent" /></service>
         <service android:name=".RuminNotificationListenerService" android:label="RUMIN AI নোটিফিকেশন অ্যাক্সেস" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>
