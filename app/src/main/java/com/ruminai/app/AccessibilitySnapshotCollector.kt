@@ -25,7 +25,7 @@ internal object AccessibilitySnapshotCollector {
             ).filterNotNull().joinToString(" ")
             val sensitive = node.isPassword || (node.isEditable && sensitivePattern.containsMatchIn(metadata))
             val hasBounds = bounds.width() > 0 && bounds.height() > 0
-            if (hasBounds && (text.isNotBlank() || description.isNotBlank() ||
+            if (node.isVisibleToUser && hasBounds && (text.isNotBlank() || description.isNotBlank() ||
                     node.isClickable || node.isEditable || node.isScrollable)) {
                 nodes += UiNodeSnapshot(
                     index = nodes.size,
