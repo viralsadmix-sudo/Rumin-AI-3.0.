@@ -13,6 +13,7 @@ const taskStore = read('app/src/main/java/com/ruminai/app/RuminTaskMemoryStore.k
 const activity = read('app/src/main/java/com/ruminai/app/MainActivity.kt');
 const html = read('app/src/main/assets/index.html');
 const script = read('backend/apps-script-drive-broker/Code.gs');
+const cryptoSource = read('app/src/main/java/com/ruminai/app/RuminCentralMemoryCrypto.kt');
 
 assert.ok(broker.includes('.put("envelope", JSONObject(envelope.toString()))'), 'Android upload must nest the encrypted payload in body.envelope');
 assert.ok(script.includes('const envelope = body.envelope;'), 'Apps Script must read the nested envelope');
@@ -87,8 +88,8 @@ assert.match(html, /if\(ok\)\{const passwordField=\$\('cloudMemoryPassword'\);if
 
 
 const workflow = read('.github/workflows/build-apk.yml');
-assert.ok(workflow.includes('vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL'), 'APK workflow must use only the configured current broker URL');
-assert.ok(workflow.indexOf('inputs.broker_url || vars.RUMIN_CENTRAL_BROKER_URL || secrets.RUMIN_CENTRAL_BROKER_URL ||') >= 0, 'manual input and configured repository variable/secret must take priority over the baked-in fallback URL');
+assert.ok(workflow.includes('inputs.broker_url ||'), 'manual workflow input must be able to override the approved broker URL');
+assert.ok(workflow.indexOf('inputs.broker_url || \'https://script.google.com/macros/s/') >= 0, 'manual input must override the approved Apps Script URL; stale repository variables must not silently override it');
 assert.ok(workflow.includes('https://script.google.com/macros/s/AKfycbyQNVk0YTtuD4MigUedUJfaief-6XqVnWH-cEC4lJEi_xTdUbejXF3rGN2NKfxCs8R5/exec'), 'APK workflow must use the newly health-checked Central Drive deployment URL');
 assert.ok(!workflow.includes('https://script.google.com/macros/s/AKfycby1jiIYkoXW_Lg8kYW2fhNgDaIWjITc8ZLj7LXEoJbEdcQJ5Xzqv9nMTBWEQIUZkLwrYg/exec'), 'APK workflow must not retain the previous approved broker URL');
 assert.ok(!workflow.includes('AKfycbxh6kktc7YgiMNKhOD3BJ4Q_OiSgpF_XPPHCRRVR1ptJH6LVBxZ6ChnhHrpqawiln4J'), 'APK workflow must not retain the stale broker deployment URL');
@@ -105,8 +106,8 @@ assert.ok(!activity.includes('RuminSupabaseMemoryBroker') && !activity.includes(
 assert.ok(worker.includes('RuminCentralMemorySnapshotRestorer.restore(applicationContext, mergedSnapshot)'), 'background sync must restore merged Drive data into native stores');
 assert.ok(worker.includes('RuminCentralMemoryBroker.upload(token, encrypted)'), 'background sync must upload to the Central Drive broker');
 assert.ok(!worker.includes('RuminSupabaseMemoryBroker'), 'background sync must not use Supabase');
-assert.ok(crypto.includes('fun initializeForEmptyArchive(context: Context, passphrase: String)'), 'empty Drive archive must safely initialize or reuse its recovery key');
-assert.ok(!crypto.includes('initializeForEmptySupabase'), 'crypto must not retain Supabase-specific initialization');
+assert.ok(cryptoSource.includes('fun initializeForEmptyArchive(context: Context, passphrase: String)'), 'empty Drive archive must safely initialize or reuse its recovery key');
+assert.ok(!cryptoSource.includes('initializeForEmptySupabase'), 'crypto must not retain Supabase-specific initialization');
 assert.ok(!store.includes('saveSupabaseToken') && !store.includes('loadSupabaseToken'), 'sync store must not retain Supabase session handling');
 assert.ok(gradle.includes('RUMIN_CENTRAL_BROKER_URL') && !gradle.includes('RUMIN_SUPABASE'), 'Android BuildConfig must inject the Central Drive URL, not Supabase credentials');
 assert.ok(html.includes('Admin Central Drive — Automatic Sync') && !html.includes('Supabase'), 'Settings must identify the actual Google Drive storage backend');
