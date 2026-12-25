@@ -450,7 +450,7 @@ class RuminAccessibilityService : AccessibilityService() {
             val bounds = Rect()
             node.getBoundsInScreen(bounds)
             val label = nodeLabel(node)
-            if (bounds.width() > 0 && bounds.height() > 0 &&
+            if (node.isVisibleToUser && bounds.width() > 0 && bounds.height() > 0 &&
                 (label.isNotBlank() || node.isClickable || node.isEditable || node.isScrollable)) {
                 if (index == wantedIndex) {
                     found = node
@@ -844,7 +844,17 @@ class RuminAccessibilityService : AccessibilityService() {
                 }
                 "scroll_down", "scroll_up" -> {
                     val root = rootInActiveWindow
-                    val target = walk(root) { it.isScrollable }
+                    val target = visibleNodes(root)
+                        .filter { it.isScrollable }
+                        .filterNot {
+                            val c = it.className?.toString().orEmpty()
+                            c.contains("HorizontalScrollView") || c.contains("ViewPager")
+                        }
+                        .maxByOrNull {
+                            val r = Rect()
+                            it.getBoundsInScreen(r)
+                            r.width().toLong() * r.height()
+                        }
                     val action = if (name == "scroll_down") AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
                     var ok = target?.performAction(action) == true
                     if (!ok) {
