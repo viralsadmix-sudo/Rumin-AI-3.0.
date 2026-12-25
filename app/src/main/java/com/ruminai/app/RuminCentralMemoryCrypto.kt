@@ -49,14 +49,12 @@ internal object RuminCentralMemoryCrypto {
     }
 
     /**
-     * Supabase has confirmed that this installation has no remote row yet.
-     * Reuse a cached recovery key only when this password unlocks it; otherwise
-     * create a fresh key for the new Supabase archive. This method must never be
-     * used when a remote envelope exists, because that archive must remain protected
-     * by its original recovery password.
+     * The broker has confirmed that no remote archive exists for this account.
+     * Reuse the cached recovery key only if this password unlocks it; otherwise
+     * initialize a fresh key for the empty archive. Never call when a remote envelope exists.
      */
     @Synchronized
-    fun initializeForEmptySupabase(context: Context, passphrase: String): Boolean {
+    fun initializeForEmptyArchive(context: Context, passphrase: String): Boolean {
         require(passphrase.length >= 10) { "Memory password কমপক্ষে ১০ অক্ষরের হতে হবে।" }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val cachedWrapped = prefs.getString(REMOTE_WRAPPED_KEY, null)
