@@ -1,2 +1,80 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Rumin AI — your personal AI assistant. Learn about privacy, security and service terms."><meta name="theme-color" content="#080d1c"><title>Rumin AI — Your Personal AI Assistant</title><link rel="stylesheet" href="./styles.css"></head><body><header class="top"><div class="wrap"><a class="brand" href="./" style="color:inherit;text-decoration:none">RUMIN <span>AI</span></a><nav aria-label="Main navigation"><a href="./">Home</a><a href="./privacy.html">Privacy</a><a href="./terms.html">Terms</a><a href="./security.html">Security</a></nav></div></header><main class="wrap"><section class="hero"><div class="eyebrow">Your Personal AI Assistant</div><h1>Meet Rumin AI.</h1><p class="muted">A personal assistant project designed to help with conversations, voice interaction and user-directed tasks on Android.</p><div class="actions"><a class="btn" href="./privacy.html">Read Privacy Policy</a><a class="btn alt" href="./terms.html">Terms of Service</a></div></section><section class="panel"><h2>Privacy comes first</h2><p>Rumin's privacy approach is based on user choice, clear permission boundaries and limiting data to what a requested feature needs. Android permissions remain under the device owner's control. Features that connect to third-party AI or Google services may send the information needed to perform the feature to those providers.</p><p class="notice">Important: features and integrations are released incrementally. A description of a planned protection is not a claim that it is already active in every app build. Check the Security page and in-app settings before enabling a feature.</p></section><section class="links" aria-label="Policies"><a class="linkcard" href="./privacy.html"><strong>Privacy Policy</strong><span>Data collection, use, sharing, retention and your choices.</span></a><a class="linkcard" href="./terms.html"><strong>Terms of Service</strong><span>Rules, responsibilities and service limitations.</span></a><a class="linkcard" href="./security.html"><strong>Security &amp; Contact</strong><span>Security principles, reporting and support contact.</span></a></section></main><footer class="footer"><div class="wrap">Rumin AI · Developed by Sabbir Rubel Tech · <a href="mailto:viralsadmix@gmail.com">Contact support</a><br><small>Last updated: 23 December 2026</small></div></footer></body></html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Rumin AI — বাংলায় কথা বলুন, AI শিখুন এবং নিরাপদে অনলাইন অ্যাকাউন্ট পুনরুদ্ধারের নির্দেশনা পান।">
+<meta name="theme-color" content="#080d1c">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline'; connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com https://*.run.app; img-src 'self' data: https://*.googleusercontent.com; font-src 'self' data:; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>Rumin AI — আপনার ব্যক্তিগত AI সহকারী</title>
+<link rel="stylesheet" href="./styles.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="./config.js" defer></script>
+<script src="./assistant.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="wrap top-inner">
+<a class="brand" href="./" aria-label="Rumin AI Home">RUMIN <span>AI</span></a>
+<nav aria-label="প্রধান নেভিগেশন"><a href="#assistant">AI সহকারী</a><a href="#recovery">অ্যাকাউন্ট রিকভারি</a><a href="#learn">AI শিখুন</a><a href="./control-center.html">Control Center</a><a href="./security.html">নিরাপত্তা</a></nav><div class="account-actions"><button id="google-login" class="btn small-btn" type="button">Google দিয়ে লগইন</button><span id="account-status" class="muted small" aria-live="polite">Guest</span><button id="google-logout" class="voice-btn secondary" type="button" hidden>লগআউট</button></div>
+</div></header>
+<main class="wrap">
+<section class="hero">
+<div class="eyebrow">আপনার ব্যক্তিগত AI সহকারী</div>
+<h1>কথা বলুন। শিখুন। <span class="gradient">সমাধান খুঁজুন।</span></h1>
+<p class="muted lead">Rumin AI-কে বাংলায় প্রশ্ন করুন, ভয়েসে কথা বলুন, AI টুল ব্যবহার শিখুন এবং হ্যাক হওয়া অ্যাকাউন্ট নিরাপদে পুনরুদ্ধারের সঠিক পথ জানুন।</p>
+<div class="actions"><a class="btn" href="#assistant">Rumin-এর সাথে কথা বলুন</a><a class="btn alt" href="#recovery">অ্যাকাউন্ট রিকভারি</a></div>
+<div class="trust-note"><span class="status-dot"></span> নিরাপত্তা ও ব্যবহারকারীর নিয়ন্ত্রণকে অগ্রাধিকার</div>
+</section>
+
+<section id="assistant" class="section">
+<div class="section-heading"><div><div class="eyebrow">Rumin assistant</div><h2>আপনার AI সহকারী</h2><p class="muted">লিখে প্রশ্ন করুন অথবা মাইক্রোফোন ব্যবহার করে কথা বলুন।</p></div><span class="pill">বাংলা · English</span></div>
+<div class="assistant-grid">
+<div class="chat-panel panel">
+<div class="chat-head"><div class="avatar">R</div><div><strong>Rumin AI</strong><div class="muted small" id="assistant-status">সহায়তার জন্য প্রস্তুত</div></div><span class="online-tag">● Online</span></div>
+<div class="messages" id="messages" aria-live="polite">
+<div class="message bot"><strong>Rumin</strong><p>আসসালামু আলাইকুম! আমি Rumin। অ্যাকাউন্ট রিকভারি, অনলাইন নিরাপত্তা অথবা AI টুল শেখা—যেকোনো বিষয়ে প্রশ্ন করতে পারেন।</p></div>
+</div>
+<div class="chat-tools"><button id="new-chat" class="voice-btn secondary" type="button">নতুন চ্যাট</button><select id="chat-select" aria-label="চ্যাট ইতিহাস"></select><button id="clear-chat" class="voice-btn secondary" type="button">চ্যাট মুছুন</button><button id="memory-save" class="voice-btn secondary" type="button" disabled>Drive-এ Memory সংরক্ষণ</button><button id="memory-load" class="voice-btn secondary" type="button" disabled>Drive Memory পড়ুন</button><label class="voice-btn secondary file-pick">ফাইল যোগ করুন<input id="file-input" type="file" accept=".txt,.md,.csv,.json,.log" hidden></label><span id="file-status" class="muted small" aria-live="polite"></span></div>
+<div class="quick-prompts"><button type="button" data-prompt="আমার Gmail হ্যাক হয়েছে, কী করব?">Gmail হ্যাক হয়েছে</button><button type="button" data-prompt="আমার Facebook অ্যাকাউন্ট হ্যাক হয়েছে">Facebook হ্যাক হয়েছে</button><button type="button" data-prompt="আমি ChatGPT ব্যবহার শিখতে চাই">AI শিখতে চাই</button></div>
+<form id="chat-form" class="composer">
+<label class="sr-only" for="chat-input">আপনার প্রশ্ন লিখুন</label>
+<input id="chat-input" name="message" autocomplete="off" placeholder="বাংলায় আপনার প্রশ্ন লিখুন..." required>
+<select id="model-select" aria-label="AI model" hidden><option value="gemini-2.5-flash">Gemini 2.5 Flash</option><option value="gemini-2.0-flash">Gemini 2.0 Flash</option></select>
+<button class="send-btn" type="submit">পাঠান</button>
+</form>
+<div class="voice-row"><button id="voice-start" class="voice-btn" type="button">🎙️ ভয়েসে বলুন</button><button id="voice-stop" class="voice-btn secondary" type="button" disabled>থামুন</button><label class="toggle"><input id="speak-replies" type="checkbox" checked> উত্তর পড়ে শোনান</label></div>
+<p class="fine-print">ভয়েস সুবিধা আপনার ব্রাউজারের Speech Recognition ও Speech Synthesis সমর্থনের ওপর নির্ভর করে। এই সংস্করণে Google Login ও AI API সেটআপ না হওয়া পর্যন্ত সীমিত স্থানীয় গাইড কাজ করবে। চ্যাট ইতিহাস এই ব্রাউজারে থাকে; Drive Memory চালু করতে সাইন-ইন ও Drive Memory Password প্রয়োজন।</p>
+</div>
+<aside class="side-stack">
+<div class="panel side-card"><div class="side-icon">🛡️</div><h3>নিরাপদ অ্যাকাউন্ট রিকভারি</h3><p class="muted">শুধু অফিসিয়াল রিকভারি পেজ ও যাচাইকৃত ধাপ অনুসরণ করুন।</p><a href="#recovery">রিকভারি গাইড দেখুন →</a></div>
+<div class="panel side-card"><div class="side-icon">✨</div><h3>AI ব্যবহার শিখুন</h3><p class="muted">প্রম্পট লেখা, ছবি তৈরি, পড়াশোনা ও দৈনন্দিন কাজে AI ব্যবহার।</p><a href="#learn">শেখা শুরু করুন →</a></div>
+<div class="panel side-card warning"><strong>মনে রাখবেন</strong><p>কাউকে কখনো পাসওয়ার্ড, OTP, রিকভারি কোড বা 2FA কোড দেবেন না—Rumin-সহ কাউকেই নয়।</p></div>
+</aside>
+</div>
+</section>
+
+<section id="recovery" class="section">
+<div class="section-heading"><div><div class="eyebrow">Cyber help</div><h2>আমার অ্যাকাউন্ট হ্যাক হয়েছে</h2><p class="muted">কোন অ্যাকাউন্টে সমস্যা হয়েছে বেছে নিন। Rumin আপনাকে অফিসিয়াল রিকভারি পদ্ধতিতে নিয়ে যাবে।</p></div></div>
+<div class="recovery-grid">
+<article class="panel recovery-card"><div class="service-mark google">G</div><h3>Google / Gmail</h3><p>পাসওয়ার্ড বদলে গেলে, অচেনা লগইন বা অ্যাকাউন্টে ঢুকতে না পারলে।</p><ol><li>পরিচিত ডিভাইস ও নেটওয়ার্ক ব্যবহার করুন।</li><li>Google-এর অফিসিয়াল রিকভারি ধাপ অনুসরণ করুন।</li><li>ফিরে পেলে পাসওয়ার্ড ও 2-Step Verification আপডেট করুন।</li></ol><a class="btn small-btn" href="https://accounts.google.com/signin/recovery" target="_blank" rel="noopener noreferrer">Google Recovery ↗</a></article>
+<article class="panel recovery-card"><div class="service-mark facebook">f</div><h3>Facebook</h3><p>অ্যাকাউন্ট দখল, ইমেইল/ফোন বদলে যাওয়া বা সন্দেহজনক পোস্ট।</p><ol><li>Facebook-এর hacked account পেজ খুলুন।</li><li>আপনার পরিচয় যাচাইয়ের নির্দেশনা অনুসরণ করুন।</li><li>ফিরে পেলে অচেনা সেশন লগআউট করুন।</li></ol><a class="btn small-btn" href="https://www.facebook.com/hacked" target="_blank" rel="noopener noreferrer">Facebook Recovery ↗</a></article>
+<article class="panel recovery-card"><div class="service-mark instagram">◎</div><h3>Instagram</h3><p>লগইন করতে না পারা, ইমেইল বদলে যাওয়া বা পরিচয় অপব্যবহার।</p><ol><li>Instagram-এর অফিসিয়াল hacked পেজ খুলুন।</li><li>স্ক্রিনে দেখানো account recovery ধাপ নিন।</li><li>ফিরে পেলে 2FA চালু ও লগইন অ্যাক্টিভিটি দেখুন।</li></ol><a class="btn small-btn" href="https://www.instagram.com/hacked/" target="_blank" rel="noopener noreferrer">Instagram Recovery ↗</a></article>
+<article class="panel recovery-card"><div class="service-mark whatsapp">◉</div><h3>WhatsApp</h3><p>অন্য কেউ আপনার নম্বর দিয়ে WhatsApp ব্যবহার করছে বলে সন্দেহ হলে।</p><ol><li>নিজের নম্বরে SMS/কলের রেজিস্ট্রেশন কোড নিয়ে পুনরায় নিবন্ধন করুন।</li><li>কোড কাউকে দেবেন না।</li><li>Two-step verification PIN সেট করুন এবং পরিচিতদের সতর্ক করুন।</li></ol><a class="btn small-btn" href="https://faq.whatsapp.com/" target="_blank" rel="noopener noreferrer">WhatsApp Help ↗</a></article>
+</div>
+<div class="notice panel"><strong>গুরুত্বপূর্ণ নিরাপত্তা সীমা:</strong> Rumin কোনো অ্যাকাউন্টে ঢোকার চেষ্টা করবে না, পাসওয়ার্ড/OTP সংগ্রহ করবে না, 2FA বাইপাস করবে না বা অন্যের অ্যাকাউন্টে প্রবেশে সাহায্য করবে না। শুধু অ্যাকাউন্টের প্রকৃত মালিককে অফিসিয়াল পুনরুদ্ধার প্রক্রিয়ায় সহায়তা করবে।</div>
+</section>
+
+<section id="learn" class="section">
+<div class="section-heading"><div><div class="eyebrow">AI learning corner</div><h2>AI টুল ব্যবহার শিখুন</h2><p class="muted">সহজ উদাহরণ দিয়ে শুরু করুন—একটি বিষয় বেছে নিয়ে Rumin-কে অনুশীলন করাতে বলুন।</p></div></div>
+<div class="learning-grid">
+<article class="panel learning-card"><span class="lesson-number">01</span><h3>ভালো Prompt লিখুন</h3><p>AI-কে কাজ, প্রেক্ষাপট, প্রয়োজনীয় ফরম্যাট ও সীমাবদ্ধতা পরিষ্কারভাবে জানানো শিখুন।</p><button type="button" class="text-action" data-prompt="আমাকে ভালো AI prompt লেখা ধাপে ধাপে শেখান এবং একটি অনুশীলন দিন।">শুরু করুন →</button></article>
+<article class="panel learning-card"><span class="lesson-number">02</span><h3>ChatGPT ও Gemini</h3><p>প্রশ্নের উত্তর, লেখা, অনুবাদ, পরিকল্পনা ও তথ্য যাচাইয়ের কাজে AI ব্যবহার শিখুন।</p><button type="button" class="text-action" data-prompt="ChatGPT ও Gemini দিয়ে দৈনন্দিন কাজ করার একটি beginner lesson দিন।">শুরু করুন →</button></article>
+<article class="panel learning-card"><span class="lesson-number">03</span><h3>ছবি ও ডকুমেন্ট</h3><p>ছবি তৈরি, ছবি বিশ্লেষণ, PDF বোঝা ও ডকুমেন্টের খসড়া তৈরির নিরাপদ পদ্ধতি।</p><button type="button" class="text-action" data-prompt="AI দিয়ে ছবি ও ডকুমেন্টের কাজ শেখার একটি সহজ পাঠ দিন।">শুরু করুন →</button></article>
+<article class="panel learning-card"><span class="lesson-number">04</span><h3>অনলাইন নিরাপত্তা</h3><p>ফিশিং, ভুয়া ওয়েবসাইট, সন্দেহজনক অ্যাপ ও ব্যক্তিগত তথ্য সুরক্ষার কৌশল।</p><button type="button" class="text-action" data-prompt="ফিশিং ও ভুয়া লিংক চেনার জন্য আমাকে একটি নিরাপত্তা পাঠ দিন।">শুরু করুন →</button></article>
+</div>
+</section>
+<section class="panel privacy-callout"><div><div class="eyebrow">Privacy first</div><h2>আপনার তথ্য আপনার নিয়ন্ত্রণে</h2><p class="muted">কোনো পাসওয়ার্ড, OTP বা রিকভারি কোড চ্যাটে লিখবেন না। AI সার্ভিস যুক্ত হলে আপনার প্রশ্ন নির্বাচিত AI প্রদানকারীর কাছে প্রক্রিয়াকরণের জন্য পাঠানো হতে পারে।</p></div><a class="btn alt" href="./privacy.html">Privacy Policy</a></section>
+</main>
+<footer class="footer"><div class="wrap">Rumin AI · Developed by Sabbir Rubel Tech · <a href="mailto:viralsadmix@gmail.com">Support</a><div class="footer-links"><a href="./privacy.html">Privacy</a><a href="./terms.html">Terms</a><a href="./security.html">Security</a></div><small>Last updated: 24 December 2026</small></div></footer>
+</body></html>

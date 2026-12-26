@@ -1,0 +1,39 @@
+name: Rumin Website Checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "backend/web-platform-node/**"
+      - "scripts/check_site.py"
+      - ".github/workflows/website-checks.yml"
+  push:
+    branches: [main, "feat/rumin-web-assistant-recovery"]
+    paths:
+      - "site/**"
+      - "backend/web-platform-node/**"
+      - "scripts/check_site.py"
+      - ".github/workflows/website-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rumin-website-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  website:
+    name: Static website validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: |
+          node --check site/assistant.js
+          node --check backend/web-platform-node/server.js
+      - name: Check HTML, local links and safety markers
+        run: python3 scripts/check_site.py
