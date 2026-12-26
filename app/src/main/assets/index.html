@@ -274,6 +274,7 @@ nav button{color:#b4c8f2}nav button.on{color:#65f5ff;text-shadow:0 0 9px #4ceaff
     <p id="ruminUpdateStatus" role="status" style="font-size:12px;margin:8px 0 0">এখনো আপডেট পরীক্ষা করা হয়নি।</p>
     <p id="ruminUpdateNotes" style="font-size:11px;opacity:.75;white-space:pre-wrap"></p>
   </section>
+  <label>Web Research Gateway HTTPS URL (ঐচ্ছিক)</label><input id="researchGatewayUrl" type="url" autocomplete="url" placeholder="https://your-worker.workers.dev"><label>Web Research Access Token (ঐচ্ছিক; ব্যক্তিগত পরীক্ষার জন্য)</label><input id="researchGatewayToken" type="password" autocomplete="off" placeholder="Gateway token"><p>Research চালু থাকলে কেবল প্রয়োজনীয় প্রশ্নটি সার্ভারে যাবে; chat history, Gmail বা Drive memory পাঠানো হবে না। এই shared-token পদ্ধতি public customer release-এর জন্য নয়।</p>
   <label>Gemini API Key (Live Voice + দ্রুত উত্তর)</label><input id="kg" type="password" autocomplete="off" placeholder="Gemini API Key">
   <p><strong>AI কাজের পরিকল্পনা: Groq → Gemini Backup</strong> — ফোনের Task Planner প্রথমে Groq ব্যবহার করবে; Groq অনুপলভ্য, ব্যস্ত বা Key-তে সমস্যা হলে Gemini চেষ্টা করবে। সাধারণ উত্তর Gemini দিয়ে শুরু হতে পারে। Gemini Live Voice আলাদা Gemini সংযোগ ব্যবহার করবে। Native Android কাজ AI Provider-এর ওপর নির্ভর করবে না।</p>
   <label for="liveVoiceName">Live Voice — কণ্ঠ নির্বাচন</label>
@@ -1127,6 +1128,19 @@ async function gemini(key,model,msgs,extra){
   return j.candidates[0].content.parts.map(p=>p.text||'').join('')
 }
 const aiWaiters={};
+function nativeResearchRequest(question){
+  return new Promise((resolve,reject)=>{
+    const gatewayUrl=LS.get('rumin_research_gateway_url').trim();
+    const gatewayToken=LS.get('rumin_research_gateway_token').trim();
+    if(!N||typeof N.requestResearch!=='function'){reject(new Error('Native Research সংযোগ নেই'));return}
+    if(!gatewayUrl||!gatewayToken){reject(new Error('Web Research চালু করতে Settings-এ Gateway URL ও Access Token দিন'));return}
+    const id='research-'+Date.now()+'-'+(++counter);
+    const timeout=setTimeout(()=>{delete aiWaiters[id];try{if(N&&typeof N.cancelAiRequest==='function')N.cancelAiRequest(id)}catch(e){}reject(new Error('Web Research-এ সময় লাগছে; পরে আবার চেষ্টা করুন'))},70000);
+    aiWaiters[id]={resolve:value=>{clearTimeout(timeout);resolve(value)},reject:error=>{clearTimeout(timeout);reject(error)}};
+    try{N.requestResearch(gatewayToken,gatewayUrl,question.slice(0,1000),id)}
+    catch(e){clearTimeout(timeout);delete aiWaiters[id];reject(e)}
+  });
+}
 window.onNativeAiResponse=(id,ok,message)=>{
   const done=aiWaiters[id];if(!done)return;delete aiWaiters[id];
   if(ok)done.resolve(message);else done.reject(new Error(message||'Native AI অনুরোধ ব্যর্থ হয়েছে'));
@@ -1767,8 +1781,10 @@ function buildYouTubePlaybackGoal(raw){
     return;
   }
   try{
-    const intentRules = `তুমি Rumin AI-এর intent router। নিচের কথোপকথন ও সর্বশেষ বার্তা দেখে সিদ্ধান্ত নাও এটি সাধারণ আলাপ/প্রশ্ন নাকি নতুন ফোনের কাজ। আগের checkpoint থাকলেও ব্যবহারকারী স্পষ্টভাবে আগের কাজ চালিয়ে যেতে/continue/resume করতে না বললে সেটি চালাবে না; নতুন নির্দেশকে সবসময় নতুন কাজ হিসেবে ধরবে। ব্যবহারকারী কোনো ইনস্টল করা অ্যাপ, ফোনের UI, সেটিংস, ফাইল, মিডিয়া বা ডিভাইসের সঙ্গে কাজ করতে বললে—অ্যাপের নাম, কাজের ধরন বা বাক্য আগে থেকে উদাহরণে না থাকলেও—এটিকে ফোনের কাজ হিসেবে ধরবে; কোনো fixed keyword বা পরিচিত app list-এর সঙ্গে মেলানো বাধ্যতামূলক নয়। অজানা অ্যাপ হলে open_app দিয়ে ব্যবহারকারীর বলা নাম খুঁজবে; তারপর inspect_screen, click_text, tap, long_press, type_text, swipe ও scroll-এর মতো বাস্তব UI tool দিয়ে কাজ করবে। শুধু লেখা/ব্যাখ্যা/সাধারণ আলাপ চাইলে ফোনে action নেবে না। ফোনে নতুন কাজ চাইলে এই JSON দেবে: {"agent":true,"resume_pending":false,"goal":"ব্যবহারকারীর সম্পূর্ণ লক্ষ্যটি বাংলায়","first_action":{"tool":"inspect_screen","a":"","b":""},"reply":"ঠিক আছে বস, আমি কাজটি শুরু করছি।","emotion":"thinking"}। আগের অসমাপ্ত কাজের প্রসঙ্গে বস স্বাভাবিকভাবে যেখানে থেমেছিল সেখান থেকে চালিয়ে যেতে, বাকি কাজ শেষ করতে বা আগের কাজটি continue করতে বললে এবং checkpoint থাকলে resume_pending:true দেবে; goal-এ checkpoint-এর মূল লক্ষ্য রাখবে। নির্দিষ্ট phrase বাধ্যতামূলক নয়—কথার প্রসঙ্গ বুঝবে। ফোনের কাজের জন্য agent:true বাধ্যতামূলক; শুধু reply বা actions দেবে না। ফোনের কাজের উদাহরণ: Home screen-এ যাওয়া, অ্যাপ খোলা, স্ক্রিনে কিছু খোঁজা/চাপা/লেখা, স্ক্রল, সেটিংস বা ফোনের কোনো কাজ। শুধু প্রশ্ন, সাধারণ জ্ঞান, ব্যাখ্যা, অনুবাদ, লেখা, মতামত বা আলাপ হলে কোনো action করবে না; শুধু এই JSON দেবে: {"reply":"স্বাভাবিক বাংলা উত্তর","emotion":"calm"}। অস্পষ্ট হলে একটি ছোট প্রশ্ন করবে, ফোনে কাজ শুরু করবে না। কোনো অতিরিক্ত লেখা বা Markdown নয়—শুধু বৈধ JSON।`;
+    const intentRules = `তুমি Rumin AI-এর intent router। নিচের কথোপকথন ও সর্বশেষ বার্তা দেখে সিদ্ধান্ত নাও এটি সাধারণ আলাপ/প্রশ্ন নাকি নতুন ফোনের কাজ। আগের checkpoint থাকলেও ব্যবহারকারী স্পষ্টভাবে আগের কাজ চালিয়ে যেতে/continue/resume করতে না বললে সেটি চালাবে না; নতুন নির্দেশকে সবসময় নতুন কাজ হিসেবে ধরবে। ব্যবহারকারী কোনো ইনস্টল করা অ্যাপ, ফোনের UI, সেটিংস, ফাইল, মিডিয়া বা ডিভাইসের সঙ্গে কাজ করতে বললে—অ্যাপের নাম, কাজের ধরন বা বাক্য আগে থেকে উদাহরণে না থাকলেও—এটিকে ফোনের কাজ হিসেবে ধরবে; কোনো fixed keyword বা পরিচিত app list-এর সঙ্গে মেলানো বাধ্যতামূলক নয়। অজানা অ্যাপ হলে open_app দিয়ে ব্যবহারকারীর বলা নাম খুঁজবে; তারপর inspect_screen, click_text, tap, long_press, type_text, swipe ও scroll-এর মতো বাস্তব UI tool দিয়ে কাজ করবে। শুধু লেখা/ব্যাখ্যা/সাধারণ আলাপ চাইলে ফোনে action নেবে না। ফোনে নতুন কাজ চাইলে এই JSON দেবে: {"agent":true,"resume_pending":false,"goal":"ব্যবহারকারীর সম্পূর্ণ লক্ষ্যটি বাংলায়","first_action":{"tool":"inspect_screen","a":"","b":""},"reply":"ঠিক আছে বস, আমি কাজটি শুরু করছি।","emotion":"thinking"}। আগের অসমাপ্ত কাজের প্রসঙ্গে বস স্বাভাবিকভাবে যেখানে থেমেছিল সেখান থেকে চালিয়ে যেতে, বাকি কাজ শেষ করতে বা আগের কাজটি continue করতে বললে এবং checkpoint থাকলে resume_pending:true দেবে; goal-এ checkpoint-এর মূল লক্ষ্য রাখবে। নির্দিষ্ট phrase বাধ্যতামূলক নয়—কথার প্রসঙ্গ বুঝবে। ফোনের কাজের জন্য agent:true বাধ্যতামূলক; শুধু reply বা actions দেবে না। ফোনের কাজের উদাহরণ: Home screen-এ যাওয়া, অ্যাপ খোলা, স্ক্রিনে কিছু খোঁজা/চাপা/লেখা, স্ক্রল, সেটিংস বা ফোনের কোনো কাজ। শুধু প্রশ্ন, সাধারণ জ্ঞান, ব্যাখ্যা, অনুবাদ, লেখা, মতামত বা আলাপ হলে কোনো action করবে না; শুধু এই JSON দেবে: {"reply":"স্বাভাবিক বাংলা উত্তর","emotion":"calm","research":false,"research_query":""}। কোনো factual/current প্রশ্নের উত্তর নিজের জ্ঞান ও প্রাসঙ্গিক memory থেকে নির্ভরযোগ্যভাবে দিতে না পারলে research:true এবং research_query-তে শুধু প্রয়োজনীয় প্রশ্ন দেবে; সাধারণ আলাপ/সৃজনশীল কাজে research করবে না। অস্পষ্ট হলে একটি ছোট প্রশ্ন করবে, ফোনে কাজ শুরু করবে না। কোনো অতিরিক্ত লেখা বা Markdown নয়—শুধু বৈধ JSON।`;
     const o=parse(await askAI(hist,intentRules+'\n'+modeExtra()));
+    if(!o.agent&&o.research===true){status('বিশ্বস্ত উৎসে খুঁজে যাচাই করছি…');const researched=await nativeResearchRequest(String(o.research_query||text).slice(0,1000));busy=false;reply(researched,'calm');return}
+
     busy=false;
     if(o.agent){
       const cp=window.__ruminPendingCheckpoint;
@@ -2514,6 +2530,8 @@ function openSettings(){
   }catch(e){}
   try{const account=N&&typeof N.getGoogleAccountEmail==='function'?N.getGoogleAccountEmail():'';$('googleMemoryAccount').textContent=account?'সংযুক্ত Google Account: '+account:'Google Account এখনো সংযুক্ত নয়।'}catch(e){}
   $('kg').value=LS.get('rumin_gemini_key');
+  $('researchGatewayUrl').value=LS.get('rumin_research_gateway_url');
+  $('researchGatewayToken').value=LS.get('rumin_research_gateway_token');
   $('ke').value=LS.get('rumin_elevenlabs_key');
   $('kq').value=LS.get('rumin_groqcloud_key');
   updatePhoneAwarenessSettings();
@@ -2784,7 +2802,9 @@ on('save',()=>{
   const saved=[
     LS.set('rumin_gemini_key',$('kg').value.trim()),
     LS.set('rumin_groqcloud_key',$('kq').value.trim()),
-    LS.set('rumin_elevenlabs_key',$('ke').value.trim())
+    LS.set('rumin_elevenlabs_key',$('ke').value.trim()),
+    LS.set('rumin_research_gateway_url',$('researchGatewayUrl').value.trim()),
+    LS.set('rumin_research_gateway_token',$('researchGatewayToken').value.trim())
   ].every(Boolean);
   if(!saved){status('Android Keystore-এ API Key নিরাপদে সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।');return}
   LS.set('rumin_provider','gemini');LS.set('rumin_gemini_model','gemini-3.8-flash');
