@@ -62,9 +62,7 @@ internal class RuminCentralMemorySyncWorker(
             }
 
             // Restore merged remote/local data into native stores before acknowledging sync.
-            if (!RuminCentralMemorySnapshotRestorer.restore(applicationContext, mergedSnapshot)) {
-                throw IllegalStateException("Merged Central Drive Memory could not be restored into local Rumin stores.")
-            }
+            RuminCentralMemorySnapshotRestorer.restoreOrThrow(applicationContext, mergedSnapshot)
             RuminCentralSyncStore.cacheSnapshot(applicationContext, mergedSnapshot)
             if (RuminCentralSyncStore.isSnapshotAlreadySynced(applicationContext, mergedSnapshot)) {
                 RuminCentralSyncStore.markSnapshotAlreadySynced(applicationContext)
