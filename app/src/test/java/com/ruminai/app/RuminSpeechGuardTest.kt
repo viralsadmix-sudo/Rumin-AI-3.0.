@@ -1,10 +1,36 @@
 package com.ruminai.app
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RuminSpeechGuardTest {
+    @Test fun prefersBengaliAlternativeWhenTopHypothesisIsHindi() {
+        val selected = RuminSpeechGuard.selectBestTranscript(
+            listOf("फेसबुक खोलो", "ফেসবুক খোলো", "Open Facebook"),
+            floatArrayOf(0.96f, 0.72f, 0.91f)
+        )
+        assertEquals("ফেসবুক খোলো", selected)
+        assertFalse(RuminSpeechGuard.isLikelyWrongLanguageTranscript(selected))
+    }
+
+    @Test fun choosesHighestConfidenceBengaliHypothesis() {
+        val selected = RuminSpeechGuard.selectBestTranscript(
+            listOf("ফেসবুক খোলো", "ইনস্টাগ্রাম খোলো"),
+            floatArrayOf(0.61f, 0.89f)
+        )
+        assertEquals("ইনস্টাগ্রাম খোলো", selected)
+    }
+
+    @Test fun keepsBestAvailableEnglishHypothesisWhenNoBengaliAlternativeExists() {
+        val selected = RuminSpeechGuard.selectBestTranscript(
+            listOf("Open Facebook", "Open Instagram"),
+            floatArrayOf(0.55f, 0.88f)
+        )
+        assertEquals("Open Instagram", selected)
+    }
+
     @Test fun rejectsDevanagariWhenBengaliWasRequested() {
         assertTrue(RuminSpeechGuard.isLikelyWrongLanguageTranscript("यह अपनी है"))
     }
