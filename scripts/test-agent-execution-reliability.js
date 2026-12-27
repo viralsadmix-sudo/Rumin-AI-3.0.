@@ -461,7 +461,9 @@ assert.match(html, /'daraz','amazon'/, 'Daraz and Amazon must be registered as p
 assert.match(html, /whatsapp\\s\*business[\s\S]*?com\.whatsapp\.w4b/);
 assert.ok(html.includes("for(let attempt=0;attempt<4;attempt++)"), "app launch verification must use a bounded short polling interval");
 assert.ok(!native.includes("EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE"), "language-details-only extra must not be sent with speech recognition intents");
-assert.ok(native.includes("candidates.firstOrNull { candidate -> candidate.any"), "Bengali-script recognition alternative must be preferred when supplied");
+assert.ok(native.includes("RuminSpeechGuard.selectBestTranscript(candidates, confidence)"), "Bengali-script recognition alternatives must use the confidence-aware selector");
+assert.ok(native.includes("RecognizerIntent.EXTRA_MAX_RESULTS, 5"), "Android speech recognition must return multiple hypotheses for Bengali selection");
+assert.ok(guard.includes("fun selectBestTranscript(candidates: List<String>"), "speech guard must expose the tested Bengali hypothesis selector");
 assert.ok(guard.includes("পরিষ্কারভাবে শনাক্ত করতে পারিনি"), "speech mismatch response must not blame the user or tell them to speak Bengali again");
 
 // Screen verification waits for a bounded fresh snapshot and explicitly says that
