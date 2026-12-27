@@ -11,6 +11,23 @@ internal object RuminSpeechGuard {
         RegexOption.IGNORE_CASE
     )
 
+    /** Prefer Bengali-script alternatives when Android returns mixed-language hypotheses. */
+    fun selectBestTranscript(candidates: List<String>, confidenceScores: FloatArray? = null): String {
+        val nonEmpty = candidates.mapIndexedNotNull { index, candidate ->
+            candidate.trim().takeIf { it.isNotEmpty() }?.let { index to it }
+        }
+        if (nonEmpty.isEmpty()) return ""
+
+        val bengali = nonEmpty.filter { (_, text) -> text.any { it in '\u0980'..'\u09FF' } }
+        val preferred = bengali.ifEmpty { nonEmpty }
+        return preferred.maxWithOrNull(
+            compareBy<Pair<Int, String>> { (index, _) ->
+                confidenceScores?.getOrNull(index)?.takeIf { it.isFinite() && it >= 0f }
+                    ?: -index.toFloat()
+            }
+        )?.second.orEmpty()
+    }
+
     fun isLikelyWrongLanguageTranscript(raw: String): Boolean {
         val text = raw.trim()
         if (text.isEmpty()) return false
