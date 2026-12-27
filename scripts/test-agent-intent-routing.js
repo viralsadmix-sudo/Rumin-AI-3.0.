@@ -110,6 +110,20 @@ vm.runInNewContext(html.slice(appStart, appEnd) + "\nthis.appLaunchTarget=appLau
 if (appContext.appLaunchTarget("Instagram অ্যাপটি ওপেন করো", []) !== "instagram") {
   throw new Error("Natural Bengali Instagram launch request must resolve to the native app fast lane");
 }
+const directAppCases = [
+  ["Open Facebook", "facebook"],
+  ["Facebook app open", "facebook"],
+  ["ফেসবুক খোলো", "facebook"],
+  ["Instagram app open", "instagram"],
+  ["ইনস্টাগ্রাম খুলে দাও", "instagram"],
+  ["facebook kholo", "facebook"],
+  ["instagram kholo", "instagram"]
+];
+for (const [command, expected] of directAppCases) {
+  if (appContext.appLaunchTarget(command, []) !== expected) {
+    throw new Error("Direct app launch did not resolve without the AI planner: " + command);
+  }
+}
 const appFastStart = html.indexOf("// App launches are local Android actions");
 const appFastEnd = html.indexOf("if(/(নোটিফিকেশন", appFastStart);
 const appFastLane = html.slice(appFastStart, appFastEnd);

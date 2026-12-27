@@ -175,8 +175,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private val speechLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-        val text = matches?.firstOrNull().orEmpty()
+        val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS).orEmpty()
+        val confidence = result.data?.getFloatArrayExtra(SpeechRecognizer.CONFIDENCE_SCORES)
+        val text = RuminSpeechGuard.selectBestTranscript(matches, confidence)
         deliverSpeechRecognition(text)
     }
 
@@ -585,8 +586,8 @@ class MainActivity : ComponentActivity() {
             }
             override fun onResults(results: Bundle?) {
                 val candidates = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                val text = candidates.firstOrNull { candidate -> candidate.any { it in '\u0980'..'\u09FF' } }
-                    ?: candidates.firstOrNull().orEmpty()
+                val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
+                val text = RuminSpeechGuard.selectBestTranscript(candidates, confidence)
                 deliverSpeechRecognition(text)
             }
             override fun onPartialResults(partialResults: Bundle?) {}
@@ -596,6 +597,7 @@ class MainActivity : ComponentActivity() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
         try { recognizer.startListening(intent) } catch (_: Exception) {
@@ -612,6 +614,7 @@ class MainActivity : ComponentActivity() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_PROMPT, "রুমিন AI-কে বাংলায় বলুন")
         }
         try {
